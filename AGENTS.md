@@ -8,7 +8,8 @@ This file is the one set of agent instructions for this repository (Codex reads 
 Run commands as `python -m rolekeel <command>` (after `pip install .`, or with `PYTHONPATH=src`).
 Their data lives in a workspace **outside this repository** (`-w`/`--workspace`, `ROLEKEEL_HOME` or `~/.rolekeel`).
 
-You may: `demo`, `init`, `add`, `fetch`, `list`, `screen`, `prompt`, `import`, `review`, `tracker`, and `status`
+You may: `demo`, `init`, `add`, `fetch`, `daily`, `shortlist`, `verify`, `sources`, `list`, `screen`, `facts`,
+`stats`, `import-history --dry-run`, `prompt`, `import`, `review`, `tracker`, and `status`
 when the person tells you the outcome. You may help edit documents in `documents/<id>/`.
 
 You must not:

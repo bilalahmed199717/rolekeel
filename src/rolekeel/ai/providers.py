@@ -52,13 +52,13 @@ def _post(url, body, headers, timeout):
         raise WorkspaceError(f"Could not get an answer from the model server: {getattr(error, 'reason', error)}")
 
 
-def complete(provider, model, prompt, *, base_url=None, allow_remote=False, timeout=600):
+def complete(provider, model, prompt, *, base_url=None, allow_remote=False, timeout=600, schema=SCHEMA):
     if provider not in DEFAULT_URLS:
         raise WorkspaceError("Provider must be 'ollama' or 'openai'.")
     base = (base_url or DEFAULT_URLS[provider]).rstrip("/")
     local = check_address(base, allow_remote)
     if provider == "ollama":
-        reply = _post(f"{base}/api/chat", {"model": model, "stream": False, "format": SCHEMA, "think": False,
+        reply = _post(f"{base}/api/chat", {"model": model, "stream": False, "format": schema, "think": False,
                       "options": {"temperature": 0}, "messages": [{"role": "user", "content": prompt}]}, {}, timeout)
         content = (reply.get("message") or {}).get("content")
     else:

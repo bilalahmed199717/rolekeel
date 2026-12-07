@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0 (unreleased, development)
+
+- `daily`, `shortlist`, `verify`, `dismiss`, `sources`: lanes, source health and verification states
+- Sources: Lever EU, Ashby, Personio, Jobicy and RSS/Atom. A limit now counts new vacancies, newest first
+  (before, vacancies beyond the first ten matches could never be imported)
+- `import-history` (preview, backup, undo) and `stats`
+- Open questions must be answered at approval. **Changed behaviour:** approving a `REVIEW` vacancy now asks them, and
+  an approval made with 0.1.0 for such a vacancy has to be repeated
+- Screening reads residency, right to work, citizenship, test scores, degrees; your experience and weekly-hour policy
+- DOCX and optional PDF checks; optional fact registry
+- Fewer missed duplicates; much faster with a long history
+- Optional quoted-requirement checklist from a model
+- Measured limits: [docs/LIMITATIONS.md](docs/LIMITATIONS.md)
+
 ## 0.1.0 (2026-12-07)
 
 First public version: a small core extracted and generalised from a private personal system.

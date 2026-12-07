@@ -57,6 +57,7 @@ class Workspace:
         self.tracker_path = self.root / "tracker.json"
         self.approvals_path = self.root / "approvals.jsonl"
         self.marker_path = self.root / "workspace.json"
+        self.facts_path = self.root / "facts.toml"
 
     # ------------------------------------------------------------------------------------------------ lifecycle
     @classmethod

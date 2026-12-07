@@ -18,6 +18,8 @@ GERMAN_REQUIRED = re.compile(
     r"(english\s+and\s+german|german\s+and\s+english)\s+(language\s+)?(skills|proficiency|fluency)|"
     r"language skills[^.;]{0,30}\bgerman\b|"
     r"deutsch\w*[^.;]{0,25}(mindestens|min\.)[^.;]{0,25}\b(a2|b1|b2|c1|c2)\b|"
+    r"native[- ]level\s+german\s+(is\s+)?(a must|required|mandatory|essential)|"
+    r"german\b[^.;]{0,25}\bis a must\b|"
     r"in\s+deutscher\s+(sowie|und)\s+englischer\s+sprache)", re.I)
 STRONG_REQUIREMENT = re.compile(r"(erforderlich|zwingend|vorausgesetzt|notwendig|required|mandatory|\bmust\b|essential|"
                                 r"fließend|fluent|verhandlungssicher|\b(b2|c1|c2)\b)", re.I)

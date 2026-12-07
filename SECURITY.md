@@ -11,7 +11,7 @@ refuses to create a personal workspace inside its own source tree. It stores no 
 | Command | Network | What is sent |
 |---|---|---|
 | everything except the two below | none | nothing |
-| `fetch` | the public Greenhouse or Lever API (a `file` source uses no network) | the board name you typed or listed |
+| `fetch`, `verify`, `daily` | the public sources you typed or listed (a `file` source uses no network) | the board name, search tag or feed address, and a vacancy's public number |
 | `ask` | your model server (local by default) | experience, skills, qualifications, languages, work authorisation, sponsorship needs, job and search preferences, your country of residence, your regions, and the vacancy |
 
 A non-local model address is refused without `--allow-remote`. Redirects from a model server are not followed.

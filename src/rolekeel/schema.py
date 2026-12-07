@@ -14,7 +14,7 @@ class WorkspaceError(Exception):
 
 LEVELS = ("none", "a1", "a2", "b1", "b2", "c1", "c2", "native")
 LIST_KEYS = ("work_authorisation", "needs_sponsorship", "employment_types", "contract_types", "skills",
-             "qualifications", "never_claim")
+             "qualifications", "never_claim", "citizenships")
 TABLES = {
     "location": ("country", "city", "relocate"),
     "search": ("countries", "arrangements", "min_hours_per_week", "max_hours_per_week"),
@@ -22,8 +22,11 @@ TABLES = {
     "exclude": ("employers", "industries", "titles"),
     "regions": None,                    # free names
     "authorisation_conditions": None,   # country codes
+    "authorisation_hours": None,        # country codes -> weekly hour limit
     "languages": None,                  # language names
     "contact": None,
+    "screening": ("experience_tolerance_years", "experience_shortfall"),
+    "test_scores": None,                # test names
 }
 PROFILE_KEYS = ("name", "years_experience", "rules", "notes", *LIST_KEYS, *TABLES)
 ARRANGEMENTS = ("remote", "remote-worldwide", "remote-regional", "hybrid", "onsite")
@@ -143,9 +146,21 @@ def check_profile(data):
         if not isinstance(text, str):
             raise WorkspaceError("profile.toml: [authorisation_conditions] values are short texts.")
 
+    for key, value in data.get("authorisation_hours", {}).items():
+        _check_countries([key], "profile.toml: [authorisation_hours]")
+        _number(value, f"profile.toml: [authorisation_hours] {key}")
+
     for key, value in data.get("contact", {}).items():
         if not isinstance(value, str):
             raise WorkspaceError(f'profile.toml: [contact] {key} must be in quotes, for example "+234 801 000 0000".')
+
+    _check_countries(data.get("citizenships", []), "profile.toml: citizenships")
+    policy = data.get("screening", {})
+    if "experience_tolerance_years" in policy:
+        _number(policy["experience_tolerance_years"], "profile.toml: [screening] experience_tolerance_years")
+    _choice(policy.get("experience_shortfall", "review"), ("review", "block"), "profile.toml: [screening] experience_shortfall")
+    for name, value in data.get("test_scores", {}).items():
+        _number(value, f"profile.toml: [test_scores] {name}")
 
     for language, level in data.get("languages", {}).items():
         for covered in ("english", "german"):  # the languages with wording rules: a typo would switch them off

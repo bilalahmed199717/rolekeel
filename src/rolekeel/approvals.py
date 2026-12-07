@@ -1,8 +1,11 @@
 """Human approval, bound to the exact package that was reviewed.
 
-A package is the vacancy, your profile and every document for it. Its SHA-256 digest is part of the approval line,
-so an approval counts only while every file is exactly as approved: changed content needs a new approval.
+A package is the vacancy, your profile and facts, every document for it, and the open questions of the review. Its
+SHA-256 digest is part of the approval line, so an approval counts only while all of that is exactly as approved.
 One approval records one submission, once.
+
+Open questions (a REVIEW condition, doubt about an earlier application, a document that could not be read) have to be
+answered one by one, in your words, before the approval line is accepted. Blockers cannot be answered away.
 
 Rolekeel contains no code that submits an application or sends a message. You submit yourself, then record it.
 
@@ -12,17 +15,27 @@ write access to your workspace could edit the ledger.
 import hashlib
 from datetime import datetime, timezone
 
-from . import documents, duplicates, screening, storage, tracker
+from . import discovery, documents, duplicates, requirements, screening, storage, tracker
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, WorkspaceError
 
+MINIMUM_ANSWER = 8  # characters: "ok" or "yes" is not an account of what was checked
 
-def digest(ws, vacancy_id):
+
+def condition_key(text):
+    return hashlib.sha256(text.encode()).hexdigest()[:8]
+
+
+def digest(ws, vacancy_id, conditions=()):
     sha = hashlib.sha256()
     files = [ws.vacancies / f"{ws.check_id(vacancy_id)}.json", ws.profile_path, *documents.folder_files(ws, vacancy_id)]
+    if ws.facts_path.exists():
+        files.insert(2, ws.facts_path)
     for path in files:
         content = path.read_bytes()
         sha.update(f"{ws.relative(path)}\0{len(content)}\0".encode())
         sha.update(content)
+    for text in sorted(conditions):
+        sha.update(f"condition\0{text}\0".encode())
     return sha.hexdigest()
 
 
@@ -31,9 +44,10 @@ def approval_line(vacancy_id, package_digest):
 
 
 def review(ws, vacancy_id):
-    """Everything a person needs to see before approving. `blockers` non-empty means approval is refused."""
+    """Everything a person needs to see before approving. `blockers` non-empty means approval is refused;
+    `conditions` must each be answered."""
     vacancy, profile = ws.vacancy(vacancy_id), ws.profile()
-    eligibility = screening.assess(vacancy, profile)
+    eligibility = screening.assess(vacancy, profile, requirements.stored(ws, vacancy_id, vacancy))
     duplicate = duplicates.check(vacancy, tracker.records(ws))
     docs = documents.check(ws, vacancy_id, profile)
     blockers = list(docs["problems"])
@@ -47,32 +61,50 @@ def review(ws, vacancy_id):
         blockers.append(f"Duplicate check: {duplicate['decision']}.")
     if tracker.records(ws) is None:
         blockers.append("tracker.json is unreadable, so duplicates cannot be ruled out.")
-    package_digest = digest(ws, vacancy_id)
+    conditions = [text for severity, text in eligibility["reasons"] if severity == "review"]
+    if duplicate["decision"] == duplicates.NEEDS_REVIEW:
+        seen = ", ".join(f"{e[0]} ({e[2]})" for e in duplicate["evidence"]) or duplicate.get("note", "")
+        conditions.append(f"You may have applied to this before: {seen}.")
+    conditions += docs["unchecked"]
+    if discovery.load(ws)["vacancies"].get(vacancy_id, {}).get("status") == discovery.CLOSED:
+        conditions.append("This vacancy is recorded as closed.")
+    package_digest = digest(ws, vacancy_id, conditions)
     return {"vacancy": vacancy, "eligibility": eligibility, "duplicate": duplicate, "documents": docs,
             "files": [ws.relative(p) for p in documents.folder_files(ws, vacancy_id)], "blockers": blockers,
+            "conditions": [(condition_key(text), text) for text in conditions],
             "digest": package_digest, "line": approval_line(vacancy_id, package_digest)}
 
 
-def approve(ws, vacancy_id, typed_line, *, simulated=False):
-    """Record an approval. `simulated` exists only for the fictional demo workspace."""
+def approve(ws, vacancy_id, typed_line, *, answers=None, simulated=False):
+    """Record an approval. `answers` maps a condition key to what you checked. `simulated` exists only for the
+    fictional demo workspace."""
     if simulated and not ws.is_demo:
         raise WorkspaceError("Simulated approval is only possible in a demo workspace.")
     package = review(ws, vacancy_id)
     if package["blockers"]:
         raise WorkspaceError("Not approvable: " + " ".join(package["blockers"]))
+    answers = answers or {}
+    unanswered = [text for key, text in package["conditions"] if len(str(answers.get(key, "")).strip()) < MINIMUM_ANSWER]
+    if unanswered:
+        raise WorkspaceError(f"{len(unanswered)} open question(s) are not answered, starting with: {unanswered[0]} "
+                             "Nothing was approved.")
     if typed_line.strip() != package["line"]:
         raise WorkspaceError("The approval line does not match this package. Nothing was approved.")
     record = {"kind": "approval", "vacancy": vacancy_id, "digest": package["digest"], "simulated": simulated,
               "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    if package["conditions"]:
+        record["answers"] = [{"question": text, "answer": str(answers[key]).strip()}
+                             for key, text in package["conditions"]]
     with storage.locked(ws.approvals_path):
         storage.append_jsonl(ws.approvals_path, record)
     return record
 
 
-def record_submitted(ws, vacancy_id, note=""):
+def record_submitted(ws, vacancy_id, note="", cv_variant=""):
     """After YOU submitted the application: consume the approval and update the tracker."""
-    vacancy = ws.vacancy(vacancy_id)
-    current = digest(ws, vacancy_id)
+    package = review(ws, vacancy_id)
+    vacancy, current = package["vacancy"], package["digest"]
+    found = discovery.load(ws)["vacancies"].get(vacancy_id, {})
     with storage.locked(ws.approvals_path):
         ledger = storage.read_jsonl(ws.approvals_path)
         mine = [r for r in ledger if r.get("vacancy") == vacancy_id]
@@ -83,6 +115,7 @@ def record_submitted(ws, vacancy_id, note=""):
         if not valid:
             reason = "the package changed after approval" if mine else "there is no approval"
             raise WorkspaceError(f"Refused: {reason}. Review and approve again.")
-        tracker.save(ws, vacancy, "applied", note)
+        tracker.save(ws, vacancy, "applied", note,
+                     extra={"source": found.get("source", ""), "category": found.get("lane", ""), "cv_variant": cv_variant})
         storage.append_jsonl(ws.approvals_path, {"kind": "submitted", "vacancy": vacancy_id, "digest": current,
                              "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})

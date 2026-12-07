@@ -18,7 +18,13 @@ src/rolekeel/
   approvals.py    package digest, approval ledger
   tracker.py      application records
   storage.py      file lock, atomic writes
-  boards.py       optional public job-board import
+  boards.py       optional public sources
+  discovery.py    lanes, source health, verification states
+  shortlist.py    what to look at first, and why
+  history.py      import of past applications
+  analytics.py    counts from your own records
+  facts.py        what you may claim
+  requirements.py optional quoted checklist from a model's reply
   ai/             optional: exchange format and model connections
   demo.py         the guided demonstration
   demo_data/      fictional profile, vacancies, history, documents
@@ -32,7 +38,7 @@ tests/            standard-library unittest, fictional fixtures
 2. **Fail closed.** Unreadable history is never "new"; unclear requirements are never "met".
 3. **Plain files.** TOML and JSON you can read, diff and back up. No database, no service.
 4. **No outward actions.** There is nothing to submit or send with, so there is nothing to trigger by mistake.
-5. **No runtime dependencies.** Less to trust, and no licence surprises.
+5. **No required runtime dependencies.** Two optional readers; less to trust, and no licence surprises.
 
 ## From private system to public toolkit
 

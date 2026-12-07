@@ -1,20 +1,119 @@
 """Pre-submission document checks: contact data, unfinished placeholders and unsupported claims.
 
-Reads text documents (.md, .txt). It does not read PDF or DOCX files; export or keep a text copy to check.
+Reads .md and .txt, .docx (standard library), and .pdf when the optional reader is installed
+(`pip install "rolekeel[pdf]"`). A document that cannot be read is never passed silently: it either stops approval
+(damaged or password-protected) or has to be acknowledged (no reader, no text, unsupported type).
 """
 import re
+import zipfile
+from xml.etree import ElementTree
 
-CHECKABLE = (".md", ".txt")
+from . import facts
+
+TEXT_TYPES = (".md", ".txt")
 # International format only (+.. or 00..), on one line; a bracket holds at most three digits, so years are not swallowed.
 PHONE = re.compile(r"(?<![\d.,])(?:\+|00)\d(?:[ \t/.-]{0,3}(?:\(\d{1,3}\)|\d)){7,}")
 IGNORED_FILES = ("desktop.ini", "thumbs.db")  # also hidden files and Word lock files
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]*\w")
 PLACEHOLDER = re.compile(r"\b(TODO|TBD|XXX|lorem ipsum)\b|\[(?:your|insert|company|name|date)[^\]]*\]|\{\{[^}]*\}\}", re.I)
+_WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_LARGEST_PART = 20_000_000  # bytes of XML; a CV is far smaller, an archive bomb is not
+
+
+class Unreadable(Exception):
+    """Damaged or locked: stops approval."""
+
+
+class NotChecked(Exception):
+    """May be fine, but nobody has looked inside: has to be acknowledged."""
+
+
+def _docx(path):
+    try:
+        with zipfile.ZipFile(path) as archive:
+            parts = [i for i in archive.infolist()
+                     if re.fullmatch(r"word/(document|header\d*|footer\d*|footnotes)\.xml", i.filename)]
+            if not any(i.filename == "word/document.xml" for i in parts):
+                raise Unreadable("is not a Word document")
+            if sum(i.file_size for i in parts) > _LARGEST_PART:
+                raise Unreadable("is far larger inside than a document should be")
+            lines = []
+            for part in parts:
+                data = archive.read(part)
+                if b"<!DOCTYPE" in data:
+                    raise Unreadable("contains an unexpected document type declaration")
+                for paragraph in ElementTree.fromstring(data).iter(f"{_WORD}p"):
+                    pieces = []
+                    for node in paragraph.iter():
+                        if node.tag == f"{_WORD}t":
+                            pieces.append(node.text or "")
+                        elif node.tag in (f"{_WORD}tab", f"{_WORD}br"):
+                            pieces.append(" ")
+                    lines.append("".join(pieces))
+    except (zipfile.BadZipFile, ElementTree.ParseError, KeyError, OSError, RuntimeError, NotImplementedError):
+        raise Unreadable("could not be opened (damaged, password-protected or not really a .docx)")
+    text = "\n".join(lines)
+    if not text.strip():
+        raise NotChecked("holds no readable text (a picture of a document?)")
+    return text
+
+
+def _pdf(path):
+    try:
+        import pypdf
+    except ImportError:
+        raise NotChecked('was not read: PDF checks need the optional reader (pip install "rolekeel[pdf]")')
+    try:
+        reader = pypdf.PdfReader(path)
+        if reader.is_encrypted:
+            raise Unreadable("is password-protected, so an employer's system may not read it either")
+        pages = [page.extract_text() or "" for page in reader.pages]
+    except Unreadable:
+        raise
+    except Exception:  # a reader of untrusted files fails in many ways; every one of them means "not checked"
+        raise Unreadable("could not be read (damaged?)")
+    empty = [n for n, text in enumerate(pages, start=1) if len(text.strip()) < 20]
+    if not pages or len(empty) == len(pages):
+        raise NotChecked("holds no readable text (a scan?)")
+    return "\n".join(pages), empty
+
+
+def read(path):
+    """-> (text, [what could not be read]). Raises Unreadable or NotChecked."""
+    kind = path.suffix.lower()
+    if kind in TEXT_TYPES:
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError:
+            text = None
+        if text is None or "\0" in text:
+            raise Unreadable("is not saved as UTF-8, so it could not be checked. Save it as UTF-8")
+        return text, []
+    if kind == ".docx":
+        return _docx(path), []
+    if kind == ".pdf":
+        text, empty = _pdf(path)
+        return text, [f"page(s) {', '.join(map(str, empty))} hold no readable text"] if empty else []
+    raise NotChecked("is a file type that cannot be checked")
 
 
 def _digits(phone):
     digits = re.sub(r"\D", "", phone or "")
     return digits[2:] if digits.startswith("00") else digits
+
+
+def _wrong_phones(text, phone, region):
+    """Numbers in the text that are not yours. National formats need the optional `phonenumbers` library."""
+    found = {m.strip() for m in PHONE.findall(text) if _digits(m) != phone}
+    try:
+        import phonenumbers
+    except ImportError:
+        return sorted(found)
+    for match in phonenumbers.PhoneNumberMatcher(text, region or None):
+        digits = f"{match.number.country_code}{match.number.national_number}"
+        if digits != phone and not any(_digits(match.raw_string) == _digits(other) for other in found):
+            found.add(match.raw_string.strip())
+    return sorted(found)
 
 
 def folder_files(ws, vacancy_id):
@@ -26,36 +125,38 @@ def folder_files(ws, vacancy_id):
 
 
 def check(ws, vacancy_id, profile):
-    """-> {"problems": [...], "warnings": [...]}. Problems stop approval; warnings are for you to judge."""
-    problems, warnings = [], []
+    """-> {"problems": [...], "warnings": [...], "unchecked": [...]}. Problems stop approval; unchecked items must be
+    acknowledged; warnings are for you to judge."""
+    problems, warnings, unchecked = [], [], []
     files = folder_files(ws, vacancy_id)
     if not any(p.stat().st_size for p in files):
         problems.append(f"No documents in documents/{vacancy_id}/ (add at least your CV).")
     contact = profile.get("contact", {})
     email, phone = str(contact.get("email", "")).lower(), _digits(contact.get("phone", ""))
+    region = str(profile.get("location", {}).get("country", "")).upper()
     skills = {str(s).lower() for s in profile.get("skills", [])}
-    watched = [str(s) for s in profile.get("never_claim", [])]
+    watched = [(str(s), "your profile lists under never_claim") for s in profile.get("never_claim", [])
+               if str(s).lower() not in skills]
+    watched += facts.not_claimable(ws)
     for path in files:
         name = ws.relative(path)
-        if path.suffix.lower() not in CHECKABLE:
-            warnings.append(f"{name}: not a text file, so its content was not checked.")
-            continue
         try:
-            text = path.read_text(encoding="utf-8-sig")
-        except UnicodeDecodeError:
-            text = None
-        if text is None or "\0" in text:
-            problems.append(f"{name}: not saved as UTF-8, so it could not be checked. Save it as UTF-8.")
+            text, gaps = read(path)
+        except Unreadable as error:
+            problems.append(f"{name}: {error}.")
             continue
+        except NotChecked as error:
+            unchecked.append(f"{name} {error}.")
+            continue
+        unchecked += [f"{name}: {gap}, so that part was not checked." for gap in gaps]
         for found in sorted(set(EMAIL.findall(text))):
             if found.lower() != email:
                 problems.append(f"{name}: e-mail {found} does not match your profile.")
-        for found in sorted({m.strip() for m in PHONE.findall(text)}):
-            if _digits(found) != phone:
-                problems.append(f"{name}: phone number {found} does not match your profile.")
+        for found in _wrong_phones(text, phone, region):
+            problems.append(f"{name}: phone number {found} does not match your profile.")
         for match in PLACEHOLDER.finditer(text):
             problems.append(f"{name}: unfinished placeholder '{match.group(0)}'.")
-        for claim in watched:
-            if claim.lower() not in skills and re.search(rf"(?<!\w){re.escape(claim)}(?!\w)", text, re.I):
-                problems.append(f"{name}: mentions '{claim}', which your profile lists under never_claim.")
-    return {"problems": problems, "warnings": warnings}
+        for claim, why in watched:
+            if re.search(rf"(?<!\w){re.escape(claim)}(?!\w)", text, re.I):
+                problems.append(f"{name}: mentions '{claim}', which {why}.")
+    return {"problems": problems, "warnings": warnings, "unchecked": unchecked}

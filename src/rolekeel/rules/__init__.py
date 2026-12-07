@@ -18,5 +18,10 @@ def language_reasons(text, levels):
             found = [("review" if severity == "block" else severity, message) for severity, message in found]
         reasons += found
     reasons += other.reasons(text, levels, covered=tuple(LANGUAGE_RULES))
-    reasons += other.readability(text, levels, LANGUAGE_RULES)
+    unread = other.readability(text, levels, LANGUAGE_RULES)
+    if german.classify_german(text)[0] == "not_required":
+        # a posting in German that says German is not needed is not a reason to stop
+        unread = [("note", message) if "written in German" in message else (severity, message)
+                  for severity, message in unread]
+    reasons += unread
     return reasons

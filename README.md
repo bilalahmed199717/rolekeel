@@ -47,11 +47,19 @@ cp examples/vacancy.json ~/my-vacancy.json      # keep your files outside the cl
 # edit ~/my-vacancy.json with the real vacancy (line breaks inside the text are written as \n)
 rolekeel add acme-analyst ~/my-vacancy.json
 rolekeel screen
-# put your CV, saved as .md or .txt in UTF-8, in ~/.rolekeel/documents/acme-analyst/
+# put your CV (.md, .txt or .docx; .pdf with the optional reader) in ~/.rolekeel/documents/acme-analyst/
 rolekeel review acme-analyst
 rolekeel approve acme-analyst      # you, in your own terminal
 # ... you submit the application ...
 rolekeel submitted acme-analyst
+```
+
+Day to day, after listing your sources in `sources.toml`:
+
+```bash
+rolekeel daily                     # new vacancies, checked open, shortlisted with reasons
+rolekeel import-history past.csv --dry-run
+rolekeel stats
 ```
 
 To keep the workspace somewhere else, add `-w <folder>` to each command or set `ROLEKEEL_HOME`.
@@ -79,11 +87,14 @@ Recorded output of `rolekeel demo` on a fictional candidate:
 |---|---|
 | Screening | `BLOCKED`, `REVIEW` or `ELIGIBLE` from residence, work authorisation, sponsorship, remote restrictions, languages, experience, skills, your preferences, exclusions and own rules |
 | Duplicate detection | Matches URL, requisition ID, employer, title and place against everything recorded in your tracker |
-| Document checks | Contact details, unfinished placeholders, tools you said you must not claim |
+| Document checks | Contact details, unfinished placeholders, things you must not claim; Word and (optionally) PDF |
 | Human approval | Digest-bound line typed at a terminal; one approval records one submission |
 | Tracker | Local JSON, locked and atomic writes |
 | AI advice (optional) | Copy-and-paste prompts, local models, compatible APIs, strict JSON replies |
-| Job sources (optional) | Public Greenhouse and Lever boards or your own JSON list, configured in `sources.toml` |
+| Job sources (optional) | Greenhouse, Lever, Ashby, Personio, Jobicy, RSS/Atom or your own list, with lanes |
+| Still open? | Verified open, closed, inaccessible or unverified; unreadable is never treated as closed |
+| Daily shortlist | What to look at first, why, what is unsettled and the next step |
+| History and statistics | Import past applications (preview, undo); counts of responses and follow-ups |
 
 ## Compatibility
 
@@ -92,7 +103,7 @@ run there. **Planned** = not built; see the [Roadmap](#roadmap).
 
 | Mode | Level | What was actually run |
 |---|---|---|
-| Command line, no AI | Verified | Windows 11, Python 3.11 and 3.14; approval checked in a Windows pseudo-console driven by a script, not yet typed by a person |
+| Command line, no AI | Verified | Windows 11, Python 3.11 and 3.14; approval checked in a Windows pseudo-console driven by a script, not yet typed by a person (0.1.0; the new open-question prompts are tested without a console) |
 | Local model via Ollama | Verified | `qwen3.5:4b` and `granite4:micro` returned valid replies; quality differs a lot |
 | OpenAI-compatible endpoint, local | Verified | Ollama's `/v1` with `granite4:micro` |
 | Copy-and-paste prompt format | Verified with a Claude model | prompt given to a fresh Claude agent, reply imported |
@@ -100,7 +111,7 @@ run there. **Planned** = not built; see the [Roadmap](#roadmap).
 | Hosted APIs | Experimental | only a local stub server in tests |
 | Claude Code | Experimental | see note below |
 | Codex, Gemini CLI, other agents | Experimental | instruction files follow each tool's documentation; not run |
-| Public job boards (Greenhouse, Lever) | Verified | one live fetch from each |
+| Public sources (Greenhouse, Lever, Ashby, Personio, Jobicy) | Verified | live fetch and re-check; RSS in tests only |
 | Linux, macOS | Verified by CI | tests, demo and privacy scan on GitHub runners, Python 3.11 and 3.14; not used interactively |
 
 Note on Claude Code: a Claude Code subagent, given a copy of the repository and told to follow `AGENTS.md`, prepared
@@ -135,7 +146,7 @@ Your workspace is stored on your computer, outside the repository. By default no
 - A prompt holds your experience, skills, qualifications, languages, work authorisation and sponsorship needs, job
   and search preferences, the country you live in and the vacancy. Your name, contact details, city, salary wishes,
   exclusions and own rules are not added to it.
-- `fetch` only requests a public job board.
+- `fetch`, `verify` and `daily` only request the public sources you listed.
 
 Rolekeel has no code that submits applications or sends messages.
 
@@ -144,25 +155,16 @@ Read [SECURITY.md](SECURITY.md).
 
 ## Known limitations
 
-- Dedicated wording rules exist for English and German only. Other language demands are flagged for you, not judged.
-- Screening is a first pass: read the vacancy. It does not read test scores, tolerates one year of missing experience,
-  recognises only common sponsorship, citizenship and clearance phrases, and some German requirements give `REVIEW`,
-  not `BLOCKED`.
-- Residency or time-zone limits written only in the description ("must be based in the US") are not read. Check them
-  before you fill in `remote_countries`.
-- Wording rules are pattern matching, not understanding. They block only on plain wording and send doubt to
-  `REVIEW`, but a requirement phrased in an unexpected way can be missed: `ELIGIBLE` never replaces reading the posting.
+- **Screening misses requirements.** On 40 fictional cases the rules were not built from, they agreed with the expected
+  answer 18 times: nothing was wrongly blocked, but of 22 that should have been blocked, 7 were, 10 went to review and
+  5 showed as eligible. Read every posting. Details and test method: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+- Dedicated wording rules exist for English and German only.
 - Imported vacancies often lack country, remote restrictions or sponsorship, so many start as `REVIEW`.
-- Countries are two-letter codes; the program does not check that a code exists.
-- `REVIEW` does not stop approval.
-- The same posting saved with a different link parameter is reported as `NEEDS_REVIEW`, which does not stop approval.
-- Applications you made before using Rolekeel cannot be entered as `applied`.
-- Document checks read UTF-8 `.md` and `.txt`, not PDF or DOCX. Only phone numbers written with `+` or `00` are checked;
-  any e-mail address other than yours (a referee's too) stops approval; only common placeholders are recognised.
+- A local model's requirement list is a checklist only; in testing it could not tell met requirements from unmet ones.
+- PDF and national phone-number checks need optional libraries and have not yet been run with them.
 - Document checks cannot tell whether your experience claims are true. Only you can.
-- No form filling, e-mail reading, scheduled search, CV generation or graphical interface.
+- No form filling, e-mail reading, built-in scheduler, CV generation or graphical interface.
 - The tracker is for one person on one computer.
-- Experience and skill matching are simple comparisons, not a judgement of fit.
 - `approve` needs a terminal that Python recognises as interactive. Use PowerShell or Windows Terminal on Windows;
   some Git Bash windows are not recognised.
 - No evidence yet that it improves anyone's interview rate.
@@ -172,11 +174,9 @@ Read [SECURITY.md](SECURITY.md).
 Planned, not built yet, in rough order:
 
 1. Run and report the experimental assistants.
-2. PDF and DOCX text checks as an optional extra with a permissively licensed reader.
-3. Outcome summaries from the tracker: which sources and CV versions get replies.
-4. More public job-board types.
-5. Optional, read-only status updates from e-mail.
-6. Dedicated wording rules for more languages.
+2. Better requirement reading, measured on postings written by other people.
+3. Dedicated wording rules for more languages.
+4. Optional, read-only status updates from e-mail.
 
 ## Project background
 

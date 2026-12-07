@@ -76,18 +76,28 @@ def employer_match(a, b):
     return False
 
 
+# The same city under its local and English names (after accents and umlauts are folded).
+_CITY = {"muenchen": "munich", "munchen": "munich", "koeln": "cologne", "koln": "cologne", "nuernberg": "nuremberg",
+         "nurnberg": "nuremberg", "hannover": "hanover", "frankfurt/main": "frankfurt", "wien": "vienna",
+         "zuerich": "zurich", "genf": "geneva", "praha": "prague", "warszawa": "warsaw", "krakow": "cracow",
+         "lisboa": "lisbon", "milano": "milan", "roma": "rome", "torino": "turin", "bruxelles": "brussels",
+         "brussel": "brussels", "antwerpen": "antwerp", "den haag": "hague", "kobenhavn": "copenhagen",
+         "koebenhavn": "copenhagen", "goeteborg": "gothenburg", "goteborg": "gothenburg", "bengaluru": "bangalore",
+         "gurugram": "gurgaon", "mumbai": "bombay", "sevilla": "seville", "napoli": "naples", "athina": "athens", "cassel": "kassel"}
+
+
 def place_words(location):
     """Both spellings of an accented name ("Göteborg" gives "goeteborg" and "goteborg"). Short names count too."""
     text = re.sub(r"\([^)]*\)", " ", str(location or ""))
     found = set()
     for word in _words(_fold(text)) + _words(_fold(text, umlauts=False)):
         if not word.isdigit() and len(word) >= (3 if word.isascii() else 2) and word not in _PLACE_STOP:
-            found.add(word)
+            found.add(_CITY.get(word, word))
     return found
 
 
-def title_key(title, stop=()):
-    text = _GENDER.sub(" ", re.sub(r"\([^)]*\)", " ", _fold(title)))
+def title_key(title, stop=(), brackets=False):
+    text = _GENDER.sub(" ", _fold(title) if brackets else re.sub(r"\([^)]*\)", " ", _fold(title)))
     words = [w for w in _words(text) if w not in stop and w not in _PLACE_STOP]
     while words and words[-1] in {"in", "at", "bei", "am", "im", "en", "em", "a"}:
         words.pop()
@@ -150,19 +160,53 @@ def compare(vacancy, record):
     if here and there and here.isdisjoint(there) and comparable:
         return None, "different location"
     key = title_key(vacancy.get("title"), here | there)
-    if key and key == title_key(record.get("title"), here | there):
+    other = title_key(record.get("title"), here | there)
+    if key and key == other:
         return "probable", "same employer and title"
+    # "Analyst, Data" and "Data Analyst", "Developer (Java)" and "Java Developer"
+    full = title_key(vacancy.get("title"), here | there, brackets=True).split()
+    if len(full) > 1 and sorted(full) == sorted(title_key(record.get("title"), here | there, brackets=True).split()):
+        return "probable", "same employer and the same title words in another order"
     return None, ""
 
 
+class Index:
+    """Finds the records that could match at all (a shared employer word, link or number), so that a long history stays
+    fast. `compare` still decides."""
+
+    def __init__(self, records):
+        self.records = list(records)
+        self.keys = {}
+        for number, record in enumerate(self.records):
+            for key in _index_keys(record):
+                self.keys.setdefault(key, set()).add(number)
+
+    def candidates(self, vacancy):
+        found = set()
+        for key in _index_keys(vacancy):
+            found |= self.keys.get(key, set())
+        return [self.records[number] for number in sorted(found)]
+
+
+def _index_keys(record):
+    url, ids = _identity(record)
+    keys = {("word", w) for w in canonical_company(record.get("company")).split()}
+    keys |= {("id", i) for i in ids}
+    loose = canonical_url(record.get("url"), loose=True)
+    keys |= {("url", u) for u in (url, loose) if u}
+    return keys
+
+
 def check(vacancy, records):
-    """-> {"decision": ..., "evidence": [(record id, strength, basis)]}. `records` is None if history is unreadable."""
+    """-> {"decision": ..., "evidence": [(record id, strength, basis)]}. `records` is None if history is unreadable; an
+    `Index` of the history may be passed instead when many vacancies are checked."""
     if records is None:
         return {"decision": NEEDS_REVIEW, "evidence": [], "note": "history could not be read"}
     if not str(vacancy.get("company") or "").strip() or not str(vacancy.get("title") or "").strip():
         return {"decision": NEEDS_REVIEW, "evidence": [], "note": "company or title missing"}
+    index = records if isinstance(records, Index) else Index(records)
     hits = []
-    for record in records:
+    for record in index.candidates(vacancy):
         if record.get("id") == vacancy.get("id") and record.get("status") in (None, "", "seen"):
             continue
         strength, basis = compare(vacancy, record)

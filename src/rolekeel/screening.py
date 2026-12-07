@@ -12,6 +12,7 @@ The same logic serves every market: wording rules are in `rules/`, places and pe
 import re
 
 from . import location, preferences, rules
+from .rules import stated
 from .rules.common import PREFERRED, RANK, language_key, sentences
 from .rules.english import classify_english  # noqa: F401  (part of the public interface)
 from .rules.german import classify_german  # noqa: F401
@@ -54,15 +55,32 @@ def _listed_languages(vacancy, levels):
     return found
 
 
-def _background(vacancy, profile):
-    found = []
+MANDATORY_YEARS = re.compile(r"\b(?:at least|minimum|min\.|must|required|requires?|mindestens)\b", re.I)
+SENIOR_TITLE = re.compile(r"\b(?:senior|sr\.?|lead|principal|head of|director)\b", re.I)
+
+
+def experience(vacancy, profile):
+    """Your experience policy ([screening] in profile.toml): how many missing years are only a note, and whether a
+    larger, plainly mandatory shortfall blocks. Every shortfall is shown."""
+    policy = profile.get("screening", {})
+    tolerance = float(policy.get("experience_tolerance_years", 1))
     have = float(profile.get("years_experience", 0))
     for sentence in sentences(vacancy.get("description", "")):
         asked = _years_asked(sentence)
-        if asked is not None and asked > have + 1:
-            kind = "note" if PREFERRED.search(sentence) else "review"
-            found.append((kind, f'Experience asked: "{sentence[:160]}" (your profile: {have:g})'))
-            break
+        if asked is None or asked <= have:
+            continue
+        text = f'Experience asked: "{sentence[:160]}" (your profile: {have:g})'
+        if PREFERRED.search(sentence) or asked - have <= tolerance:
+            return [("note", text)]
+        blocks = policy.get("experience_shortfall") == "block" and MANDATORY_YEARS.search(sentence)
+        return [("block" if blocks else "review", text)]
+    if SENIOR_TITLE.search(str(vacancy.get("title") or "")) and have < 3:
+        return [("review", f"The title suggests a senior role; your profile has {have:g} year(s).")]
+    return []
+
+
+def _background(vacancy, profile):
+    found = experience(vacancy, profile)
 
     held = {str(q).casefold() for q in profile.get("qualifications", [])}
     missing = [q for q in vacancy.get("required_qualifications", []) if q.casefold() not in held]
@@ -78,8 +96,11 @@ def _background(vacancy, profile):
     return found
 
 
-def assess(vacancy, profile):
-    """-> {"decision": ..., "reasons": [(severity, text)]}; severity: block | review | note."""
+def assess(vacancy, profile, extra=()):
+    """-> {"decision": ..., "reasons": [(severity, text)]}; severity: block | review | note.
+
+    `extra` are further findings, for example requirements a model quoted from the posting (notes): whatever they say,
+    they can never block."""
     text = f"{vacancy.get('title', '')}. {vacancy.get('description', '')}"
     levels = {language_key(k): str(v).lower() for k, v in profile.get("languages", {}).items()}
     reasons = (preferences.exclusions(vacancy, profile)
@@ -88,7 +109,9 @@ def assess(vacancy, profile):
                + _background(vacancy, profile)
                + location.reasons(vacancy, profile)
                + preferences.wishes(vacancy, profile)
-               + preferences.own_rules(vacancy, profile))
+               + preferences.own_rules(vacancy, profile)
+               + stated.reasons(vacancy, profile)
+               + [("review" if severity == "block" else severity, text) for severity, text in extra])
     order = {"block": 0, "review": 1, "note": 2}
     reasons.sort(key=lambda r: order[r[0]])
     severities = {severity for severity, _ in reasons}

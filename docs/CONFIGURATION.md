@@ -51,6 +51,18 @@ titles = []                # words or phrases, for example "sales"
 [authorisation_conditions] # a permit with limits: such vacancies are always REVIEW
 # DE = "student permit, limited working days"
 
+citizenships = []          # only if you want citizenship demands compared
+
+[screening]
+# experience_tolerance_years = 1   # missing years that are only a note
+# experience_shortfall = "review"  # or "block", for a larger shortfall that is plainly mandatory
+
+[test_scores]
+# ielts = 6.5              # also toefl, toeic, duolingo
+
+[authorisation_hours]      # a weekly limit of your permit
+# DE = 20                  # stated hours within it give a note instead of a question
+
 [languages]                # any language: none, a1, a2, b1, b2, c1, c2, native
 # english = "c1"
 
@@ -108,7 +120,13 @@ Any `block` reason gives `BLOCKED`, otherwise any `review` reason gives `REVIEW`
 | A language demand the rules can only half read, or a posting the rules cannot read | review |
 | Citizenship or security-clearance wording | review |
 | Preferences not met: arrangement, target country, employment or contract type, hours, salary | review |
-| More than a year of experience, qualifications or most required skills missing | review |
+| More experience asked than your tolerance (block only if you choose it) | review |
+| Qualifications or most required skills missing | review |
+| Residency limit in the text elsewhere: block if `relocate = "no"` and the wording is plain | block or review |
+| Right to work required where you would need sponsorship that is not offered | block |
+| A test score above yours, plainly required (none listed: review) | block |
+| A PhD plainly required and none in `qualifications` | block |
+| Another degree asked, a time zone or working hours named | review |
 
 Salaries are compared only in the same currency and period. There is no currency conversion.
 
@@ -123,21 +141,83 @@ Salaries are compared only in the same currency and period. There is no currency
 
 To add a language, see [CONTRIBUTING](../CONTRIBUTING.md).
 
-## Job sources
+## Job sources and lanes
 
-Add vacancies one by one (`rolekeel add`), from a file, or from public company boards. Your own list lives in
-`sources.toml` in the workspace; `rolekeel fetch` without arguments reads all of it.
+Add vacancies one by one (`rolekeel add`), from a file, or from public sources listed in `sources.toml` in your
+workspace. `rolekeel daily` or `rolekeel fetch` reads them.
 
 ```toml
+# Lanes are your search directions, most important first. A title belongs to the first lane that matches.
+# Without lanes, every title is taken.
+[[lane]]
+name = "data"
+titles = ["data analyst", "business intelligence"]
+exclude_titles = ["senior", "director"]
+
+[[lane]]
+name = "support"
+titles = ["it support", "help desk"]
+
 [[source]]
-kind = "greenhouse"        # greenhouse, lever or file
-board = "example-company"  # for kind = "file": the path of a JSON list of vacancies
-match = "analyst"          # optional: title contains
-limit = 10
+kind = "greenhouse"
+board = "example-company"
+# match = "analyst"        # title contains
+# limit = 10               # new vacancies per run, newest first
+# lane = "data"            # use only this lane for this source
 ```
 
-Boards rarely say who may apply, so imported vacancies often start as `REVIEW`. Complete `country`,
+| `kind` | `board` | A missing vacancy means |
+|---|---|---|
+| `greenhouse`, `lever`, `lever-eu`, `ashby`, `personio` | the company's name in its careers-page address | closed |
+| `rss` | the https address of a feed (for example a Teamtailor careers site); `company` names the employer | nothing |
+| `jobicy` | a search tag such as `data`; credit Jobicy and apply through its link | nothing |
+| `file` | the path of a JSON list of vacancies | nothing |
+
+Check a source's terms before you add it. Feeds are read only where the site's `robots.txt` allows. A source that
+fails or brings nothing new several days running rests for a few days; `--all` reads it anyway, and changing the
+source or your lanes ends the rest.
+
+**Verification states:** `verified open` (listed in the last three days), `open when last checked`, `closed`,
+`inaccessible` (the source could not be read, which says nothing about the vacancy) and `unverified`.
+`rolekeel verify <id> --seen open|closed` records what you saw yourself.
+
+Sources rarely say who may apply, so imported vacancies often start as `REVIEW`. Complete `country`,
 `remote_countries` or `sponsorship` in the vacancy file from the posting.
+
+## Facts you may claim (optional)
+
+`facts.toml` in the workspace:
+
+```toml
+[[fact]]
+kind = "education"         # education, employment, skill, project, qualification, language, other
+name = "BSc Computer Science"
+status = "verified"        # verified, confirmed, inferred, unsupported
+evidence = "evidence/degree.pdf"   # required for "verified": a file inside the workspace
+also = ["B.Sc."]           # other names for the same thing
+
+[[fact]]
+kind = "skill"
+name = "Kubernetes"
+status = "inferred"        # a document mentioning it cannot be approved
+```
+
+## Past applications
+
+`rolekeel import-history applications.csv --dry-run` previews; without `--dry-run` it imports; `--undo` takes the latest
+import back. Required columns: `company`, `title`, `status` (`seen`, `applied`, `assessment`, `interview`, `offer`,
+`rejected`, `withdrawn`). Optional: `applied_on`, `status_on` (both `YYYY-MM-DD`), `furthest_stage`, `url`,
+`requisition_id`, `location`, `country`, `source`, `category`, `cv_variant`, `note`. Leave unknown values empty. One
+invalid row stops the whole import. Imported records are history, not approvals or new submissions.
+
+## Optional readers
+
+```bash
+python -m pip install ".[pdf,phone]"
+```
+
+`pdf` (pypdf, BSD) lets the document check read PDFs; `phone` (phonenumbers, Apache-2.0) recognises national phone
+formats. Without them a PDF is listed as unchecked and has to be acknowledged.
 
 ## What a model is told
 

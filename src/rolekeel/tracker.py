@@ -5,6 +5,7 @@ from . import storage
 from .workspace import WorkspaceError
 
 STATUSES = ("seen", "applied", "assessment", "interview", "offer", "rejected", "withdrawn")
+EXTRA = ("source", "category", "cv_variant")  # what analytics can group by
 
 
 def records(ws):
@@ -16,9 +17,26 @@ def records(ws):
     return data if isinstance(data, list) and all(isinstance(r, dict) for r in data) else None
 
 
-def save(ws, vacancy, status, note=""):
+def applied_date(record):
+    """The day the application was sent, as far as the record knows it, else ""."""
+    if record.get("applied_on"):
+        return str(record["applied_on"])
+    for step in record.get("history", []):
+        if isinstance(step, dict) and step.get("status") == "applied" and step.get("date"):
+            return str(step["date"])
+    return ""
+
+
+def save(ws, vacancy, status, note="", on="", extra=None):
+    """Add or update the record for `vacancy` (a vacancy file, or an existing record with an id)."""
     if status not in STATUSES:
         raise WorkspaceError(f"Status must be one of: {', '.join(STATUSES)}")
+    if on:
+        try:
+            if date.fromisoformat(on) > date.today():
+                raise WorkspaceError(f"{on} is in the future.")
+        except ValueError:
+            raise WorkspaceError(f"'{on}' is not a date written YYYY-MM-DD.")
     with storage.locked(ws.tracker_path):
         data = records(ws)
         if data is None:
@@ -32,6 +50,9 @@ def save(ws, vacancy, status, note=""):
             raise WorkspaceError(f"{vacancy['id']} is already '{entry['status']}'; going back to 'seen' would hide that from "
                                  "the duplicate check. Nothing was changed.")
         entry["status"] = status
-        entry.setdefault("history", []).append({"date": date.today().isoformat(), "status": status, "note": note})
+        for key, value in (extra or {}).items():
+            if key in EXTRA and value:
+                entry[key] = value
+        entry.setdefault("history", []).append({"date": on or date.today().isoformat(), "status": status, "note": note})
         storage.write_json(ws.tracker_path, data)
     return entry

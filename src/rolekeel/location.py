@@ -3,6 +3,8 @@
 These are four different facts and none is inferred from another. No country's law is encoded here: the profile
 states where you may work, and anything the profile and the posting do not settle is REVIEW.
 """
+import re
+
 from .rules import wording
 from .schema import GROUP_CODES, code, is_country_code
 
@@ -26,6 +28,19 @@ def expand(tokens, regions):
     return countries, unknown, worldwide
 
 
+_HOURS = re.compile(r"\b(\d{1,2})(?:\s*(?:-|–|to|bis)\s*(\d{1,2}))?\s*(?:hours?|hrs|h|stunden|std\.?)\s*"
+                    r"(?:per|a|/|pro|each|je)\s*(?:week|woche|wk)\b", re.I)
+
+
+def weekly_hours(vacancy):
+    """The highest weekly hours the vacancy states (its own field first, then its text), or None."""
+    stated = vacancy.get("hours_per_week")
+    if stated not in (None, ""):
+        return float(stated[-1] if isinstance(stated, list) else stated)
+    found = [float(m.group(2) or m.group(1)) for m in _HOURS.finditer(str(vacancy.get("description") or ""))]
+    return max(found) if found else None
+
+
 def sponsorship_status(vacancy):
     if vacancy.get("sponsorship"):
         return str(vacancy["sponsorship"]).lower(), "as recorded in the vacancy"
@@ -44,9 +59,19 @@ def reasons(vacancy, profile):
     status, evidence = sponsorship_status(vacancy)
     found = []
 
+    limits = {code(k): v for k, v in profile.get("authorisation_hours", {}).items()}
+    hours = weekly_hours(vacancy)
+
     def condition(place):
-        if place in conditions:
+        limit = limits.get(place)
+        if limit is not None and hours is not None and hours <= limit:
+            found.append(("note", f"{hours:g} hours a week is within your {limit:g}-hour limit for {place}."))
+        elif limit is not None and hours is not None:
+            found.append(("review", f"{hours:g} hours a week is above your {limit:g}-hour limit for {place}."))
+        elif place in conditions:
             found.append(("review", f"Your permission to work in {place} has conditions: {conditions[place]}"))
+        elif limit is not None:
+            found.append(("review", f"Weekly hours are not stated; your limit in {place} is {limit:g}."))
 
     if arrangement == "remote":
         allowed, unknown, worldwide = expand(vacancy.get("remote_countries"), profile.get("regions", {}))

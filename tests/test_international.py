@@ -5,7 +5,7 @@ import unittest
 
 from helpers import REPO, WorkspaceCase
 
-from rolekeel import approvals, boards, duplicates, screening, storage, tracker
+from rolekeel import approvals, boards, discovery, duplicates, screening, storage, tracker
 from rolekeel.ai import assessment
 from rolekeel.schema import check_profile, check_vacancy
 from rolekeel.workspace import FICTIONAL_NAMES, Workspace, WorkspaceError
@@ -385,7 +385,7 @@ class Sources(WorkspaceCase):
         listing = self.tmp / "list.json"
         storage.write_json(listing, jobs)
         storage.write_text(self.ws.root / "sources.toml", f"[[source]]\nkind = 'file'\nboard = '{listing.as_posix()}'\n")
-        found = boards.fetch(**{k: v for k, v in boards.configured(self.ws.root / "sources.toml")[0].items()})
+        found = boards.fetch(**discovery.configuration(self.ws)[0][0])
         self.assertEqual(len(found), 3)
         ids = [boards.slug(j) for j in found]
         self.assertEqual(len(set(ids)), 3)
@@ -398,7 +398,7 @@ class Sources(WorkspaceCase):
                      "[[source]]\nkind = 'lever'\nboard = 'x'\npassword = 'y'\n"):
             storage.write_text(path, text)
             with self.subTest(text=text), self.assertRaises(WorkspaceError):
-                boards.configured(path)
+                discovery.configuration(self.ws)
 
     def test_lever_workplace_and_salary_are_kept_and_nothing_is_guessed(self):
         item = {"id": "a1", "text": "Analyst", "country": "CA", "descriptionPlain": "Work.", "workplaceType": "remote",
@@ -428,7 +428,11 @@ class SafeguardsForEveryPerson(WorkspaceCase):
                 self.assertEqual(package["blockers"], [])
                 with self.assertRaises(WorkspaceError):
                     approvals.record_submitted(ws, "v1")
-                approvals.approve(ws, "v1", package["line"])
+                if package["conditions"]:  # open questions are never approved in passing
+                    with self.assertRaises(WorkspaceError):
+                        approvals.approve(ws, "v1", package["line"])
+                answers = {key: "checked it myself" for key, _ in package["conditions"]}
+                approvals.approve(ws, "v1", package["line"], answers=answers)
                 approvals.record_submitted(ws, "v1")
                 self.assertEqual(tracker.records(ws)[0]["status"], "applied")
                 self.assertEqual(duplicates.check(ws.vacancy("v1"), tracker.records(ws))["decision"],

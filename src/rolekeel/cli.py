@@ -1,11 +1,14 @@
 """Command line interface. The same commands serve people and coding agents."""
 import argparse
+import json
 import os
 import sys
 import tempfile
+from datetime import date
 from pathlib import Path
 
-from . import __version__, approvals, boards, demo, duplicates, screening, storage, tracker
+from . import (__version__, analytics, approvals, boards, demo, discovery, duplicates, facts, history, requirements,
+               screening, shortlist, storage, tracker)
 from .ai import assessment, providers
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError
 
@@ -16,7 +19,7 @@ def out(text=""):
 
 def show_screen(ws, vacancy_id):
     vacancy = ws.vacancy(vacancy_id)
-    result = screening.assess(vacancy, ws.profile())
+    result = screening.assess(vacancy, ws.profile(), requirements.stored(ws, vacancy_id, vacancy))
     duplicate = duplicates.check(vacancy, tracker.records(ws))
     out(f"{vacancy_id}: {vacancy['company']} | {vacancy['title']}")
     out(f"  eligibility : {result['decision']}")
@@ -25,6 +28,9 @@ def show_screen(ws, vacancy_id):
     out(f"  history     : {duplicate['decision']}")
     for record_id, strength, basis in duplicate["evidence"]:
         out(f"    - {record_id}: {strength}, {basis}")
+    entry = discovery.load(ws)["vacancies"].get(vacancy_id, {})
+    checked = f" (checked {entry['checked_on']})" if entry.get("checked_on") else ""
+    out(f"  still open  : {discovery.verification(entry, date.today())}{checked}")
 
 
 def again(args, command):
@@ -55,8 +61,12 @@ def show_review(package):
         out("  NOT APPROVABLE:")
         for text in package["blockers"]:
             out(f"    - {text}")
-    else:
-        out(f"  digest      : {package['digest'][:12]}")
+        return
+    if package["conditions"]:
+        out(f"  OPEN QUESTIONS to answer at approval ({len(package['conditions'])}):")
+        for number, (_, text) in enumerate(package["conditions"], start=1):
+            out(f"    {number}. {text}")
+    out(f"  digest      : {package['digest'][:12]}")
 
 
 def command_init(args):
@@ -79,33 +89,184 @@ def command_add(args):
     out(f"Added vacancies/{args.id}.json. Put your CV for it in documents/{args.id}/")
 
 
+def _source_name(key):
+    kind, _, board = key.partition(":")
+    if kind == "rss":
+        board = board.split("//", 1)[-1].split("/", 1)[0]
+    elif kind == "file":
+        board = Path(board).name
+    return f"{kind} {board}"
+
+
+def show_run(summaries):
+    """-> how many sources could not be read."""
+    failed = 0
+    for item in summaries:
+        name = _source_name(item["source"])
+        if item.get("resting_until"):
+            out(f"{name}: resting until {item['resting_until']} (nothing new or unreadable lately; --all reads it now)")
+            continue
+        if item["error"]:
+            failed += 1
+            out(f"{name}: NOT READ - {item['error']}")
+            continue
+        for text in item["skipped"]:
+            out(f"skipped: {text}")
+        parts = [f"{item['listed']} listed", f"{item['matching']} matching", f"{len(item['added'])} added"]
+        if item["waiting"]:
+            parts.append(f"{item['waiting']} more waiting for the next run (limit)")
+        if item["duplicate"]:
+            parts.append(f"{item['duplicate']} already stored under another id")
+        if item["closed"]:
+            parts.append(f"{item['closed']} now closed")
+        out(f"{name}: " + ", ".join(parts) + ".")
+        if item.get("shrunk"):
+            out("    The board lists far fewer openings than before, so nothing was marked closed.")
+    return failed
+
+
 def command_fetch(args):
     ws = Workspace.open(args.workspace)
     if bool(args.kind) != bool(args.board):
         raise WorkspaceError("Give both a source kind and a board, or neither to read sources.toml.")
-    sources = ([{"kind": args.kind, "board": args.board}] if args.kind else boards.configured(ws.root / "sources.toml"))
-    failed = 0
-    for source in sources:
-        try:
-            jobs = boards.fetch(source["kind"], source["board"])
-        except WorkspaceError as error:
-            if args.kind:
-                raise
-            failed += 1
-            out(f"{source['kind']} {source['board']}: {error}")
-            continue
-        match = (args.match or source.get("match") or "").lower()
-        jobs = [j for j in jobs if match in str(j["title"]).lower()]
-        added = 0
-        for job in jobs[: args.limit or source.get("limit") or 10]:
-            try:
-                ws.add_vacancy(boards.slug(job), job)
-                added += 1
-            except WorkspaceError as error:
-                out(f"skipped: {error}")
-        out(f"{source['kind']} {Path(source['board']).name}: {len(jobs)} matching, {added} added.")
+    if args.kind:
+        sources, lanes = [{"kind": args.kind, "board": args.board}], []
+    else:
+        sources, lanes = discovery.configuration(ws)
+    summaries = discovery.run(ws, sources, lanes, everything=args.all or bool(args.kind), limit=args.limit,
+                              match=args.match)
+    if args.kind and summaries[0].get("error"):
+        raise WorkspaceError(summaries[0]["error"])
+    failed = show_run(summaries)
     out("Sources rarely say who may apply: complete country, remote_countries or sponsorship from each posting.")
     return 1 if failed else 0
+
+
+def command_sources(args):
+    ws = Workspace.open(args.workspace)
+    sources, lanes = discovery.configuration(ws)
+    state = discovery.load(ws)
+    if lanes:
+        out("Lanes, in priority order: " + ", ".join(lane["name"] for lane in lanes))
+    for source in sources:
+        key = discovery.source_key(source)
+        health = state["sources"].get(key, {})
+        stored = sum(e.get("source") == key for e in state["vacancies"].values())
+        out(f"{_source_name(key)}")
+        out(f"    last read   : {health.get('last_success') or 'never'}   listed then: {health.get('listed', 0)}   "
+            f"stored from it: {stored}")
+        if health.get("failures"):
+            out(f"    failing     : {health['failures']} day(s) in a row - {health.get('last_error', '')}")
+        if health.get("empty_runs"):
+            out(f"    nothing new : {health['empty_runs']} day(s) in a row")
+
+
+def command_verify(args):
+    ws = Workspace.open(args.workspace)
+    if args.seen:
+        if len(args.ids) != 1:
+            raise WorkspaceError("--seen records what you saw for exactly one vacancy.")
+        discovery.record_observation(ws, args.ids[0], args.seen)
+        out(f"{args.ids[0]}: {args.seen} (seen by you)")
+        return 0
+    ids = args.ids or [item["id"] for item in shortlist.build(ws)[0][:args.limit]]
+    unread = 0
+    for vacancy_id, status, detail in discovery.verify(ws, ids):
+        unread += status == discovery.INACCESSIBLE
+        out(f"{vacancy_id}: {status} - {detail}")
+    return 1 if unread else 0
+
+
+def command_dismiss(args):
+    discovery.dismiss(Workspace.open(args.workspace), args.id, args.reason)
+    out(f"{args.id}: no longer shortlisted. The vacancy file is kept.")
+
+
+def command_shortlist(args):
+    ws = Workspace.open(args.workspace)
+    warn_demo_profile(ws)
+    for line in shortlist.report(*shortlist.build(ws, lane=args.lane), limit=args.limit):
+        out(line)
+
+
+def command_daily(args):
+    ws = Workspace.open(args.workspace)
+    warn_demo_profile(ws)
+    failed = 0
+    if not args.offline:
+        if (ws.root / "sources.toml").is_file():
+            out("== Sources ==")
+            failed = show_run(discovery.run(ws, *discovery.configuration(ws)))
+        # confirm what is about to be recommended, and only that
+        due = [item["id"] for item in shortlist.build(ws, lane=args.lane)[0][:args.limit]
+               if item["verification"] != discovery.OPEN_NOW]
+        if due:
+            discovery.verify(ws, due)
+    out("== Shortlist ==")
+    for line in shortlist.report(*shortlist.build(ws, lane=args.lane), limit=args.limit):
+        out(line)
+    data = tracker.records(ws)
+    if data is not None:
+        waiting = analytics.summary(data)["follow_up"]
+        if waiting:
+            out(f"{len(waiting)} application(s) are old enough to look at again: rolekeel stats")
+    return 1 if failed else 0
+
+
+def command_import_history(args):
+    ws = Workspace.open(args.workspace)
+    if args.undo:
+        removed, kept, backup = history.undo(ws)
+        out(f"Removed {removed} imported record(s). Previous tracker saved as {backup}.")
+        if kept:
+            out(f"Kept {kept} record(s) from that import because you changed them afterwards.")
+        return 0
+    if not args.file:
+        raise WorkspaceError("Give a .csv or .json file, or --undo.")
+    result = history.run(ws, args.file, dry_run=args.dry_run)
+    for number, reason in result["errors"]:
+        out(f"row {number}: ERROR {reason}")
+    for number, reason in result["skipped"]:
+        out(f"row {number}: skipped, {reason}")
+    if result["errors"]:
+        out(f"Nothing was imported: {len(result['errors'])} row(s) need correcting.")
+        return 1
+    if args.dry_run:
+        for entry in result["added"][:10]:
+            out(f"  {entry['status']:<10} {entry['applied_on'] or 'no date':<10} {entry['company']} | {entry['title']}")
+        out(f"PREVIEW: {len(result['added'])} would be imported, {len(result['skipped'])} skipped. Nothing was written.")
+        return 0
+    out(f"Imported {len(result['added'])} record(s) as past history (not as new submissions or approvals).")
+    if result["backup"]:
+        out(f"Previous tracker saved as {result['backup']}. Take this import back with: "
+            + again(args, "import-history --undo"))
+
+
+def command_stats(args):
+    data = tracker.records(Workspace.open(args.workspace))
+    if data is None:
+        raise WorkspaceError("tracker.json is unreadable.")
+    found = analytics.summary(data, follow_up_days=args.follow_up_days)
+    if args.json:
+        out(json.dumps(found, indent=2, ensure_ascii=False))
+        return
+    for line in analytics.report(found):
+        out(line)
+
+
+def command_facts(args):
+    ws = Workspace.open(args.workspace)
+    items = facts.load(ws)
+    if not items:
+        out("No facts.toml. It is optional; see docs/CONFIGURATION.md.")
+        return
+    if args.id:
+        vacancy = ws.vacancy(args.id)
+        items = facts.relevant(ws, f"{vacancy['title']}\n{vacancy['description']}")
+        out(f"Facts you may claim that this posting mentions ({len(items)}):")
+    for item in items:
+        evidence = f"  [{item['evidence']}]" if item.get("evidence") else ""
+        out(f"  {item['status']:<11} {item['kind']:<13} {item['name']}{evidence}")
 
 
 def command_list(args):
@@ -113,7 +274,7 @@ def command_list(args):
     warn_demo_profile(ws)
     status = {r.get("id"): r.get("status") for r in tracker.records(ws) or []}
     profile = ws.profile()
-    history = tracker.records(ws)
+    records = tracker.records(ws)
     out(f"{'id':<28} {'screening':<9} {'history':<19} {'status':<10} vacancy")
     failed = 0
     for vacancy_id in ws.vacancy_ids():
@@ -123,8 +284,8 @@ def command_list(args):
             failed += 1
             out(f"{vacancy_id:<28} UNREADABLE {error}")
             continue
-        decision = screening.assess(vacancy, profile)["decision"]
-        seen = duplicates.check(vacancy, history)["decision"]
+        decision = screening.assess(vacancy, profile, requirements.stored(ws, vacancy_id, vacancy))["decision"]
+        seen = duplicates.check(vacancy, records)["decision"]
         out(f"{vacancy_id:<28} {decision:<9} {seen:<19} {status.get(vacancy_id) or '-':<10} "
             f"{vacancy['company']} | {vacancy['title']}")
     return 1 if failed else 0
@@ -157,12 +318,18 @@ def command_screen(args):
 
 def command_prompt(args):
     ws = Workspace.open(args.workspace)
-    text = assessment.build_prompt(ws.vacancy(args.id), ws.profile())
-    path = ws.prompts / f"{args.id}.md"
+    vacancy = ws.vacancy(args.id)
+    if args.requirements:
+        text, name = requirements.build_prompt(vacancy), f"{args.id}.requirements.md"
+        then = f"rolekeel import {args.id} reply.json --requirements"
+    else:
+        text, name = assessment.build_prompt(vacancy, ws.profile()), f"{args.id}.md"
+        then = f"rolekeel import {args.id} reply.json"
+    path = ws.prompts / name
     storage.write_text(path, text)
     out(text)
-    print(f"(saved to {ws.relative(path)}; paste it into any chat assistant, save the reply, "
-          f"then: rolekeel import {args.id} reply.json)", file=sys.stderr)
+    print(f"(saved to {ws.relative(path)}; paste it into any chat assistant, save the reply, then: {then})",
+          file=sys.stderr)
 
 
 def _store_assessment(ws, vacancy_id, reply, source):
@@ -175,17 +342,41 @@ def _store_assessment(ws, vacancy_id, reply, source):
     out(f"  summary  : {data['summary']}")
 
 
+def _store_requirements(ws, vacancy, reply, source):
+    accepted, rejected = requirements.parse(reply, vacancy)
+    requirements.save(ws, vacancy, accepted, source)
+    out(f"Requirements from {source}: {len(accepted)} with a quote found in the posting, {len(rejected)} rejected.")
+    for item in accepted:
+        kind = "required" if item["mandatory"] else "preferred"
+        out(f'  [{kind}] {item["type"]}: {item["summary"]} - "{item["quote"][:100]}"')
+    for summary, why in rejected:
+        out(f"  rejected: {summary} ({why})")
+    out("These are shown with the vacancy as a checklist. They change no decision.")
+
+
 def command_import(args):
     ws = Workspace.open(args.workspace)
-    ws.vacancy(args.id)
-    _store_assessment(ws, args.id, storage.read_user_text(Path(args.file).expanduser()), "manual import")
+    vacancy = ws.vacancy(args.id)
+    reply = storage.read_user_text(Path(args.file).expanduser())
+    if args.requirements:
+        _store_requirements(ws, vacancy, reply, "manual import")
+    else:
+        _store_assessment(ws, args.id, reply, "manual import")
 
 
 def command_ask(args):
     ws = Workspace.open(args.workspace)
-    prompt = assessment.build_prompt(ws.vacancy(args.id), ws.profile())
-    reply = providers.complete(args.provider, args.model, prompt, base_url=args.base_url, allow_remote=args.allow_remote)
-    _store_assessment(ws, args.id, reply, f"{args.provider}:{args.model}")
+    vacancy = ws.vacancy(args.id)
+    prompt = (requirements.build_prompt(vacancy) if args.requirements
+              else assessment.build_prompt(vacancy, ws.profile()))
+    shape = {"schema": requirements.SCHEMA} if args.requirements else {}
+    reply = providers.complete(args.provider, args.model, prompt, base_url=args.base_url, allow_remote=args.allow_remote,
+                               **shape)
+    source = f"{args.provider}:{args.model}"
+    if args.requirements:
+        _store_requirements(ws, vacancy, reply, source)
+    else:
+        _store_assessment(ws, args.id, reply, source)
 
 
 def command_review(args):
@@ -209,13 +400,20 @@ def command_approve(args):
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise WorkspaceError("Approval needs an interactive terminal. Run this yourself, for example in PowerShell or "
                              "Windows Terminal. Do not let a script or agent run it for you.")
+    answers = {}
+    for number, (key, text) in enumerate(package["conditions"], start=1):
+        out(f"\nQuestion {number} of {len(package['conditions'])}: {text}")
+        out("What did you check or decide? (empty = stop without approving)")
+        answers[key] = input("> ").strip()
+        if len(answers[key]) < approvals.MINIMUM_ANSWER:
+            raise WorkspaceError(f"An answer needs at least {approvals.MINIMUM_ANSWER} characters. Nothing was approved.")
     out(f"\nRead the documents. To approve this exact package, type:\n  {package['line']}")
-    approvals.approve(ws, args.id, input("> "))
+    approvals.approve(ws, args.id, input("> "), answers=answers)
     out("Approved. Submit the application yourself, then run: " + again(args, "submitted " + args.id))
 
 
 def command_submitted(args):
-    approvals.record_submitted(Workspace.open(args.workspace), args.id, args.note)
+    approvals.record_submitted(Workspace.open(args.workspace), args.id, args.note, args.cv)
     out("Recorded as applied.")
 
 
@@ -223,7 +421,8 @@ def command_status(args):
     ws = Workspace.open(args.workspace)
     if args.status == "applied":
         raise WorkspaceError("'applied' is recorded with: rolekeel submitted <id> (it needs your approval).")
-    tracker.save(ws, ws.vacancy(args.id), args.status, args.note)
+    record = next((r for r in tracker.records(ws) or [] if r.get("id") == args.id), None)
+    tracker.save(ws, record or ws.vacancy(args.id), args.status, args.note, on=args.date)
     out(f"{args.id}: {args.status}")
 
 
@@ -232,7 +431,9 @@ def command_tracker(args):
     if data is None:
         raise WorkspaceError("tracker.json is unreadable.")
     for record in data:
-        out(f"{record.get('id', '?'):<28} {record.get('status', '-'):<10} {record.get('company')} | {record.get('title')}")
+        origin = " (imported)" if record.get("origin") == "imported" else ""
+        out(f"{record.get('id', '?'):<28} {record.get('status', '-'):<10} {record.get('company')} | "
+            f"{record.get('title')}{origin}")
     out(f"{len(data)} records")
 
 
@@ -252,25 +453,45 @@ def parser():
 
     vid = (("id",), {"help": "vacancy id"})
     note = (("--note",), {"default": ""})
+    lane = (("--lane",), {"help": "only this lane"})
+    top = (("--limit",), {"type": int, "default": 5, "help": "default 5"})
+    reqs = (("--requirements",), {"action": "store_true", "help": "extract the posting's requirements, with quotes"})
     add("demo", command_demo, "run the full workflow on fictional data (no accounts, no AI, no network)")
     add("init", command_init, "create your private workspace outside the repository")
-    add("add", command_add, "add a vacancy from a JSON file", vid, (("file",), {}))
-    add("fetch", command_fetch, "import vacancies from your sources, a Greenhouse or Lever board, or a file",
+    add("daily", command_daily, "read due sources, check the best vacancies are open, show the shortlist",
+        (("--offline",), {"action": "store_true", "help": "no network; use what is stored"}), lane, top)
+    add("shortlist", command_shortlist, "the vacancies worth your time first, with reasons", lane, top)
+    add("fetch", command_fetch, "import new vacancies from your sources, one board, or a file",
         (("kind",), {"nargs": "?", "choices": sorted(boards.KINDS)}), (("board",), {"nargs": "?"}),
-        (("--match",), {"help": "title contains"}), (("--limit",), {"type": int, "help": "default 10 per source"}))
+        (("--match",), {"help": "title contains"}), (("--limit",), {"type": int, "help": "new per source, default 10"}),
+        (("--all",), {"action": "store_true", "help": "also read resting sources"}))
+    add("sources", command_sources, "show what each source last delivered")
+    add("verify", command_verify, "check whether vacancies are still open",
+        (("ids",), {"nargs": "*", "help": "vacancy ids (default: the top of the shortlist)"}),
+        (("--seen",), {"choices": [discovery.OPEN, discovery.CLOSED], "help": "record what you saw yourself"}), top)
+    add("dismiss", command_dismiss, "stop shortlisting a vacancy", vid, (("--reason",), {"default": ""}))
+    add("add", command_add, "add a vacancy from a JSON file", vid, (("file",), {}))
     add("list", command_list, "list vacancies with their eligibility")
     add("screen", command_screen, "check eligibility and history", (("id",), {"nargs": "?"}))
-    add("prompt", command_prompt, "print a prompt for any chat assistant", vid)
-    add("import", command_import, "import an assistant's JSON reply", vid, (("file",), {}))
+    add("prompt", command_prompt, "print a prompt for any chat assistant", vid, reqs)
+    add("import", command_import, "import an assistant's JSON reply", vid, (("file",), {}), reqs)
     add("ask", command_ask, "ask a local or API model (optional)", vid,
         (("--provider",), {"choices": ["ollama", "openai"], "default": "ollama"}), (("--model",), {"required": True}),
-        (("--base-url",), {}), (("--allow-remote",), {"action": "store_true"}))
+        (("--base-url",), {}), (("--allow-remote",), {"action": "store_true"}), reqs)
+    add("facts", command_facts, "show your fact registry, or what of it a vacancy mentions", (("id",), {"nargs": "?"}))
     add("review", command_review, "show the application package and its checks", vid)
     add("approve", command_approve, "approve a reviewed package (a person, at a terminal)", vid)
-    add("submitted", command_submitted, "record that YOU submitted an approved application", vid, note)
+    add("submitted", command_submitted, "record that YOU submitted an approved application", vid, note,
+        (("--cv",), {"default": "", "help": "name of the CV variant, for stats"}))
     add("status", command_status, "record a later outcome", vid,
-        (("status",), {"choices": [s for s in tracker.STATUSES if s != "applied"]}), note)
+        (("status",), {"choices": [s for s in tracker.STATUSES if s != "applied"]}), note,
+        (("--date",), {"default": "", "help": "YYYY-MM-DD when it happened (default today)"}))
     add("tracker", command_tracker, "show the application tracker")
+    add("import-history", command_import_history, "import past applications from CSV or JSON",
+        (("file",), {"nargs": "?"}), (("--dry-run",), {"action": "store_true", "help": "preview only"}),
+        (("--undo",), {"action": "store_true", "help": "take back the latest import"}))
+    add("stats", command_stats, "what your own history shows", (("--json",), {"action": "store_true"}),
+        (("--follow-up-days",), {"type": int, "default": 14}))
     return root
 
 
