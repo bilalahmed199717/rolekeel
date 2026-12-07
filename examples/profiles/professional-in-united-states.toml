@@ -1,0 +1,45 @@
+# FICTIONAL. A professional in the United States looking for employment at home.
+
+name = "Jordan Sample"
+years_experience = 7
+skills = ["Project management", "Excel", "SQL", "Jira"]
+qualifications = ["PMP", "BA Business"]
+never_claim = ["Salesforce"]
+
+work_authorisation = ["US"]
+employment_types = ["full-time"]
+contract_types = ["employee"]
+
+[location]
+country = "US"
+city = "Austin"
+relocate = "no"
+
+[search]
+countries = ["US"]
+arrangements = ["remote", "hybrid", "onsite"]
+min_hours_per_week = 35
+
+[salary]
+minimum = 95000
+currency = "USD"
+period = "year"
+
+[exclude]
+employers = ["Redstone Debt Recovery"]
+industries = ["gambling"]
+titles = ["sales"]
+
+[languages]
+english = "native"
+spanish = "b1"
+
+[[rules]]
+phrases = ["security clearance"]
+countries = ["US"]
+decision = "block"
+reason = "I do not hold a clearance"
+
+[contact]
+email = "jordan@example.com"
+phone = ""

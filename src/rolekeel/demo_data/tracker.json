@@ -1,0 +1,23 @@
+[
+  {
+    "id": "brightmoor-2026-spring",
+    "company": "Brightmoor Systems",
+    "title": "BI Developer",
+    "location": "Leipzig",
+    "url": "https://careers.example.org/brightmoor/77410",
+    "requisition_id": "",
+    "status": "rejected",
+    "history": [
+      {
+        "date": "2026-03-02",
+        "status": "applied",
+        "note": "fictional"
+      },
+      {
+        "date": "2026-03-20",
+        "status": "rejected",
+        "note": "fictional"
+      }
+    ]
+  }
+]

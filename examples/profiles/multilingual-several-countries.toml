@@ -1,0 +1,36 @@
+# FICTIONAL. Speaks several languages and considers work in several countries.
+
+name = "Lucia Ejemplo"
+years_experience = 4
+skills = ["Customer support", "Zendesk", "Excel"]
+qualifications = []
+never_claim = []
+
+work_authorisation = ["ES", "PT", "FR", "BR"]
+needs_sponsorship = ["JP"]
+employment_types = ["full-time", "part-time"]
+contract_types = ["employee", "contractor"]
+
+[location]
+country = "ES"
+city = "Valencia"
+relocate = "yes"
+
+[search]
+countries = ["iberia", "FR", "BR", "JP"]
+arrangements = ["remote", "hybrid", "onsite"]
+
+[regions]
+iberia = ["ES", "PT"]
+EU = ["ES", "PT", "FR", "DE", "IT", "NL", "IE"]   # her own shortlist, not the full union
+
+[languages]
+spanish = "native"
+portuguese = "c1"
+french = "b2"
+english = "c1"
+japanese = "a2"
+
+[contact]
+email = "lucia@example.com"
+phone = ""

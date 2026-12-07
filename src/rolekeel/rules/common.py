@@ -1,0 +1,66 @@
+"""Shared by the wording rules."""
+import re
+
+RANK = {"none": 0, "a1": 1, "a2": 2, "b1": 3, "b2": 4, "c1": 5, "c2": 6, "native": 7}
+
+PREFERRED = re.compile(r"(von vorteil|\bplus\b|advantag\w*|preferred|wünschenswert|nice[- ]to[- ]have|bonus|welcome|"
+                       r"\basset\b|optional|ideally|idealerweise|gerne|desirable|beneficial)", re.I)
+NEGATED = re.compile(r"(\bkeine\b|\bno\b|not (required|necessary|needed)|nicht (erforderlich|notwendig|nötig)|"
+                     r"\bohne\b|without)", re.I)
+LEVEL_WORD = re.compile(r"\b(a1|a2|b1|b2|c1|c2)\b", re.I)
+
+
+NAMES = ("afrikaans", "albanian", "amharic", "arabic", "armenian", "azerbaijani", "bengali", "bosnian", "bulgarian",
+         "burmese", "cantonese", "catalan", "chinese", "croatian", "czech", "danish", "dutch", "english", "estonian",
+         "farsi", "filipino", "finnish", "french", "georgian", "german", "greek", "gujarati", "hausa", "hebrew",
+         "hindi", "hungarian", "icelandic", "igbo", "indonesian", "italian", "japanese", "kannada", "kazakh", "khmer",
+         "korean", "kurdish", "latvian", "lithuanian", "malay", "malayalam", "mandarin", "marathi", "mongolian",
+         "nepali", "norwegian", "pashto", "persian", "polish", "portuguese", "punjabi", "romanian", "russian",
+         "serbian", "sindhi", "sinhala", "slovak", "slovenian", "somali", "spanish", "swahili", "swedish", "tagalog",
+         "tamil", "telugu", "thai", "turkish", "ukrainian", "urdu", "uzbek", "vietnamese", "yoruba", "zulu")
+
+# People write a language under several names; levels are compared under one.
+ALIASES = {"deutsch": "german", "englisch": "english", "filipino": "tagalog", "farsi": "persian",
+           "mandarin": "chinese"}
+# A requirement is blocked on only when the sentence is plain. A "not", "or" or "without" makes it a matter for a person.
+DOUBT = re.compile(r"\bnot\b|n't\b|\bnor\b|\bor\b|\bwithout\b|\bif\b|\bunless\b", re.I)
+STRONG = re.compile(r"\b(?:required|requirement|needed|necessary|mandatory|compulsory|essential|prerequisite|must|"
+                    r"erforderlich|zwingend)\b", re.I)
+# Words that show a sentence is about using a language, not about a country.
+LANGUAGE_CUE = re.compile(r"fluen|native|proficien|bilingu|multilingu|trilingu|speak|spoken|written|language|convers|"
+                          r"communicat|mother tongue|\b(?:a1|a2|b1|b2|c1|c2|level)\b|sprach|kenntnis|fließend|muttersprach", re.I)
+
+
+def soft(sentence, part):
+    """True when the sentence says the thing is optional."""
+    if re.search(r"\bnot\s+(?:just|only|optional)\b", sentence, re.I):
+        return False
+    if re.search(r"\bnot\s+(?:a\s+)?(?:required|requirement|necessary|needed|mandatory)\b|\bdon't need\b|\bno need\b",
+                 part, re.I):
+        return True
+    return bool(PREFERRED.search(part))
+
+
+def language_key(name):
+    """"Brazilian Portuguese" and "Filipino" are compared as the language they name."""
+    words = str(name).lower().split()
+    return ALIASES.get(words[-1], words[-1]) if words else ""
+
+
+_CLAUSE = re.compile(r"[,;:()]|\b(?:but|and|although|while)\b", re.I)
+
+
+def clause(sentence, match):
+    """The part of a sentence around `match`, so that a "plus" or a "no" elsewhere does not cancel a requirement."""
+    start, end = 0, len(sentence)
+    for boundary in _CLAUSE.finditer(sentence):
+        if boundary.end() <= match.start():
+            start = boundary.end()
+        elif boundary.start() >= match.end():
+            end = boundary.start()
+            break
+    return sentence[start:end]
+
+
+def sentences(text):
+    return [s.strip() for s in re.split(r"[.;\n!?•·。！？]|\s[-–]\s", str(text or "")) if s.strip()]

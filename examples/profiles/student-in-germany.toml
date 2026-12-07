@@ -1,0 +1,34 @@
+# FICTIONAL. A student in Germany who wants local part-time work or remote work.
+
+name = "Mira Solberg"
+years_experience = 1.0
+skills = ["Python", "SQL", "Excel", "Power BI", "Git"]
+qualifications = []
+never_claim = ["Tableau"]
+
+work_authorisation = ["DE"]
+needs_sponsorship = ["US"]
+employment_types = ["working-student", "internship", "part-time"]
+contract_types = ["employee"]
+
+[location]
+country = "DE"
+city = "Berlin"
+relocate = "maybe"
+
+[search]
+countries = ["DE"]
+arrangements = ["remote", "hybrid", "onsite"]
+max_hours_per_week = 20
+
+# A permit limit you want to check by hand every time can be added like this; those jobs then give REVIEW:
+# [authorisation_conditions]
+# DE = "student permit: check the working-time limits"
+
+[languages]
+english = "b2"
+german = "a2"
+
+[contact]
+email = "mira.solberg@example.com"
+phone = ""

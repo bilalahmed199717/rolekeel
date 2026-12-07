@@ -1,0 +1,43 @@
+# Your facts. This file stays in your private workspace: never commit it.
+# Every entry is explained in docs/CONFIGURATION.md. Countries are two-letter codes. Empty means "not said".
+# Entries above the first [section] must stay above it.
+
+name = "Your Name"
+years_experience = 0
+skills = []
+qualifications = []
+never_claim = []           # tools you have not used; a document naming one cannot be approved
+
+work_authorisation = []    # where you may work today
+needs_sponsorship = []     # where you could work only with a sponsored visa
+employment_types = []      # full-time, part-time, internship, working-student ...
+contract_types = []        # employee, contractor
+
+[location]
+country = ""               # where you live
+city = ""
+relocate = ""              # "yes", "maybe" or "no"
+
+[search]
+countries = []             # target countries for on-site or hybrid work
+arrangements = []          # remote, remote-worldwide, remote-regional, hybrid, onsite
+
+[salary]
+# minimum = 0
+currency = ""
+period = ""                # year, month, hour
+
+[exclude]
+employers = []
+industries = []
+titles = []
+
+[regions]                  # your own groups, for example: nordics = ["SE", "NO", "DK", "FI"]
+
+[authorisation_conditions] # for example: XX = "limited hours"
+
+[languages]                # none, a1, a2, b1, b2, c1, c2, native, for example: english = "c1"
+
+[contact]                  # only used to check your documents; never sent to a model
+email = ""
+phone = ""

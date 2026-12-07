@@ -1,0 +1,123 @@
+"""German requirement wording, in English or German postings."""
+import re
+
+from .common import LANGUAGE_CUE, LEVEL_WORD, NAMES, NEGATED, PREFERRED, RANK, clause, sentences
+
+LANGUAGE = "german"
+STOPWORDS = frozenset("und der die das mit für ist sind wir du sie ein eine bei von zu im auf deine unser werden".split())
+
+GERMAN_MENTION = re.compile(r"\b(german|deutsch)\b|deutschkenntnis|deutschsprach|german[- ]speaking|auf deutsch\b|"
+                            r"in german\b|deutsche[nrsm]?\s+sprache", re.I)
+GERMAN_REQUIRED = re.compile(
+    r"(deutschkenntnisse|deutsch\w*\s+(\w+\s+)?(erforderlich|zwingend|vorausgesetzt|notwendig|benötigt)|"
+    r"(fließend\w*|verhandlungssicher\w*|sehr gute\w*|gute\w*|muttersprachlich\w*|fundiert\w*)\s+(\w+\s+)?deutsch\w*|"
+    r"german\b[^.;]{0,25}\b(a1|a2|b1|b2|c1|c2|fluent|required|mandatory|essential|fluency)\b|"
+    r"fluent (in )?german|must (speak|have) german|german (is )?(required|mandatory|essential)|"
+    r"(fluent|fluency in|business[- ]fluen\w*|good|very good|excellent|strong|proficient|advanced)\s+(in\s+)?"
+    r"(english\s+and\s+german|german\s+and\s+english|german)\b|"
+    r"(english\s+and\s+german|german\s+and\s+english)\s+(language\s+)?(skills|proficiency|fluency)|"
+    r"language skills[^.;]{0,30}\bgerman\b|"
+    r"deutsch\w*[^.;]{0,25}(mindestens|min\.)[^.;]{0,25}\b(a2|b1|b2|c1|c2)\b|"
+    r"in\s+deutscher\s+(sowie|und)\s+englischer\s+sprache)", re.I)
+STRONG_REQUIREMENT = re.compile(r"(erforderlich|zwingend|vorausgesetzt|notwendig|required|mandatory|\bmust\b|essential|"
+                                r"fließend|fluent|verhandlungssicher|\b(b2|c1|c2)\b)", re.I)
+_DE = r"(?:german|deutsch)\w*(?:[-\s]+(?:language|skills?|knowledge|proficiency|kenntnisse|sprachkenntnisse))*"
+_NEEDED = (r"(?:required|needed|necessary|a requirement|a must|a prerequisite|mandatory|erforderlich|notwendig|"
+           r"nötig|voraussetzung|zwingend|ein muss)")
+# German counts as "not required" only on wording that actually says so.
+GERMAN_NOT_NEEDED = re.compile(
+    rf"(\b(?:no|keine?)\s+(?:\w+\s+){{0,2}}{_DE}\s+(?:(?:is|are|ist|sind)\s+)?{_NEEDED}"
+    rf"|\b(?:no|keine?)\s+(?:german(?:\s+language)?\s+(?:skills?|knowledge)|deutsch(?:sprach)?kenntnisse)\b"
+    rf"|\b{_DE}\b[^.;]{{0,30}}?\b(?:not|nicht)\s+(?:\w+\s+)?{_NEEDED}"
+    rf"|\b(?:not|nicht)\s+(?:required|necessary|needed|erforderlich|notwendig|nötig)\s+to\s+(?:speak|know)\s+german"
+    rf"|\b(?:do(?:es)?\s+not|don't|doesn't)\s+(?:need|require)\s+(?:to\s+speak\s+|any\s+)?german"
+    rf"|\b(?:without|ohne)\s+(?:\w+\s+){{0,2}}{_DE}[^.;]{{0,40}}?\b(?:(?:also\s+)?(?:welcome|possible|fine|ok(?:ay)?)|"
+    rf"also\s+(?:be\s+)?considered|willkommen|möglich|kein problem)"
+    rf"|\b(?:no|keine?)\s+german\b(?=\s*(?:$|,|\)|:)))", re.I)
+GERMAN_LACK_REJECTS = re.compile(
+    r"(\b(?:without|with no|having no|who have no|ohne|lacking|lack of|fehlende\w*)\b[^.;]{0,120}?\b(?:german|deutsch)\w*[^.;]{0,120}?"
+    r"\b(?:(?:may |can |will |would |could )?(?:not|cannot|can't|won't)\s+be\s+(?:considered|accepted|processed)|"
+    r"will be rejected|(?:nicht|leider nicht)\s+(?:berücksichtigt|bearbeitet)))", re.I)
+GERMAN_OR_ENGLISH = re.compile(r"(deutsch\w*[-\s]+(oder|or|bzw\.?)\s+englisch\w*|"
+                               r"englisch\w*\s+(oder|or|bzw\.?)\s+deutsch\w*|german\s+or\s+english|english\s+or\s+german)", re.I)
+
+# "our German office", "German GAAP": the country, not the language. Only these known pairs are set aside, and only
+# in a sentence with nothing about using a language. Anything else stays in, so an unusual wording is never lost.
+_COUNTRY_ADJECTIVE = re.compile(
+    r"\b(?:our|the|a|an|their|its|of|with|to|for|include|includes|including|large|major|leading|strong|good)\s+german\s+"
+    r"(?:office|market|subsidiary|entity|company|companies|customers?|clients?|law|banks?|branch|site|headquarters|"
+    r"government|tax|economy|operations|colleagues|region|locations?|authorities|regulations?|automotive|industry|"
+    r"stakeholders|gaap|work ethic|engineering standards)\b", re.I)
+
+
+# "a German work permit" is never about the language, whatever else the sentence says.
+_NEVER_LANGUAGE = re.compile(r"\bgerman\s+(?:driving licen[cs]e|driver'?s licen[cs]e|work permit|residence permit|"
+                             r"labou?r law|employment law|tax law|passport|citizenship)\b", re.I)
+# Wording that turns a demand round or offers a choice: a person has to read it.
+_DOUBTFUL = re.compile(r"n't\b|\bnot\b(?!\s+(?:only|just|optional))|\bnor\b|\bkein muss\b", re.I)
+_OTHER = rf"(?:{'|'.join(n for n in NAMES if n not in ('german', 'english'))})"
+_GERMAN_OR_OTHER = re.compile(rf"\b(?:german\s*(?:/|\bor\b)\s*(?:fluent\s+)?{_OTHER}|{_OTHER}\s*(?:/|\bor\b)\s*"
+                              rf"(?:fluent\s+)?german)\b", re.I)
+_SEGMENT = re.compile(r"[,;]|\b(?:but|although|while)\b", re.I)
+
+
+def _in_doubt(sentence):
+    mention = GERMAN_MENTION.search(sentence) or GERMAN_REQUIRED.search(sentence)
+    return bool(_GERMAN_OR_OTHER.search(sentence) or _DOUBTFUL.search(clause(sentence, mention)))
+
+
+def _optional_elsewhere(sentence):
+    """True when the "plus" belongs to another part of the sentence than German does."""
+    return not any(GERMAN_MENTION.search(part) and PREFERRED.search(part) for part in _SEGMENT.split(sentence))
+
+
+def classify_german(text):
+    """-> (status, evidence); status: mandatory | ambiguous | preferred | not_required | not_mentioned."""
+    found = {"mandatory": [], "ambiguous": [], "preferred": [], "not_required": []}
+    for original in sentences(text):
+        original = _NEVER_LANGUAGE.sub(" ", original)
+        s = original if LANGUAGE_CUE.search(original) else _COUNTRY_ADJECTIVE.sub(" ", original)
+        if not GERMAN_MENTION.search(s) and not GERMAN_REQUIRED.search(s):
+            continue
+        if GERMAN_OR_ENGLISH.search(s):
+            found["not_required"].append(s)
+            continue
+        required = bool(GERMAN_REQUIRED.search(s))
+        preferred, negated = bool(PREFERRED.search(s)), bool(NEGATED.search(s))
+        not_needed = bool(GERMAN_NOT_NEEDED.search(s))
+        if GERMAN_LACK_REJECTS.search(s):
+            found["mandatory"].append(s)
+        elif not_needed and not STRONG_REQUIREMENT.search(GERMAN_NOT_NEEDED.sub(" ", s)):
+            found["not_required"].append(s)
+        elif not_needed:
+            found["ambiguous"].append(s)
+        elif required and not preferred and not negated and not _in_doubt(s):
+            found["mandatory"].append(s)
+        elif preferred and not negated and not (required and (STRONG_REQUIREMENT.search(s) or _optional_elsewhere(s))):
+            found["preferred"].append(s)
+        else:
+            found["ambiguous"].append(s)
+    for status in ("mandatory", "ambiguous", "preferred", "not_required"):
+        if found[status]:
+            return status, found[status][0][:200]
+    return "not_mentioned", ""
+
+
+def reasons(text, level):
+    status, evidence = classify_german(text)
+    if status == "mandatory":
+        needed = max((RANK[w.lower()] for w in LEVEL_WORD.findall(evidence)), default=None)
+        if level not in ("none", "native") and re.search(r"\bnative\b|muttersprach", evidence, re.I):
+            return [("review", f'A native speaker may be asked for; your profile says {level.upper()}: "{evidence}"')]
+        if level == "none":
+            return [("block", f'German is required and your profile has none: "{evidence}"')]
+        if needed is not None and RANK[level] >= needed:
+            return [("note", f'German requirement is covered by your {level.upper()}: "{evidence}"')]
+        if RANK[level] >= RANK["c1"]:
+            return [("note", f'German is required; your profile says {level.upper()}: "{evidence}"')]
+        return [("review", f'German is required; check your {level.upper()} is enough: "{evidence}"')]
+    if status == "ambiguous":
+        return [("review", f'German is mentioned but the requirement is unclear: "{evidence}"')]
+    if status == "preferred":
+        return [("note", f'German is a plus, not a requirement: "{evidence}"')]
+    return []

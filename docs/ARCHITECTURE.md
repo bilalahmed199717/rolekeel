@@ -1,0 +1,53 @@
+# Architecture
+
+![Architecture](../assets/architecture.png)
+
+## Layout
+
+```text
+src/rolekeel/
+  cli.py          commands (the only entry point for people and agents)
+  workspace.py    where your data lives; profile and vacancy loading
+  schema.py       the profile and vacancy format and their checks
+  location.py     residence, authorisation, sponsorship, remote restrictions
+  preferences.py  wishes, exclusions and your own rules
+  rules/          wording rules per language; sponsorship and restriction phrases
+  screening.py    eligibility rules
+  duplicates.py   history matching
+  documents.py    pre-submission checks
+  approvals.py    package digest, approval ledger
+  tracker.py      application records
+  storage.py      file lock, atomic writes
+  boards.py       optional public job-board import
+  ai/             optional: exchange format and model connections
+  demo.py         the guided demonstration
+  demo_data/      fictional profile, vacancies, history, documents
+tests/            standard-library unittest, fictional fixtures
+```
+
+## Principles
+
+1. **The model is outside the decision path.** Only `ai/` knows about models. Screening, duplicates, documents,
+   approvals and the tracker never import it; only the command line and the demo do.
+2. **Fail closed.** Unreadable history is never "new"; unclear requirements are never "met".
+3. **Plain files.** TOML and JSON you can read, diff and back up. No database, no service.
+4. **No outward actions.** There is nothing to submit or send with, so there is nothing to trigger by mistake.
+5. **No runtime dependencies.** Less to trust, and no licence surprises.
+
+## From private system to public toolkit
+
+Rolekeel began as a private, personal system run with Claude Code. This repository is a smaller, generalised extraction,
+not a copy. What tied the original to one assistant, and what replaced it:
+
+| Private system relied on | Here |
+|---|---|
+| `CLAUDE.md` rule files as the workflow | [WORKFLOW.md](WORKFLOW.md), with `AGENTS.md` for any agent |
+| Claude Code skills (slash commands) | ordinary CLI commands |
+| Claude Code `PreToolUse` hooks guarding browser clicks | no submission capability; terminal-only approval |
+| Claude browser tools filling application forms | not included: you fill and submit forms |
+| Scheduled Claude Code sessions preparing applications | not included |
+| Assistant connectors for e-mail and spreadsheets | not included: local JSON tracker |
+
+The language-requirement patterns, the duplicate matching, the locked atomic writes and the package-bound approval
+idea come from the original. Its Gmail sync, Google Sheet tracker, form automation, scheduled discovery and CV
+generation have not been generalised and are not part of this release.

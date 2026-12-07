@@ -1,0 +1,35 @@
+Rolekeel demo | all people, companies and vacancies are fictional
+Candidate: Mira Solberg | lives in DE | English B2, German NONE
+
+[1] Screen every vacancy (fixed rules, no AI)
+  REVIEW    NEW                 Quillstone Labs (fictional) | Analytics Intern
+            why: Asks for more English than your profile states (B2): "We expect C1 English"
+  ELIGIBLE  PREVIOUSLY_REJECTED Brightmoor Systems GmbH (fictional) | BI Developer (m/f/d)
+  ELIGIBLE  NEW                 Lumen Harbor Analytics (fictional) | Junior Data Analyst
+  BLOCKED   NEW                 Tidewell Freight (fictional) | Operations Data Analyst
+            why: You need sponsorship in US and it is not offered (We cannot sponsor work visas for this role).
+  BLOCKED   NEW                 Nordwind Logistik (fictional) | Reporting Specialist
+            why: German is required and your profile has none: "Fluent German is required"
+
+[2] Review one application package
+  documents: documents/data-analyst-lumen/cover_letter.md, documents/data-analyst-lumen/cv.md
+  blockers : 0   digest: a2b19b8713be
+
+[3] Try to record it without approval
+  Refused: there is no approval. Review and approve again.
+
+[4] A model tries to approve itself
+  reply rejected: Wrong keys (unexpected: ['approved'], missing: []). Models cannot add fields.
+
+[5] Approve (SIMULATED here; in real use you type this line yourself)
+  APPROVE data-analyst-lumen a2b19b8713be
+
+[6] A document changes after approval
+  Refused: the package changed after approval. Review and approve again.
+
+[7] Review and approve the changed package (SIMULATED), submit, record once
+  APPROVE data-analyst-lumen b29d663cac30
+  recorded as applied
+  duplicate check now says: ALREADY_APPLIED
+
+Nothing was sent anywhere. Rolekeel has no code that submits applications or sends messages.

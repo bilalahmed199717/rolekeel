@@ -1,0 +1,29 @@
+# Changelog
+
+## 0.1.0 (2026-12-07)
+
+First public version: a small core extracted and generalised from a private personal system.
+
+### What it does
+
+- Configurable for different countries: residence, work authorisation, sponsorship, relocation, remote restrictions,
+  arrangements, employment and contract types, hours, salary, exclusions, own regions and own rules
+- Screens vacancies against those facts: English and German requirement wording, other languages as `REVIEW`,
+  experience, qualifications and skills
+- Detects duplicates against everything recorded in its tracker
+- Checks text documents for contact details, unfinished placeholders and terms you must not claim
+- Records a human approval bound to the exact package; one approval records one submission
+- Keeps a local JSON tracker with locked, atomic writes
+- Optionally takes advice from a model through a copy-and-paste prompt, Ollama or an OpenAI-compatible endpoint
+- Optionally imports vacancies from public Greenhouse and Lever boards or your own JSON list
+- Runs a demo on fictional data with no account, AI service or network
+
+### Know before you use it
+
+- It never submits an application or sends a message.
+- It knows no country's law. `ELIGIBLE` is not a legal statement.
+- Data is stored locally by default. A remote AI model you enable, or a web assistant you paste into, receives
+  selected profile facts and the vacancy.
+- Tested on Windows 11 with Python 3.11 and 3.14. On Linux and macOS only the automated checks have run (CI).
+- ChatGPT, Gemini, hosted APIs, Codex, Gemini CLI and Claude Code support is experimental.
+- See "Known limitations" in the README.

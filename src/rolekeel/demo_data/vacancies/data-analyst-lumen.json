@@ -1,0 +1,15 @@
+{
+  "company": "Lumen Harbor Analytics (fictional)",
+  "title": "Junior Data Analyst",
+  "location": "Hamburg",
+  "country": "DE",
+  "employment_type": "full-time",
+  "url": "https://jobs.example.com/lumen-harbor/100231",
+  "required_skills": [
+    "Python",
+    "SQL",
+    "Power BI"
+  ],
+  "description": "You build dashboards in Power BI and answer business questions with SQL and Python.\nEnglish is our working language.\nGerman is a plus.\nOne year of experience with data is helpful.",
+  "arrangement": "hybrid"
+}

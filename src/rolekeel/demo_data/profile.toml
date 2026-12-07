@@ -1,0 +1,27 @@
+# FICTIONAL demonstration person. Replace every value with your own, verified facts.
+# This file stays in your private workspace. Never commit it.
+
+name = "Mira Solberg"
+years_experience = 1.0
+# Two-letter country codes: where this person may work today, and where only with a sponsored visa.
+work_authorisation = ["DE"]
+needs_sponsorship = ["US"]
+# Spelled as in a vacancy's "employment_type", for example full-time, part-time, working-student, internship.
+employment_types = ["full-time", "working-student", "internship"]
+skills = ["Python", "SQL", "Excel", "Power BI", "Git"]
+
+# Tools you have NOT used. A document that mentions one of them cannot be approved.
+never_claim = ["Tableau", "Kubernetes", "Salesforce"]
+
+[location]
+country = "DE"
+city = "Berlin"
+relocate = "maybe"
+
+[languages]  # none, a1, a2, b1, b2, c1, c2, native
+english = "b2"
+german = "none"
+
+[contact]  # used only to check your documents; never sent to a model. Write the phone with + and the country code.
+email = "mira.solberg@example.com"
+phone = "+49 30 000000"

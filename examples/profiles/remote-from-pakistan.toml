@@ -1,0 +1,36 @@
+# FICTIONAL. Lives in Pakistan and wants a job at home or international remote work, also as a contractor.
+
+name = "Hamza Example"
+years_experience = 3
+skills = ["JavaScript", "React", "Node.js", "SQL", "Git"]
+qualifications = ["BSc Computer Science"]
+never_claim = ["Kubernetes"]
+
+work_authorisation = ["PK"]
+employment_types = ["full-time"]
+contract_types = ["employee", "contractor"]
+
+[location]
+country = "PK"
+city = "Lahore"
+relocate = "no"
+
+[search]
+countries = ["PK"]
+arrangements = ["remote", "hybrid", "onsite"]
+
+[salary]
+minimum = 250000
+currency = "PKR"
+period = "month"
+
+[regions]
+south-asia = ["PK", "IN", "BD", "LK", "NP"]
+
+[languages]
+english = "c1"
+urdu = "native"
+
+[contact]
+email = "hamza@example.com"
+phone = ""

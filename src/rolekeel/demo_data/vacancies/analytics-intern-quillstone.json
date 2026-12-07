@@ -1,0 +1,16 @@
+{
+  "company": "Quillstone Labs (fictional)",
+  "title": "Analytics Intern",
+  "location": "Toronto",
+  "country": "CA",
+  "employment_type": "internship",
+  "url": "https://jobs.example.com/quillstone/51234",
+  "required_skills": [
+    "Python"
+  ],
+  "description": "Six month remote internship in a product analytics team.\nWe expect C1 English.\nYou work with our team from wherever you live.",
+  "arrangement": "remote",
+  "remote_countries": [
+    "worldwide"
+  ]
+}

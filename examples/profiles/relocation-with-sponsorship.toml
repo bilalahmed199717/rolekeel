@@ -1,0 +1,29 @@
+# FICTIONAL. Lives in India and wants to move abroad with a sponsored visa.
+
+name = "Priya Placeholder"
+years_experience = 5
+skills = ["Java", "Spring", "SQL", "AWS"]
+qualifications = ["BTech Computer Engineering"]
+never_claim = ["Azure"]
+
+work_authorisation = ["IN"]
+needs_sponsorship = ["CA", "AU", "NL", "AE"]
+employment_types = ["full-time"]
+contract_types = ["employee"]
+
+[location]
+country = "IN"
+city = "Pune"
+relocate = "yes"
+
+[search]
+countries = ["CA", "AU", "NL", "AE"]
+arrangements = ["hybrid", "onsite", "remote"]
+
+[languages]
+english = "c1"
+hindi = "native"
+
+[contact]
+email = "priya@example.com"
+phone = ""

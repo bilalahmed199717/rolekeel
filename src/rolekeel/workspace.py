@@ -1,0 +1,146 @@
+"""The workspace: the one folder that holds your personal data. It lives OUTSIDE the source repository.
+
+Resolution order: --workspace, then the ROLEKEEL_HOME environment variable, then ~/.rolekeel.
+"""
+import json
+import os
+import re
+import shutil
+import tomllib
+from importlib import resources
+from pathlib import Path
+
+from . import storage
+from .schema import WorkspaceError, check_profile, check_vacancy
+
+ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+DEMO_NAME = "Mira Solberg"  # the fictional person of the demo
+PLACEHOLDER_NAME = "Your Name"  # as in a new profile.toml
+# People in the demo and in examples/profiles: nobody may apply as one of them.
+FICTIONAL_NAMES = (DEMO_NAME, "Hamza Example", "Jordan Sample", "Priya Placeholder", "Lucia Ejemplo")
+
+
+def default_path(explicit=None):
+    return Path(explicit or os.environ.get("ROLEKEEL_HOME") or Path.home() / ".rolekeel").expanduser().resolve()
+
+
+def source_checkout_above(path):
+    """The Rolekeel source checkout that contains `path`, if any."""
+    for folder in (path, *path.parents):
+        if (folder / "src" / "rolekeel" / "__init__.py").is_file():
+            return folder
+        project = folder / "pyproject.toml"
+        if project.is_file() and re.search(r'^name\s*=\s*"rolekeel"', project.read_text(encoding="utf-8", errors="replace"), re.M):
+            return folder
+    return None
+
+
+def refuse_inside_source(root):
+    """Demo workspaces too: nothing stops real data being added to one later."""
+    if source_checkout_above(root):
+        raise WorkspaceError("Refusing to use a workspace inside the Rolekeel source folder: your data could be "
+                             "committed. Choose a folder outside the repository.")
+
+
+def demo_resource(*parts):
+    return resources.files("rolekeel").joinpath("demo_data", *parts)
+
+
+class Workspace:
+    def __init__(self, root):
+        self.root = Path(root)
+        self.profile_path = self.root / "profile.toml"
+        self.vacancies = self.root / "vacancies"
+        self.documents = self.root / "documents"
+        self.assessments = self.root / "assessments"
+        self.prompts = self.root / "prompts"
+        self.tracker_path = self.root / "tracker.json"
+        self.approvals_path = self.root / "approvals.jsonl"
+        self.marker_path = self.root / "workspace.json"
+
+    # ------------------------------------------------------------------------------------------------ lifecycle
+    @classmethod
+    def open(cls, explicit=None):
+        ws = cls(default_path(explicit))
+        refuse_inside_source(ws.root)
+        if not ws.marker_path.is_file():
+            raise WorkspaceError("No workspace found. Create one with: rolekeel init  (or try: rolekeel demo)")
+        return ws
+
+    @classmethod
+    def create(cls, explicit=None, demo=False):
+        root = default_path(explicit)
+        refuse_inside_source(root)
+        ws = cls(root)
+        if ws.marker_path.is_file():
+            raise WorkspaceError("A workspace already exists there; nothing was changed.")
+        if root.exists() and any(root.iterdir()):
+            raise WorkspaceError("That folder is not empty; choose a new folder.")
+        for folder in (ws.vacancies, ws.documents, ws.assessments, ws.prompts):
+            folder.mkdir(parents=True, exist_ok=True)
+        template = "profile.toml" if demo else "template.toml"
+        storage.write_text(ws.profile_path, demo_resource(template).read_text(encoding="utf-8"))
+        records = []
+        if demo:
+            records = json.loads(demo_resource("tracker.json").read_text(encoding="utf-8"))
+            with resources.as_file(demo_resource("vacancies")) as source:
+                shutil.copytree(source, ws.vacancies, dirs_exist_ok=True)
+            with resources.as_file(demo_resource("documents")) as source:
+                shutil.copytree(source, ws.documents, dirs_exist_ok=True)
+        storage.write_json(ws.tracker_path, records)
+        storage.write_json(ws.marker_path, {"schema": 1, "demo": bool(demo)})
+        return ws
+
+    # ------------------------------------------------------------------------------------------------ reading
+    @property
+    def is_demo(self):
+        return bool(storage.read_json(self.marker_path).get("demo"))
+
+    def profile(self):
+        try:
+            data = tomllib.loads(self.profile_path.read_text(encoding="utf-8-sig"))
+        except FileNotFoundError:
+            raise WorkspaceError("profile.toml is missing")
+        except tomllib.TOMLDecodeError as error:
+            raise WorkspaceError(f"profile.toml is not valid TOML: {error}")
+        except UnicodeDecodeError:
+            raise WorkspaceError("profile.toml is not UTF-8 text. Save it as UTF-8 and try again.")
+        check_profile(data)
+        return data
+
+    @staticmethod
+    def check_id(vacancy_id):
+        if not ID_PATTERN.match(vacancy_id or ""):
+            raise WorkspaceError("A vacancy id uses only a-z, 0-9 and '-' (at most 64 characters).")
+        return vacancy_id
+
+    def vacancy(self, vacancy_id):
+        path = self.vacancies / f"{self.check_id(vacancy_id)}.json"
+        if not path.is_file():
+            raise WorkspaceError(f"No vacancy '{vacancy_id}'. See: rolekeel list")
+        data = storage.read_json(path)
+        check_vacancy(data, path.name)
+        for field in ("company", "title", "description"):
+            if not str(data.get(field) or "").strip():
+                raise WorkspaceError(f"{path.name}: a vacancy needs a non-empty '{field}'.")
+        data["id"] = vacancy_id
+        return data
+
+    def vacancy_ids(self):
+        return sorted(p.stem for p in self.vacancies.glob("*.json") if ID_PATTERN.match(p.stem))
+
+    def add_vacancy(self, vacancy_id, data):
+        path = self.vacancies / f"{self.check_id(vacancy_id)}.json"
+        if path.exists():
+            raise WorkspaceError(f"Vacancy '{vacancy_id}' already exists; nothing was changed.")
+        check_vacancy(data, f"vacancy {vacancy_id}")
+        for field in ("company", "title", "description"):
+            if not str(data.get(field) or "").strip():
+                raise WorkspaceError(f"A vacancy needs a non-empty '{field}'.")
+        storage.write_json(path, {k: v for k, v in data.items() if k != "id"})
+        (self.documents / vacancy_id).mkdir(parents=True, exist_ok=True)
+        return path
+
+    def relative(self, path):
+        """Paths are always shown relative to the workspace, so output never exposes your folder names."""
+        return Path(path).relative_to(self.root).as_posix()

@@ -1,0 +1,13 @@
+{
+  "company": "Nordwind Logistik (fictional)",
+  "title": "Reporting Specialist",
+  "location": "Bremen",
+  "country": "DE",
+  "employment_type": "full-time",
+  "url": "https://jobs.example.com/nordwind/88102",
+  "required_skills": [
+    "Excel",
+    "SQL"
+  ],
+  "description": "You prepare weekly reports for operations.\nFluent German is required.\nExcel and SQL are used daily."
+}
