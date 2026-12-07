@@ -6,9 +6,9 @@ Reads .md and .txt, .docx (standard library), and .pdf when the optional reader 
 """
 import re
 import zipfile
-from xml.etree import ElementTree
+import zlib
 
-from . import facts
+from . import facts, storage
 
 TEXT_TYPES = (".md", ".txt")
 # International format only (+.. or 00..), on one line; a bracket holds at most three digits, so years are not swallowed.
@@ -40,9 +40,7 @@ def _docx(path):
             lines = []
             for part in parts:
                 data = archive.read(part)
-                if b"<!DOCTYPE" in data:
-                    raise Unreadable("contains an unexpected document type declaration")
-                for paragraph in ElementTree.fromstring(data).iter(f"{_WORD}p"):
+                for paragraph in storage.parse_xml(data).iter(f"{_WORD}p"):
                     pieces = []
                     for node in paragraph.iter():
                         if node.tag == f"{_WORD}t":
@@ -50,7 +48,7 @@ def _docx(path):
                         elif node.tag in (f"{_WORD}tab", f"{_WORD}br"):
                             pieces.append(" ")
                     lines.append("".join(pieces))
-    except (zipfile.BadZipFile, ElementTree.ParseError, KeyError, OSError, RuntimeError, NotImplementedError):
+    except (zipfile.BadZipFile, zlib.error, ValueError, EOFError, KeyError, OSError, RuntimeError, NotImplementedError):
         raise Unreadable("could not be opened (damaged, password-protected or not really a .docx)")
     text = "\n".join(lines)
     if not text.strip():

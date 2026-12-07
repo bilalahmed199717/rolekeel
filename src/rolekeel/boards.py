@@ -8,6 +8,7 @@ already have. Only add sources whose terms allow this use. To add one, write a p
 import email.utils
 import hashlib
 import html
+import http.client
 import json
 import re
 import urllib.error
@@ -16,8 +17,8 @@ import urllib.request
 import urllib.robotparser
 from datetime import datetime, timezone
 from pathlib import Path
-from xml.etree import ElementTree
 
+from . import storage
 from .rules.stated import COUNTRIES
 from .schema import WorkspaceError
 
@@ -149,13 +150,28 @@ def _jobicy(board, data):
                "requisition_id": str(item.get("id", "")), "published": _day(item.get("pubDate"))}
 
 
+class Listing(list):
+    """The usable vacancies, plus `ids`: every number the source listed, including entries too incomplete to import."""
+
+    ids = frozenset()
+
+
+def listed_ids(jobs):
+    return set(getattr(jobs, "ids", ())) | {str(j.get("requisition_id")) for j in jobs if j.get("requisition_id")}
+
+
 def parse(kind, board, payload, company=""):
     """Source data -> vacancy dicts. Entries without a title or a description are left out."""
     parsers = {"greenhouse": _greenhouse, "lever": _lever, "lever-eu": _lever, "ashby": _ashby,
                "personio": _personio, "jobicy": _jobicy}
-    jobs = _feed(board, payload, company) if kind == "rss" else parsers[kind](board, payload)
-    return [{k: v for k, v in job.items() if v not in ("", None)} for job in jobs
-            if job.get("title") and job.get("description")]
+    try:
+        jobs = list(_feed(board, payload, company) if kind == "rss" else parsers[kind](board, payload))
+        found = Listing({k: v for k, v in job.items() if v not in ("", None)} for job in jobs
+                        if job.get("title") and job.get("description") and job.get("company"))
+        found.ids = frozenset(str(job["requisition_id"]) for job in jobs if job.get("requisition_id"))
+    except (KeyError, AttributeError, TypeError, ValueError):  # not the shape this kind of source sends
+        raise SourceError("The source did not answer with the expected data.")
+    return found
 
 
 # ------------------------------------------------------------------------------------------------------------- network
@@ -178,7 +194,7 @@ def download(url, timeout=30):
         wait = error.headers.get("Retry-After") if error.headers else None
         kind = "gone" if error.code in (404, 410) else "refused" if error.code in (401, 403, 429) else "unreachable"
         raise SourceError(f"The source answered {error.code}" + (f" (retry after {wait} s)." if wait else "."), kind)
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError) as error:
         raise SourceError(f"Could not read the source: {getattr(error, 'reason', error)}")
     if len(data) > _LARGEST:
         raise SourceError("The source's answer is implausibly large.")
@@ -205,12 +221,10 @@ def _json(data):
 
 
 def _xml(data):
-    if b"<!DOCTYPE" in data[:4000] or b"<!ENTITY" in data:
-        raise SourceError("The source's XML declares entities, which is refused.")
     try:
-        return ElementTree.fromstring(data)
-    except ElementTree.ParseError:
-        raise SourceError("The source did not answer with the expected data.")
+        return storage.parse_xml(data)
+    except ValueError as error:
+        raise SourceError(f"The source did not answer with the expected data ({error}).")
 
 
 _URLS = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs?content=true",
@@ -275,13 +289,18 @@ def check_one(kind, board, requisition_id, timeout=30, get=None):
             return CLOSED, "removed: the board answers, but not for this vacancy"
         if kind == "jobicy":
             data = _json(get(f"https://jobicy.com/api/jobs/status?ids={int(requisition_id)}", timeout))
-            word = json.dumps(data).lower()
-            return ((OPEN, "Jobicy reports it active") if '"active"' in word else (CLOSED, "Jobicy reports it closed")
-                    if '"closed"' in word else (UNVERIFIED, "Jobicy does not know its state"))
+            items = data.get("jobs") if isinstance(data, dict) else None
+            word = next((str(j.get("status")).lower() for j in items or [] if isinstance(j, dict)
+                         and str(j.get("id")) == str(requisition_id)), "")
+            if word == "active":
+                return OPEN, "Jobicy reports it active"
+            if word in ("closed", "expired", "inactive", "removed"):
+                return CLOSED, f"Jobicy reports it {word}"
+            return UNVERIFIED, "Jobicy does not know its state"
         jobs = fetch(kind, board, timeout, get=get)
     except (WorkspaceError, ValueError) as error:
         return INACCESSIBLE, str(error)
-    if any(job.get("requisition_id") == str(requisition_id) for job in jobs):
+    if str(requisition_id) in listed_ids(jobs):
         return OPEN, "still listed"
     if kind in COMPLETE and jobs:
         return CLOSED, "no longer listed on the employer's board"
@@ -292,7 +311,11 @@ def slug(job):
     """A vacancy id made of a-z, 0-9 and '-'. Names in other writing systems get a stable short code instead."""
     words = re.findall(r"[a-z0-9]+", f"{job['company']} {job['title']}".lower())
     name = "-".join(words)[:50].strip("-")
-    tail = re.sub(r"[^a-z0-9]", "", str(job.get("requisition_id", "")).lower())[-8:]
+    number = str(job.get("requisition_id", ""))
+    if "/" in number or ":" in number:
+        tail = hashlib.sha256(number.encode()).hexdigest()[:8]
+    else:
+        tail = re.sub(r"[^a-z0-9]", "", number.lower())[-8:]
     if not name or (not tail and not f"{job['company']}{job['title']}".isascii()):
         key = "|".join(str(job.get(k, "")) for k in ("company", "title", "location", "url"))
         name = "-".join(filter(None, [name or "job", hashlib.sha256(key.encode()).hexdigest()[:8]]))

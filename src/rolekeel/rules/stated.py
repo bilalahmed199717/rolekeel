@@ -49,7 +49,8 @@ _CITIZEN = re.compile(
     r")\s+(?:citizens?|nationals?)\b", re.I)
 
 _TESTS = {"ielts": r"IELTS", "toefl": r"TOEFL", "toeic": r"TOEIC", "duolingo": r"Duolingo"}
-_SCORE = re.compile(r"\b(" + "|".join(_TESTS.values()) + r")\b[^.;\d]{0,40}?(\d{1,3}(?:[.,]\d)?)", re.I)
+_SCORE = re.compile(r"\b(" + "|".join(_TESTS.values()) + r")\b[^;\d]{0,40}?(?<![\d.,])(\d{1,3}(?:[.,]\d)?)(?![\d])", re.I)
+_RANGE = {"ielts": (1, 9), "toefl": (30, 120), "toeic": (100, 990), "duolingo": (55, 160)}
 
 _LEVELS = {"bachelor": 1, "master": 2, "phd": 3}
 _DEGREE_WORDS = {
@@ -97,6 +98,25 @@ def _undot(text):
     return text
 
 
+# Only wording that names the PhD as the requirement itself may block; "colleagues with a PhD, Python is required" not.
+_PHD_PLAIN = re.compile(
+    r"\b(?:ph\.?\s?d|dphil|doctorate|doctoral degree)(?:\s+degree)?(?:\s+in\s+[\w &-]{2,40}?)?\s+"
+    r"(?:is\s+)?(?:strictly\s+)?(?:required|mandatory|essential|a must|a prerequisite|erforderlich|zwingend|vorausgesetzt)\b|"
+    r"\b(?:must\s+(?:hold|have|possess)|requires?)\s+a\s+(?:completed\s+)?(?:ph\.?\s?d|doctorate|doctoral degree)\b|"
+    r"\babgeschlossene promotion\b", re.I)
+_MORE_PLACES = re.compile(rf"\s*(?:,\s*(?:and\s+|or\s+)?|and\s+|or\s+|&\s*|/\s*){_THE}{_PLACE}", re.I)
+
+
+def _places(sentence, match):
+    """The country matched, and every further one listed after it."""
+    found = {COUNTRIES[next(g for g in match.groups() if g).lower()]}
+    position = match.end()
+    while more := _MORE_PLACES.match(sentence, position):
+        found.add(COUNTRIES[more.group(1).lower()])
+        position = more.end()
+    return found
+
+
 def _plain(sentence):
     return not (DOUBT.search(sentence) or PREFERRED.search(sentence))
 
@@ -118,19 +138,20 @@ def reasons(vacancy, profile):
 
         match = _RESIDE.search(sentence)
         if match:
-            code = COUNTRIES[next(g for g in match.groups() if g).lower()]
-            if code != residence:
+            places = _places(sentence, match)
+            if residence not in places:
+                named = ", ".join(sorted(places))
                 if residence and relocate == "no" and _plain(sentence):
-                    found.append(("block", f'Applicants must live in {code}; you live in {residence}: "{short}"'))
+                    found.append(("block", f'Applicants must live in {named}; you live in {residence}: "{short}"'))
                 else:
-                    found.append(("review", f'Applicants are expected to live in {code}: "{short}"'))
+                    found.append(("review", f'Applicants are expected to live in {named}: "{short}"'))
         elif _TIMEZONE.search(sentence):
             found.append(("review", f'Working hours or time zone are specified: "{short}"'))
 
         match = _RIGHT.search(sentence)
         if match:
             code = COUNTRIES[next(g for g in match.groups() if g).lower()]
-            offered = re.search(r"\bsponsor", text, re.I) and not re.search(r"\b(?:no|not|cannot|unable)\b[^.;]{0,40}sponsor",
+            offered = vacancy.get("sponsorship") == "offered" or re.search(r"\bsponsor", text, re.I) and not re.search(r"\b(?:no|not|cannot|unable)\b[^.;]{0,40}sponsor",
                                                                             text, re.I)
             if code in sponsored and _plain(sentence) and not offered:
                 found.append(("block", f'The right to work in {code} is required and you would need sponsorship: "{short}"'))
@@ -142,12 +163,16 @@ def reasons(vacancy, profile):
             code = NATIONALITIES[match.group(1).lower()]
             if code in citizen:
                 found.append(("note", f"The {code} citizenship asked for is in your profile."))
-            elif citizen and _plain(sentence):
+            elif citizen and _plain(sentence) and not re.match(r"\s*(?:/|,|or\b|and/or\b)", sentence[match.end():]):
                 found.append(("block", f'{code} citizenship is required: "{short}"'))
             else:
                 found.append(("review", f'{code} citizenship may be required: "{short}"'))
 
         match = _SCORE.search(sentence)
+        if match:
+            low, high = _RANGE[match.group(1).lower()]
+            if not low <= float(match.group(2).replace(",", ".")) <= high:
+                match = None  # a date, a count: not a score
         if match:
             name, needed = match.group(1).lower(), float(match.group(2).replace(",", "."))
             mine = scores.get(name)
@@ -169,7 +194,7 @@ def reasons(vacancy, profile):
                                      for other in _LEVELS if _LEVELS[other] < _LEVELS[level])
                 if degree >= _LEVELS[level] or lower_accepted:
                     break
-                if level == "phd" and _plain(sentence) and not _EQUIVALENT.search(sentence) and profile.get("qualifications"):
+                if level == "phd" and _PHD_PLAIN.search(sentence) and _plain(sentence) and not _EQUIVALENT.search(sentence) and profile.get("qualifications"):
                     found.append(("block", f'A PhD is required and your qualifications list none: "{short}"'))
                 else:
                     found.append(("review", f'A {level} degree is asked; your qualifications do not show one: "{short}"'))
@@ -179,4 +204,5 @@ def reasons(vacancy, profile):
         if item not in seen:
             seen.add(item)
             unique.append(item)
+    unique.sort(key=lambda item: ("block", "review", "note").index(item[0]))
     return unique[:8]

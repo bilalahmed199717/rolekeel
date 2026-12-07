@@ -21,6 +21,7 @@ from .schema import WorkspaceError
 OPEN, CLOSED, INACCESSIBLE, UNVERIFIED = "open", "closed", "inaccessible", "unverified"
 OPEN_NOW, OPEN_STALE = "verified open", "open when last checked"
 STALE_AFTER_DAYS = 3
+SHRUNK_DAYS = 3
 LANE_KEYS = ("name", "titles", "exclude_titles")
 SOURCE_KEYS = ("kind", "board", "match", "limit", "lane", "company")
 
@@ -39,6 +40,8 @@ def configuration(ws):
     sources, lanes = data.get("source", []), data.get("lane", [])
     if set(data) - {"source", "lane"} or not (isinstance(sources, list) and sources and isinstance(lanes, list)):
         raise WorkspaceError("sources.toml holds [[source]] sections and optional [[lane]] sections.")
+    if not all(isinstance(item, dict) for item in [*sources, *lanes]):
+        raise WorkspaceError("sources.toml holds [[source]] sections and optional [[lane]] sections.")
     names = []
     for lane in lanes:
         extra = set(lane) - set(LANE_KEYS)
@@ -54,6 +57,10 @@ def configuration(ws):
         if extra or source.get("kind") not in boards.KINDS or not source.get("board"):
             raise WorkspaceError("Each [[source]] needs kind (" + ", ".join(sorted(boards.KINDS)) + ") and board; "
                                  "match, limit, lane and company are optional.")
+        limit = source.get("limit", 1)
+        if not all(isinstance(source.get(k, ""), str) for k in ("board", "match", "lane", "company")) or not (
+                isinstance(limit, int) and not isinstance(limit, bool) and limit > 0):
+            raise WorkspaceError("In a [[source]], board, match, lane and company are text and limit is a number above 0.")
         if source.get("lane") and source["lane"] not in names:
             raise WorkspaceError(f"A source names the lane '{source['lane']}', which no [[lane]] defines.")
     return sources, lanes
@@ -169,11 +176,18 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
         return summary
 
     # a board that suddenly lists less than half of before is more likely broken than emptied
-    shrunk = health.get("listed", 0) >= 10 and len(jobs) < health["listed"] / 2
+    listed = boards.listed_ids(jobs)
+    count = max(len(listed), len(jobs))
+    shrunk = health.get("listed", 0) >= 10 and count < health["listed"] / 2
+    if shrunk and not repeated_today:
+        health["shrunk_days"] = health.get("shrunk_days", 0) + 1
+    if shrunk and health.get("shrunk_days", 0) >= SHRUNK_DAYS:
+        shrunk = False  # it has stayed this small on several days: that is the board now
     summary["shrunk"] = shrunk
-    health.update({"failures": 0, "last_error": "", "last_success": today.isoformat(), "listed": len(jobs)})
+    health.update({"failures": 0, "last_error": "", "last_success": today.isoformat(), "shrunk": shrunk})
+    if not shrunk:  # the earlier size stays the yardstick while the drop is in doubt
+        health.update({"listed": count, "shrunk_days": 0})
     summary["listed"] = len(jobs)
-    listed = {str(j.get("requisition_id")): j for j in jobs if j.get("requisition_id")}
 
     for vacancy_id, entry in mine.items():
         if not verifiable:
@@ -190,7 +204,7 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
         # a partial listing that no longer shows it says nothing
 
     wanted = (match or source.get("match") or "").lower()
-    fresh = []
+    fresh, planned = [], {}
     for job in jobs:
         title = str(job.get("title") or "")
         lane = lane_of(title, source, lanes)
@@ -198,6 +212,11 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
             continue
         summary["matching"] += 1
         vacancy_id = boards.slug(job)
+        number = str(job.get("requisition_id") or "")
+        taken = stored.get(vacancy_id, planned.get(vacancy_id))
+        if taken is not None and number and str(taken.get("requisition_id") or number) != number:
+            vacancy_id = f"{vacancy_id[:55]}-{hashlib.sha256(number.encode()).hexdigest()[:8]}"  # same words, other job
+        planned.setdefault(vacancy_id, job)
         if vacancy_id in stored:
             if vacancy_id not in state["vacancies"]:  # imported before state was kept
                 state["vacancies"][vacancy_id] = _entry(source, job, lane, today, verifiable)
@@ -273,7 +292,9 @@ def verify(ws, vacancy_ids, today=None, check=boards.check_one):
                                 "no source can be asked; open the posting yourself and use --seen open|closed"))
                 continue
             status, detail = check(kind, board, entry["requisition_id"])
-            if status == INACCESSIBLE and entry.get("status") == CLOSED:
+            if status == CLOSED and kind in ("ashby", "personio") and state["sources"].get(entry["source"], {}).get("shrunk"):
+                status, detail = UNVERIFIED, "the board lists far fewer openings than before; open the posting"
+            if status != OPEN and entry.get("status") == CLOSED:  # only evidence of being open reopens it
                 results.append((vacancy_id, CLOSED, "still recorded as closed; " + detail))
                 continue
             _mark(entry, status, today, detail)

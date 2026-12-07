@@ -28,7 +28,8 @@ def expand(tokens, regions):
     return countries, unknown, worldwide
 
 
-_HOURS = re.compile(r"\b(\d{1,2})(?:\s*(?:-|–|to|bis)\s*(\d{1,2}))?\s*(?:hours?|hrs|h|stunden|std\.?)\s*"
+_HOURS = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]\d{1,2})?)(?:\s*(?:-|–|to|bis)\s*(\d{1,2}(?:[.,]\d{1,2})?))?"
+                    r"\s*(?:hours?|hrs|h|stunden|std\.?)\s*"
                     r"(?:per|a|/|pro|each|je)\s*(?:week|woche|wk)\b", re.I)
 
 
@@ -37,7 +38,7 @@ def weekly_hours(vacancy):
     stated = vacancy.get("hours_per_week")
     if stated not in (None, ""):
         return float(stated[-1] if isinstance(stated, list) else stated)
-    found = [float(m.group(2) or m.group(1)) for m in _HOURS.finditer(str(vacancy.get("description") or ""))]
+    found = [float((m.group(2) or m.group(1)).replace(",", ".")) for m in _HOURS.finditer(str(vacancy.get("description") or ""))]
     return max(found) if found else None
 
 
@@ -65,7 +66,8 @@ def reasons(vacancy, profile):
     def condition(place):
         limit = limits.get(place)
         if limit is not None and hours is not None and hours <= limit:
-            found.append(("note", f"{hours:g} hours a week is within your {limit:g}-hour limit for {place}."))
+            other = f" Your permit note still applies: {conditions[place]}" if place in conditions else ""
+            found.append(("note", f"{hours:g} hours a week is within your {limit:g}-hour limit for {place}.{other}"))
         elif limit is not None and hours is not None:
             found.append(("review", f"{hours:g} hours a week is above your {limit:g}-hour limit for {place}."))
         elif place in conditions:

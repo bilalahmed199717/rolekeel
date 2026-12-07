@@ -21,6 +21,7 @@ never_claim = []           # tools you have not used; a document naming one cann
 
 work_authorisation = []    # countries where you may work today
 needs_sponsorship = []     # countries where you could work only if the employer sponsors a visa
+citizenships = []          # only if you want citizenship demands compared
 employment_types = []      # full-time, part-time, internship, working-student, temporary ...
 contract_types = []        # employee, contractor
 
@@ -51,8 +52,6 @@ titles = []                # words or phrases, for example "sales"
 [authorisation_conditions] # a permit with limits: such vacancies are always REVIEW
 # DE = "student permit, limited working days"
 
-citizenships = []          # only if you want citizenship demands compared
-
 [screening]
 # experience_tolerance_years = 1   # missing years that are only a note
 # experience_shortfall = "review"  # or "block", for a larger shortfall that is plainly mandatory
@@ -60,8 +59,8 @@ citizenships = []          # only if you want citizenship demands compared
 [test_scores]
 # ielts = 6.5              # also toefl, toeic, duolingo
 
-[authorisation_hours]      # a weekly limit of your permit
-# DE = 20                  # stated hours within it give a note instead of a question
+[authorisation_hours]      # a weekly limit of your permit. Stated hours within it give a note, with your permit
+# DE = 20                  # condition quoted, instead of a question. Leave it out if other limits matter too
 
 [languages]                # any language: none, a1, a2, b1, b2, c1, c2, native
 # english = "c1"

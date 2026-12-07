@@ -63,4 +63,4 @@ def clause(sentence, match):
 
 
 def sentences(text):
-    return [s.strip() for s in re.split(r"[.;\n!?•·。！？]|\s[-–]\s", str(text or "")) if s.strip()]
+    return [s.strip() for s in re.split(r"\.(?!(?<=\d\.)\d)|[;\n!?•·。！？]|\s[-–]\s", str(text or "")) if s.strip()]

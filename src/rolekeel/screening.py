@@ -65,15 +65,19 @@ def experience(vacancy, profile):
     policy = profile.get("screening", {})
     tolerance = float(policy.get("experience_tolerance_years", 1))
     have = float(profile.get("years_experience", 0))
+    found = []
     for sentence in sentences(vacancy.get("description", "")):
         asked = _years_asked(sentence)
         if asked is None or asked <= have:
             continue
         text = f'Experience asked: "{sentence[:160]}" (your profile: {have:g})'
         if PREFERRED.search(sentence) or asked - have <= tolerance:
-            return [("note", text)]
+            found.append(("note", text))
+            continue
         blocks = policy.get("experience_shortfall") == "block" and MANDATORY_YEARS.search(sentence)
-        return [("block" if blocks else "review", text)]
+        found.append(("block" if blocks else "review", text))
+    if found:
+        return [min(found, key=lambda item: ("block", "review", "note").index(item[0]))]
     if SENIOR_TITLE.search(str(vacancy.get("title") or "")) and have < 3:
         return [("review", f"The title suggests a senior role; your profile has {have:g} year(s).")]
     return []

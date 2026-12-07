@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 from datetime import date
@@ -13,8 +14,12 @@ from .ai import assessment, providers
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError
 
 
+# Control and text-direction characters from a posting or a feed could hide or reorder what you are about to approve.
+_CONTROL = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069]")
+
+
 def out(text=""):
-    print(text)
+    print(_CONTROL.sub("", str(text)))
 
 
 def show_screen(ws, vacancy_id):
@@ -503,7 +508,7 @@ def main(argv=None):
     try:
         return args.function(args) or 0
     except (WorkspaceError, PermissionError) as error:
-        print(f"error: {error}", file=sys.stderr)
+        print(_CONTROL.sub("", f"error: {error}"), file=sys.stderr)
         return 2
     except FileNotFoundError as error:
         print(f"error: file not found: {error.filename}", file=sys.stderr)

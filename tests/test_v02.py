@@ -3,18 +3,19 @@
 All people and employers are fictional; no test uses the network."""
 import io
 import json
+import tomllib
 import unittest
 import zipfile
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import date, timedelta
 from unittest import mock
 
-from helpers import WorkspaceCase
+from helpers import REPO, WorkspaceCase
 
 from rolekeel import (analytics, approvals, boards, cli, discovery, documents, duplicates, facts, history, location,
                       requirements, screening, shortlist, storage, tracker)
 from rolekeel.rules import stated
-from rolekeel.schema import WorkspaceError
+from rolekeel.schema import WorkspaceError, check_profile
 
 DAY = date(2030, 3, 4)
 
@@ -399,6 +400,119 @@ class Policies(unittest.TestCase):
         self.assertNotIn("review", decide("16-20 hours per week."))
         self.assertIn("review", decide("40 hours per week."))
         self.assertIn("review", decide("Part-time position."))
+
+
+class FoundByReview(Real):
+    """Defects an independent review reproduced before release."""
+
+    def decide(self, text, **profile):
+        base = {"location": {"country": "DE", "relocate": "no"}, "years_experience": 2}
+        return screening.assess({"title": "Analyst", "country": "DE", "description": text}, {**base, **profile})
+
+    def severities(self, text, profile, **vacancy):
+        return {s for s, _ in stated.reasons({"title": "Analyst", "description": text, **vacancy}, profile)}
+
+    def test_decimal_scores_and_years_that_are_not_scores(self):
+        self.assertEqual(self.severities("IELTS 6.5 is required.", {"test_scores": {"ielts": 6.0}}), {"block"})
+        self.assertEqual(self.severities("Attach an IELTS certificate issued after 2024.",
+                                         {"test_scores": {"ielts": 7}}), set())
+
+    def test_decimal_weekly_hours(self):
+        for text in ("37,5 Stunden pro Woche.", "37.5 hours per week."):
+            self.assertEqual(location.weekly_hours({"description": text}), 37.5, text)
+
+    def test_the_largest_experience_demand_counts(self):
+        text = "3 years of experience with Excel. Minimum 10 years of experience in management required."
+        found = screening.experience({"title": "A", "description": text},
+                                     {"years_experience": 2, "screening": {"experience_shortfall": "block"}})
+        self.assertEqual(found[0][0], "block")
+
+    def test_blocks_survive_truncation_and_do_not_come_from_loose_wording(self):
+        me = {"location": {"country": "AT", "relocate": "no"}, "citizenships": ["AT"], "needs_sponsorship": ["GB"],
+              "qualifications": ["BSc"]}
+        many = " ".join(f"Meeting {n} is in CET time zone." for n in range(9))
+        self.assertIn("block", self.severities(many + " You must be a US citizen.", me))
+        for text in ("Working with researchers holding a PhD, strong Python is required.",
+                     "You must be based in Germany, Austria and Switzerland.",
+                     "You must be a US citizen/green card holder."):
+            self.assertNotIn("block", self.severities(text, me), text)
+        self.assertNotIn("block", self.severities("You must have the right to work in the UK.", me, sponsorship="offered"))
+
+    def test_an_application_is_not_dropped_for_a_vacancy_only_seen(self):
+        vacancy = self.add("acme", url="https://jobs.example.com/a1")
+        tracker.save(self.ws, vacancy, "seen")
+        path = self.tmp / "past.json"
+        row = {"company": "Acme", "title": "Analyst", "url": "https://jobs.example.com/a1"}
+        storage.write_json(path, [{**row, "status": "applied"},
+                                  {**row, "company": "B", "url": "", "status": "applied", "country": "DE"},
+                                  {**row, "company": "B", "url": "", "status": "applied", "country": "GB"}])
+        self.assertEqual(len(history.run(self.ws, path)["added"]), 3)
+        self.assertEqual(duplicates.check(vacancy, tracker.records(self.ws))["decision"], duplicates.ALREADY_APPLIED)
+
+    def run_board(self, jobs, day, source=None):
+        source = source or {"kind": "personio", "board": "harbor", "limit": 50}
+        return discovery.run(self.ws, [source], [], today=day, everything=True, fetch=serving(jobs))[0]
+
+    def test_a_shrunken_board_stays_in_doubt_for_several_days(self):
+        self.run_board(listing(*range(1, 13)), DAY)
+        for offset in (1, 2):
+            self.assertEqual(self.run_board(listing(1, 2, 3), DAY + timedelta(offset))["closed"], 0)
+        missing = next(i for i in self.ws.vacancy_ids() if i.endswith("-9"))
+        (result,) = discovery.verify(self.ws, [missing], today=DAY + timedelta(2),
+                                     check=lambda *a: (discovery.CLOSED, "gone"))
+        self.assertEqual(result[1], discovery.UNVERIFIED)
+        self.assertEqual(self.run_board(listing(1, 2, 3), DAY + timedelta(3))["closed"], 9)
+
+    def test_a_listed_entry_without_a_description_is_not_closed(self):
+        xml = (b"<workzag-jobs><position><id>7</id><name>Analyst</name><jobDescriptions></jobDescriptions>"
+               b"</position></workzag-jobs>")
+        state = boards.check_one("personio", "acme", "7", get=lambda url, timeout: xml)[0]
+        self.assertEqual(state, discovery.OPEN)
+
+    def test_a_recorded_closure_stays_until_something_shows_it_open(self):
+        self.add()
+        discovery.record_observation(self.ws, "v1", discovery.CLOSED)
+        state = discovery.load(self.ws)
+        state["vacancies"]["v1"].update(source="rss:https://x.example/f", requisition_id="1")
+        storage.write_json(self.ws.root / "discovery.json", state)
+        discovery.verify(self.ws, ["v1"], check=lambda *a: (discovery.UNVERIFIED, "not listed"))
+        self.assertEqual(discovery.load(self.ws)["vacancies"]["v1"]["status"], discovery.CLOSED)
+        reply = b'{"jobs": [{"id": 5, "status": "unknown"}], "active": [], "closed": [5]}'
+        self.assertEqual(boards.check_one("jobicy", "data", "5", get=lambda u, t: reply)[0], discovery.UNVERIFIED)
+
+    def test_unexpected_source_data_and_settings_are_errors_not_crashes(self):
+        for kind, payload in (("greenhouse", []), ("greenhouse", {"jobs": None}), ("lever", {"ok": False}),
+                              ("lever", [{"text": "A", "lists": None}])):
+            with self.subTest(kind=kind, payload=payload), self.assertRaises(boards.SourceError):
+                boards.parse(kind, "acme", payload)
+        self.assertEqual(boards.parse("jobicy", "x", {"jobs": [{"id": 1, "jobTitle": "A", "jobDescription": "B"}]}), [])
+        for text in ('source = [1]\n', "[[source]]\nkind='lever'\nboard='x'\nlimit='5'\n",
+                     "[[source]]\nkind='lever'\nboard='x'\nmatch=5\n"):
+            storage.write_text(self.ws.root / "sources.toml", text)
+            with self.subTest(text=text), self.assertRaises(WorkspaceError):
+                discovery.configuration(self.ws)
+        storage.write_text(self.ws.facts_path, '[[fact]]\nkind="skill"\nname=5\nstatus="confirmed"\n')
+        with self.assertRaises(WorkspaceError):
+            facts.load(self.ws)
+
+    def test_feed_entries_with_similar_links_are_all_imported(self):
+        jobs = [{"company": "A", "title": "Data Analyst", "description": "x",
+                 "requisition_id": f"https://x.example/jobs/{n}/data-analyst"} for n in (101, 102, 103)]
+        summary = self.run_board(jobs, DAY, {"kind": "rss", "board": "https://x.example/f"})
+        self.assertEqual(len(summary["added"]), 3)
+
+    def test_outside_text_cannot_hide_anything_or_declare_entities(self):
+        screen = io.StringIO()
+        with redirect_stdout(screen):
+            cli.out("Analyst\x1b[8m hidden \u202etxt")
+        self.assertEqual(screen.getvalue(), "Analyst[8m hidden txt\n")
+        bomb = '<!DOCTYPE x [<!ENTITY a "aaaa">]><rss>&a;</rss>'.encode("utf-16")
+        with self.assertRaises(ValueError):
+            storage.parse_xml(bomb)
+
+    def test_the_documented_profile_is_accepted(self):
+        text = (REPO / "docs" / "CONFIGURATION.md").read_text(encoding="utf-8")
+        check_profile(tomllib.loads(text.split("```toml\n", 1)[1].split("```", 1)[0]))
 
 
 class Commands(WorkspaceCase):

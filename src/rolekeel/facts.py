@@ -33,6 +33,8 @@ def load(ws):
         where = f"facts.toml, fact {number}"
         if set(item) - set(KEYS):
             raise WorkspaceError(f"{where}: unknown entry {', '.join(sorted(set(item) - set(KEYS)))}.")
+        if not all(isinstance(item.get(k, ""), str) for k in ("kind", "name", "status", "evidence")):
+            raise WorkspaceError(f"{where}: name, kind, status and evidence are text.")
         if item.get("kind") not in KINDS or item.get("status") not in STATUSES or not str(item.get("name") or "").strip():
             raise WorkspaceError(f"{where}: needs a name, a kind ({', '.join(KINDS)}) and a status "
                                  f"({', '.join(STATUSES)}).")

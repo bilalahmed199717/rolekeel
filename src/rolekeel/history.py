@@ -86,7 +86,8 @@ def clean(row, today=None):
 
 
 def record_id(item):
-    key = "|".join(item[k].casefold() for k in ("company", "title", "applied_on", "url", "requisition_id", "location"))
+    key = "|".join(item[k].casefold() for k in ("company", "title", "applied_on", "url", "requisition_id", "location", "country"))
+    key += "|seen" if item["status"] == "seen" else ""
     return "past-" + hashlib.sha256(key.encode()).hexdigest()[:16]
 
 
@@ -103,8 +104,13 @@ def record(item, today):
 
 def _already(entry, existing):
     for other in existing:
+        if entry["status"] != "seen" and other.get("status") in (None, "", "seen"):
+            continue  # having seen a vacancy is not having applied to it
         if other.get("id") == entry["id"]:
             return other
+        countries = {str(r.get("country") or "").upper() for r in (entry, other)}
+        if "" not in countries and len(countries) == 2:
+            continue
         strength, _ = duplicates.compare(entry, other)
         # Two applications to the same employer and title on different days are two applications.
         same_day = entry["applied_on"] and entry["applied_on"] == tracker.applied_date(other)

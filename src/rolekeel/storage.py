@@ -9,6 +9,23 @@ import os
 import tempfile
 import time
 from pathlib import Path
+from xml.etree import ElementTree
+from xml.parsers import expat
+
+
+def parse_xml(data):
+    """XML from an untrusted source. A document type declaration, in any encoding, is refused: that is where entity
+    tricks live. Raises ValueError."""
+    def refuse(*_):
+        raise ValueError("it declares a document type, which is refused")
+
+    guard = expat.ParserCreate()
+    guard.StartDoctypeDeclHandler = refuse
+    try:
+        guard.Parse(data, True)
+        return ElementTree.fromstring(data)
+    except (expat.ExpatError, ElementTree.ParseError, LookupError):
+        raise ValueError("it is not readable XML")
 
 
 def _os_lock(handle):
