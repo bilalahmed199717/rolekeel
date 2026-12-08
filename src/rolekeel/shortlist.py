@@ -7,9 +7,8 @@ questions, age. There is no score and no probability of success, and a model's a
 import re
 from datetime import date
 
-from . import discovery, duplicates, screening, tracker
+from . import discovery, duplicates, places, screening, tracker
 from .location import expand
-from .rules.stated import COUNTRIES
 from .schema import WorkspaceError, code
 
 _DONE = ("applied", "assessment", "interview", "offer", "rejected", "withdrawn")
@@ -29,8 +28,7 @@ def elsewhere(vacancy, profile):
     remote = str(vacancy.get("arrangement") or "").lower() == "remote"
     if vacancy.get("remote_countries") or vacancy.get("country") and not remote:
         return []  # recorded facts are judged by screening
-    text = str(vacancy.get("location") or "")
-    named = {c for name, c in COUNTRIES.items() if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text, re.I)}
+    named = places.named(vacancy.get("location"))
     if vacancy.get("country"):
         named.add(code(vacancy["country"]))
     mine = {code(c) for c in profile.get("work_authorisation", [])}

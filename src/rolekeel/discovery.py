@@ -15,7 +15,7 @@ import re
 import tomllib
 from datetime import date, timedelta
 
-from . import boards, duplicates, storage
+from . import boards, duplicates, places, storage
 from .schema import WorkspaceError
 
 OPEN, CLOSED, INACCESSIBLE, UNVERIFIED = "open", "closed", "inaccessible", "unverified"
@@ -23,7 +23,7 @@ OPEN_NOW, OPEN_STALE = "verified open", "open when last checked"
 STALE_AFTER_DAYS = 3
 SHRUNK_DAYS = 3
 LANE_KEYS = ("name", "titles", "exclude_titles")
-SOURCE_KEYS = ("kind", "board", "match", "limit", "lane", "company")
+SOURCE_KEYS = ("kind", "board", "match", "limit", "lane", "company", "anywhere")
 
 
 # ------------------------------------------------------------------------------------------------------- configuration
@@ -61,6 +61,8 @@ def configuration(ws):
         if not all(isinstance(source.get(k, ""), str) for k in ("board", "match", "lane", "company")) or not (
                 isinstance(limit, int) and not isinstance(limit, bool) and limit > 0):
             raise WorkspaceError("In a [[source]], board, match, lane and company are text and limit is a number above 0.")
+        if not isinstance(source.get("anywhere", False), bool):
+            raise WorkspaceError("In a [[source]], anywhere is true or false.")
         if source.get("lane") and source["lane"] not in names:
             raise WorkspaceError(f"A source names the lane '{source['lane']}', which no [[lane]] defines.")
     return sources, lanes
@@ -152,14 +154,22 @@ def _stored(ws):
     return found
 
 
+def _wanted_countries(ws):
+    try:
+        return places.searched(ws.profile())
+    except (WorkspaceError, OSError):
+        return set()
+
+
 def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, fetch=boards.fetch):
     """Read one source, import what is new, and update what is known. -> summary dict (never raises for the network)."""
     key, signature = source_key(source), _signature(source, lanes)
+    countries = set() if source.get("anywhere") else _wanted_countries(ws)
     health = state["sources"].setdefault(key, {})
     if health.get("signature") != signature:
         health.update({"signature": signature, "empty_runs": 0, "failures": 0})
     summary = {"source": key, "error": "", "listed": 0, "matching": 0, "added": [], "duplicate": 0, "waiting": 0,
-               "closed": 0, "skipped": []}
+               "closed": 0, "elsewhere": 0, "skipped": []}
     repeated_today = health.get("last_run") == today.isoformat()
     health["last_run"] = today.isoformat()
     verifiable, complete = source["kind"] in boards.LIVE, source["kind"] in boards.COMPLETE
@@ -210,8 +220,11 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
         lane = lane_of(title, source, lanes)
         if lane is None or wanted not in title.lower():
             continue
-        summary["matching"] += 1
         vacancy_id = boards.slug(job)
+        if vacancy_id not in stored and places.outside(job, countries):
+            summary["elsewhere"] += 1  # counted and reported, so a wrong country list is visible
+            continue
+        summary["matching"] += 1
         number = str(job.get("requisition_id") or "")
         taken = stored.get(vacancy_id, planned.get(vacancy_id))
         if taken is not None and number and str(taken.get("requisition_id") or number) != number:

@@ -1,0 +1,93 @@
+"""Which countries a listing's location line names, so that postings clearly elsewhere need not be imported.
+
+Deliberately cautious: anything not recognised, a region ("Europe", "EMEA") or "anywhere" counts as unknown, and unknown
+is kept. A name used in several countries counts for all of them.
+"""
+import re
+
+from .location import expand
+from .rules.stated import COUNTRIES
+from .schema import code
+
+_CITIES = {
+    "DE": "berlin|munich|münchen|muenchen|hamburg|cologne|köln|koeln|frankfurt|stuttgart|düsseldorf|dusseldorf|duesseldorf|"
+          "leipzig|dresden|hannover|hanover|nuremberg|nürnberg|nuernberg|bremen|essen|dortmund|duisburg|bochum|bonn|"
+          "mannheim|karlsruhe|heidelberg|freiburg|münster|muenster|aachen|augsburg|jena|erfurt|magdeburg|potsdam|"
+          "wiesbaden|mainz|kiel|rostock|chemnitz|braunschweig|kassel|darmstadt|erlangen|regensburg|ulm|wolfsburg|"
+          "ingolstadt|paderborn|bielefeld|walldorf|saarbrücken|würzburg|konstanz|göttingen",
+    "AT": "vienna|wien|graz|linz|salzburg|innsbruck", "CH": "zurich|zürich|geneva|basel|bern|lausanne|zug",
+    "NL": "amsterdam|rotterdam|utrecht|eindhoven|the hague|delft", "BE": "brussels|antwerp|ghent",
+    "FR": "paris|lyon|toulouse|nantes|lille|grenoble", "ES": "madrid|barcelona|valencia|málaga|malaga|seville",
+    "PT": "lisbon|porto", "IT": "milan|rome|turin|bologna", "PL": "warsaw|krakow|kraków|wroclaw|wrocław|gdansk|poznan",
+    "CZ": "prague|brno", "SE": "stockholm|gothenburg|malmö|malmo", "DK": "copenhagen|aarhus", "NO": "oslo",
+    "FI": "helsinki|espoo", "EE": "tallinn|tartu", "LT": "vilnius|kaunas", "LV": "riga", "RO": "bucharest|cluj",
+    "BG": "sofia", "HU": "budapest", "GR": "athens|thessaloniki", "RS": "belgrade", "UA": "kyiv", "TR": "istanbul|ankara",
+    "GB": "london|edinburgh|glasgow|bristol|leeds|oxford|belfast|cambridge|manchester|birmingham",
+    "IE": "dublin|cork|galway",
+    "US": "new york|nyc|san francisco|seattle|boston|austin|chicago|los angeles|denver|atlanta|washington|san jose|"
+          "palo alto|mountain view|sunnyvale|menlo park|miami|dallas|houston|portland|philadelphia|san diego|cambridge|"
+          "manchester|birmingham|bay area",
+    "CA": "toronto|montreal|ottawa|vancouver|waterloo",
+    "IN": "bangalore|bengaluru|mumbai|delhi|hyderabad|pune|chennai|gurgaon|gurugram|noida",
+    "PK": "karachi|lahore|islamabad", "JP": "tokyo|osaka", "KR": "seoul", "CN": "shanghai|beijing|shenzhen",
+    "TW": "taipei", "TH": "bangkok", "ID": "jakarta", "PH": "manila", "MY": "kuala lumpur", "VN": "hanoi|ho chi minh",
+    "AE": "dubai|abu dhabi", "SA": "riyadh", "IL": "tel aviv", "AU": "sydney|melbourne|brisbane|perth",
+    "NZ": "auckland|wellington", "BR": "são paulo|sao paulo|rio de janeiro", "MX": "mexico city|guadalajara",
+    "AR": "buenos aires", "CO": "bogota|bogotá|medellin|medellín", "CL": "santiago", "ZA": "cape town|johannesburg",
+    "KE": "nairobi", "NG": "lagos", "EG": "cairo",
+}
+_PATTERNS = {country: re.compile(rf"(?<!\w)(?:{names})(?!\w)", re.I) for country, names in _CITIES.items()}
+_US_STATES = set("AL AK AZ AR CA CO CT FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH "
+                 "OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC DE".split())
+_SUFFIX = re.compile(r",\s*([A-Z]{2})(?![\w-])")
+_OPEN_ENDED = re.compile(r"\b(europe|european|emea|apac|latam|dach|benelux|nordics|eu|global|worldwide|anywhere|"
+                         r"international|multiple|various)\b", re.I)
+_FILLER = re.compile(r"\b(remote|hybrid|on[- ]?site|office|hq|headquarters|greater|metro|area|only|based)\b|[^\w]+", re.I)
+
+
+def _in_part(part):
+    found = {c for name, c in COUNTRIES.items() if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", part, re.I)}
+    found |= {country for country, pattern in _PATTERNS.items() if pattern.search(part)}
+    for suffix in _SUFFIX.findall(part):
+        if suffix in _US_STATES:
+            found.add("US")
+            found.add(suffix)  # "Berlin, DE" is Germany, "Dover, DE" is Delaware: keep both readings
+        elif found:
+            found.add(code(suffix))
+    return found
+
+
+def named(text):
+    """-> the countries a location line names, or an empty set when any part of it is not understood."""
+    found = set()
+    for part in re.split(r"[;|/•\n]|\bor\b|\band\b|\boder\b|&", str(text or "")):
+        if _OPEN_ENDED.search(part):
+            return set()
+        here = _in_part(part)
+        if not here and _FILLER.sub("", part):
+            return set()
+        found |= here
+    return found
+
+
+def searched(profile):
+    """-> the countries you want postings from, or an empty set when you did not say (or said anywhere)."""
+    chosen = profile.get("search", {}).get("countries", [])
+    countries, _, worldwide = expand(chosen, profile.get("regions", {}))
+    if worldwide or not countries:
+        return set()
+    countries.add(code(profile.get("location", {}).get("country")))
+    countries |= {code(c) for c in profile.get("work_authorisation", [])}
+    countries.discard("")
+    return countries
+
+
+def outside(job, wanted):
+    """Is this posting clearly located outside the countries you search? False whenever there is doubt."""
+    if not wanted:
+        return False
+    found = named(job.get("location"))
+    # a remote posting's country field is often the employer's seat, not where you must be
+    if str(job.get("arrangement") or "").lower() != "remote" and job.get("country"):
+        found.add(code(job["country"]))
+    return bool(found) and not found & wanted

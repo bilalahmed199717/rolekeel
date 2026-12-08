@@ -120,6 +120,8 @@ def show_run(summaries, out=None):
         for text in item["skipped"]:
             out(f"skipped: {text}")
         parts = [f"{item['listed']} listed", f"{item['matching']} matching", f"{len(item['added'])} added"]
+        if item.get("elsewhere"):
+            parts.append(f"{item['elsewhere']} outside your search countries")
         if item["waiting"]:
             parts.append(f"{item['waiting']} more waiting for the next run (limit)")
         if item["duplicate"]:
