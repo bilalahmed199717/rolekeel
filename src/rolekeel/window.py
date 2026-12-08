@@ -1,0 +1,39 @@
+"""Show the interface as its own window, without a browser's tabs and address bar, using a browser already installed.
+
+Nothing is downloaded. Where no suitable browser is found, the default browser opens the address in a tab.
+"""
+import os
+import shutil
+import subprocess
+import webbrowser
+from pathlib import Path
+
+_NAMES = ("msedge", "microsoft-edge", "google-chrome", "chrome", "chromium", "chromium-browser", "brave-browser")
+_WINDOWS = ("Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe")
+_MAC = ("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+
+
+def app_browser():
+    """The path of a browser that can open an application window, or None."""
+    for variable in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
+        for relative in _WINDOWS:
+            candidate = Path(os.environ.get(variable) or "/nonexistent") / relative
+            if candidate.is_file():
+                return str(candidate)
+    for candidate in _MAC:
+        if Path(candidate).is_file():
+            return candidate
+    return next((found for found in map(shutil.which, _NAMES) if found), None)
+
+
+def open_window(url):
+    browser = app_browser()
+    if browser:
+        try:
+            subprocess.Popen([browser, f"--app={url}", "--window-size=1200,820"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        except OSError:
+            pass
+    webbrowser.open(url)

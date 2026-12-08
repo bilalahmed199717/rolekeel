@@ -1,0 +1,73 @@
+"""Run `daily` automatically, using the operating system's own scheduler. Nothing is scheduled unless you ask.
+
+On Windows this creates or removes one Task Scheduler entry for your own account (no administrator rights). Elsewhere it
+prints the crontab line for you to add. The scheduled run reads your sources and writes a report; it cannot approve,
+submit or send anything.
+"""
+import hashlib
+import importlib.metadata
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from .schema import WorkspaceError
+
+
+def task_name(ws):
+    return f"Rolekeel daily {hashlib.sha256(str(ws.root).casefold().encode()).hexdigest()[:8]}"
+
+
+def command(ws):
+    python = Path(sys.executable)
+    quiet = python.with_name("pythonw.exe")  # no console window flashes up on Windows
+    return [str(quiet if os.name == "nt" and quiet.is_file() else python), "-m", "rolekeel", "daily", "--save",
+            "--workspace", str(ws.root)]
+
+
+def installed_package():
+    try:
+        importlib.metadata.version("rolekeel")
+        return True
+    except importlib.metadata.PackageNotFoundError:
+        return False
+
+
+def _time(value):
+    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value or ""):
+        raise WorkspaceError("Give the time as HH:MM, for example 08:30.")
+    return value
+
+
+def describe(ws, at="08:00"):
+    _time(at)
+    line = subprocess.list2cmdline(command(ws))
+    if os.name == "nt":
+        return [f"Windows Task Scheduler entry '{task_name(ws)}', every day at {at}, running:", f"  {line}",
+                "Add it with: rolekeel schedule install"]
+    hour, minute = at.split(":")
+    import shlex
+    return ["Add this line with `crontab -e`:", f"  {int(minute)} {int(hour)} * * * {shlex.join(command(ws))}"]
+
+
+def _schtasks(arguments, run):
+    if os.name != "nt":
+        raise WorkspaceError("Automatic registration is for Windows. Use: rolekeel schedule show")
+    result = run(["schtasks", *arguments], capture_output=True, text=True, errors="replace")
+    if result.returncode:
+        raise WorkspaceError(f"Task Scheduler said: {(result.stderr or result.stdout).strip()[:200]}")
+    return result.stdout
+
+
+def install(ws, at="08:00", run=subprocess.run):
+    if not installed_package():
+        raise WorkspaceError("Install Rolekeel first (python -m pip install .), so the scheduled run can find it.")
+    line = subprocess.list2cmdline(command(ws))
+    if len(line) > 261:
+        raise WorkspaceError("The command is too long for Task Scheduler; use a workspace with a shorter folder name.")
+    _schtasks(["/Create", "/F", "/SC", "DAILY", "/ST", _time(at), "/TN", task_name(ws), "/TR", line], run)
+
+
+def remove(ws, run=subprocess.run):
+    _schtasks(["/Delete", "/F", "/TN", task_name(ws)], run)

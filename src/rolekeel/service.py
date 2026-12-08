@@ -1,0 +1,363 @@
+"""What the application shows and does, as plain data. The desktop interface is a thin layer over this.
+
+Nothing here submits, sends or approves: approval stays with the person at a terminal (see approvals.py).
+"""
+import base64
+import binascii
+import json
+import re
+import shutil
+import tempfile
+import tomllib
+from datetime import date, datetime
+from pathlib import Path
+
+from . import (__version__, analytics, approvals, cvgen, discovery, documents, duplicates, facts, history, mail,
+               requirements, schedule, screening, shortlist, skills, storage, tracker)
+from .schema import WorkspaceError, check_profile
+from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
+
+_LARGEST_UPLOAD = 8_000_000
+
+
+def _text(value, what, limit=200_000):
+    if not isinstance(value, str) or len(value) > limit:
+        raise WorkspaceError(f"{what} must be text (at most {limit} characters).")
+    return value
+
+
+def _filled(profile):
+    return str(profile.get("name") or "").strip() not in ("", PLACEHOLDER_NAME)
+
+
+def lanes_of(ws):
+    if not (ws.root / "sources.toml").is_file():
+        return []
+    return discovery.configuration(ws)[1]
+
+
+def statistics(ws, follow_up_days=14):
+    data = tracker.records(ws)
+    if data is None:
+        raise WorkspaceError("tracker.json is unreadable.")
+    lanes = lanes_of(ws)
+    return analytics.summary(data, follow_up_days=follow_up_days,
+                             category_of=(lambda title: discovery.lane_of(title, {}, lanes)) if lanes else None)
+
+
+def overview(ws):
+    problems = []
+    try:
+        profile = ws.profile()
+    except WorkspaceError as error:
+        profile, problems = {}, [str(error)]
+    records = tracker.records(ws)
+    if records is None:
+        problems.append("tracker.json is unreadable, so nothing can be called new.")
+    state = discovery.load(ws)
+    last = max((h.get("last_success", "") for h in state["sources"].values()), default="")
+    stats = analytics.summary(records or [])
+    return {
+        "version": __version__, "demo": ws.is_demo, "name": str(profile.get("name") or ""),
+        "profile_filled": _filled(profile), "fictional": not ws.is_demo and profile.get("name") in FICTIONAL_NAMES,
+        "has_sources": (ws.root / "sources.toml").is_file(), "last_discovery": last,
+        "vacancies": len(ws.vacancy_ids()), "applications": stats["overall"]["applications"],
+        "waiting": len(stats["pending"]), "follow_up": len(stats["follow_up"]), "problems": problems,
+    }
+
+
+def daily_list(ws, lane=None, limit=25):
+    items, left_out = shortlist.build(ws, lane=lane or None)
+    for item in items:
+        item.pop("order", None)
+    return {"items": items[:limit], "total": len(items), "left_out": left_out,
+            "lanes": [lane_["name"] for lane_ in lanes_of(ws)]}
+
+
+def vacancy_detail(ws, vacancy_id):
+    vacancy = ws.vacancy(vacancy_id)
+    package = approvals.review(ws, vacancy_id)
+    state = discovery.load(ws)["vacancies"].get(vacancy_id, {})
+    record = next((r for r in tracker.records(ws) or [] if r.get("id") == vacancy_id), None)
+    ledger = [r for r in storage.read_jsonl(ws.approvals_path) if r.get("vacancy") == vacancy_id]
+    assessment = ws.assessments / f"{vacancy_id}.json"
+    return {
+        "vacancy": vacancy,
+        "decision": package["eligibility"]["decision"],
+        "reasons": package["eligibility"]["reasons"],
+        "meets": shortlist.satisfied(vacancy, ws.profile()),
+        "skills_mentioned": shortlist.skills_mentioned(vacancy, ws.profile()),
+        "duplicate": package["duplicate"]["decision"],
+        "duplicate_evidence": package["duplicate"]["evidence"],
+        "verification": discovery.verification(state, date.today()),
+        "checked_on": state.get("checked_on", ""),
+        "dismissed": state.get("dismissed", ""),
+        "files": package["files"], "documents": package["documents"], "blockers": package["blockers"],
+        "questions": [text for _, text in package["conditions"]],
+        "approved": any(r.get("kind") == "approval" and r.get("digest") == package["digest"]
+                        and (ws.is_demo or not r.get("simulated")) for r in ledger),
+        "submitted": any(r.get("kind") == "submitted" for r in ledger),
+        "status": (record or {}).get("status", ""), "history": (record or {}).get("history", []),
+        "approve_command": f'rolekeel approve {vacancy_id} --workspace "{ws.root}"',
+        "advice": storage.read_json(assessment) if assessment.is_file() else None,
+        "model_notes": [text for _, text in requirements.stored(ws, vacancy_id, vacancy)],
+    }
+
+
+def vacancies(ws):
+    profile, records = ws.profile(), tracker.records(ws)
+    index = None if records is None else duplicates.Index(records)
+    state, today = discovery.load(ws)["vacancies"], date.today()
+    status = {r.get("id"): r.get("status") for r in records or []}
+    rows = []
+    for vacancy_id in ws.vacancy_ids():
+        try:
+            vacancy = ws.vacancy(vacancy_id)
+        except (WorkspaceError, ValueError) as error:
+            rows.append({"id": vacancy_id, "error": str(error)})
+            continue
+        entry = state.get(vacancy_id, {})
+        rows.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"],
+                     "location": vacancy.get("location", ""), "decision": screening.assess(vacancy, profile)["decision"],
+                     "history": duplicates.check(vacancy, index)["decision"],
+                     "verification": discovery.verification(entry, today), "status": status.get(vacancy_id, ""),
+                     "dismissed": bool(entry.get("dismissed")), "lane": entry.get("lane", "")})
+    return {"items": rows}
+
+
+def applications(ws):
+    data = tracker.records(ws)
+    if data is None:
+        raise WorkspaceError("tracker.json is unreadable.")
+    return {"items": [{"id": r.get("id"), "company": r.get("company"), "title": r.get("title"),
+                       "status": r.get("status"), "applied_on": tracker.applied_date(r),
+                       "source": r.get("source", ""), "imported": r.get("origin") == "imported",
+                       "url": r.get("url", "")} for r in data]}
+
+
+def skill_gaps(ws, lane=None):
+    return skills.gaps(ws, lane=lane or None)
+
+
+def draft_cv(ws, vacancy_id, replace=False):
+    return cvgen.write(ws, vacancy_id, replace=bool(replace))
+
+
+def start_facts(ws):
+    return {"items": facts.starter(ws)}
+
+
+def facts_text(ws):
+    return {"text": storage.read_user_text(ws.facts_path) if ws.facts_path.is_file() else ""}
+
+
+def save_facts_text(ws, text):
+    def validate(_):
+        with tempfile.TemporaryDirectory() as folder:
+            copy = type(ws)(folder)
+            storage.write_text(copy.facts_path, text)
+            for item in tomllib.loads(text).get("fact", []):  # evidence files live in the real workspace
+                if isinstance(item, dict) and item.get("status") == "verified":
+                    source = (ws.root / str(item.get("evidence") or "")).resolve()
+                    if ws.root.resolve() in source.parents and source.is_file():
+                        target = copy.root / str(item["evidence"])
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_bytes(b"x")
+            facts.load(copy)
+
+    _save_validated(ws.facts_path, _text(text, "facts"), validate)
+    return {}
+
+
+def schedule_info(ws, at="08:00"):
+    """How to run discovery automatically. Registering the task stays a command you run yourself."""
+    reports = sorted((ws.root / "reports").glob("daily-*.txt"), reverse=True) if (ws.root / "reports").is_dir() else []
+    return {"lines": schedule.describe(ws, at), "command": f'rolekeel schedule install --workspace "{ws.root}"',
+            "last_report": storage.read_user_text(reports[0]) if reports else ""}
+
+
+def mail_suggestions(ws, name, content_base64):
+    """Suggestions from saved mail you picked; nothing is stored or changed."""
+    suffix = Path(_text(name, "file name", 200)).suffix.lower()
+    if suffix not in (".eml", ".mbox"):
+        raise WorkspaceError("Choose an .eml message or an .mbox export.")
+    try:
+        data = base64.b64decode(_text(content_base64, "file", _LARGEST_UPLOAD * 2), validate=True)
+    except (binascii.Error, ValueError):
+        raise WorkspaceError("The file did not arrive correctly; try again.")
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / f"mail{suffix}"
+        path.write_bytes(data)
+        found, counts = mail.suggestions(ws, mail.read_saved(path))
+    return {"suggestions": found, "counts": counts}
+
+
+# ------------------------------------------------------------------------------------------------------------ vacancies
+def add_vacancy(ws, data):
+    fields = ("company", "title", "description", "country", "location", "url", "arrangement")
+    vacancy = {k: _text(data.get(k, ""), k).strip() for k in fields}
+    vacancy = {k: v for k, v in vacancy.items() if v}
+    base = re.sub(r"[^a-z0-9]+", "-", f"{vacancy.get('company', '')} {vacancy.get('title', '')}".lower()).strip("-")[:50]
+    base = base.strip("-") or f"job-{datetime.now():%Y%m%d%H%M%S}"
+    vacancy_id, number = base, 1
+    while (ws.vacancies / f"{vacancy_id}.json").exists():
+        number += 1
+        vacancy_id = f"{base}-{number}"
+    ws.add_vacancy(vacancy_id, vacancy)
+    return {"id": vacancy_id}
+
+
+def set_status(ws, vacancy_id, status, note="", on=""):
+    if status == "applied":
+        raise WorkspaceError("'applied' is recorded after your approval, with 'I submitted it'.")
+    record = next((r for r in tracker.records(ws) or [] if r.get("id") == vacancy_id), None)
+    tracker.save(ws, record or ws.vacancy(vacancy_id), status, _text(note, "note", 2000), on=_text(on, "date", 10))
+    return {}
+
+
+def add_document(ws, vacancy_id, name, content_base64):
+    ws.vacancy(vacancy_id)
+    name = Path(_text(name, "file name", 200).replace("\\", "/")).name
+    if not re.fullmatch(r"[\w][\w .()&+,-]{0,150}\.(?:md|txt|docx|pdf)", name, re.I):
+        raise WorkspaceError("Add a .md, .txt, .docx or .pdf file with an ordinary name.")
+    try:
+        data = base64.b64decode(_text(content_base64, "file", _LARGEST_UPLOAD * 2), validate=True)
+    except (binascii.Error, ValueError):
+        raise WorkspaceError("The file did not arrive correctly; try again.")
+    if len(data) > _LARGEST_UPLOAD:
+        raise WorkspaceError("That file is larger than 8 MB.")
+    folder = ws.documents / vacancy_id
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / name
+    if target.exists():
+        raise WorkspaceError(f"{name} is already there; remove it from the folder or rename the new one.")
+    target.write_bytes(data)
+    return {"saved": ws.relative(target), "check": documents.check(ws, vacancy_id, ws.profile())}
+
+
+# --------------------------------------------------------------------------------------------------- settings and setup
+def _save_validated(path, text, validate):
+    """Write a settings file only if it is valid, keeping the previous one beside it."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise WorkspaceError(f"{path.name} is not valid TOML: {error}")
+    validate(data)
+    if path.is_file():
+        shutil.copyfile(path, path.with_name(path.name + ".bak"))
+    storage.write_text(path, text)
+
+
+def profile_text(ws):
+    return {"text": storage.read_user_text(ws.profile_path)}
+
+
+def save_profile_text(ws, text):
+    _save_validated(ws.profile_path, _text(text, "profile"), check_profile)
+    return {}
+
+
+def _toml(value):
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(_toml(v) for v in value) + "]"
+    return json.dumps(str(value), ensure_ascii=False)  # a JSON string is a valid TOML basic string
+
+
+def _toml_document(data):
+    def key(name):
+        return name if re.fullmatch(r"[A-Za-z0-9_-]+", name) else _toml(name)
+
+    lines = [f"{key(k)} = {_toml(v)}" for k, v in data.items() if not isinstance(v, dict) and k != "rules"]
+    for name, table in data.items():
+        if isinstance(table, dict):
+            lines += ["", f"[{key(name)}]", *(f"{key(k)} = {_toml(v)}" for k, v in table.items())]
+    for rule in data.get("rules", []):
+        lines += ["", "[[rules]]", *(f"{key(k)} = {_toml(v)}" for k, v in rule.items())]
+    return "\n".join(lines) + "\n"
+
+
+SETUP_LISTS = ("work_authorisation", "needs_sponsorship", "skills", "qualifications")
+
+
+def setup_values(ws):
+    """The fields the guided setup edits, as they are now."""
+    try:
+        profile = ws.profile()
+    except WorkspaceError:
+        profile = {}
+    home, contact = profile.get("location", {}), profile.get("contact", {})
+    return {"name": profile.get("name", "") if _filled(profile) else "",
+            "years_experience": profile.get("years_experience", 0),
+            **{k: profile.get(k, []) for k in SETUP_LISTS},
+            "country": home.get("country", ""), "city": home.get("city", ""), "relocate": home.get("relocate", ""),
+            "languages": profile.get("languages", {}), "email": contact.get("email", ""),
+            "phone": contact.get("phone", "")}
+
+
+def save_setup(ws, values):
+    """Merge the guided fields into the profile; every other setting you have stays. Comments are not kept (the previous
+    file is saved as profile.toml.bak)."""
+    try:
+        profile = tomllib.loads(storage.read_user_text(ws.profile_path))
+    except (tomllib.TOMLDecodeError, OSError, ValueError):
+        raise WorkspaceError("profile.toml cannot be read; correct it in the text editor first.")
+    profile["name"] = _text(values.get("name", ""), "name", 200).strip()
+    try:
+        profile["years_experience"] = float(values.get("years_experience") or 0)
+    except (TypeError, ValueError):
+        raise WorkspaceError("Years of experience must be a number.")
+    for field in SETUP_LISTS:
+        items = values.get(field, [])
+        if not (isinstance(items, list) and all(isinstance(i, str) for i in items)):
+            raise WorkspaceError(f"{field} must be a list.")
+        profile[field] = [i.strip() for i in items if i.strip()]
+    for table, fields in (("location", ("country", "city", "relocate")), ("contact", ("email", "phone"))):
+        profile.setdefault(table, {}).update({f: _text(values.get(f, ""), f, 200).strip() for f in fields})
+    languages = values.get("languages", {})
+    if not isinstance(languages, dict):
+        raise WorkspaceError("languages must be names with levels.")
+    profile["languages"] = {str(k).strip().lower(): str(v).lower() for k, v in languages.items() if str(k).strip()}
+    save_profile_text(ws, _toml_document(profile))
+    return {}
+
+
+def sources_text(ws):
+    path = ws.root / "sources.toml"
+    state = discovery.load(ws)
+    return {"text": storage.read_user_text(path) if path.is_file() else "",
+            "health": [{"source": key, **{k: v for k, v in value.items() if k != "signature"}}
+                       for key, value in state["sources"].items()]}
+
+
+def save_sources_text(ws, text):
+    path = ws.root / "sources.toml"
+
+    def validate(_):
+        with tempfile.TemporaryDirectory() as folder:
+            storage.write_text(Path(folder) / "sources.toml", text)
+            discovery.configuration(type(ws)(folder))
+
+    _save_validated(path, _text(text, "sources"), validate)
+    return {}
+
+
+# --------------------------------------------------------------------------------------------------------------- history
+def import_history(ws, name, content, dry_run):
+    suffix = Path(_text(name, "file name", 200)).suffix.lower()
+    if suffix not in (".csv", ".json"):
+        raise WorkspaceError("Choose a .csv or .json file.")
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / f"import{suffix}"
+        storage.write_text(path, _text(content, "file", 5_000_000).lstrip("﻿"))
+        result = history.run(ws, path, dry_run=dry_run)
+    return {"added": [{k: e.get(k, "") for k in ("company", "title", "status", "applied_on")} for e in result["added"]],
+            "skipped": result["skipped"], "errors": result["errors"], "backup": result["backup"]}
+
+
+def undo_import(ws):
+    removed, kept, backup = history.undo(ws)
+    return {"removed": removed, "kept": kept, "backup": backup}

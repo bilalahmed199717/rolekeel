@@ -83,6 +83,7 @@ class Workspace:
         storage.write_text(ws.profile_path, demo_resource(template).read_text(encoding="utf-8"))
         records = []
         if demo:
+            storage.write_text(ws.facts_path, demo_resource("facts.toml").read_text(encoding="utf-8"))
             records = json.loads(demo_resource("tracker.json").read_text(encoding="utf-8"))
             with resources.as_file(demo_resource("vacancies")) as source:
                 shutil.copytree(source, ws.vacancies, dirs_exist_ok=True)

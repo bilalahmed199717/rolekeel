@@ -7,15 +7,17 @@
 
 Documents that mention an inferred or unsupported item cannot be approved.
 """
+import json
 import re
 import tomllib
 
+from . import storage
 from .schema import WorkspaceError
 
-KINDS = ("education", "employment", "skill", "project", "qualification", "language", "other")
+KINDS = ("summary", "education", "employment", "skill", "project", "qualification", "language", "other")
 STATUSES = ("verified", "confirmed", "inferred", "unsupported")
 CLAIMABLE = ("verified", "confirmed")
-KEYS = ("kind", "name", "status", "evidence", "start", "end", "note", "also")
+KEYS = ("kind", "name", "status", "evidence", "start", "end", "note", "also", "organisation", "details")
 
 
 def load(ws):
@@ -33,19 +35,42 @@ def load(ws):
         where = f"facts.toml, fact {number}"
         if set(item) - set(KEYS):
             raise WorkspaceError(f"{where}: unknown entry {', '.join(sorted(set(item) - set(KEYS)))}.")
-        if not all(isinstance(item.get(k, ""), str) for k in ("kind", "name", "status", "evidence")):
-            raise WorkspaceError(f"{where}: name, kind, status and evidence are text.")
+        if not all(isinstance(item.get(k, ""), str) for k in ("kind", "name", "status", "evidence", "organisation")):
+            raise WorkspaceError(f"{where}: name, kind, status, evidence and organisation are text.")
         if item.get("kind") not in KINDS or item.get("status") not in STATUSES or not str(item.get("name") or "").strip():
             raise WorkspaceError(f"{where}: needs a name, a kind ({', '.join(KINDS)}) and a status "
                                  f"({', '.join(STATUSES)}).")
-        if not (isinstance(item.get("also", []), list) and all(isinstance(a, str) for a in item.get("also", []))):
-            raise WorkspaceError(f"{where}: 'also' is a list of other names for the same thing.")
+        for key in ("also", "details"):
+            if not (isinstance(item.get(key, []), list) and all(isinstance(a, str) for a in item.get(key, []))):
+                raise WorkspaceError(f"{where}: '{key}' is a list of texts.")
         if item["status"] == "verified":
             evidence = (ws.root / str(item.get("evidence") or "")).resolve()
             if not item.get("evidence") or ws.root.resolve() not in evidence.parents or not evidence.is_file():
                 raise WorkspaceError(f"{where}: 'verified' needs evidence naming a file inside your workspace. "
                                      "Without one, use 'confirmed'.")
     return items
+
+
+def starter(ws):
+    """A first facts.toml from what your profile already states (so: "confirmed"). Employment, education and projects
+    are yours to add. Never overwrites."""
+    if ws.facts_path.exists():
+        raise WorkspaceError("facts.toml already exists; nothing was changed.")
+    profile = ws.profile()
+    lines = ["# What you can claim. Add your jobs, studies and projects; each line of 'details' is used as written.",
+             "# Status: verified (needs evidence = a file in this folder), confirmed, inferred, unsupported.", ""]
+    items = [("skill", s) for s in profile.get("skills", [])]
+    items += [("qualification", q) for q in profile.get("qualifications", [])]
+    items += [("language", f"{name.title()} ({str(level).upper()})") for name, level in profile.get("languages", {}).items()
+              if str(level).lower() != "none"]
+    for kind, name in items:
+        lines += ["[[fact]]", f'kind = "{kind}"', f"name = {json.dumps(str(name), ensure_ascii=False)}",
+                  'status = "confirmed"', ""]
+    lines += ["# [[fact]]", '# kind = "employment"', '# name = "Job title"', '# organisation = "Employer"',
+              '# start = "2024-03"', '# end = "2025-02"', '# status = "confirmed"',
+              '# details = ["One thing you did, in your own words."]', ""]
+    storage.write_text(ws.facts_path, "\n".join(lines))
+    return len(items)
 
 
 def _names(item):

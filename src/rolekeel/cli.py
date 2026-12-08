@@ -1,17 +1,18 @@
 """Command line interface. The same commands serve people and coding agents."""
 import argparse
+import getpass
 import json
 import os
 import re
 import sys
 import tempfile
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, analytics, approvals, boards, demo, discovery, duplicates, facts, history, requirements,
-               screening, shortlist, storage, tracker)
+from . import (__version__, analytics, approvals, boards, cvgen, demo, discovery, duplicates, facts, history, mail,
+               requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
 from .ai import assessment, providers
-from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError
+from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
 
 
 # Control and text-direction characters from a posting or a feed could hide or reorder what you are about to approve.
@@ -103,8 +104,9 @@ def _source_name(key):
     return f"{kind} {board}"
 
 
-def show_run(summaries):
+def show_run(summaries, out=None):
     """-> how many sources could not be read."""
+    out = out or globals()["out"]
     failed = 0
     for item in summaries:
         name = _source_name(item["source"])
@@ -196,12 +198,27 @@ def command_shortlist(args):
 
 def command_daily(args):
     ws = Workspace.open(args.workspace)
+    if not args.save:
+        return _daily(args, ws, out)
+    lines = [f"Rolekeel daily run, {datetime.now():%Y-%m-%d %H:%M}"]
+    try:
+        return _daily(args, ws, lines.append)
+    except Exception as error:  # an unattended run must leave a trace of why it stopped
+        lines.append(f"STOPPED: {type(error).__name__}: {error}")
+        raise
+    finally:
+        folder = ws.root / "reports"
+        storage.write_text(folder / f"daily-{date.today().isoformat()}.txt",
+                           "\n".join(_CONTROL.sub("", line) for line in lines) + "\n")
+
+
+def _daily(args, ws, out):
     warn_demo_profile(ws)
     failed = 0
     if not args.offline:
         if (ws.root / "sources.toml").is_file():
             out("== Sources ==")
-            failed = show_run(discovery.run(ws, *discovery.configuration(ws)))
+            failed = show_run(discovery.run(ws, *discovery.configuration(ws)), out)
         # confirm what is about to be recommended, and only that
         due = [item["id"] for item in shortlist.build(ws, lane=args.lane)[0][:args.limit]
                if item["verification"] != discovery.OPEN_NOW]
@@ -248,15 +265,7 @@ def command_import_history(args):
 
 
 def command_stats(args):
-    ws = Workspace.open(args.workspace)
-    data = tracker.records(ws)
-    if data is None:
-        raise WorkspaceError("tracker.json is unreadable.")
-    lanes = []
-    if (ws.root / "sources.toml").is_file():
-        lanes = discovery.configuration(ws)[1]
-    found = analytics.summary(data, follow_up_days=args.follow_up_days,
-                              category_of=(lambda title: discovery.lane_of(title, {}, lanes)) if lanes else None)
+    found = service.statistics(Workspace.open(args.workspace), args.follow_up_days)
     if args.json:
         out(json.dumps(found, indent=2, ensure_ascii=False))
         return
@@ -264,8 +273,85 @@ def command_stats(args):
         out(line)
 
 
+def command_app(args):
+    try:
+        ws = Workspace.open(args.workspace)
+    except WorkspaceError:
+        if default_path(args.workspace).joinpath("workspace.json").exists():
+            raise
+        ws = Workspace.create(args.workspace)  # first start: the window then guides the setup
+    app = server.create(ws, port=args.port, report=lambda text: print(text, file=sys.stderr))
+    url = server.address(app)
+    out("Rolekeel is running on this computer only. Close it with Ctrl+C.")
+    out(url)
+    if not args.no_window:
+        window.open_window(url)
+    try:
+        app.serve_forever()
+    except KeyboardInterrupt:
+        out("Closed.")
+    finally:
+        app.server_close()
+
+
+def command_cv(args):
+    ws = Workspace.open(args.workspace)
+    result = cvgen.write(ws, args.id, replace=args.replace)
+    out(f"Draft saved: {result['file']}  (built only from your facts; open it, check it, edit it)")
+    if result["missing"]:
+        out("The posting names these, your records do not (not added): " + ", ".join(result["missing"]))
+    if result["excluded"]:
+        out("Left out as not claimable: " + ", ".join(result["excluded"]))
+    for text in result["check"]["problems"]:
+        out(f"  [problem] {text}")
+
+
+def command_skills(args):
+    for line in skills.report(skills.gaps(Workspace.open(args.workspace), lane=args.lane)):
+        out(line)
+
+
+def command_mail(args):
+    ws = Workspace.open(args.workspace)
+    if args.imap:
+        if not args.user:
+            raise WorkspaceError("Give --user with --imap.")
+        password = getpass.getpass("Mailbox (app) password - used for this run only, never saved: ")
+        messages = mail.read_imap(args.imap, args.user, password, days=args.days)
+    elif args.path:
+        messages = mail.read_saved(args.path)
+    else:
+        raise WorkspaceError("Give saved mail (.eml, a folder, .mbox) or --imap HOST --user ADDRESS.")
+    found, counts = mail.suggestions(ws, messages)
+    out(f"Read {counts['read']} message(s); {counts['with news']} carry news, "
+        f"{counts['ambiguous']} could not be tied to one application.")
+    for item in found:
+        out(f"\n{item['company']} | {item['title']}: {item['now']} -> {item['suggested']}?  ({item['date']})")
+        out(f"  message: {item['subject']}")
+        date_flag = f" --date {item['date']}" if item["date"] else ""
+        out(f"  if you agree: {again(args, 'status ' + item['id'] + ' ' + item['suggested'] + date_flag)}")
+    out("\nNothing was changed, in your mailbox or in your tracker.")
+
+
+def command_schedule(args):
+    ws = Workspace.open(args.workspace)
+    if args.action == "install":
+        schedule.install(ws, args.time)
+        out(f"Scheduled every day at {args.time}. Reports appear in the workspace folder 'reports'.")
+    elif args.action == "remove":
+        schedule.remove(ws)
+        out("The scheduled run was removed.")
+    else:
+        for line in schedule.describe(ws, args.time):
+            out(line)
+
+
 def command_facts(args):
     ws = Workspace.open(args.workspace)
+    if args.start:
+        count = facts.starter(ws)
+        out(f"facts.toml created with {count} item(s) from your profile. Add your jobs, studies and projects.")
+        return
     items = facts.load(ws)
     if not items:
         out("No facts.toml. It is optional; see docs/CONFIGURATION.md.")
@@ -466,10 +552,22 @@ def parser():
     lane = (("--lane",), {"help": "only this lane"})
     top = (("--limit",), {"type": int, "default": 5, "help": "default 5"})
     reqs = (("--requirements",), {"action": "store_true", "help": "extract the posting's requirements, with quotes"})
+    add("app", command_app, "open the desktop window (runs on this computer only)",
+        (("--no-window",), {"action": "store_true", "help": "only print the address"}),
+        (("--port",), {"type": int, "default": 0, "help": "default: any free port"}))
+    add("cv", command_cv, "draft a tailored CV from your fact registry", vid, (("--replace",), {"action": "store_true"}))
+    add("skills", command_skills, "which skills postings ask for that you do not list", lane)
+    add("mail", command_mail, "suggest outcomes from e-mail (read-only, changes nothing)",
+        (("path",), {"nargs": "?", "help": ".eml, a folder of them, or .mbox"}), (("--imap",), {"help": "mail server"}),
+        (("--user",), {}), (("--days",), {"type": int, "default": 30}))
+    add("schedule", command_schedule, "run 'daily' automatically (nothing is scheduled unless you install it)",
+        (("action",), {"nargs": "?", "choices": ["show", "install", "remove"], "default": "show"}),
+        (("--time",), {"default": "08:00"}))
     add("demo", command_demo, "run the full workflow on fictional data (no accounts, no AI, no network)")
     add("init", command_init, "create your private workspace outside the repository")
     add("daily", command_daily, "read due sources, check the best vacancies are open, show the shortlist",
-        (("--offline",), {"action": "store_true", "help": "no network; use what is stored"}), lane, top)
+        (("--offline",), {"action": "store_true", "help": "no network; use what is stored"}), lane, top,
+        (("--save",), {"action": "store_true", "help": "write the result to the workspace's reports folder"}))
     add("shortlist", command_shortlist, "the vacancies worth your time first, with reasons", lane, top)
     add("fetch", command_fetch, "import new vacancies from your sources, one board, or a file",
         (("kind",), {"nargs": "?", "choices": sorted(boards.KINDS)}), (("board",), {"nargs": "?"}),
@@ -488,7 +586,8 @@ def parser():
     add("ask", command_ask, "ask a local or API model (optional)", vid,
         (("--provider",), {"choices": ["ollama", "openai"], "default": "ollama"}), (("--model",), {"required": True}),
         (("--base-url",), {}), (("--allow-remote",), {"action": "store_true"}), reqs)
-    add("facts", command_facts, "show your fact registry, or what of it a vacancy mentions", (("id",), {"nargs": "?"}))
+    add("facts", command_facts, "show your fact registry, or what of it a vacancy mentions", (("id",), {"nargs": "?"}),
+        (("--start",), {"action": "store_true", "help": "create facts.toml from your profile"}))
     add("review", command_review, "show the application package and its checks", vid)
     add("approve", command_approve, "approve a reviewed package (a person, at a terminal)", vid)
     add("submitted", command_submitted, "record that YOU submitted an approved application", vid, note,

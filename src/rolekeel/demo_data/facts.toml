@@ -1,0 +1,45 @@
+# FICTIONAL facts for the demonstration person.
+
+[[fact]]
+kind = "summary"
+name = "Data analyst with one year of experience in reporting."
+status = "confirmed"
+
+[[fact]]
+kind = "employment"
+name = "Data Assistant"
+organisation = "Fernlicht Studio (fictional)"
+status = "confirmed"
+start = "2025"
+end = "2026"
+details = ["Built a weekly sales dashboard in Power BI.", "Cleaned order data with Python and SQL."]
+
+[[fact]]
+kind = "skill"
+name = "Python"
+status = "confirmed"
+
+[[fact]]
+kind = "skill"
+name = "SQL"
+status = "confirmed"
+
+[[fact]]
+kind = "skill"
+name = "Power BI"
+status = "confirmed"
+
+[[fact]]
+kind = "skill"
+name = "Excel"
+status = "confirmed"
+
+[[fact]]
+kind = "skill"
+name = "Git"
+status = "confirmed"
+
+[[fact]]
+kind = "language"
+name = "English (B2)"
+status = "confirmed"

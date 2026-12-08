@@ -1,0 +1,98 @@
+# One skill per line; other spellings after "|". Compiled for this project; extend it freely.
+Python
+SQL
+R
+Java
+JavaScript | JS
+TypeScript
+C++
+C#
+Go | Golang
+Rust
+Scala
+PHP
+Bash | Shell scripting
+PowerShell
+HTML
+CSS
+React
+Angular
+Vue | Vue.js
+Node.js
+Django
+Flask
+FastAPI
+Spring | Spring Boot
+.NET
+REST | REST API
+GraphQL
+Excel | MS Excel | Microsoft Excel
+Power BI | PowerBI
+Tableau
+Qlik | QlikView | Qlik Sense
+Looker
+DAX
+Power Query
+Statistics | Statistik
+Machine learning | maschinelles Lernen
+Deep learning
+NLP | natural language processing
+Computer vision
+LLM | large language models
+pandas
+NumPy
+scikit-learn | sklearn
+TensorFlow
+PyTorch
+Spark | PySpark | Apache Spark
+Hadoop
+Kafka
+Airflow
+dbt
+ETL | ELT
+Data warehouse | data warehousing | Data Warehouse
+Data modelling | data modeling | Datenmodellierung
+Snowflake
+Databricks
+BigQuery
+PostgreSQL | Postgres
+MySQL
+Microsoft SQL Server | MSSQL | SQL Server
+Oracle
+MongoDB
+Redis
+Elasticsearch
+AWS | Amazon Web Services
+Azure | Microsoft Azure
+GCP | Google Cloud
+Docker
+Kubernetes
+Terraform
+Ansible
+CI/CD
+Git
+GitHub Actions
+Jenkins
+Linux
+Windows Server
+Active Directory
+Microsoft 365 | Office 365 | M365
+Intune
+VMware
+Networking | Netzwerktechnik | TCP/IP
+ITIL
+ServiceNow
+Jira
+Confluence
+Helpdesk | IT support | IT-Support | 1st level support
+SAP
+Salesforce
+HubSpot
+Figma
+Scrum
+Agile
+Project management | Projektmanagement
+Technical writing
+A/B testing
+Google Analytics
+SEO
