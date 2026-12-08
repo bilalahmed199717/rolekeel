@@ -42,7 +42,7 @@ _US_STATES = set("AL AK AZ AR CA CO CT FL GA HI ID IL IN IA KS KY LA ME MD MA MI
 _SUFFIX = re.compile(r",\s*([A-Z]{2})(?![\w-])")
 _OPEN_ENDED = re.compile(r"\b(europe|european|emea|apac|latam|dach|benelux|nordics|eu|global|worldwide|anywhere|"
                          r"international|multiple|various)\b", re.I)
-_FILLER = re.compile(r"\b(remote|hybrid|on[- ]?site|office|hq|headquarters|greater|metro|area|only|based)\b|[^\w]+", re.I)
+_FILLER = re.compile(r"\b(remote|home|hybrid|on[- ]?site|office|hq|headquarters|greater|metro|area|only|based)\b|[^\w]+", re.I)
 
 
 def _in_part(part):
@@ -67,6 +67,35 @@ def named(text):
         if not here and _FILLER.sub("", part):
             return set()
         found |= here
+    return found
+
+
+_EU = "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split()
+_EUROPE = {*_EU, "GB", "CH", "NO", "IS", "LI", "RS", "UA", "AL", "BA", "ME", "MK", "MD", "TR"}
+_REGIONS = {
+    # read generously ("EU" as all of Europe): the only use is to exclude people who are clearly far outside
+    "europe": _EUROPE, "european union": _EUROPE, "eu": _EUROPE, "dach": {"DE", "AT", "CH"},
+    "emea": _EUROPE | set("AE SA IL EG ZA NG KE MA TN JO QA KW BH OM GH".split()),
+    "apac": set("IN CN JP KR SG AU NZ HK TW TH ID MY PH VN PK BD LK".split()),
+    "latam": set("AR BR CL CO MX PE UY EC CR PA DO GT".split()),
+    "nordics": {"DK", "FI", "IS", "NO", "SE"}, "benelux": {"BE", "NL", "LU"},
+}
+_REGION = re.compile(r"(?<!\w)(" + "|".join(_REGIONS) + r")(?!\w)", re.I)
+
+
+def restriction(text):
+    """-> the countries a remote posting's location line limits it to, or an empty set when it does not clearly say."""
+    line = str(text or "")
+    regions = [r.lower() for r in _REGION.findall(line)]
+    rest = _REGION.sub(" ", line)
+    if _OPEN_ENDED.search(rest):  # "worldwide", "anywhere", a region not listed here
+        return set()
+    found = set().union(*(_REGIONS[r] for r in regions)) if regions else set()
+    if _FILLER.sub("", rest):
+        others = named(rest)
+        if not others:
+            return set()
+        found |= others
     return found
 
 

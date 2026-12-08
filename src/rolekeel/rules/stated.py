@@ -41,12 +41,22 @@ _TIMEZONE = re.compile(r"\btime[- ]?zones?\b|\b(?:CET|CEST|GMT|UTC|EST|PST|IST|C
                        r"\b(?:US|European|UK)\s+(?:business|working|office)\s+hours\b", re.I)
 _RIGHT = re.compile(
     rf"\b(?:must|need to|needs to|have to|has to|required to|requires?)\b[^.;]{{0,40}}?\b(?:right|authori[sz](?:ed|ation)|"
-    rf"permission|eligib(?:le|ility)|permit)\s+(?:to\s+)?(?:live\s+and\s+)?work\s+in\s+{_THE}{_PLACE}|"
+    rf"permission|eligib(?:le|ility)|permit)\s+(?:to\s+)?(?:live\s+and\s+)?work\s+"
+    rf"(?:(?:full[- ]time|part[- ]time|permanently|legally)\s+)?in\s+{_THE}{_PLACE}|"
     rf"\b(?:right|authori[sz]ation|permission)\s+to\s+work\s+in\s+{_THE}{_PLACE}\s+(?:is\s+)?(?:required|essential|mandatory)",
     re.I)
 _CITIZEN = re.compile(
     r"\b(?:must|only|required to)\b[^.;]{0,30}?\b(?:be\s+)?(?:a\s+|an\s+)?(" + "|".join(map(re.escape, NATIONALITIES)) +
     r")\s+(?:citizens?|nationals?)\b", re.I)
+
+# the applicant has to be a student now
+_ENROLLED = re.compile(
+    r"\b(?:currently\s+enrolled\b|you\s+are\s+(?:currently\s+)?(?:enrolled|studying)\b|"
+    r"enrolled\s+(?:as\s+an?\s+(?:\w+\s+)?student|(?:in|at)\s+an?\s+(?:\w+[’']?s?\s+){0,2}"
+    r"(?:bachelor|master|degree|university|studies|programme|program))|"
+    r"(?:du\s+studierst|sie\s+studieren|immatrikuliert|eingeschriebene?r?\s+student))", re.I)
+_OR_GRADUATE = re.compile(r"\bgraduat(?:e|ed|es)\b|\babsolvent|\babgeschlossen", re.I)
+_STUDYING = re.compile(r"\bstudent\b|\bongoing\b|\bin progress\b|\benrolled\b|\bexpected\b", re.I)
 
 _TESTS = {"ielts": r"IELTS", "toefl": r"TOEFL", "toeic": r"TOEIC", "duolingo": r"Duolingo"}
 _SCORE = re.compile(r"\b(" + "|".join(_TESTS.values()) + r")\b[^;\d]{0,40}?(?<![\d.,])(\d{1,3}(?:[.,]\d)?)(?![\d])", re.I)
@@ -132,6 +142,8 @@ def reasons(vacancy, profile):
     citizen = {str(c).upper().replace("UK", "GB") for c in profile.get("citizenships", [])}
     scores = {str(k).lower(): v for k, v in profile.get("test_scores", {}).items()}
     degree = highest_degree(profile)
+    studying = (any(_STUDYING.search(q) for q in profile.get("qualifications", []))
+                or "working-student" in [str(t).lower() for t in profile.get("employment_types", [])])
     found = []
     for sentence in sentences(_undot(text)):
         short = sentence[:150]
@@ -149,14 +161,23 @@ def reasons(vacancy, profile):
             found.append(("review", f'Working hours or time zone are specified: "{short}"'))
 
         match = _RIGHT.search(sentence)
-        if match:
+        if match and not _places(sentence, match) & authorised:
             code = COUNTRIES[next(g for g in match.groups() if g).lower()]
             offered = vacancy.get("sponsorship") == "offered" or re.search(r"\bsponsor", text, re.I) and not re.search(r"\b(?:no|not|cannot|unable)\b[^.;]{0,40}sponsor",
                                                                             text, re.I)
             if code in sponsored and _plain(sentence) and not offered:
                 found.append(("block", f'The right to work in {code} is required and you would need sponsorship: "{short}"'))
-            elif code not in authorised:
+            elif authorised and _plain(sentence) and not offered and re.search(r"\b(?:must|required|requires?)\b", match.group(0), re.I):
+                found.append(("block", f'The right to work in {code} is required and your profile does not list it: "{short}"'))
+            else:
                 found.append(("review", f'The right to work in {code} is asked: "{short}"'))
+
+        if _ENROLLED.search(sentence) and not studying:
+            if profile.get("qualifications") and not (
+                    PREFERRED.search(sentence) or _OR_GRADUATE.search(sentence)):
+                found.append(("block", f'Current enrolment is required and your profile shows no ongoing studies: "{short}"'))
+            else:
+                found.append(("review", f'Applicants may need to be enrolled students: "{short}"'))
 
         match = _CITIZEN.search(sentence)
         if match:

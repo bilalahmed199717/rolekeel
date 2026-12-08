@@ -62,5 +62,11 @@ def clause(sentence, match):
     return sentence[start:end]
 
 
+# a full stop after these does not end a sentence: "muttersprachlich bzw. mindestens C1"
+_ABBREVIATION = re.compile(r"\b(bzw|ca|inkl|ggf|min|max|vgl|sog|evtl|incl|approx)\.", re.I)
+
+
 def sentences(text):
-    return [s.strip() for s in re.split(r"\.(?!(?<=\d\.)\d)|[;\n!?•·。！？]|\s[-–]\s", str(text or "")) if s.strip()]
+    text = _ABBREVIATION.sub("\\1\u2024", str(text or ""))
+    parts = re.split(r"\.(?!(?<=\d\.)\d)|[;\n!?•·。！？]|\s[-–]\s", text)
+    return [s.strip().replace("\u2024", ".") for s in parts if s.strip()]

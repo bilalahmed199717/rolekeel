@@ -79,9 +79,19 @@ def reasons(vacancy, profile):
         allowed, unknown, worldwide = expand(vacancy.get("remote_countries"), profile.get("regions", {}))
         eligible_place = worldwide or (residence and residence in allowed)
         if not vacancy.get("remote_countries"):
-            stated = f' Its location reads "{vacancy["location"][:80]}".' if vacancy.get("location") else ""
-            found.append(("review", "Remote, but the vacancy does not record from which countries it may be done "
-                                    f"(remote_countries).{stated}"))
+            from . import places  # it uses expand() from this module
+
+            line = str(vacancy.get("location") or "")[:80]
+            limit = places.restriction(line)
+            if limit and residence and residence in limit:
+                eligible_place = True
+                found.append(("note", f'Remote; its location "{line}" includes where you live.'))
+            elif limit and residence and relocate == "no":
+                found.append(("block", f'Remote, limited to "{line}"; you live in {residence} and will not relocate.'))
+            else:
+                stated = f' Its location reads "{line}".' if line else ""
+                found.append(("review", "Remote, but the vacancy does not record from which countries it may be done "
+                                        f"(remote_countries).{stated}"))
         elif eligible_place:
             pass
         elif unknown:
@@ -127,7 +137,11 @@ def reasons(vacancy, profile):
 
     if arrangement != "remote" and is_country_code(country) and residence and country != residence:
         if relocate == "no":
-            found.append(("review", f"The job is in {country}, you live in {residence} and will not relocate."))
+            from . import places
+
+            wanted = places.searched(profile)  # block only when your own country list rules it out as well
+            severity = "block" if arrangement in ("onsite", "hybrid") and wanted and country not in wanted else "review"
+            found.append((severity, f"The job is in {country}, you live in {residence} and will not relocate."))
         else:
             found.append(("note", f"The job is in {country}; you live in {residence}."))
     return found + wording.restrictions(vacancy.get("description", ""))

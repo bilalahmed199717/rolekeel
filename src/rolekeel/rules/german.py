@@ -20,7 +20,13 @@ GERMAN_REQUIRED = re.compile(
     r"deutsch\w*[^.;]{0,25}(mindestens|min\.)[^.;]{0,25}\b(a2|b1|b2|c1|c2)\b|"
     r"native[- ]level\s+german\s+(is\s+)?(a must|required|mandatory|essential)|"
     r"german\b[^.;]{0,25}\bis a must\b|"
-    r"in\s+deutscher\s+(sowie|und)\s+englischer\s+sprache)", re.I)
+    r"in\s+deutscher\s+(sowie|und)\s+englischer\s+sprache|"
+    # "Du sprichst und schreibst sehr gut Deutsch", "Sie beherrschen die deutsche Sprache"
+    r"\b(du|sie|ihr)\s+(sprichst|schreibst|beherrschst|sprechen|beherrschen|schreiben)\b[^.;]{0,45}\bdeutsch\w*|"
+    r"\bsehr\s+gut(es)?\s+deutsch\b|"
+    r"\b(full|professional|working|full working|full professional)\s+(working\s+)?proficiency\s+(in\s+)?(the\s+)?german\b|"
+    r"\b(a1|a2|b1|b2|c1|c2)\b[^.;]{0,25}\bin\s+(both\s+)?(english\s+and\s+german|german(\s+and\s+english)?)\b|"
+    r"\bgerman[- ]speaker\b|\(german[- ]speaking\))", re.I)
 STRONG_REQUIREMENT = re.compile(r"(erforderlich|zwingend|vorausgesetzt|notwendig|required|mandatory|\bmust\b|essential|"
                                 r"fließend|fluent|verhandlungssicher|\b(b2|c1|c2)\b)", re.I)
 _DE = r"(?:german|deutsch)\w*(?:[-\s]+(?:language|skills?|knowledge|proficiency|kenntnisse|sprachkenntnisse))*"

@@ -55,6 +55,31 @@ def _listed_languages(vacancy, levels):
     return found
 
 
+_REQUIREMENTS = re.compile(
+    r"^\W*(?:(?:minimum|basic|required|key)\s+)?(?:requirements?|qualifications)\b|^\W*must[- ]haves?\b|"
+    r"^\W*(?:what you(?:'|’)?(?:ll)?\s*(?:bring|need|have)|what we(?:'|’)?(?:re| are)\s+looking for|who you are|about you|"
+    r"your (?:profile|skills|experience)|you (?:have|bring|should have)|(?:dein|ihr) profil|das bringst du mit|"
+    r"das bringen sie mit|anforderungen|was du mitbringst|wir erwarten)\b", re.I)
+_NOT_REQUIREMENTS = re.compile(
+    r"^\W*(?:nice[- ]to[- ]haves?|preferred|bonus|good to have|a plus|what we offer|we offer|benefits|perks|why |"
+    r"about (?:us|the company|the team)|what you(?:'|’)?ll do|your (?:tasks|responsibilities)|responsibilities|"
+    r"(?:deine|ihre) aufgaben|wir bieten|das bieten wir|unser angebot)", re.I)
+
+
+def requirement_lines(text):
+    """The sentences that stand under a "requirements" heading, until another heading takes over."""
+    inside, found = False, set()
+    for line in str(text or "").split("\n"):
+        heading = len(line.strip()) <= 70
+        if heading and _NOT_REQUIREMENTS.search(line):
+            inside = False
+        elif heading and _REQUIREMENTS.search(line):
+            inside = True
+        elif inside:
+            found.update(sentences(line))
+    return found
+
+
 MANDATORY_YEARS = re.compile(r"\b(?:at least|minimum|min\.|must|required|requires?|mindestens)\b", re.I)
 SENIOR_TITLE = re.compile(r"\b(?:senior|sr\.?|lead|principal|head of|director)\b", re.I)
 
@@ -66,6 +91,7 @@ def experience(vacancy, profile):
     tolerance = float(policy.get("experience_tolerance_years", 1))
     have = float(profile.get("years_experience", 0))
     found = []
+    listed = requirement_lines(vacancy.get("description", ""))
     for sentence in sentences(vacancy.get("description", "")):
         asked = _years_asked(sentence)
         if asked is None or asked <= have:
@@ -74,7 +100,7 @@ def experience(vacancy, profile):
         if PREFERRED.search(sentence) or asked - have <= tolerance:
             found.append(("note", text))
             continue
-        blocks = policy.get("experience_shortfall") == "block" and MANDATORY_YEARS.search(sentence)
+        blocks = policy.get("experience_shortfall") == "block" and (MANDATORY_YEARS.search(sentence) or sentence in listed)
         found.append(("block" if blocks else "review", text))
     if found:
         return [min(found, key=lambda item: ("block", "review", "note").index(item[0]))]

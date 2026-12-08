@@ -110,10 +110,14 @@ Any `block` reason gives `BLOCKED`, otherwise any `review` reason gives `REVIEW`
 | Native English required and yours is not native | block |
 | Job in a country in `needs_sponsorship` and the posting says it does not sponsor | block |
 | Remote only from countries that do not include yours, and `relocate = "no"` | block |
+| On-site or hybrid in another country, `relocate = "no"`, and that country is not in your `[search]` countries | block |
+| Remote, the location line names only places that do not include yours, and `relocate = "no"` | block |
+| Current enrolment plainly required and your profile shows no ongoing studies | block |
+| Right to work plainly required in a country your `work_authorisation` does not list | block |
 | A rule of yours with `decision = "block"` matches | block |
 | No country, or a country in neither authorisation list | review |
 | Sponsorship needed and offered, or not mentioned | review |
-| Remote without saying from where, or an undefined region (including `EU` or `EMEA`: define it) | review |
+| Remote without saying from where, or an undefined region in `remote_countries` (including `EU` or `EMEA`: define it) | review |
 | Remote only from elsewhere, and you might relocate | review |
 | Remote, and your profile does not confirm you may work where you live | review |
 | A language demand the rules can only half read, or a posting the rules cannot read | review |
