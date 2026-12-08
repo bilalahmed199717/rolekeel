@@ -2,6 +2,11 @@
 
 ## 0.2.0 (unreleased, development)
 
+- A desktop window (`app`) with light and dark themes, and a one-file build (`scripts/build_app.py`)
+- `cv` (a draft from recorded facts), `skills` (gaps), `mail` (read-only suggestions), `schedule`, `daily --save`
+- Postings clearly outside your search countries are not imported (`anywhere = true` on a source turns this off)
+- Screening reads more German wording, enrolment, right to work, remote location lines and requirement sections.
+  **Changed behaviour:** on-site work abroad is now excluded when you will not relocate and do not search that country
 - `daily`, `shortlist`, `verify`, `dismiss`, `sources`: lanes, source health and verification states
 - Sources: Lever EU, Ashby, Personio, Jobicy and RSS/Atom. A limit now counts new vacancies, newest first
   (before, vacancies beyond the first ten matches could never be imported)

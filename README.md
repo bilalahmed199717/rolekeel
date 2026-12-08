@@ -25,6 +25,18 @@ assistants help with the writing but forget the history, guess facts, and are ha
   file and you must approve again.
 - **Unknown is not yes.** Unclear requirements go to you; unreadable history is never "new".
 
+## The app (development branch, not released yet)
+
+A window with light and dark themes for the daily work: shortlist, vacancies, applications, statistics, skill gaps, CV
+drafts, settings and sources. It runs on your computer only; approving a package stays a command you type yourself.
+
+```bash
+python scripts/build_app.py        # writes dist/Rolekeel.pyzw: one file, needs only Python 3.11 or newer
+python dist/Rolekeel.pyzw          # or double-click it; or, after pip install: rolekeel app
+```
+
+The window is drawn by the Edge or Chrome you already have (any browser works as a fallback).
+
 ## Quick start
 
 Python 3.11 or newer. No other dependencies, no account, no AI service.
@@ -95,6 +107,11 @@ Recorded output of `rolekeel demo` on a fictional candidate:
 | Still open? | Verified open, closed, inaccessible or unverified; unreadable is never treated as closed |
 | Daily shortlist | What to look at first, why, what is unsettled and the next step |
 | History and statistics | Import past applications (preview, undo); counts of responses and follow-ups |
+| Search area | Postings clearly outside your search countries are not imported, and are counted |
+| Tailored CV draft | A Word file built only from your recorded facts, ordered for the posting |
+| Skill gaps | Which skills your candidate postings name that your records do not |
+| E-mail suggestions (optional) | Reads saved mail, or a mailbox read-only, and suggests outcomes; you record them |
+| Scheduled run (optional) | One Task Scheduler entry on Windows, or a crontab line, writing a daily report |
 
 ## Compatibility
 
@@ -148,6 +165,9 @@ Your workspace is stored on your computer, outside the repository. By default no
   exclusions and own rules are not added to it.
 - `fetch`, `verify` and `daily` only request the public sources you listed.
 
+- The app listens on your computer only, on a local address protected by a secret created at each start.
+- `mail --imap` signs in to the mailbox you name with a password you type for that run; it is not stored.
+
 Rolekeel has no code that submits applications or sends messages.
 
 These safeguards protect against mistakes and eager assistants, not against software that can edit your files.
@@ -155,15 +175,18 @@ Read [SECURITY.md](SECURITY.md).
 
 ## Known limitations
 
-- **Screening misses requirements.** On 40 fictional cases the rules were not built from, they agreed with the expected
-  answer 18 times: nothing was wrongly blocked, but of 22 that should have been blocked, 7 were, 10 went to review and
-  5 showed as eligible. Read every posting. Details and test method: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+- **Screening misses requirements.** On 58 real postings kept unread while the rules were written, 44 should have been
+  excluded for the fictional person concerned: 18 were, 25 went to review and 1 showed as eligible (24 excluded if you
+  choose to exclude large experience gaps). One posting was excluded wrongly. Read every posting. Method:
+  [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+- Many results are `REVIEW`: the rules leave what they cannot decide to you.
 - Dedicated wording rules exist for English and German only.
-- Imported vacancies often lack country, remote restrictions or sponsorship, so many start as `REVIEW`.
-- A local model's requirement list is a checklist only; in testing it could not tell met requirements from unmet ones.
+- A CV draft repeats your own recorded sentences; it does not write or polish text.
+- Not yet tried by a person: the app window itself (screens were checked in an embedded browser), double-clicking the
+  one-file build, a real scheduled task and a real mailbox.
 - PDF and national phone-number checks need the optional libraries; scans are not read (no OCR).
 - Document checks cannot tell whether your experience claims are true. Only you can.
-- No form filling, e-mail reading, built-in scheduler, CV generation or graphical interface.
+- No form filling or submitting.
 - The tracker is for one person on one computer.
 - `approve` needs a terminal that Python recognises as interactive. Use PowerShell or Windows Terminal on Windows;
   some Git Bash windows are not recognised.
@@ -173,10 +196,10 @@ Read [SECURITY.md](SECURITY.md).
 
 Planned, not built yet, in rough order:
 
-1. Run and report the experimental assistants.
-2. Better requirement reading, measured on postings written by other people.
-3. Dedicated wording rules for more languages.
-4. Optional, read-only status updates from e-mail.
+1. Better requirement reading: experience in a named field, other required languages, local-only restrictions.
+2. More permitted job sources (Recruitee, Workable, d.vinci, Teamtailor).
+3. An installer that does not need Python.
+4. Run and report the experimental assistants.
 
 ## Project background
 

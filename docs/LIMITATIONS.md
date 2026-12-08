@@ -3,22 +3,26 @@
 The starting point is the "Known limitations" list of version 0.1.0. This page tracks each one on the development
 branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 
-## How it was measured
+## How screening was measured
 
-80 screening cases and 60 duplicate pairs, all fictional, were written by an AI agent that had not seen the rules.
-Odd-numbered cases were used while developing. Even-numbered cases were only counted, never read, so they show how
-the rules do on wording they were not built for. The same AI family wrote cases and code, so this is weaker than a
-test by independent people on real postings.
+**Real postings.** 120 public postings from 28 employers, each labelled for one of three fictional people by an AI
+labeller that had not seen the rules, split by employer. Half (62) was read while writing rules; the other half (58)
+was only counted. The posting texts belong to the employers and are not in this repository.
 
-| Unseen half (40 screening cases) | 0.1.0 | 0.2.0 dev |
-|---|---|---|
-| Agrees with the expected result | 18 | 18 |
-| Wrongly `BLOCKED` | 0 | 0 |
-| Expected `BLOCKED` (22): blocked / only `REVIEW` / `ELIGIBLE` | 7 / 10 / 5 | 7 / 10 / 5 |
-| `REVIEW` answers (8 expected) | 23 | 23 |
+| Unread half: 44 should be excluded, 14 should not | Before | Now | Now, excluding experience gaps |
+|---|---|---|---|
+| Excluded | 14 | 18 | 24 |
+| Only `REVIEW` | 29 | 25 | 19 |
+| Shown `ELIGIBLE` | 1 | 1 | 1 |
+| Wrongly excluded | 1 | 1 | 1 |
+| Agrees with the label | 23 of 58 | 27 of 58 | 33 of 58 |
 
-**Screening did not improve on unseen wording.** On the development half it rose from 26 to 28 of 40. Read the
-posting; `ELIGIBLE` still misses requirements phrased in unexpected ways.
+The last column uses `experience_shortfall = "block"`. On the half that was read, exclusions rose from 11 to 24 of 47:
+rules do much better on wording they were written from. Limits of this test: one labeller, no second opinion, mostly
+senior and tech roles, only 5 postings labelled eligible, so it says little about over-caution.
+
+**Fictional cases** (an older set, 40 unread): agreement 18 in version 0.1.0, 21 now; of 22 that should be excluded,
+10 are, and 5 still show as eligible.
 
 | Duplicate pairs, both halves (30 same job, 30 different) | 0.1.0 | 0.2.0 dev |
 |---|---|---|
@@ -49,22 +53,23 @@ requirements are now a checklist and change no decision.
 | PDF and DOCX not checked | DOCX built in; PDF with the optional `pypdf` | partly | nothing unreadable passes silently | `test_v02.Documents`, `test_optional_readers.RealPdf` (pypdf 7.3.1) | no OCR; AES-encrypted files also need `cryptography` and are otherwise listed as unchecked |
 | Only `+`/`00` phone numbers | national formats with the optional `phonenumbers` | resolved | another number in national format is reported; years and codes are not | `test_optional_readers.RealPhoneNumbers` (phonenumbers 9.0.45) | numbers without a recognisable format |
 | True claims cannot be verified | `facts.toml`: inferred or unsupported items cannot appear in documents | partly | "verified" needs an evidence file | `test_v02.Documents` | only listed items are caught |
-| No scheduled search | `daily` does a run on request; Task Scheduler or cron can call it | partly | resting sources are skipped | `test_v02.Discovery` | no built-in timer |
+| No scheduled search | `schedule install` adds one Windows task that runs `daily --save`; a crontab line elsewhere | partly | nothing is scheduled unless asked; no run can approve or submit | `test_features.Scheduling` | registration tested with a stand-in, not on a real machine |
 | Greenhouse and Lever only | also Lever EU, Ashby, Personio, Jobicy, RSS/Atom | resolved | each read and a vacancy verified live on 2026-12-07 (RSS: tests only) | `test_v02.Boards` | job boards that forbid automated reading are left out |
 | No freshness check | open / closed / inaccessible / unverified | resolved | an unreadable source never closes a vacancy | `test_v02.Discovery`, `Boards` | a listed vacancy may still be filled |
 | Only the first 10 matches imported, forever | the limit counts new ones, newest first | resolved | the next run takes the next ones | `test_v02.Discovery` | |
 | No prioritisation | `shortlist` with reasons and next step | partly | blocked, closed and already-applied are left out | `test_v02.Shortlist` | no measure yet that its order is good |
-| Imported vacancies often lack remote countries | listings naming only other countries rank lower | partly | ranking only, nothing excluded | `test_v02.Shortlist` | you still complete `remote_countries` |
+| Imported vacancies often lack remote countries | the location line is read; with `relocate = "no"` a line without your country excludes | partly | a region such as EMEA that includes you stays a question | `test_screening_wording.Places` | restrictions written only in the text |
+| Postings from anywhere fill the import limit | those clearly outside `[search] countries` are skipped and counted | resolved | anything unrecognised is kept | `test_places` | on 7 public employer boards searched for Germany, 850 of 1,087 openings were outside |
 | One person, one computer | unchanged | open | | | |
 | No evidence of better interview rates | unchanged | open | | | needs months of real use |
 
-## Considered, not built
+## Considered
 
 | Idea | Verdict |
 |---|---|
 | SQLite instead of JSON | Not needed. 10,000 history records load in 0.01 s. The slow part was comparing, now indexed: shortlist of 500 vacancies against 2,000 records takes about 3 s, 2,000 against 10,000 about 12 s. |
-| Built-in scheduler | Not now: the operating system's scheduler already does it. |
-| Read-only e-mail status updates | Useful, but needs sign-in to a mailbox and careful matching. A separate, opt-in module with its own privacy review. |
-| CV generation | Not now: invented content is the main risk. The fact registry is the groundwork. |
-| Graphical interface | Later, if the command line proves a real obstacle. |
+| Built-in scheduler | The operating system's scheduler is used. |
+| Read-only e-mail suggestions | Built: saved mail or read-only IMAP, suggestions only. Not yet run against a real mailbox. |
+| CV generation | Built from recorded facts only; no text is invented. |
+| Graphical interface | Built: a local window. |
 | Form filling | Only assisted, never submitting, and never past a sign-in or bot check. Platform terms differ; needs its own review. |

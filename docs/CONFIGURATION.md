@@ -205,6 +205,27 @@ name = "Kubernetes"
 status = "inferred"        # a document mentioning it cannot be approved
 ```
 
+For a CV draft, facts may also use `kind = "summary"`, `organisation`, `start`, `end` and `details` (a list of
+sentences in your own words, used as written). `rolekeel facts --start` writes a first file from your profile, and
+`rolekeel cv <id>` builds `documents/<id>/cv-draft.docx` from verified and confirmed facts only.
+
+## Search countries
+
+With `[search] countries` set, a posting whose location clearly names only other countries is not imported; the run
+says how many. Your own country and `work_authorisation` always count, and anything unrecognised is kept. Add
+`anywhere = true` to a `[[source]]` to take everything from it.
+
+## The app, skills, mail and schedule
+
+| Command | What it does |
+|---|---|
+| `rolekeel app` | opens the window; `--no-window` only prints the address |
+| `rolekeel skills` | skills named by postings you could still consider, with and without yours |
+| `rolekeel mail <file or folder>` | suggestions from `.eml` or `.mbox` files; changes nothing |
+| `rolekeel mail --imap HOST --user ADDRESS` | the same from the last 30 days of an inbox, read-only; asks for the password |
+| `rolekeel schedule show` / `install` / `remove` | the daily task (`--time HH:MM`) |
+| `rolekeel daily --save` | writes the result to `reports/` in the workspace |
+
 ## Past applications
 
 `rolekeel import-history applications.csv --dry-run` previews; without `--dry-run` it imports; `--undo` takes the latest

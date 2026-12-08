@@ -6,7 +6,16 @@
 
 ```text
 src/rolekeel/
-  cli.py          commands (the only entry point for people and agents)
+  cli.py          commands (for people and agents)
+  service.py      what the window can read and change
+  server.py       the window's local server (this computer only; no approve, submit or send route)
+  webui/          the window's pages
+  window.py       opens the window with an installed browser
+  places.py       countries named by a posting's location line
+  cvgen.py        CV draft from recorded facts
+  skills.py       skill gaps across your postings
+  mail.py         read-only outcome suggestions
+  schedule.py     the operating system's scheduler
   workspace.py    where your data lives; profile and vacancy loading
   schema.py       the profile and vacancy format and their checks
   location.py     residence, authorisation, sponsorship, remote restrictions

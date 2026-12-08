@@ -10,13 +10,23 @@ refuses to create a personal workspace inside its own source tree. It stores no 
 
 | Command | Network | What is sent |
 |---|---|---|
-| everything except the two below | none | nothing |
+| everything except those below | none | nothing |
+| `mail --imap` | the mail server you name, over TLS | your sign-in; the inbox is opened read-only |
 | `fetch`, `verify`, `daily` | the public sources you typed or listed (a `file` source uses no network) | the board name, search tag or feed address, and a vacancy's public number |
 | `ask` | your model server (local by default) | experience, skills, qualifications, languages, work authorisation, sponsorship needs, job and search preferences, your country of residence, your regions, and the vacancy |
 
 A non-local model address is refused without `--allow-remote`. Redirects from a model server are not followed.
 Prompts you paste into a chat assistant (`prompt`) go wherever you paste them, under that provider's terms.
 Those facts (skills, languages, work authorisation) can still identify you.
+
+## The app, mail and scheduling
+
+- The window talks to a server on `127.0.0.1` only. Data requests need a secret made at each start; other hosts and
+  origins are refused, and pages run no external or inline script. Another program running under your account can
+  read your workspace files anyway; this protects against web pages, not against such a program.
+- E-mail is matched against fixed phrases. Nothing is stored, sent, marked or deleted, and no link is followed. Use an
+  app password where your provider offers one.
+- `schedule install` creates one task for your account that reads your sources and writes a report.
 
 ## What the safeguards are, and are not
 
