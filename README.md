@@ -176,7 +176,7 @@ Read [SECURITY.md](SECURITY.md).
 ## Known limitations
 
 - **Screening misses requirements.** On 58 real postings kept unread while the rules were written, 44 should have been
-  excluded for the fictional person concerned: 18 were, 25 went to review and 1 showed as eligible (24 excluded if you
+  excluded for the fictional person concerned: 17 were, 26 went to review and 1 showed as eligible (23 excluded if you
   choose to exclude large experience gaps). One posting was excluded wrongly. Read every posting. Method:
   [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 - Many results are `REVIEW`: the rules leave what they cannot decide to you.

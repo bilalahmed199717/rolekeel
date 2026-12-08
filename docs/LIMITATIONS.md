@@ -11,18 +11,18 @@ was only counted. The posting texts belong to the employers and are not in this 
 
 | Unread half: 44 should be excluded, 14 should not | Before | Now | Now, excluding experience gaps |
 |---|---|---|---|
-| Excluded | 14 | 18 | 24 |
-| Only `REVIEW` | 29 | 25 | 19 |
+| Excluded | 14 | 17 | 23 |
+| Only `REVIEW` | 29 | 26 | 20 |
 | Shown `ELIGIBLE` | 1 | 1 | 1 |
 | Wrongly excluded | 1 | 1 | 1 |
-| Agrees with the label | 23 of 58 | 27 of 58 | 33 of 58 |
+| Agrees with the label | 23 of 58 | 26 of 58 | 32 of 58 |
 
-The last column uses `experience_shortfall = "block"`. On the half that was read, exclusions rose from 11 to 24 of 47:
+The counts of the unread half were seen after several rounds of changes; no rule was written from them. The last column uses `experience_shortfall = "block"`. On the half that was read, exclusions rose from 11 to 19 of 47:
 rules do much better on wording they were written from. Limits of this test: one labeller, no second opinion, mostly
 senior and tech roles, only 5 postings labelled eligible, so it says little about over-caution.
 
-**Fictional cases** (an older set, 40 unread): agreement 18 in version 0.1.0, 21 now; of 22 that should be excluded,
-10 are, and 5 still show as eligible.
+**Fictional cases** (an older set, 40 unread): no change from version 0.1.0. Agreement 18; of 22 that should be
+excluded, 7 are and 5 show as eligible.
 
 | Duplicate pairs, both halves (30 same job, 30 different) | 0.1.0 | 0.2.0 dev |
 |---|---|---|
