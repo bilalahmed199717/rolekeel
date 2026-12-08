@@ -5,7 +5,6 @@ Resolution order: --workspace, then the ROLEKEEL_HOME environment variable, then
 import json
 import os
 import re
-import shutil
 import tomllib
 from importlib import resources
 from pathlib import Path
@@ -44,6 +43,16 @@ def refuse_inside_source(root):
 
 def demo_resource(*parts):
     return resources.files("rolekeel").joinpath("demo_data", *parts)
+
+
+def _copy_resources(source, target):
+    """Copy packaged example files; works whether the package is a folder or one archive file."""
+    target.mkdir(parents=True, exist_ok=True)
+    for item in source.iterdir():
+        if item.is_dir():
+            _copy_resources(item, target / item.name)
+        else:
+            (target / item.name).write_bytes(item.read_bytes())
 
 
 class Workspace:
@@ -85,10 +94,8 @@ class Workspace:
         if demo:
             storage.write_text(ws.facts_path, demo_resource("facts.toml").read_text(encoding="utf-8"))
             records = json.loads(demo_resource("tracker.json").read_text(encoding="utf-8"))
-            with resources.as_file(demo_resource("vacancies")) as source:
-                shutil.copytree(source, ws.vacancies, dirs_exist_ok=True)
-            with resources.as_file(demo_resource("documents")) as source:
-                shutil.copytree(source, ws.documents, dirs_exist_ok=True)
+            _copy_resources(demo_resource("vacancies"), ws.vacancies)
+            _copy_resources(demo_resource("documents"), ws.documents)
         storage.write_json(ws.tracker_path, records)
         storage.write_json(ws.marker_path, {"schema": 1, "demo": bool(demo)})
         return ws

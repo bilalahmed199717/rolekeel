@@ -286,6 +286,8 @@ def command_app(args):
     out(url)
     if not args.no_window:
         window.open_window(url)
+    if args.quit_when_closed:
+        server.stop_when_unused(app)
     try:
         app.serve_forever()
     except KeyboardInterrupt:
@@ -554,7 +556,8 @@ def parser():
     reqs = (("--requirements",), {"action": "store_true", "help": "extract the posting's requirements, with quotes"})
     add("app", command_app, "open the desktop window (runs on this computer only)",
         (("--no-window",), {"action": "store_true", "help": "only print the address"}),
-        (("--port",), {"type": int, "default": 0, "help": "default: any free port"}))
+        (("--port",), {"type": int, "default": 0, "help": "default: any free port"}),
+        (("--quit-when-closed",), {"action": "store_true", "help": "stop a few minutes after the window is closed"}))
     add("cv", command_cv, "draft a tailored CV from your fact registry", vid, (("--replace",), {"action": "store_true"}))
     add("skills", command_skills, "which skills postings ask for that you do not list", lane)
     add("mail", command_mail, "suggest outcomes from e-mail (read-only, changes nothing)",

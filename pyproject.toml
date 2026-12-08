@@ -30,6 +30,9 @@ Author = "https://www.linkedin.com/in/bilal-khanzada/"
 [project.scripts]
 rolekeel = "rolekeel.cli:main"
 
+[project.gui-scripts]
+rolekeel-app = "rolekeel.window:main"
+
 [tool.setuptools.dynamic]
 version = { attr = "rolekeel.__version__" }
 

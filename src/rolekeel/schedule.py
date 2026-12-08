@@ -19,14 +19,23 @@ def task_name(ws):
     return f"Rolekeel daily {hashlib.sha256(str(ws.root).casefold().encode()).hexdigest()[:8]}"
 
 
+def archive():
+    """The single-file build this runs from, or None."""
+    path = Path(__file__).parents[1]
+    return path if path.is_file() else None
+
+
 def command(ws):
     python = Path(sys.executable)
     quiet = python.with_name("pythonw.exe")  # no console window flashes up on Windows
-    return [str(quiet if os.name == "nt" and quiet.is_file() else python), "-m", "rolekeel", "daily", "--save",
-            "--workspace", str(ws.root)]
+    program = [str(archive())] if archive() else ["-m", "rolekeel"]
+    return [str(quiet if os.name == "nt" and quiet.is_file() else python), *program, "--workspace", str(ws.root),
+            "daily", "--save"]
 
 
 def installed_package():
+    if archive():
+        return True
     try:
         importlib.metadata.version("rolekeel")
         return True

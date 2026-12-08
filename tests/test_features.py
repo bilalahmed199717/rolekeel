@@ -3,17 +3,22 @@ import base64
 import contextlib
 import io
 import os
+import subprocess
+import sys
+import tempfile
+import time
 import types
 import unittest
 import zipfile
 from datetime import date
 from email.message import EmailMessage
+from pathlib import Path
 from unittest import mock
 from xml.dom.minidom import parseString
 
-from helpers import WorkspaceCase
+from helpers import REPO, WorkspaceCase
 
-from rolekeel import cli, cvgen, facts, mail, schedule, service, skills, storage, tracker
+from rolekeel import cli, cvgen, facts, mail, schedule, server, service, skills, storage, tracker, window
 from rolekeel.schema import WorkspaceError
 from test_app import Served
 
@@ -186,6 +191,44 @@ class Scheduling(WorkspaceCase):
         self.assertEqual(code, 0, output)
         report = self.ws.root / "reports" / f"daily-{date.today().isoformat()}.txt"
         self.assertIn("Shortlist", report.read_text(encoding="utf-8"))
+
+
+class SingleFile(unittest.TestCase):
+    def test_the_one_file_build_runs_with_its_packaged_examples(self):
+        with tempfile.TemporaryDirectory() as folder:
+            built = subprocess.run([sys.executable, str(REPO / "scripts" / "build_app.py"), folder],
+                                   capture_output=True, text=True, check=True).stdout.strip()
+            create = ("import sys; sys.path.insert(0, sys.argv[1]); from rolekeel.workspace import Workspace; "
+                      "Workspace.create(sys.argv[2], demo=True)")
+            workspace = str(Path(folder) / "ws")
+            subprocess.run([sys.executable, "-I", "-B", "-c", create, built, workspace], check=True)
+            done = subprocess.run([sys.executable, "-I", "-B", built, "--workspace", workspace, "cv", "data-analyst-lumen"],
+                                  capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertTrue((Path(workspace) / "documents" / "data-analyst-lumen" / "cv-draft.docx").is_file())
+
+
+class WindowStart(unittest.TestCase):
+    def test_an_error_without_a_console_is_shown(self):
+        def failing(arguments):
+            self.assertEqual(arguments, ["app", "--quit-when-closed"])
+            print("error: broken workspace", file=sys.stderr)
+            return 2
+
+        with mock.patch.object(cli, "main", failing), mock.patch.object(window, "_tell") as tell:
+            self.assertEqual(window.main(), 2)
+        tell.assert_called_once_with("error: broken workspace")
+
+
+class ClosingItself(Served):
+    def test_the_server_stops_once_the_window_is_gone_but_not_while_it_calls(self):
+        watcher = server.stop_when_unused(self.app, minutes=0.01, pause=0.05)
+        for _ in range(6):
+            time.sleep(0.2)
+            self.assertEqual(self.request("GET", "/api/ping")[0], 200)
+        self.assertTrue(watcher.is_alive())
+        watcher.join(timeout=10)
+        self.assertFalse(watcher.is_alive())
 
 
 class NewScreens(Served):

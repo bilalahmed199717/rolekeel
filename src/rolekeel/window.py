@@ -2,9 +2,12 @@
 
 Nothing is downloaded. Where no suitable browser is found, the default browser opens the address in a tab.
 """
+import contextlib
+import io
 import os
 import shutil
 import subprocess
+import sys
 import webbrowser
 from pathlib import Path
 
@@ -25,6 +28,27 @@ def app_browser():
         if Path(candidate).is_file():
             return candidate
     return next((found for found in map(shutil.which, _NAMES) if found), None)
+
+
+def main():
+    """The start without a console (the `rolekeel-app` shortcut): open the window, stop when it is closed."""
+    from . import cli
+
+    messages = io.StringIO()
+    with contextlib.redirect_stderr(messages):
+        code = cli.main(["app", "--quit-when-closed"])
+    if code:
+        _tell(messages.getvalue().strip() or "Rolekeel could not start.")
+    return code
+
+
+def _tell(text):
+    """An error with no console to print to."""
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, text[:1000], "Rolekeel", 0x10)
+    except (AttributeError, OSError):
+        print(text, file=sys.stderr)
 
 
 def open_window(url):

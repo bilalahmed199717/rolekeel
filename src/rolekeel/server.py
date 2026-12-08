@@ -13,6 +13,7 @@ There is no route that approves, submits or sends.
 import json
 import secrets
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
@@ -35,6 +36,7 @@ def _int(value, default):
 
 
 GET = {
+    "/api/ping": lambda ws, q: {},
     "/api/overview": lambda ws, q: service.overview(ws),
     "/api/shortlist": lambda ws, q: service.daily_list(ws, q.get("lane"), _int(q.get("limit"), 25)),
     "/api/vacancies": lambda ws, q: service.vacancies(ws),
@@ -155,6 +157,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": "not found"})
         if not self._allowed():
             return self._send(401, {"error": "Open Rolekeel from the address it printed."})
+        self.server.last_seen = time.monotonic()
         query = {k: v[0] for k, v in parse_qs(parts.query).items()}
         self._run(lambda: GET[parts.path](self.server.workspace, query))
 
@@ -175,6 +178,8 @@ class Handler(BaseHTTPRequestHandler):
         if not 0 <= length <= _LARGEST_REQUEST:
             return self._send(413, {"error": "too large"})
 
+        self.server.last_seen = time.monotonic()
+
         def action():
             body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
             if not isinstance(body, dict):
@@ -190,7 +195,25 @@ def create(workspace, port=0, token=None, report=print):
     server.daemon_threads = True
     server.workspace, server.token, server.report = workspace, token or secrets.token_urlsafe(32), report
     server.writing = threading.Lock()
+    server.last_seen = time.monotonic()
     return server
+
+
+def stop_when_unused(server, minutes=5, pause=10):
+    """For the windowed start, which has no terminal to close: end the server once the window stops calling.
+    A change that is being written is allowed to finish."""
+    def watch():
+        while time.monotonic() - server.last_seen < minutes * 60:
+            before = time.monotonic()
+            time.sleep(pause)
+            if time.monotonic() - before > pause * 3:  # the computer slept: give the window time to call again
+                server.last_seen = time.monotonic()
+        with server.writing:
+            server.shutdown()
+
+    thread = threading.Thread(target=watch, daemon=True)
+    thread.start()
+    return thread
 
 
 def address(server):
