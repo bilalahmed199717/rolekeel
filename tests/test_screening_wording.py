@@ -63,6 +63,9 @@ class Places(unittest.TestCase):
         result = decide(STUDENT, arrangement="remote", location="Germany (Remote)")
         self.assertEqual(result["decision"], screening.ELIGIBLE, result["reasons"])
 
+    def test_a_region_alone_stays_a_question(self):
+        self.assertEqual(decide(STUDENT, arrangement="remote", location="Home based - EMEA")["decision"], screening.REVIEW)
+
     def test_regions_are_read_generously(self):
         self.assertIn("CH", places.restriction("Remote, EU"))
         self.assertEqual(places.restriction("Remote, Anywhere"), set())

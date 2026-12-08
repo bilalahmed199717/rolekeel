@@ -83,7 +83,7 @@ def reasons(vacancy, profile):
 
             line = str(vacancy.get("location") or "")[:80]
             limit = places.restriction(line)
-            if limit and residence and residence in limit:
+            if residence and residence in places.named(line):  # a country or city, not just a region such as EMEA
                 eligible_place = True
                 found.append(("note", f'Remote; its location "{line}" includes where you live.'))
             elif limit and residence and relocate == "no":
