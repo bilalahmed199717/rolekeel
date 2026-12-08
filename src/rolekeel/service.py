@@ -152,20 +152,7 @@ def facts_text(ws):
 
 
 def save_facts_text(ws, text):
-    def validate(_):
-        with tempfile.TemporaryDirectory() as folder:
-            copy = type(ws)(folder)
-            storage.write_text(copy.facts_path, text)
-            for item in tomllib.loads(text).get("fact", []):  # evidence files live in the real workspace
-                if isinstance(item, dict) and item.get("status") == "verified":
-                    source = (ws.root / str(item.get("evidence") or "")).resolve()
-                    if ws.root.resolve() in source.parents and source.is_file():
-                        target = copy.root / str(item["evidence"])
-                        target.parent.mkdir(parents=True, exist_ok=True)
-                        target.write_bytes(b"x")
-            facts.load(copy)
-
-    _save_validated(ws.facts_path, _text(text, "facts"), validate)
+    _save_validated(ws.facts_path, _text(text, "facts"), lambda _: facts.parse(ws, text))
     return {}
 
 

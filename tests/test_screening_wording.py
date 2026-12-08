@@ -1,4 +1,5 @@
-"""Requirement wording added after measuring on real postings. The sentences here are written for the tests."""
+"""Requirement wording added after measuring on real postings. Short made-up or generic sentences; several follow the
+phrasing seen in the development half of that measurement."""
 import unittest
 
 import helpers  # noqa: F401  (puts src/ on the path)
@@ -41,15 +42,15 @@ class German(unittest.TestCase):
 class Enrolment(unittest.TestCase):
     TEXT = "You are currently enrolled in a Bachelor's or Master's programme."
 
-    def test_blocks_only_someone_who_is_not_studying(self):
-        self.assertTrue(blocked(STUDENT, self.TEXT))
+    def test_a_profile_that_shows_no_studies_gets_a_question_not_an_exclusion(self):
+        self.assertEqual(decide(STUDENT, self.TEXT)["decision"], screening.REVIEW)
         studying = {**STUDENT, "qualifications": ["BSc Computer Science", "MSc Data Science student"]}
-        self.assertFalse(blocked(studying, self.TEXT))
-        self.assertFalse(blocked({**STUDENT, "employment_types": ["working-student"]}, "Du studierst Informatik."))
+        self.assertEqual(decide(studying, self.TEXT)["decision"], screening.ELIGIBLE)
+        self.assertEqual(decide({**STUDENT, "employment_types": ["working-student"]}, "Du studierst Informatik.")["decision"],
+                         screening.ELIGIBLE)
 
-    def test_graduates_welcome_is_only_a_question(self):
-        self.assertFalse(blocked(STUDENT, "You are currently enrolled or have recently graduated."))
-        self.assertFalse(blocked(STUDENT, "Our employees are enrolled in a pension plan."))
+    def test_a_pension_plan_is_not_about_studying(self):
+        self.assertEqual(decide(STUDENT, "Our employees are enrolled in a pension plan.")["decision"], screening.ELIGIBLE)
 
 
 class Places(unittest.TestCase):
@@ -71,7 +72,9 @@ class Places(unittest.TestCase):
         self.assertEqual(places.restriction("Remote, Anywhere"), set())
 
     def test_right_to_work_that_is_not_yours(self):
-        self.assertTrue(blocked(STUDENT, "You must have the right to work full-time in Australia.", country="AU"))
+        text = "You must have the right to work full-time in Australia."
+        self.assertEqual(decide(STUDENT, text, country="AU")["decision"], screening.REVIEW)
+        self.assertTrue(blocked({**STUDENT, "needs_sponsorship": ["AU"]}, text, country="AU"))
         self.assertFalse(blocked(STUDENT, "You must have the right to work in Germany or Austria."))
         self.assertFalse(blocked(STUDENT, "The right to work in Australia is preferred.", country="AU"))
 

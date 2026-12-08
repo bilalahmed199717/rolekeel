@@ -112,8 +112,6 @@ Any `block` reason gives `BLOCKED`, otherwise any `review` reason gives `REVIEW`
 | Remote only from countries that do not include yours, and `relocate = "no"` | block |
 | On-site or hybrid in another country, `relocate = "no"`, and that country is not in your `[search]` countries | block |
 | Remote, the location line names only places that do not include yours, and `relocate = "no"` | block |
-| Current enrolment plainly required and your profile shows no ongoing studies | block |
-| Right to work plainly required in a country your `work_authorisation` does not list | block |
 | A rule of yours with `decision = "block"` matches | block |
 | No country, or a country in neither authorisation list | review |
 | Sponsorship needed and offered, or not mentioned | review |
@@ -130,6 +128,7 @@ Any `block` reason gives `BLOCKED`, otherwise any `review` reason gives `REVIEW`
 | A test score above yours, plainly required (none listed: review) | block |
 | A PhD plainly required and none in `qualifications` | block |
 | Another degree asked, a time zone or working hours named | review |
+| Current enrolment asked and your profile shows no ongoing studies; right to work asked in a country you did not list | review |
 
 Salaries are compared only in the same currency and period. There is no currency conversion.
 

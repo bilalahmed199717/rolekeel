@@ -23,10 +23,19 @@ KEYS = ("kind", "name", "status", "evidence", "start", "end", "note", "also", "o
 def load(ws):
     """-> list of facts; [] when there is no facts.toml."""
     try:
-        data = tomllib.loads(ws.facts_path.read_text(encoding="utf-8-sig"))
+        text = ws.facts_path.read_text(encoding="utf-8-sig")
     except FileNotFoundError:
         return []
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
+    except UnicodeDecodeError as error:
+        raise WorkspaceError(f"facts.toml is not readable text: {error}")
+    return parse(ws, text)
+
+
+def parse(ws, text):
+    """-> the checked facts in `text`. Reads evidence files in the workspace; writes nothing."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
         raise WorkspaceError(f"facts.toml is not valid TOML: {error}")
     items = data.get("fact", [])
     if set(data) - {"fact"} or not (isinstance(items, list) and all(isinstance(i, dict) for i in items)):

@@ -55,7 +55,6 @@ _ENROLLED = re.compile(
     r"enrolled\s+(?:as\s+an?\s+(?:\w+\s+)?student|(?:in|at)\s+an?\s+(?:\w+[’']?s?\s+){0,2}"
     r"(?:bachelor|master|degree|university|studies|programme|program))|"
     r"(?:du\s+studierst|sie\s+studieren|immatrikuliert|eingeschriebene?r?\s+student))", re.I)
-_OR_GRADUATE = re.compile(r"\bgraduat(?:e|ed|es)\b|\babsolvent|\babgeschlossen", re.I)
 _STUDYING = re.compile(r"\bstudent\b|\bongoing\b|\bin progress\b|\benrolled\b|\bexpected\b", re.I)
 
 _TESTS = {"ielts": r"IELTS", "toefl": r"TOEFL", "toeic": r"TOEIC", "duolingo": r"Duolingo"}
@@ -167,17 +166,12 @@ def reasons(vacancy, profile):
                                                                             text, re.I)
             if code in sponsored and _plain(sentence) and not offered:
                 found.append(("block", f'The right to work in {code} is required and you would need sponsorship: "{short}"'))
-            elif authorised and _plain(sentence) and not offered and re.search(r"\b(?:must|required|requires?)\b", match.group(0), re.I):
-                found.append(("block", f'The right to work in {code} is required and your profile does not list it: "{short}"'))
             else:
                 found.append(("review", f'The right to work in {code} is asked: "{short}"'))
 
-        if _ENROLLED.search(sentence) and not studying:
-            if profile.get("qualifications") and not (
-                    PREFERRED.search(sentence) or _OR_GRADUATE.search(sentence)):
-                found.append(("block", f'Current enrolment is required and your profile shows no ongoing studies: "{short}"'))
-            else:
-                found.append(("review", f'Applicants may need to be enrolled students: "{short}"'))
+        if _ENROLLED.search(sentence) and not studying and not PREFERRED.search(sentence):
+            found.append(("review", f'Applicants may need to be enrolled students; your profile shows no ongoing '
+                                    f'studies: "{short}"'))
 
         match = _CITIZEN.search(sentence)
         if match:

@@ -245,6 +245,20 @@ class NewScreens(Served):
         self.assertEqual((status, reply["counts"]["read"]), (200, 1))
         self.assertEqual(self.request("POST", "/api/mail/suggest", body={"name": "a.exe", "content": ""})[0], 400)
 
+    def test_saving_facts_never_touches_evidence_files(self):
+        proof = self.ws.root / "evidence" / "degree.pdf"
+        proof.parent.mkdir()
+        outside = self.tmp / "outside.txt"
+        for evidence in (proof.resolve(), "evidence/degree.pdf", outside):
+            proof.write_bytes(b"the real certificate")
+            outside.write_bytes(b"not yours to change")
+            text = ('[[fact]]\nkind = "education"\nname = "BSc"\nstatus = "verified"\n'
+                    f"evidence = '{evidence}'\n")
+            status = self.request("POST", "/api/facts", body={"text": text})[0]
+            self.assertEqual(status, 400 if evidence == outside else 200, evidence)
+            self.assertEqual(proof.read_bytes(), b"the real certificate")
+            self.assertEqual(outside.read_bytes(), b"not yours to change")
+
     def test_invalid_facts_are_not_saved(self):
         before = self.ws.facts_path.read_bytes()
         status = self.request("POST", "/api/facts", body={"text": '[[fact]]\nkind = "skill"\n'})[0]
