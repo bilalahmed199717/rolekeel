@@ -2,6 +2,7 @@
 
 Counts and proportions only. No causes are inferred: a rejection or silence does not say why.
 """
+import re
 from collections import Counter
 from datetime import date
 
@@ -45,14 +46,25 @@ def _group(rows):
             "offers": sum(furthest(r) >= 4 for r in rows), "rejections": sum("rejected" in _statuses(r) for r in rows)}
 
 
-def _breakdown(rows, field):
-    groups = {}
+def _label(value):
+    """One spelling per source: "WorkingStudentJobs.de", "LinkedIn: https://..." and "Indeed Germany" are not four
+    different places. -> (key to group by, how it was written)."""
+    text = re.sub(r"https?://\S+", "", str(value or "")).strip(" :,-")
+    text = re.sub(r"\s+(?:germany|deutschland)$", "", text, flags=re.I)
+    return (text.casefold() or "(not recorded)"), (text or "(not recorded)")
+
+
+def _breakdown(rows, field, fallback=None):
+    groups, names = {}, {}
     for record in rows:
-        groups.setdefault(str(record.get(field) or "").strip() or "(not recorded)", []).append(record)
-    return {name: _group(members) for name, members in sorted(groups.items(), key=lambda g: (-len(g[1]), g[0]))}
+        value = record.get(field) or (fallback(record) if fallback else "")
+        key, written = _label(value)
+        names.setdefault(key, written)
+        groups.setdefault(key, []).append(record)
+    return {names[key]: _group(members) for key, members in sorted(groups.items(), key=lambda g: (-len(g[1]), g[0]))}
 
 
-def summary(records, today=None, follow_up_days=14, mature_days=30):
+def summary(records, today=None, follow_up_days=14, mature_days=30, category_of=None):
     today = today or date.today()
     rows = applications(records)
     old = [r for r in rows if (_age(r, today) or -1) >= mature_days]
@@ -68,7 +80,7 @@ def summary(records, today=None, follow_up_days=14, mature_days=30):
         "mature": {"days": mature_days, **_group(old)},
         "status_now": dict(Counter(str(r.get("status")) for r in rows)),
         "imported": sum(r.get("origin") == "imported" for r in rows),
-        "by_category": _breakdown(rows, "category"),
+        "by_category": _breakdown(rows, "category", category_of and (lambda r: category_of(str(r.get("title") or "")))),
         "by_source": _breakdown(rows, "source"),
         "by_cv_variant": _breakdown(rows, "cv_variant"),
         "pending": pending,
@@ -97,7 +109,11 @@ def report(data, limit=10):
                      f"{_share(group['interviews_or_beyond'], size)}, offers {_share(group['offers'], size)}")
     for title, key in (("By role category", "by_category"), ("By source", "by_source"), ("By CV variant", "by_cv_variant")):
         lines.append(title + ":")
-        for name, group in list(data[key].items())[:limit]:
+        shown = [(name, group) for name, group in data[key].items() if group["applications"] > 1 or key != "by_cv_variant"]
+        single = len(data[key]) - len(shown)
+        if single:
+            lines.append(f"  {single} variant(s) were used once each, which compares nothing")
+        for name, group in shown[:limit]:
             size = group["applications"]
             note = "  (too few to compare)" if size < SMALL else ""
             lines.append(f"  {name[:30]:<30} responses {_share(group['responses'], size)}, interviews "

@@ -46,8 +46,8 @@ requirements are now a checklist and change no decision.
 | Doubtful duplicates do not stop approval | same mechanism | resolved | as above | as above | |
 | Past applications cannot be entered | CSV or JSON import with preview, all-or-nothing, backup and undo | resolved | an import creates no approval; undo keeps records you changed | `test_v02.History` | dates must be `YYYY-MM-DD` |
 | No outcome view | `stats` | resolved | no percentage under 10 applications; no causes | `test_v02.History` | counts only |
-| PDF and DOCX not checked | DOCX built in; PDF with the optional `pypdf` | partly | nothing unreadable passes silently | `test_v02.Documents` | **PDF handling is tested with a stand-in, not yet with the real library**; no OCR |
-| Only `+`/`00` phone numbers | national formats with the optional `phonenumbers` | partly | | none yet with the library | not yet run with the real library |
+| PDF and DOCX not checked | DOCX built in; PDF with the optional `pypdf` | partly | nothing unreadable passes silently | `test_v02.Documents`, `test_optional_readers.RealPdf` (pypdf 7.3.1) | no OCR; AES-encrypted files also need `cryptography` and are otherwise listed as unchecked |
+| Only `+`/`00` phone numbers | national formats with the optional `phonenumbers` | resolved | another number in national format is reported; years and codes are not | `test_optional_readers.RealPhoneNumbers` (phonenumbers 9.0.45) | numbers without a recognisable format |
 | True claims cannot be verified | `facts.toml`: inferred or unsupported items cannot appear in documents | partly | "verified" needs an evidence file | `test_v02.Documents` | only listed items are caught |
 | No scheduled search | `daily` does a run on request; Task Scheduler or cron can call it | partly | resting sources are skipped | `test_v02.Discovery` | no built-in timer |
 | Greenhouse and Lever only | also Lever EU, Ashby, Personio, Jobicy, RSS/Atom | resolved | each read and a vacancy verified live on 2026-12-07 (RSS: tests only) | `test_v02.Boards` | job boards that forbid automated reading are left out |

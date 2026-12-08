@@ -63,11 +63,14 @@ def _pdf(path):
         raise NotChecked('was not read: PDF checks need the optional reader (pip install "rolekeel[pdf]")')
     try:
         reader = pypdf.PdfReader(path)
-        if reader.is_encrypted:
+        # many PDFs are encrypted only to restrict editing and open without a password
+        if reader.is_encrypted and not reader.decrypt(""):
             raise Unreadable("is password-protected, so an employer's system may not read it either")
         pages = [page.extract_text() or "" for page in reader.pages]
     except Unreadable:
         raise
+    except pypdf.errors.DependencyError:
+        raise NotChecked("is encrypted in a way that needs one more library to read (pip install cryptography)")
     except Exception:  # a reader of untrusted files fails in many ways; every one of them means "not checked"
         raise Unreadable("could not be read (damaged?)")
     empty = [n for n, text in enumerate(pages, start=1) if len(text.strip()) < 20]

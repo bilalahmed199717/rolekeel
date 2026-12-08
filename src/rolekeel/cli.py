@@ -248,10 +248,15 @@ def command_import_history(args):
 
 
 def command_stats(args):
-    data = tracker.records(Workspace.open(args.workspace))
+    ws = Workspace.open(args.workspace)
+    data = tracker.records(ws)
     if data is None:
         raise WorkspaceError("tracker.json is unreadable.")
-    found = analytics.summary(data, follow_up_days=args.follow_up_days)
+    lanes = []
+    if (ws.root / "sources.toml").is_file():
+        lanes = discovery.configuration(ws)[1]
+    found = analytics.summary(data, follow_up_days=args.follow_up_days,
+                              category_of=(lambda title: discovery.lane_of(title, {}, lanes)) if lanes else None)
     if args.json:
         out(json.dumps(found, indent=2, ensure_ascii=False))
         return

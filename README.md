@@ -161,7 +161,7 @@ Read [SECURITY.md](SECURITY.md).
 - Dedicated wording rules exist for English and German only.
 - Imported vacancies often lack country, remote restrictions or sponsorship, so many start as `REVIEW`.
 - A local model's requirement list is a checklist only; in testing it could not tell met requirements from unmet ones.
-- PDF and national phone-number checks need optional libraries and have not yet been run with them.
+- PDF and national phone-number checks need the optional libraries; scans are not read (no OCR).
 - Document checks cannot tell whether your experience claims are true. Only you can.
 - No form filling, e-mail reading, built-in scheduler, CV generation or graphical interface.
 - The tracker is for one person on one computer.

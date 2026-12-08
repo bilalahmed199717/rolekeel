@@ -224,6 +224,14 @@ class History(Real):
         self.assertIn("do not show why", text)
 
 
+    def test_one_source_has_one_name_and_lanes_fill_a_missing_category(self):
+        rows = [{"id": str(i), "company": "A", "title": "Data Analyst", "status": "applied", "source": source}
+                for i, source in enumerate(("Jobs.de", "jobs.de", "Jobs.de: https://x.example/1", "Jobs.de Germany"))]
+        data = analytics.summary(rows, today=DAY, category_of=lambda title: "data")
+        self.assertEqual(list(data["by_source"]), ["Jobs.de"])
+        self.assertEqual(list(data["by_category"]), ["data"])
+
+
 class Shortlist(Real):
     def test_only_open_possible_new_vacancies_in_an_explained_order(self):
         self.add("unchecked", company="One", description="English. Python.")
@@ -305,14 +313,15 @@ class Documents(Real):
             self.assertTrue(approvals.review(self.ws, "v1")["conditions"])
 
     def test_how_a_pdf_reader_s_answers_are_treated(self):
-        """A stand-in for pypdf: this checks our handling, not the library."""
+        """A stand-in for pypdf, so this runs without it; test_optional_readers uses the real library."""
         self.add()
         self.cv(text="%PDF-1.4", name="cv.pdf")
 
         def reader(pages, encrypted=False):
             page = lambda text: mock.Mock(extract_text=lambda: text)
-            found = mock.Mock(is_encrypted=encrypted, pages=[page(t) for t in pages])
-            return mock.patch.dict("sys.modules", {"pypdf": mock.Mock(PdfReader=lambda path: found)})
+            found = mock.Mock(is_encrypted=encrypted, pages=[page(t) for t in pages], decrypt=lambda password: 0)
+            errors = mock.Mock(DependencyError=type("DependencyError", (Exception,), {}))
+            return mock.patch.dict("sys.modules", {"pypdf": mock.Mock(PdfReader=lambda path: found, errors=errors)})
 
         long = "Experience and education of the applicant. "
         with reader([long + "other@elsewhere.example"]):
