@@ -1,2 +1,30 @@
 <!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rolekeel</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<button type="button" class="skip" id="skip">Skip to content</button>
+<div class="shell">
+  <header class="sidebar">
+    <div class="brand">Rolekeel</div>
+    <nav id="nav" aria-label="Main"></nav>
+    <div class="sidebar-foot">
+      <p id="who" class="muted wrap"></p>
+      <button type="button" id="theme" class="quiet"></button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div id="banner"></div>
+    <div id="messages"></div>
+    <div id="screen"><p class="muted">Loading.</p></div>
+  </main>
+</div>
+<noscript><p>Rolekeel needs JavaScript.</p></noscript>
+</body>
+</html>

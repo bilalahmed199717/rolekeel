@@ -14,7 +14,7 @@ from rolekeel.workspace import Workspace
 class Served(WorkspaceCase):
     def setUp(self):
         super().setUp()
-        self.app = server.create(self.ws, token="secret-token", report=lambda text: None)
+        self.app = server.create(self.ws, port=0, token="secret-token", report=lambda text: None)
         threading.Thread(target=self.app.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
         self.addCleanup(self.app.server_close)
         self.addCleanup(self.app.shutdown)
@@ -97,6 +97,15 @@ class WhatItDoes(Served):
         self.assertEqual(self.ws.profile_path.read_text(encoding="utf-8"), before)
         self.assertEqual(self.request("POST", "/api/sources", body={"text": "[[source]]\nkind='x'\n"})[0], 400)
         self.assertFalse((self.ws.root / "sources.toml").exists())
+
+
+class Ports(WorkspaceCase):
+    def test_a_second_window_gets_its_own_port(self):
+        first = server.create(self.ws)
+        self.addCleanup(first.server_close)
+        second = server.create(self.ws)
+        self.addCleanup(second.server_close)
+        self.assertNotEqual(first.server_address[1], second.server_address[1])
 
 
 class GuidedSetup(WorkspaceCase):

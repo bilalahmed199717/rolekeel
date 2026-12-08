@@ -11,6 +11,7 @@ Rules that keep other programs and web pages out:
 There is no route that approves, submits or sends.
 """
 import json
+import os
 import secrets
 import threading
 import time
@@ -190,8 +191,21 @@ class Handler(BaseHTTPRequestHandler):
         self._run(action)
 
 
-def create(workspace, port=0, token=None, report=print):
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+class _Server(ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"  # on Windows it would let a second program share the port
+
+
+PREFERRED_PORT = 47321  # a stable address, so that the window remembers its theme
+
+
+def create(workspace, port=None, token=None, report=print):
+    """`port` None: the preferred port, or any free one when it is taken. 0: any free port."""
+    try:
+        server = _Server(("127.0.0.1", PREFERRED_PORT if port is None else port), Handler)
+    except OSError:
+        if port is not None:
+            raise WorkspaceError(f"Port {port} is in use; leave --port out.")
+        server = _Server(("127.0.0.1", 0), Handler)
     server.daemon_threads = True
     server.workspace, server.token, server.report = workspace, token or secrets.token_urlsafe(32), report
     server.writing = threading.Lock()
