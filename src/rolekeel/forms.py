@@ -1,0 +1,228 @@
+"""What the window's forms read and save, so that no file has to be edited by hand.
+
+Each save builds the file's text, checks it with the same code that reads it, keeps the previous version beside it as
+.bak and only then writes.
+"""
+import base64
+import binascii
+import pathlib
+import re
+import shutil
+import tempfile
+import tomllib
+import urllib.parse
+
+from . import boards, discovery, facts, storage
+from .schema import WorkspaceError, check_vacancy
+
+
+def toml_value(value):
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(toml_value(v) for v in value) + "]"
+    text = str(value).replace("\\", "\\\\").replace('"', '\\"')
+    text = re.sub("[\x00-\x1f\x7f]", lambda m: f"\\u{ord(m.group(0)):04x}", text)
+    return f'"{text}"'
+
+
+def toml_key(name):
+    return name if re.fullmatch(r"[A-Za-z0-9_-]+", name) else toml_value(name)
+
+
+def table_list(name, items):
+    lines = []
+    for item in items:
+        lines += [f"[[{name}]]", *(f"{toml_key(k)} = {toml_value(v)}" for k, v in item.items()), ""]
+    return "\n".join(lines)
+
+
+def replace_file(path, text):
+    """Write, keeping the previous version as .bak."""
+    if path.is_file():
+        shutil.copyfile(path, path.with_name(path.name + ".bak"))
+    storage.write_text(path, text)
+
+
+def _clean(item, texts=(), lists=(), numbers=(), flags=()):
+    """Only known fields, trimmed, empty ones left out."""
+    if not isinstance(item, dict):
+        raise WorkspaceError("Expected a list of entries.")
+    result = {}
+    for key in texts:
+        value = item.get(key)
+        if value is not None and not isinstance(value, (str, int)):
+            raise WorkspaceError(f"'{key}' must be text.")
+        if str(value or "").strip():
+            result[key] = str(value).strip()[:2000]
+    for key in lists:
+        value = item.get(key) or []
+        if not (isinstance(value, list) and all(isinstance(v, str) for v in value)):
+            raise WorkspaceError(f"'{key}' must be a list of texts.")
+        value = [v.strip()[:500] for v in value if v.strip()]
+        if value:
+            result[key] = value
+    for key in numbers:
+        if str(item.get(key) or "").strip():
+            try:
+                result[key] = int(str(item[key]).strip())
+            except ValueError:
+                raise WorkspaceError(f"'{key}' must be a whole number.")
+    for key in flags:
+        if item.get(key):
+            result[key] = True
+    return result
+
+
+def _entries(values):
+    if not isinstance(values, list) or len(values) > 500:
+        raise WorkspaceError("Expected a list of entries.")
+    return values
+
+
+# ------------------------------------------------------------------------------------------------------------- sources
+SOURCE_KINDS = (
+    ("greenhouse", "Greenhouse careers page"), ("lever", "Lever careers page"), ("lever-eu", "Lever careers page (EU)"),
+    ("ashby", "Ashby careers page"), ("personio", "Personio careers page"), ("recruitee", "Recruitee careers page (experimental)"),
+    ("workable", "Workable careers page (experimental)"), ("arbeitnow", "Arbeitnow job board (Germany)"),
+    ("jobicy", "Jobicy remote jobs"), ("rss", "RSS or Atom feed"), ("file", "A file on this computer"),
+)
+_HOSTS = (
+    (r"(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io", "greenhouse"), (r"jobs\.lever\.co", "lever"),
+    (r"jobs\.eu\.lever\.co", "lever-eu"), (r"jobs\.ashbyhq\.com", "ashby"), (r"apply\.workable\.com", "workable"),
+)
+
+
+def detect_source(address):
+    """A careers page address you pasted -> {"kind", "board"}. Nothing is requested from the network."""
+    text = str(address or "").strip()
+    if "://" not in text:
+        text = "https://" + text
+    parts = urllib.parse.urlsplit(text)
+    host = (parts.hostname or "").lower()
+    first = next((p for p in parts.path.split("/") if p), "")
+    for pattern, kind in _HOSTS:
+        if re.fullmatch(pattern, host) and first and first != "embed":
+            return {"kind": kind, "board": first}
+    match = re.fullmatch(r"([a-z0-9-]+)\.jobs\.personio\.(?:de|com)", host)
+    if match:
+        return {"kind": "personio", "board": match.group(1)}
+    match = re.fullmatch(r"([a-z0-9-]+)\.recruitee\.com", host)
+    if match and match.group(1) != "www":
+        return {"kind": "recruitee", "board": match.group(1)}
+    if re.fullmatch(r"[a-z0-9-]+\.teamtailor\.com", host):
+        return {"kind": "rss", "board": f"https://{host}/jobs.rss"}
+    if re.search(r"(\.rss|\.xml|\.atom|/feed|/rss)/?$", parts.path, re.I) and parts.scheme == "https":
+        return {"kind": "rss", "board": text}
+    if host.endswith("arbeitnow.com"):
+        return {"kind": "arbeitnow", "board": "germany"}
+    raise WorkspaceError("This address is not a careers page Rolekeel can read. Supported: Greenhouse, Lever, Ashby, "
+                         "Personio, Recruitee, Workable, Teamtailor, or an RSS feed. You can still add single "
+                         "vacancies by hand.")
+
+
+def sources(ws):
+    path = ws.root / "sources.toml"
+    data, problem = {}, ""
+    if path.is_file():
+        try:
+            data = tomllib.loads(storage.read_user_text(path))
+        except tomllib.TOMLDecodeError as error:
+            problem = f"sources.toml is not valid: {error}"
+    health = {key: {k: v for k, v in value.items() if k != "signature"}
+              for key, value in discovery.load(ws)["sources"].items()}
+    return {"sources": data.get("source", []), "lanes": data.get("lane", []), "health": health, "problem": problem,
+            "kinds": [{"kind": k, "label": label} for k, label in SOURCE_KINDS if k in boards.KINDS]}
+
+
+def save_sources(ws, values):
+    found = [_clean(s, texts=("kind", "board", "match", "lane", "company"), numbers=("limit",), flags=("anywhere",))
+             for s in _entries(values.get("sources", []))]
+    lanes = [_clean(lane, texts=("name",), lists=("titles", "exclude_titles"))
+             for lane in _entries(values.get("lanes", []))]
+    path = ws.root / "sources.toml"
+    if not found:
+        if lanes:
+            raise WorkspaceError("Add at least one job source, or remove the search directions too.")
+        if path.is_file():
+            path.replace(path.with_name(path.name + ".bak"))
+        return {}
+    text = table_list("lane", lanes) + ("\n" if lanes else "") + table_list("source", found)
+    with tempfile.TemporaryDirectory() as folder:
+        storage.write_text(pathlib.Path(folder) / "sources.toml", text)
+        discovery.configuration(type(ws)(folder))
+    replace_file(path, text)
+    return {}
+
+
+# --------------------------------------------------------------------------------------------------------------- facts
+def fact_list(ws):
+    problem, items = "", []
+    try:
+        items = facts.load(ws)
+    except WorkspaceError as error:
+        problem = str(error)
+    evidence = ws.root / "evidence"
+    files = sorted(f"evidence/{p.name}" for p in evidence.iterdir() if p.is_file()) if evidence.is_dir() else []
+    return {"facts": items, "problem": problem, "exists": ws.facts_path.is_file(), "kinds": list(facts.KINDS),
+            "statuses": list(facts.STATUSES), "evidence_files": files}
+
+
+def add_evidence(ws, name, content_base64):
+    """Keep a certificate or reference beside your facts, so a fact can be marked verified."""
+    name = pathlib.PurePath(str(name or "").replace("\\", "/")).name
+    if not re.fullmatch(r"[\w][\w .()&+,-]{0,150}\.(?:pdf|docx|txt|md|png|jpe?g)", name, re.I):
+        raise WorkspaceError("Add a PDF, Word, text or picture file with an ordinary name.")
+    try:
+        data = base64.b64decode(str(content_base64 or ""), validate=True)
+    except (binascii.Error, ValueError):
+        raise WorkspaceError("The file did not arrive correctly; try again.")
+    if not data or len(data) > 8_000_000:
+        raise WorkspaceError("The file is empty or larger than 8 MB.")
+    target = ws.root / "evidence" / name
+    if target.exists():
+        raise WorkspaceError(f"{name} is already there; rename the new file.")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
+    return {"evidence": f"evidence/{name}"}
+
+
+def save_facts(ws, values):
+    if fact_list(ws)["problem"]:
+        raise WorkspaceError("The facts file has an error and would be overwritten. Fix or remove it first.")
+    items = [_clean(f, texts=("kind", "name", "status", "organisation", "start", "end", "evidence", "note"),
+                    lists=("details", "also")) for f in _entries(values.get("facts", []))]
+    text = table_list("fact", items)
+    facts.parse(ws, text)
+    replace_file(ws.facts_path, text)
+    return {}
+
+
+# ------------------------------------------------------------------------------------------------------------- vacancy
+_VACANCY_TEXT = ("company", "title", "description", "country", "location", "url", "arrangement", "sponsorship")
+
+
+def edit_vacancy(ws, vacancy_id, values):
+    """Correct what a posting says: only the fields given change. An approval of the old text no longer counts."""
+    current = {k: v for k, v in ws.vacancy(vacancy_id).items() if k != "id"}
+    for key in (*_VACANCY_TEXT, "remote_countries"):
+        if key not in values:
+            continue
+        value = values[key]
+        if key == "remote_countries":
+            value = _clean({key: value}, lists=(key,)).get(key, [])
+        elif not isinstance(value, str):
+            raise WorkspaceError(f"'{key}' must be text.")
+        else:
+            value = value.strip()[:100_000]
+        if value:
+            current[key] = value
+        elif key in ("company", "title", "description"):
+            raise WorkspaceError(f"A vacancy needs a {key}.")
+        else:
+            current.pop(key, None)
+    check_vacancy(current, f"vacancy {vacancy_id}")
+    storage.write_json(ws.vacancies / f"{ws.check_id(vacancy_id)}.json", current)
+    return {}

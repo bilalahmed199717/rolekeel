@@ -58,7 +58,7 @@ not a copy. What tied the original to one assistant, and what replaced it:
 |---|---|
 | `CLAUDE.md` rule files as the workflow | [WORKFLOW.md](WORKFLOW.md), with `AGENTS.md` for any agent |
 | Claude Code skills (slash commands) | ordinary CLI commands |
-| Claude Code `PreToolUse` hooks guarding browser clicks | no submission capability; terminal-only approval |
+| Claude Code `PreToolUse` hooks guarding browser clicks | no submission capability; approval only by review in the window or at a terminal |
 | Claude browser tools filling application forms | not included: you fill and submit forms |
 | Scheduled Claude Code sessions preparing applications | not included |
 | Assistant connectors for e-mail and spreadsheets | not included: local JSON tracker |

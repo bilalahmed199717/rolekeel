@@ -31,6 +31,12 @@ Those facts (skills, languages, work authorisation) can still identify you.
 ## What the safeguards are, and are not
 
 - Rolekeel has no code that submits an application or sends a message.
+- Approving in the window needs the window's secret and its own origin, the digest of the package that was shown, an
+  answer to every open question and the typed word, and on Windows a native yes/no box that a web request cannot click.
+  The window cannot check that a person is at the keyboard the way a terminal can: a program on your computer that holds
+  the secret can send the same request, and only the Windows box then stands in its way (on other systems nothing does). A program running as you could also
+  click that box.
+  The ledger records whether an approval came from the window or a terminal.
 - `approve` needs an interactive terminal and the exact digest line. This stops pipes and ordinary agent shells, but a
   program that creates its own pseudo-terminal can type the line (our own test does). It is not proof that a person
   approved.

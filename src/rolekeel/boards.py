@@ -1,8 +1,10 @@
 """Optional vacancy sources. Read-only, no key, no login.
 
 Employer boards (the whole list of openings, so absence means "no longer listed"): greenhouse, lever, lever-eu,
-ashby, personio. Partial listings (presence confirms, absence proves nothing): rss (any RSS or Atom feed you give,
-including Teamtailor career sites) and jobicy (remote work; credit Jobicy and use its links). "file" reads a list you
+ashby, personio. Partial listings (presence confirms, absence proves nothing): recruitee and workable (not yet confirmed
+against a live board), rss (any RSS or
+Atom feed you give, including Teamtailor career sites), arbeitnow (Germany-focused board, newest pages only; link
+back to it, personal use) and jobicy (remote work; credit Jobicy and use its links). "file" reads a list you
 already have. Only add sources whose terms allow this use. To add one, write a parser and register it here.
 """
 import email.utils
@@ -119,6 +121,39 @@ def _personio(board, root):
                "url": f"https://{board}.jobs.personio.de/job/{number}", "published": _day(item.findtext("createdAt"))}
 
 
+def _recruitee(board, data):
+    for item in data.get("offers", []):
+        spots = [x for x in item.get("locations") or [] if isinstance(x, dict)]
+        codes = {_country(x.get("country_code")) for x in spots} - {""}
+        where = "; ".join(dict.fromkeys(", ".join(filter(None, (x.get("city"), x.get("country")))) for x in spots))
+        yield {"title": item.get("title"), "url": item.get("careers_url"), "location": where,
+               "company": item.get("company_name") or board, "country": codes.pop() if len(codes) == 1 else "",
+               "description": "\n".join(filter(None, (plain_text(item.get("description")),
+                                                      plain_text(item.get("requirements"))))),
+               "arrangement": "remote" if item.get("remote") else "hybrid" if item.get("hybrid") else
+               "onsite" if item.get("on_site") else "",
+               "requisition_id": str(item.get("id", "")), "published": _day(str(item.get("published_at") or "")[:10])}
+
+
+def _workable(board, data):
+    for item in data.get("jobs", []):
+        yield {"title": item.get("title"), "url": item.get("url") or item.get("shortlink"),
+               "company": data.get("name") or board, "country": _country(item.get("country")),
+               "location": ", ".join(filter(None, (item.get("city"), item.get("country")))),
+               "description": plain_text(item.get("description")),
+               "arrangement": _arrangement(item.get("workplace_type")) or
+               ("remote" if item.get("telecommuting") else ""),
+               "requisition_id": str(item.get("shortcode") or ""), "published": _day(item.get("published_on"))}
+
+
+def _arbeitnow(board, data):
+    for item in data.get("data", []):
+        yield {"title": item.get("title"), "url": item.get("url"), "company": item.get("company_name"),
+               "location": item.get("location") or "", "description": plain_text(item.get("description")),
+               "arrangement": "remote" if item.get("remote") else "",
+               "requisition_id": str(item.get("slug") or ""), "published": _day(item.get("created_at"))}
+
+
 def _local(element):
     return element.tag.rsplit("}", 1)[-1]
 
@@ -163,7 +198,8 @@ def listed_ids(jobs):
 def parse(kind, board, payload, company=""):
     """Source data -> vacancy dicts. Entries without a title or a description are left out."""
     parsers = {"greenhouse": _greenhouse, "lever": _lever, "lever-eu": _lever, "ashby": _ashby,
-               "personio": _personio, "jobicy": _jobicy}
+               "personio": _personio, "jobicy": _jobicy, "recruitee": _recruitee, "workable": _workable,
+               "arbeitnow": _arbeitnow}
     try:
         jobs = list(_feed(board, payload, company) if kind == "rss" else parsers[kind](board, payload))
         found = Listing({k: v for k, v in job.items() if v not in ("", None)} for job in jobs
@@ -232,12 +268,20 @@ _URLS = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs?conte
          "lever-eu": "https://api.eu.lever.co/v0/postings/{}?mode=json",
          "ashby": "https://api.ashbyhq.com/posting-api/job-board/{}?includeCompensation=true",
          "personio": "https://{}.jobs.personio.de/xml?language=en",
+         "recruitee": "https://{}.recruitee.com/api/offers/",
+         "workable": "https://www.workable.com/api/accounts/{}?details=true",
+         "arbeitnow": "https://www.arbeitnow.com/api/job-board-api",
          "jobicy": "https://jobicy.com/api/jobs?count=50&tag={}"}
 _SINGLE = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs/{}",
            "lever": "https://api.lever.co/v0/postings/{}/{}",
            "lever-eu": "https://api.eu.lever.co/v0/postings/{}/{}"}
-COMPLETE = ("greenhouse", "lever", "lever-eu", "ashby", "personio")  # absence from the list means removed
-LIVE = COMPLETE + ("rss", "jobicy")  # presence confirms the vacancy is open
+# absence from the list means removed
+COMPLETE = ("greenhouse", "lever", "lever-eu", "ashby", "personio")
+# recruitee and workable are not yet confirmed against a live board, so absence there closes nothing
+LIVE = COMPLETE + ("rss", "jobicy", "arbeitnow", "recruitee", "workable")  # presence confirms the vacancy is open
+# Aggregators whose terms ask for a link back: shown next to their vacancies.
+CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("Jobicy", "https://jobicy.com")}
+ARBEITNOW_PAGES = 5  # newest first; older entries are simply not read
 
 
 def from_file(path):
@@ -269,8 +313,27 @@ def fetch(kind, board, timeout=30, company="", get=None):
         if not robots_allow(board, timeout, get):
             raise SourceError("The site's robots.txt does not allow reading this feed.", "refused")
         return parse(kind, board, _xml(get(board, timeout)), company)
-    data = get(_URLS[kind].format(_check_name(board)), timeout)
+    if kind == "arbeitnow":
+        return _pages(kind, board, _URLS[kind], timeout, get)
+    url = _URLS[kind].format(_check_name(board))
+    if kind in ("personio", "recruitee") and not robots_allow(url, timeout, get):  # each employer has its own host
+        raise SourceError("This employer's site does not allow automated reading (robots.txt).", "refused")
+    data = get(url, timeout)
     return parse(kind, board, _xml(data) if kind == "personio" else _json(data), company)
+
+
+def _pages(kind, board, url, timeout, get):
+    """Follow the source's own "next" links, on the same host only."""
+    entries, host = [], urllib.parse.urlsplit(url).netloc
+    for _ in range(ARBEITNOW_PAGES):
+        data = _json(get(url, timeout))
+        if not (isinstance(data, dict) and isinstance(data.get("data"), list)):
+            raise SourceError("The source did not answer with the expected data.")
+        entries += data["data"]
+        url = str((data.get("links") or {}).get("next") or "")
+        if urllib.parse.urlsplit(url)[:2] != ("https", host):
+            break
+    return parse(kind, board, {"data": entries})
 
 
 def check_one(kind, board, requisition_id, timeout=30, get=None):

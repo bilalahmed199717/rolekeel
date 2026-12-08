@@ -17,7 +17,7 @@ daily (or add / fetch) ──> shortlist ──> screen ──> prepare document
 | 4. Advice | `prompt` + `import`, or `ask` | optional model | Advice and a quoted checklist only. |
 | 5. Prepare | edit `documents/<id>/`, `facts <id>` | you, with help | Nothing invented. |
 | 6. Review | `review` | anyone | Shows checks, blockers, open questions and the package digest. |
-| 7. Approve | `approve` | **you only** | Interactive terminal; you answer each open question and type the line with the digest. |
+| 7. Approve | `approve` | **you only** | In the window: read the documents, answer each open question, type APPROVE, confirm. At a terminal: answer and type the line with the digest. |
 | 8. Submit | outside Rolekeel | **you only** | Rolekeel cannot submit or send anything. |
 | 9. Record | `submitted` | you | Needs an unused approval for the unchanged package. Once per vacancy. |
 | 10. Follow | `status`, `tracker`, `stats` | you | Only record outcomes you actually know. |

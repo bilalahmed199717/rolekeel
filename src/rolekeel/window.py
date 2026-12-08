@@ -51,6 +51,26 @@ def _tell(text):
         print(text, file=sys.stderr)
 
 
+def _system_confirm(text):
+    """A Windows yes/no box, "No" preselected, in front of everything. A web request cannot answer it."""
+    import ctypes
+    yes_no, question, second_default, foreground, topmost = 0x4, 0x20, 0x100, 0x10000, 0x40000
+    return ctypes.windll.user32.MessageBoxW(None, text[:1000], "Rolekeel: please confirm",
+                                            yes_no | question | second_default | foreground | topmost) == 6
+
+
+# elsewhere there is no dialog without extra libraries: the typed word in the window is the confirmation
+confirm = _system_confirm if os.name == "nt" else None
+
+
+def open_folder(path):
+    if os.name == "nt":
+        os.startfile(path)  # a folder inside the workspace, never a path taken from a request
+        return
+    subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def open_window(url):
     browser = app_browser()
     if browser:

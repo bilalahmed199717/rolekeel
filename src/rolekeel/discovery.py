@@ -273,12 +273,14 @@ def _entry(source, job, lane, today, verifiable):
             "status_detail": "listed on the employer's board" if verifiable else "from a file; not checked"}
 
 
-def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None, fetch=boards.fetch):
+def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None, fetch=boards.fetch,
+        progress=lambda done, total, key: None):
     """Run every due source. -> list of summaries; resting sources are reported, not read."""
     today = today or date.today()
     with storage.locked(ws.root / "discovery.json"):
         state, stored, summaries = load(ws), _stored(ws), []
-        for source in sources:
+        for number, source in enumerate(sources):
+            progress(number, len(sources), source_key(source))
             until = resting_until(state["sources"].get(source_key(source)), _signature(source, lanes))
             if until > today.isoformat() and not everything:
                 summaries.append({"source": source_key(source), "resting_until": until})
@@ -323,6 +325,15 @@ def record_observation(ws, vacancy_id, seen, today=None):
     with storage.locked(ws.root / "discovery.json"):
         state = load(ws)
         _mark(state["vacancies"].setdefault(vacancy_id, {}), seen, today, "seen by you")
+        _store(ws, state)
+
+
+def restore(ws, vacancy_id):
+    """Show a dismissed vacancy again."""
+    ws.vacancy(vacancy_id)
+    with storage.locked(ws.root / "discovery.json"):
+        state = load(ws)
+        state["vacancies"].get(vacancy_id, {}).pop("dismissed", None)
         _store(ws, state)
 
 

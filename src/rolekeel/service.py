@@ -1,10 +1,11 @@
 """What the application shows and does, as plain data. The desktop interface is a thin layer over this.
 
-Nothing here submits, sends or approves: approval stays with the person at a terminal (see approvals.py).
+Nothing here submits or sends. An approval is recorded only through approvals.py, with its checks.
 """
 import base64
 import binascii
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -12,8 +13,8 @@ import tomllib
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, analytics, approvals, cvgen, discovery, documents, duplicates, facts, history, mail,
-               requirements, schedule, screening, shortlist, skills, storage, tracker)
+from . import (__version__, analytics, approvals, boards, cvgen, discovery, documents, duplicates, facts, forms, history,
+               mail, requirements, schedule, screening, shortlist, skills, storage, tracker)
 from .schema import WorkspaceError, check_profile
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
 
@@ -74,6 +75,12 @@ def daily_list(ws, lane=None, limit=25):
             "lanes": [lane_["name"] for lane_ in lanes_of(ws)]}
 
 
+def _credit(source):
+    """Some sources ask to be named and linked wherever their vacancies are shown."""
+    name, url = boards.CREDIT.get(source.split(":", 1)[0], ("", ""))
+    return {"name": name, "url": url} if name else None
+
+
 def vacancy_detail(ws, vacancy_id):
     vacancy = ws.vacancy(vacancy_id)
     package = approvals.review(ws, vacancy_id)
@@ -92,16 +99,74 @@ def vacancy_detail(ws, vacancy_id):
         "verification": discovery.verification(state, date.today()),
         "checked_on": state.get("checked_on", ""),
         "dismissed": state.get("dismissed", ""),
+        "source": state.get("source", ""), "credit": _credit(state.get("source", "")),
         "files": package["files"], "documents": package["documents"], "blockers": package["blockers"],
         "questions": [text for _, text in package["conditions"]],
         "approved": any(r.get("kind") == "approval" and r.get("digest") == package["digest"]
                         and (ws.is_demo or not r.get("simulated")) for r in ledger),
         "submitted": any(r.get("kind") == "submitted" for r in ledger),
         "status": (record or {}).get("status", ""), "history": (record or {}).get("history", []),
-        "approve_command": f'rolekeel approve {vacancy_id} --workspace "{ws.root}"',
         "advice": storage.read_json(assessment) if assessment.is_file() else None,
         "model_notes": [text for _, text in requirements.stored(ws, vacancy_id, vacancy)],
     }
+
+
+CONFIRM_WORD = "APPROVE"
+_PREVIEW = 20_000
+
+
+def approval_review(ws, vacancy_id):
+    """Everything the window shows before an approval: the same review the command line uses, plus readable documents."""
+    package = approvals.review(ws, vacancy_id)
+    previews = []
+    for path in documents.folder_files(ws, vacancy_id):
+        try:
+            text, gaps = documents.read(path)
+            note = "; ".join(gaps)
+        except (documents.Unreadable, documents.NotChecked) as error:
+            text, note = "", str(error) or "This file cannot be shown here. Open it to read it."
+        previews.append({"name": path.name, "text": text[:_PREVIEW], "cut": len(text) > _PREVIEW, "note": note})
+    ledger = [r for r in storage.read_jsonl(ws.approvals_path) if r.get("vacancy") == vacancy_id]
+    vacancy = package["vacancy"]
+    return {"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"], "url": vacancy.get("url", ""),
+            "decision": package["eligibility"]["decision"], "blockers": package["blockers"],
+            "questions": [{"key": key, "text": text} for key, text in package["conditions"]],
+            "documents": previews, "digest": package["digest"], "confirm_word": CONFIRM_WORD,
+            "minimum_answer": approvals.MINIMUM_ANSWER,
+            "approved": any(r.get("kind") == "approval" and r.get("digest") == package["digest"]
+                            and (ws.is_demo or not r.get("simulated")) for r in ledger),
+            "submitted": any(r.get("kind") == "submitted" for r in ledger)}
+
+
+def check_approval(ws, vacancy_id, body):
+    """Refuse early what the approval engine would refuse, before the person is asked to confirm.
+    -> (review, answers)"""
+    package = approvals.review(ws, vacancy_id)
+    if body.get("digest") != package["digest"]:
+        raise WorkspaceError("The package changed since you reviewed it. Read it again; nothing was approved.")
+    if package["blockers"]:
+        raise WorkspaceError("Not approvable: " + " ".join(package["blockers"]))
+    answers = body.get("answers") or {}
+    if not (isinstance(answers, dict) and all(isinstance(v, str) for v in answers.values())):
+        raise WorkspaceError("Answers must be text.")
+    if any(len(answers.get(key, "").strip()) < approvals.MINIMUM_ANSWER for key, _ in package["conditions"]):
+        raise WorkspaceError(f"Answer every open question (at least {approvals.MINIMUM_ANSWER} characters each).")
+    if str(body.get("word", "")).strip() != CONFIRM_WORD:
+        raise WorkspaceError(f"Type {CONFIRM_WORD} to confirm. Nothing was approved.")
+    return package, answers
+
+
+def record_approval(ws, vacancy_id, digest, answers):
+    """The engine checks everything again, and compares the line made from the digest that was reviewed."""
+    approvals.approve(ws, vacancy_id, approvals.approval_line(vacancy_id, str(digest)), answers=answers, via="window")
+    return {}
+
+
+def documents_folder(ws, vacancy_id):
+    ws.vacancy(vacancy_id)
+    folder = ws.documents / ws.check_id(vacancy_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
 
 
 def vacancies(ws):
@@ -156,10 +221,12 @@ def save_facts_text(ws, text):
     return {}
 
 
-def schedule_info(ws, at="08:00"):
-    """How to run discovery automatically. Registering the task stays a command you run yourself."""
+def schedule_info(ws, at="08:00", run=None):
+    """How to run discovery automatically, and whether the task exists."""
     reports = sorted((ws.root / "reports").glob("daily-*.txt"), reverse=True) if (ws.root / "reports").is_dir() else []
-    return {"lines": schedule.describe(ws, at), "command": f'rolekeel schedule install --workspace "{ws.root}"',
+    lines = [line for line in schedule.describe(ws, at) if not line.startswith("Add it with:")]  # a command-line hint
+    return {"lines": lines, "supported": os.name == "nt" and schedule.installed_package(),
+            "installed": schedule.installed(ws, run) if run else False,
             "last_report": storage.read_user_text(reports[0]) if reports else ""}
 
 
@@ -176,6 +243,21 @@ def mail_suggestions(ws, name, content_base64):
         path = Path(folder) / f"mail{suffix}"
         path.write_bytes(data)
         found, counts = mail.suggestions(ws, mail.read_saved(path))
+    return {"suggestions": found, "counts": counts}
+
+
+def mail_check(ws, values, connect):
+    """Suggestions from your inbox, opened read-only. The password is used for this request and kept nowhere."""
+    host = _text(values.get("host", ""), "mail server", 200).strip()
+    user = _text(values.get("user", ""), "e-mail address", 200).strip()
+    password = _text(values.get("password", ""), "password", 500)
+    if not (re.fullmatch(r"[A-Za-z0-9.-]{3,}", host) and user and password):
+        raise WorkspaceError("Give the mail server, your address and the (app) password.")
+    try:
+        days = max(1, min(int(values.get("days") or 30), 180))
+    except (TypeError, ValueError):
+        days = 30
+    found, counts = mail.suggestions(ws, mail.read_imap(host, user, password, days=days, connect=connect))
     return {"suggestions": found, "counts": counts}
 
 
@@ -244,20 +326,8 @@ def save_profile_text(ws, text):
     return {}
 
 
-def _toml(value):
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, (int, float)):
-        return repr(value)
-    if isinstance(value, list):
-        return "[" + ", ".join(_toml(v) for v in value) + "]"
-    return json.dumps(str(value), ensure_ascii=False)  # a JSON string is a valid TOML basic string
-
-
 def _toml_document(data):
-    def key(name):
-        return name if re.fullmatch(r"[A-Za-z0-9_-]+", name) else _toml(name)
-
+    key, _toml = forms.toml_key, forms.toml_value
     lines = [f"{key(k)} = {_toml(v)}" for k, v in data.items() if not isinstance(v, dict) and k != "rules"]
     for name, table in data.items():
         if isinstance(table, dict):
@@ -277,7 +347,12 @@ def setup_values(ws):
     except WorkspaceError:
         profile = {}
     home, contact = profile.get("location", {}), profile.get("contact", {})
-    return {"name": profile.get("name", "") if _filled(profile) else "",
+    search, exclude = profile.get("search", {}), profile.get("exclude", {})
+    return {"search_countries": search.get("countries", []), "arrangements": search.get("arrangements", []),
+            "exclude_employers": exclude.get("employers", []), "exclude_titles": exclude.get("titles", []),
+            "experience_shortfall": profile.get("screening", {}).get("experience_shortfall", "review"),
+            "employment_types": profile.get("employment_types", []),
+            "name": profile.get("name", "") if _filled(profile) else "",
             "years_experience": profile.get("years_experience", 0),
             **{k: profile.get(k, []) for k in SETUP_LISTS},
             "country": home.get("country", ""), "city": home.get("city", ""), "relocate": home.get("relocate", ""),
@@ -308,6 +383,19 @@ def save_setup(ws, values):
     if not isinstance(languages, dict):
         raise WorkspaceError("languages must be names with levels.")
     profile["languages"] = {str(k).strip().lower(): str(v).lower() for k, v in languages.items() if str(k).strip()}
+    # fields a caller leaves out stay as they are
+    for field, table, entry in (("search_countries", "search", "countries"), ("arrangements", "search", "arrangements"),
+                                ("exclude_employers", "exclude", "employers"), ("exclude_titles", "exclude", "titles"),
+                                ("employment_types", None, "employment_types")):
+        if field not in values:
+            continue
+        items = values[field]
+        if not (isinstance(items, list) and all(isinstance(i, str) for i in items)):
+            raise WorkspaceError(f"{field} must be a list.")
+        target = profile if table is None else profile.setdefault(table, {})
+        target[entry] = [i.strip() for i in items if i.strip()]
+    if "experience_shortfall" in values:
+        profile.setdefault("screening", {})["experience_shortfall"] = str(values["experience_shortfall"])
     save_profile_text(ws, _toml_document(profile))
     return {}
 

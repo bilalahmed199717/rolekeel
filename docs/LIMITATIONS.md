@@ -5,7 +5,28 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 
 ## How screening was measured
 
-**Real postings.** 120 public postings from 28 employers, each labelled for one of three fictional people by an AI
+**The newest and strictest check.** 83 postings collected on 2026-12-08, mostly German working-student and early-career
+roles, 45 in German, labelled by an AI labeller that had not read the rules, for four fictional people. Run without any
+rule having been written from them:
+
+| 30 should be excluded, 53 should not | Default | Excluding experience gaps |
+|---|---|---|
+| Excluded | 5 | 9 |
+| Only `REVIEW` | 25 | 21 |
+| Shown `ELIGIBLE` | 0 | 0 |
+| Wrongly excluded | 3 | 3 |
+| Agrees with the label | 37 of 83 | 41 of 83 |
+
+The labeller's context held summaries of the author's own eligibility rules, so it was not fully blind. After this
+run, the 3 wrong exclusions (all a "remote" flag beside a bare city or country) were fixed; the same cases then give 3
+excluded and 0 wrongly excluded, a figure that is no longer from unseen cases.
+
+So treat screening as a first sort, not a judgement: it rarely clears a job it should not, and leaves most of the
+reading to you. Two further things were tried on these cases and not adopted: reading the country from the location line
+(more suitable jobs shown eligible, but also 3 unsuitable ones and 9 more unsettled ones), and ordering the shortlist by
+a BM25 retrieval score (ranked suitable above excluded jobs 58% of the time, against 61% for counting your skills).
+
+**Real postings, earlier set.** 120 public postings from 28 employers, each labelled for one of three fictional people by an AI
 labeller that had not seen the rules, split by employer. Half (62) was read while writing rules; the other half (58)
 was only counted. The posting texts belong to the employers and are not in this repository.
 
@@ -17,8 +38,10 @@ was only counted. The posting texts belong to the employers and are not in this 
 | Wrongly excluded | 1 | 1 | 1 |
 | Agrees with the label | 23 of 58 | 26 of 58 | 32 of 58 |
 
-The counts of the unread half were seen after several rounds of changes; no rule was written from them. The last column uses `experience_shortfall = "block"`. On the half that was read, exclusions rose from 11 to 19 of 47:
-rules do much better on wording they were written from. Limits of this test: one labeller, no second opinion, mostly
+The counts of the unread half were seen after several rounds of changes; no rule was written from them. The last column
+uses `experience_shortfall = "block"`. On the half that was read, exclusions rose from 11 to 19 of 47:
+rules do much better on wording they were written from. Later wording fixes raised the read half from 22 to 29 with the
+experience setting and changed nothing on the unread half or the newest set. Limits of this test: one labeller, no second opinion, mostly
 senior and tech roles, only 5 postings labelled eligible, so it says little about over-caution.
 
 **Fictional cases** (an older set, 40 unread): no change from version 0.1.0. Agreement 18; of 22 that should be

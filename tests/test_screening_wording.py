@@ -89,5 +89,24 @@ class Experience(unittest.TestCase):
         self.assertFalse(blocked(self.CHOICE, self.TEXT.replace("What you bring", "Nice to have")))
 
 
+class YearsAsked(unittest.TestCase):
+    def decide(self, description):
+        profile = {"years_experience": 1, "screening": {"experience_shortfall": "block"},
+                   "location": {"country": "DE"}, "work_authorisation": ["DE"]}
+        return screening.assess({"company": "Example", "title": "Analyst", "country": "DE", "arrangement": "onsite",
+                                 "description": description}, profile)["decision"]
+
+    def test_a_wished_field_does_not_turn_required_years_into_a_wish(self):
+        self.assertEqual(self.decide("Minimum of 5 years' experience as a consultant, ideally in retail."), "BLOCKED")
+        self.assertEqual(self.decide("Ideally 5+ years of experience."), "ELIGIBLE")
+        self.assertEqual(self.decide("Experience with reporting (ideally 5+ years)."), "ELIGIBLE")
+
+    def test_ranges_and_short_forms_are_read(self):
+        for text in ("Requirements:\n- 3–5 years in audit", "Requirements:\n- Exp: 3-15yrs",
+                     "Minimal requirements:\n- 4+ years of compliance work"):
+            self.assertEqual(self.decide(text), "BLOCKED", text)
+        self.assertEqual(self.decide("We have grown for 3-5 years in a row."), "ELIGIBLE")
+
+
 if __name__ == "__main__":
     unittest.main()

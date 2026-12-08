@@ -14,7 +14,8 @@ when the person tells you the outcome. You may help edit documents in `documents
 
 You must not:
 
-1. Run `approve`, type an approval line, or write to `approvals.jsonl`. Only the person approves.
+1. Run `approve`, type an approval line, call the window's `/api/vacancy/approve`, answer its confirmation box, or write
+   to `approvals.jsonl`. Only the person approves.
 2. Run `submitted` unless the person says they submitted that application themselves.
 3. Submit an application, send a message or accept terms on their behalf.
 4. Invent or upgrade a skill, job, date, language level or work permit, in a document or in `profile.toml`.

@@ -8,18 +8,22 @@ Rules that keep other programs and web pages out:
   - changes are JSON POSTs only; no cross-origin access is ever granted
   - pages are served with a strict content security policy: no inline or external scripts
 
-There is no route that approves, submits or sends.
+No route submits or sends anything. Approving is the one sensitive action: it needs the same review as the terminal,
+the digest of exactly what was shown, an answer to every open question, a typed word, this window's own Origin and, on
+Windows, a confirmation in a system dialog that a web request cannot click.
 """
+import imaplib
 import json
 import os
 import secrets
+import subprocess
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from . import approvals, discovery, service
+from . import approvals, discovery, forms, schedule, service, window
 from .schema import WorkspaceError
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
@@ -42,19 +46,56 @@ GET = {
     "/api/shortlist": lambda ws, q: service.daily_list(ws, q.get("lane"), _int(q.get("limit"), 25)),
     "/api/vacancies": lambda ws, q: service.vacancies(ws),
     "/api/vacancy": lambda ws, q: service.vacancy_detail(ws, q.get("id", "")),
+    "/api/vacancy/review": lambda ws, q: service.approval_review(ws, q.get("id", "")),
     "/api/applications": lambda ws, q: service.applications(ws),
     "/api/stats": lambda ws, q: service.statistics(ws),
     "/api/profile": lambda ws, q: service.profile_text(ws),
     "/api/setup": lambda ws, q: service.setup_values(ws),
     "/api/sources": lambda ws, q: service.sources_text(ws),
+    "/api/sources/form": lambda ws, q: forms.sources(ws),
+    "/api/facts/form": lambda ws, q: forms.fact_list(ws),
     "/api/skills": lambda ws, q: service.skill_gaps(ws, q.get("lane")),
     "/api/facts": lambda ws, q: service.facts_text(ws),
-    "/api/schedule": lambda ws, q: service.schedule_info(ws),
 }
 
 
-def _run_discovery(ws, body):
-    return {"sources": discovery.run(ws, *discovery.configuration(ws), everything=bool(body.get("all")))}
+class Job:
+    """The one discovery run of this window, in the background so that the window stays usable and can show progress."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.state = {"running": False, "done": 0, "total": 0, "current": "", "sources": [], "error": ""}
+
+    def snapshot(self):
+        with self.lock:
+            return dict(self.state)
+
+    def update(self, **values):
+        with self.lock:
+            self.state.update(values)
+
+    def start(self, ws, everything, report):
+        configuration = discovery.configuration(ws)  # a mistake in the sources is reported at once
+        with self.lock:
+            if self.state["running"]:
+                return
+            self.state.update(running=True, done=0, total=len(configuration[0]), current="", sources=[], error="")
+
+        def work():
+            try:
+                found = discovery.run(ws, *configuration, everything=everything,
+                                      progress=lambda done, total, key: self.update(done=done, current=key))
+                self.update(sources=found, done=len(configuration[0]))
+            except (WorkspaceError, PermissionError, ValueError) as error:
+                self.update(error=str(error))
+            except Exception as error:  # the window must not spin for ever
+                report(f"{type(error).__name__}: {error}")
+                self.update(error="The run stopped unexpectedly. Nothing already saved is lost.")
+            finally:
+                self.update(running=False, current="")
+
+        threading.Thread(target=work, daemon=True).start()
+
 
 
 def _verify(ws, body):
@@ -81,7 +122,6 @@ def _submitted(ws, body):
 
 
 POST = {
-    "/api/discovery/run": _run_discovery,
     "/api/vacancy/add": service.add_vacancy,
     "/api/vacancy/verify": _verify,
     "/api/vacancy/seen": _seen,
@@ -101,7 +141,74 @@ POST = {
     "/api/facts": lambda ws, b: service.save_facts_text(ws, b.get("text")),
     "/api/facts/start": lambda ws, b: service.start_facts(ws),
     "/api/mail/suggest": lambda ws, b: service.mail_suggestions(ws, b.get("name"), b.get("content")),
+    "/api/sources/form": forms.save_sources,
+    "/api/sources/detect": lambda ws, b: forms.detect_source(b.get("address")),
+    "/api/facts/form": forms.save_facts,
+    "/api/facts/evidence": lambda ws, b: forms.add_evidence(ws, b.get("name"), b.get("content")),
+    "/api/vacancy/edit": lambda ws, b: forms.edit_vacancy(ws, str(b.get("id", "")), b),
+    "/api/vacancy/restore": lambda ws, b: discovery.restore(ws, str(b.get("id", ""))) or {},
 }
+
+
+def _approve(server, body):
+    ws, vacancy_id = server.workspace, str(body.get("id", ""))
+    package, answers = service.check_approval(ws, vacancy_id, body)
+    if not server.asking.acquire(blocking=False):
+        raise PermissionError("A confirmation is already waiting on your screen.")
+    try:
+        vacancy = package["vacancy"]
+        question = (f"Approve your application package for\n\n{vacancy['title']}\n{vacancy['company']}\n\n"
+                    "Rolekeel does not submit it. You send it yourself.")
+        if server.confirm is not None and not server.confirm(question):
+            raise WorkspaceError("You did not confirm. Nothing was approved.")
+        with server.writing:
+            return service.record_approval(ws, vacancy_id, body.get("digest"), answers)
+    finally:
+        server.asking.release()
+
+
+def _confirmed(server, question):
+    if not server.asking.acquire(blocking=False):
+        raise PermissionError("A confirmation is already waiting on your screen.")
+    try:
+        if server.confirm is not None and not server.confirm(question):
+            raise WorkspaceError("You did not confirm. Nothing was changed.")
+    finally:
+        server.asking.release()
+
+
+def _schedule_install(server, body):
+    at = str(body.get("time", "08:00"))
+    schedule.describe(server.workspace, at)  # checks the time before asking
+    _confirmed(server, f"Let Windows run Rolekeel every day at {at}?\n\nIt reads your job sources and writes a report. "
+                       "It cannot apply or send anything.")
+    schedule.install(server.workspace, at, run=server.run_command)
+    return {}
+
+
+def _schedule_remove(server, body):
+    schedule.remove(server.workspace, run=server.run_command)
+    return {}
+
+
+def _mail_check(server, body):
+    return service.mail_check(server.workspace, body, server.imap)
+
+
+def _quit(server, body):
+    threading.Thread(target=server.shutdown, daemon=True).start()
+    return {}
+
+
+def _open_documents(server, body):
+    server.opener(service.documents_folder(server.workspace, str(body.get("id", ""))))
+    return {}
+
+
+# actions that act on this computer or commit you: the request must carry this window's Origin
+OWN_WINDOW = {"/api/vacancy/approve": _approve, "/api/vacancy/open": _open_documents,
+              "/api/schedule/install": _schedule_install, "/api/schedule/remove": _schedule_remove,
+              "/api/mail/check": _mail_check, "/api/quit": _quit}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -142,9 +249,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": str(error)})
         except FileNotFoundError:
             return self._send(404, {"error": "That file does not exist."})
-        except Exception as error:  # the window must say something; the detail goes to the terminal
+        except Exception as error:  # the window must say something
             self.server.report(f"{type(error).__name__}: {error}")
-            return self._send(500, {"error": "Something went wrong. The terminal shows the detail."})
+            return self._send(500, {"error": "Something went wrong. If this repeats, close Rolekeel and start it again."})
         self._send(200, result)
 
     def do_GET(self):
@@ -154,19 +261,27 @@ class Handler(BaseHTTPRequestHandler):
         if parts.path in STATIC:
             name, kind = STATIC[parts.path]
             return self._send(200, resources.files("rolekeel").joinpath("webui", name).read_bytes(), kind)
-        if parts.path not in GET:
+        if parts.path not in GET and parts.path not in ("/api/discovery/status", "/api/schedule"):
             return self._send(404, {"error": "not found"})
         if not self._allowed():
             return self._send(401, {"error": "Open Rolekeel from the address it printed."})
         self.server.last_seen = time.monotonic()
         query = {k: v[0] for k, v in parse_qs(parts.query).items()}
+        if parts.path == "/api/discovery/status":
+            return self._run(self.server.job.snapshot)
+        if parts.path == "/api/schedule":
+            return self._run(lambda: service.schedule_info(self.server.workspace, run=self.server.run_command))
         self._run(lambda: GET[parts.path](self.server.workspace, query))
 
     def do_POST(self):
+        # Take in what was sent before answering: closing on unread data makes Windows drop the connection, and the
+        # refusal never arrives.
+        sent = self.headers.get("Content-Length", "")
+        raw = self.rfile.read(int(sent)) if sent.isdigit() and int(sent) <= _LARGEST_REQUEST else b""
         if not self._own_address():
             return self._send(403, {"error": "refused"})
         path = urlsplit(self.path).path
-        if path not in POST:
+        if path not in POST and path not in OWN_WINDOW and path != "/api/discovery/start":
             return self._send(404, {"error": "not found"})
         if not self._allowed():
             return self._send(401, {"error": "Open Rolekeel from the address it printed."})
@@ -180,11 +295,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(413, {"error": "too large"})
 
         self.server.last_seen = time.monotonic()
+        if path in OWN_WINDOW and not self.headers.get("Origin"):
+            return self._send(403, {"error": "refused"})
 
         def action():
-            body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+            body = json.loads(raw.decode("utf-8") or "{}")
             if not isinstance(body, dict):
                 raise WorkspaceError("Expected an object.")
+            if path in OWN_WINDOW:
+                return OWN_WINDOW[path](self.server, body)
+            if path == "/api/discovery/start":
+                self.server.job.start(self.server.workspace, bool(body.get("all")), self.server.report)
+                return self.server.job.snapshot()
             with self.server.writing:  # one change at a time
                 return POST[path](self.server.workspace, body)
 
@@ -198,7 +320,8 @@ class _Server(ThreadingHTTPServer):
 PREFERRED_PORT = 47321  # a stable address, so that the window remembers its theme
 
 
-def create(workspace, port=None, token=None, report=print):
+def create(workspace, port=None, token=None, report=print, confirm=window.confirm, opener=window.open_folder,
+           run_command=subprocess.run, imap=imaplib.IMAP4_SSL):
     """`port` None: the preferred port, or any free one when it is taken. 0: any free port."""
     try:
         server = _Server(("127.0.0.1", PREFERRED_PORT if port is None else port), Handler)
@@ -208,7 +331,9 @@ def create(workspace, port=None, token=None, report=print):
         server = _Server(("127.0.0.1", 0), Handler)
     server.daemon_threads = True
     server.workspace, server.token, server.report = workspace, token or secrets.token_urlsafe(32), report
-    server.writing = threading.Lock()
+    server.writing, server.asking = threading.Lock(), threading.Lock()
+    server.confirm, server.opener = confirm, opener
+    server.run_command, server.imap, server.job = run_command, imap, Job()
     server.last_seen = time.monotonic()
     return server
 
@@ -217,7 +342,7 @@ def stop_when_unused(server, minutes=5, pause=10):
     """For the windowed start, which has no terminal to close: end the server once the window stops calling.
     A change that is being written is allowed to finish."""
     def watch():
-        while time.monotonic() - server.last_seen < minutes * 60:
+        while time.monotonic() - server.last_seen < minutes * 60 or server.job.snapshot()["running"]:
             before = time.monotonic()
             time.sleep(pause)
             if time.monotonic() - before > pause * 3:  # the computer slept: give the window time to call again

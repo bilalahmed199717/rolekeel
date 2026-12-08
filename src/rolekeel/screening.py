@@ -25,7 +25,9 @@ YEARS = re.compile(
     r"\bminimum\s+(?:of\s+)?(\d{1,2})\s+(?:years?|yrs)\b(?!\s+(?:old|of age))|"
     r"(\d{1,2})\s*\+?\s*(?:-\s*\d{1,2}\s*)?(?:years?|yrs|jahre\w*)\b[^.;]{0,50}(?:experience|erfahrung|required)|"
     r"(?:mindestens|min\.?|at least)\s+(\d{1,2})\s+(?:years?|jahre\w*)\b(?!\s+(?:old|of age))|"
-    r"(?:experience|erfahrung)\b[^.;\d]{0,25}(\d{1,2})\s*\+?\s*(?:years?|jahre)", re.I)
+    r"(?:experience|erfahrung)\b[^.;\d]{0,25}(\d{1,2})\s*\+?\s*(?:years?|jahre)|"
+    r"(\d{1,2})\s*-\s*\d{1,2}\s*\+?\s*(?:years?|yrs|jahre\w*)\s+(?:in|as|of|als)\b(?!\s+(?:a\s+row|age|business))|"
+    r"\bexp(?:erience)?\s*:\s*(\d{1,2})\s*(?:-\s*\d{1,2}\s*)?\+?\s*(?:years?|yrs)\b", re.I)
 # "Our firm has 25 years of experience" describes the employer
 EMPLOYER_HISTORY = re.compile(r"^(?:we|our|the (?:company|firm|group))\b[^\d]{0,40}\b(?:have|has|bring|brings|with)\b", re.I)
 ABOUT_APPLICANT = re.compile(r"\b(?:candidates?|applicants?|someone|you|looking for|seeking|seeks?|require\w*|need\w*|"
@@ -34,12 +36,22 @@ ABOUT_APPLICANT = re.compile(r"\b(?:candidates?|applicants?|someone|you|looking 
 
 def _years_asked(sentence):
     """The years of experience a sentence asks of the applicant, or None."""
+    sentence = re.sub("[–—]", "-", sentence)  # "3–5 years"
     for value, word in enumerate(NUMBER_WORDS, start=2):
         sentence = re.sub(rf"\b{word}\b(?=\s+(?:years?|yrs)\b)", str(value), sentence, flags=re.I)
     match = YEARS.search(sentence)
     if not match or (EMPLOYER_HISTORY.search(sentence) and not ABOUT_APPLICANT.search(sentence)):
         return None
     return int(next(g for g in match.groups() if g))
+
+
+_QUALIFIER = re.compile(r"[,;(]\s*(?:ideally|preferably|idealerweise|vorzugsweise|bevorzugt)\b.*", re.I)
+
+
+def _only_wished(sentence):
+    """"5 years, ideally in retail" asks for five years; only the field is a wish."""
+    before = _QUALIFIER.sub("", sentence)
+    return bool(PREFERRED.search(before if _years_asked(before) is not None else sentence))
 
 
 def _listed_languages(vacancy, levels):
@@ -56,8 +68,9 @@ def _listed_languages(vacancy, levels):
 
 
 _REQUIREMENTS = re.compile(
-    r"^\W*(?:(?:minimum|basic|required|key)\s+)?(?:requirements?|qualifications)\b|^\W*must[- ]haves?\b|"
-    r"^\W*(?:what you(?:'|’)?(?:ll)?\s*(?:bring|need|have)|what we(?:'|’)?(?:re| are)\s+looking for|who you are|about you|"
+    r"^\W*(?:(?:minimum|minimal|basic|required|key)\s+)?(?:requirements?|qualifications)\b|^\W*must[- ]haves?\b|"
+    r"^\W*you might be a (?:good|great) fit|^\W*you are\s*:|^\W*(?:deine |ihre )?qualifikation|"
+    r"^\W*(?:what you(?:'|’|´)?(?:ll)?\s*(?:bring|need|have)|what we(?:'|’)?(?:re| are)\s+looking for|who you are|about you|"
     r"your (?:profile|skills|experience)|you (?:have|bring|should have)|(?:dein|ihr) profil|das bringst du mit|"
     r"das bringen sie mit|anforderungen|was du mitbringst|wir erwarten)\b", re.I)
 _NOT_REQUIREMENTS = re.compile(
@@ -97,7 +110,7 @@ def experience(vacancy, profile):
         if asked is None or asked <= have:
             continue
         text = f'Experience asked: "{sentence[:160]}" (your profile: {have:g})'
-        if PREFERRED.search(sentence) or asked - have <= tolerance:
+        if _only_wished(sentence) or asked - have <= tolerance:
             found.append(("note", text))
             continue
         blocks = policy.get("experience_shortfall") == "block" and (MANDATORY_YEARS.search(sentence) or sentence in listed)

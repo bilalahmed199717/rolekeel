@@ -3,6 +3,10 @@
 ## 0.2.0 (unreleased, development)
 
 - A desktop window (`app`) with light and dark themes, and a one-file build (`scripts/build_app.py`)
+- Review and approval in the window; forms for setup, sources, facts and vacancies; background discovery with progress
+- A self-contained Windows build with installer and uninstaller (`scripts/build_windows.py`)
+- Sources: Recruitee, Workable and Arbeitnow
+- Fixed: "5 years, ideally in retail" was read as only a wish; ranges such as "3–5 years in audit" are read
 - `cv` (a draft from recorded facts), `skills` (gaps), `mail` (read-only suggestions), `schedule`, `daily --save`
 - Postings clearly outside your search countries are not imported (`anywhere = true` on a source turns this off)
 - Screening reads more German wording, enrolment, right to work, remote location lines and requirement sections.

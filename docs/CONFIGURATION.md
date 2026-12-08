@@ -171,6 +171,8 @@ board = "example-company"
 | `kind` | `board` | A missing vacancy means |
 |---|---|---|
 | `greenhouse`, `lever`, `lever-eu`, `ashby`, `personio` | the company's name in its careers-page address | closed |
+| `recruitee`, `workable` (experimental) | the company's name in its careers-page address | nothing |
+| `arbeitnow` | any word, for example `germany`; reads the newest pages of arbeitnow.com. Its terms ask for a link back and permit personal use; commercial use needs their agreement | nothing |
 | `rss` | the https address of a feed (for example a Teamtailor careers site); `company` names the employer | nothing |
 | `jobicy` | a search tag such as `data`; credit Jobicy and apply through its link | nothing |
 | `file` | the path of a JSON list of vacancies | nothing |

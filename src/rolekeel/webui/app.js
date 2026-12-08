@@ -111,6 +111,39 @@ function message(text, kind) {
 }
 const fail = (error) => message(error.message || String(error), "error");
 
+/* ------------------------------------------------------------------------------------------------ wording */
+/* Some messages from the program are worded for its command line or name its files. Say them for this window.
+   Used for the program's own messages only, never for a posting, a document or anything you typed. */
+const WORDING = [
+  [/profile\.toml still describes/g, "Your profile still describes"],
+  [/profile\.toml has not been filled in yet/g, "Your profile has not been filled in yet"],
+  [/No documents in documents\/[^/]+\/ \(add at least your CV\)\./g, "No documents yet. Add at least your CV."],
+  [/documents\/[^/\s:]+\//g, ""],
+  [/was not read: PDF checks need the optional reader \(pip install "rolekeel\[pdf\]"\)/g, "was not read: this copy of Rolekeel cannot read PDF files. Read it yourself"],
+  [/\s*\(pip install [^)]*\)/g, ""],
+  [/facts\.toml records as/g, "your facts record as"],
+  [/your profile lists under never_claim/g, "your profile says never to claim"],
+  [/\s*See: rolekeel list/g, ""],
+  [/Use --replace to overwrite\./g, "Use \"Replace the draft\"."],
+  [/\s*See docs\/CONFIGURATION\.md, or run: rolekeel facts --start/g, " Add your facts under CV."],
+  [/No sources\.toml in your workspace\.[\s\S]*/g, "No job sources yet. Add one under Sources."],
+  [/open the posting yourself and use --seen open\|closed/g, "open the posting yourself, then use \"I saw it open\" or \"I saw it closed\""],
+  [/Open Rolekeel from the address it printed\./g, "This window is no longer connected. Close it and start Rolekeel again."],
+  [/The terminal shows the detail\./g, "If this repeats, close Rolekeel and start it again."],
+  [/correct it in the text editor first/g, "correct it under Advanced first"],
+  [/Install Rolekeel first[\s\S]*/g, "Daily runs need the installed version of Rolekeel."],
+  [/Settle first: /g, "Settle first: "],
+  [/\[\[(\w+)\]\]/g, "$1"],
+  [/profile\.toml: /g, "Profile: "],
+  [/profile\.toml(?!\.bak)/g, "your profile"],
+  [/sources\.toml/g, "your sources"],
+  [/facts\.toml/g, "your facts"],
+  [/tracker\.json/g, "your application records"],
+  [/discovery\.json/g, "the search records"],
+];
+const plain = (text) => WORDING.reduce((t, [from, to]) => t.replace(from, to), String(text ?? ""));
+const plainAll = (items) => items.map(plain);
+
 /* ------------------------------------------------------------------------------------------------ API */
 async function api(path, body) {
   const options = { headers: { "X-Rolekeel-Token": token } };
@@ -124,9 +157,9 @@ async function api(path, body) {
     response = await fetch(path, options);
     data = await response.json();
   } catch (error) {
-    throw new Error("Rolekeel did not answer. Check that it is still running, then open the address it printed.");
+    throw new Error("Rolekeel did not answer. If it was closed, close this window and start Rolekeel again.");
   }
-  if (!response.ok) throw new Error(data.error || "The request failed (" + response.status + ").");
+  if (!response.ok) throw new Error(plain(data.error || "The request failed (" + response.status + ")."));
   return data;
 }
 
@@ -191,6 +224,7 @@ const SCREENS = [
   { id: "today", title: "Today", render: todayScreen },
   { id: "vacancies", title: "Vacancies", render: vacanciesScreen },
   { id: "vacancy", title: "Vacancy", render: vacancyScreen, parent: "vacancies" }, // no entry in the sidebar
+  { id: "review", title: "Review and approve", render: reviewScreen, parent: "vacancies" },
   { id: "applications", title: "Applications", render: applicationsScreen },
   { id: "insights", title: "Insights", render: insightsScreen },
   { id: "skills", title: "Skills", render: skillsScreen },
@@ -199,7 +233,12 @@ const SCREENS = [
   { id: "sources", title: "Sources", render: sourcesScreen },
 ];
 
-const state = { lane: "", skillLane: "", limit: 25, discovering: false, discovery: null, filter: "", started: false, drafts: new Map() };
+const state = {
+  lane: "", skillLane: "", limit: 25, filter: "", started: false, drafts: new Map(),
+  job: null, hideSearch: false, // the background search
+  approving: "", kept: null, // an approval that is waiting, and answers kept after "No"
+  flash: "", closed: false,
+};
 let generation = 0;
 let shownHash = "";
 let dirtyChecks = [];
@@ -220,6 +259,7 @@ function go(path) {
 
 /* navigated: the person moved to another screen (clear messages, focus the heading). Otherwise redraw in place. */
 async function render(navigated) {
+  if (state.closed) return;
   const mine = ++generation;
   const { screen, arg } = route();
   shownHash = location.hash;
@@ -230,6 +270,8 @@ async function render(navigated) {
   document.title = screen.title + " - Rolekeel";
   if (navigated) {
     $("messages").replaceChildren();
+    if (state.flash) message(state.flash);
+    state.flash = "";
     dirtyChecks = [];
     $("screen").replaceChildren(muted("Loading."));
   }
@@ -291,7 +333,7 @@ function chrome(overview) {
   const notes = [];
   if (overview.demo) notes.push("Demo workspace: the person and the vacancies are fictional.");
   if (overview.fictional) notes.push("The profile still describes the fictional demo person. Replace it with your own facts.");
-  notes.push(...overview.problems);
+  notes.push(...plainAll(overview.problems));
   $("banner").replaceChildren(...notes.map((text) => el("div", { class: "banner wrap", text })));
 }
 
@@ -302,82 +344,163 @@ function nextStep(item) {
   if (/^(Check it is still open|Find the posting)/.test(text)) {
     return "Check that it is still open: open the vacancy and use \"Check now\", or record what you saw on the posting.";
   }
-  if (/^Put your CV/.test(text)) return "Add your CV on the vacancy page and look at the checks.";
-  if (/^rolekeel review/.test(text)) return "Open the vacancy, look at the documents and questions, then approve in a terminal.";
-  return text;
+  if (/^Put your CV/.test(text)) return "Open the vacancy and add your CV.";
+  if (/^rolekeel /.test(text)) return "Open the vacancy, then review and approve your documents.";
+  return plain(text);
 }
 
+/* ---- the background search: it keeps running while you use the window, and is picked up again after a reload */
+let polling = 0;
+
+function sourceName(key) {
+  const [kind, ...rest] = String(key).split(":");
+  let board = rest.join(":");
+  if (kind === "file") board = board.split(/[\\/]/).pop();
+  return board ? board + " (" + kind + ")" : kind;
+}
+
+function renderJob() {
+  const job = state.job;
+  if (!job || !job.running) {
+    $("job").replaceChildren();
+    return;
+  }
+  let box = $("job").firstElementChild;
+  if (!box) {
+    box = el("section", { class: "card hint job" }, el("p", { role: "status" }),
+      el("progress", { "aria-label": "Sources read" }));
+    $("job").replaceChildren(box);
+  }
+  const [text, bar_] = box.children;
+  text.textContent = "Finding new jobs: " + (job.current ? "reading " + sourceName(job.current) + " " : "")
+    + "(" + Math.min(job.done + 1, job.total) + " of " + job.total + "). You can keep using the window.";
+  bar_.max = Math.max(1, job.total);
+  bar_.value = job.done;
+}
+
+/* Redraw a screen that shows search results, unless you are typing on it. */
+function refreshResults() {
+  const here = route().screen.id;
+  if (["today", "vacancies", "sources"].includes(here) && !unsaved()) refresh();
+}
+
+function searchFinished(job) {
+  const found = job.sources.reduce((n, s) => n + (s.added ? s.added.length : 0), 0);
+  const failed = job.sources.filter((s) => s.error).length;
+  if (job.error) fail(new Error(plain(job.error)));
+  else {
+    message("Finished reading your sources: " + plural(found, "new vacancy", "new vacancies")
+      + (failed ? ", " + plural(failed, "source") + " with an error (see Today)" : "") + ".");
+  }
+  refreshResults();
+}
+
+async function pollJob() {
+  clearTimeout(polling);
+  if (state.closed) return;
+  try {
+    const job = await api("/api/discovery/status");
+    const was = state.job && state.job.running;
+    state.job = job;
+    renderJob();
+    if (job.running) polling = setTimeout(pollJob, 700);
+    else if (was) searchFinished(job);
+  } catch (error) {
+    polling = setTimeout(pollJob, 5000);
+  }
+}
+
+async function startSearch(everything) {
+  state.hideSearch = false;
+  const job = await api("/api/discovery/start", { all: everything });
+  state.job = job;
+  renderJob();
+  if (job.running) {
+    if (route().screen.id === "today") await refresh();
+    polling = setTimeout(pollJob, 500);
+  } else {
+    searchFinished(job);
+  }
+}
+
+const searching = () => !!(state.job && state.job.running);
+
 function sourceResult(r) {
-  const name = el("strong", { text: r.source });
+  const name = el("strong", { text: sourceName(r.source) });
   if (r.resting_until !== undefined) return [name, ": resting until " + r.resting_until + ", not read."];
-  if (r.error) return [name, " ", badge("error", "error", "bad"), " " + r.error];
+  if (r.error) return [name, " ", badge("error", "error", "bad"), " " + plain(r.error)];
   const parts = [plural(r.listed, "listing"), r.matching + " matching", r.added.length + " new"];
   if (r.duplicate) parts.push(plural(r.duplicate, "duplicate") + " skipped");
-  if (r.waiting) parts.push(r.waiting + " waiting for a later run (limit)");
+  if (r.elsewhere) parts.push(r.elsewhere + " outside the countries you search, skipped");
+  if (r.waiting) parts.push(r.waiting + " waiting for a later search (limit)");
   if (r.closed) parts.push(r.closed + " now closed");
   return [name, ": " + parts.join(", ") + ".",
     r.shrunk ? " The board lists far fewer openings than before." : "",
-    r.skipped.length ? list(r.skipped) : null,
-    r.added.length ? list(r.added.map((id) => vacancyLink(id, id))) : null];
+    r.skipped.length ? list(plainAll(r.skipped)) : null,
+    r.added.length ? list(r.added.map((id) => vacancyLink(id, id.replace(/-/g, " ")))) : null];
 }
 
-async function discover(everything) {
-  state.discovering = true;
-  state.discovery = null;
-  const onToday = () => route().screen.id === "today";
-  if (onToday()) await refresh();
-  try {
-    const data = await api("/api/discovery/run", { all: everything });
-    state.discovery = data.sources;
-    const found = data.sources.reduce((n, s) => n + (s.added ? s.added.length : 0), 0);
-    const failed = data.sources.filter((s) => s.error).length;
-    message("Finished reading your sources: " + plural(found, "new vacancy", "new vacancies") +
-      (failed ? ", " + plural(failed, "source") + " with an error (see Today)" : "") + ".");
-  } finally {
-    state.discovering = false;
-    if (onToday()) await refresh();
-  }
+/* ---- first run: the way from nothing to a first application */
+const STEPS_KEY = "rolekeel-steps-hidden";
+
+function stepsCard(overview) {
+  if (overview.applications || overview.demo || localStorage.getItem(STEPS_KEY)) return null;
+  const done = [overview.profile_filled, overview.has_sources || overview.vacancies > 0, overview.vacancies > 0, false, false];
+  const current = done.indexOf(false);
+  const goButton = (text, path) => el("button", { type: "button", class: "primary", text, onclick: () => go(path) });
+  const actions = [
+    () => goButton("Fill in my profile", "profile"),
+    () => goButton("Add a job source", "sources"),
+    () => overview.has_sources
+      ? actionButton("Find jobs now", () => startSearch(false), { class: "primary", disabled: searching() }, "Starting")
+      : goButton("Add a job by hand", "vacancies"),
+    () => goButton("Open my vacancies", "vacancies"),
+  ];
+  const steps = [
+    ["Set up your profile", "Your facts, which every vacancy is compared with."],
+    ["Add job sources", "Paste the address of an employer's careers page. You can also add single jobs by hand."],
+    ["Find your first jobs", "Rolekeel reads your sources and builds a shortlist."],
+    ["Add your documents", "Open a job and add your CV, or draft one from your recorded facts."],
+    ["Review, approve, send", "Check the package, approve it, then send the application yourself and record it."],
+  ];
+  return el("section", { class: "card hint" }, el("h2", { text: "Getting started" }),
+    el("ol", { class: "steps" }, steps.map(([title, help], i) => el("li", { class: i === current ? "current" : "" },
+      el("div", null, el("strong", { text: title }), " ", done[i] ? badge("done", "done", "good") : null),
+      el("div", { class: "muted", text: help }),
+      i === current && actions[i] ? el("div", { class: "row" }, actions[i]()) : null))),
+    el("button", { type: "button", class: "quiet", text: "Hide this", onclick: () => { localStorage.setItem(STEPS_KEY, "1"); refresh(); } }));
 }
 
 async function todayScreen(ctx) {
   const { overview } = ctx;
   const find = !overview.has_sources
     ? el("button", { type: "button", class: "primary", text: "Add job sources", onclick: () => go("sources") })
-    : actionButton(state.discovering ? "Reading sources" : "Find new jobs", () => discover(false),
-      { class: "primary", disabled: state.discovering });
-  const out = [heading("Today", find)];
+    : actionButton("Find new jobs", () => startSearch(false), { class: "primary", disabled: searching() }, "Starting");
+  const out = [heading("Today", find), stepsCard(overview)];
 
-  if (!overview.profile_filled) {
-    out.push(el("section", { class: "card hint" }, el("h2", { text: "Fill in your profile" }),
-      el("p", null, "Vacancies are compared with your facts. Until they are filled in, the decisions mean little. ",
-        link("profile", "Open Profile"), ".")));
-  }
-  if (!overview.has_sources) {
-    out.push(el("section", { class: "card hint" }, el("h2", { text: "No job sources yet" }),
-      el("p", null, "List employer boards or feeds under ", link("sources", "Sources"), ", or add jobs one by one under ",
-        link("vacancies", "Vacancies"), ".")));
+  if (!overview.profile_filled && overview.demo) {
+    out.push(el("p", null, link("profile", "Fill in the profile"), "."));
   }
   out.push(muted([plural(overview.vacancies, "vacancy", "vacancies") + " stored", plural(overview.applications, "application"),
     overview.waiting + " waiting for a response", overview.follow_up + " to follow up",
     "sources last read: " + (overview.last_discovery || "never")].join(" · ")));
 
-  if (state.discovering) {
-    out.push(card("Reading your sources", el("p", { role: "status", text: "This can take a minute. Other changes wait until it is finished." })));
-  }
-  if (state.discovery) {
-    const resting = state.discovery.some((r) => r.resting_until !== undefined);
+  const job = state.job;
+  if (job && !job.running && !state.hideSearch && (job.sources.length || job.error)) {
+    const resting = job.sources.some((r) => r.resting_until !== undefined);
     out.push(card("Last search",
-      state.discovery.length ? list(state.discovery.map(sourceResult)) : muted("No source was read."),
+      job.error ? el("p", { text: plain(job.error) }) : null,
+      job.sources.length ? list(job.sources.map(sourceResult)) : null,
       el("div", { class: "row" },
-        resting && actionButton("Read resting sources too", () => discover(true), null, "Reading sources"),
-        el("button", { type: "button", class: "quiet", text: "Hide", onclick: () => { state.discovery = null; refresh(); } }))));
+        resting && actionButton("Read resting sources too", () => startSearch(true), null, "Starting"),
+        el("button", { type: "button", class: "quiet", text: "Hide", onclick: () => { state.hideSearch = true; refresh(); } }))));
   }
 
   const query = () => api("/api/shortlist?limit=" + state.limit + "&lane=" + encodeURIComponent(state.lane));
   let data;
   try {
     data = await query();
-    if (state.lane && !data.lanes.includes(state.lane)) { // the lane was removed from sources.toml
+    if (state.lane && !data.lanes.includes(state.lane)) { // the search direction was removed
       state.lane = "";
       data = await query();
     }
@@ -388,16 +511,19 @@ async function todayScreen(ctx) {
 
   const head = el("div", { class: "row spread" }, el("h2", { text: "Shortlist (" + data.total + ")" }));
   if (data.lanes.length) {
-    const lanes = select([["", "All lanes"], ...data.lanes.map((n) => [n, n])], state.lane, {
+    const lanes = select([["", "All directions"], ...data.lanes.map((n) => [n, n])], state.lane, {
       id: "lane",
       onchange: (e) => { state.lane = e.target.value; refresh().then(() => $("lane") && $("lane").focus()); },
     });
-    head.append(el("div", { class: "row" }, el("label", { for: "lane", text: "Lane" }), lanes));
+    head.append(el("div", { class: "row" }, el("label", { for: "lane", text: "Direction" }), lanes));
   }
   out.push(head);
 
   if (!data.items.length) {
-    out.push(empty("Nothing to shortlist. ", overview.vacancies ? "Every stored vacancy is handled or left out." : "Add a job or find new ones."));
+    out.push(empty(el("p", { text: overview.vacancies ? "Every stored vacancy is handled or left out." : "No jobs yet." }),
+      el("div", { class: "row center" },
+        el("button", { type: "button", text: "Add a job by hand", onclick: () => go("vacancies") }),
+        el("button", { type: "button", text: "Manage sources", onclick: () => go("sources") }))));
   }
   for (const item of data.items) {
     out.push(el("article", { class: "card" },
@@ -405,10 +531,10 @@ async function todayScreen(ctx) {
         el("div", null, el("h2", null, vacancyLink(item.id, item.title)), el("div", { class: "muted wrap", text: item.company })),
         el("div", { class: "row" }, badge(item.decision), badge(item.verification))),
       facts([
-        ["Why", item.why.length ? item.why.join("; ") : "nothing in the records speaks for it yet"],
+        ["Why", item.why.length ? item.why.join("; ").replace(/\blane '/g, "direction '") : "nothing in the records speaks for it yet"],
         ["Confirmed", item.meets.length ? list(item.meets) : "nothing positively confirmed"],
-        ["Open points", item.uncertain.length ? list(item.uncertain) : "none"],
-        ["Notes", item.notes.length ? list(item.notes) : null],
+        ["Open points", item.uncertain.length ? list(plainAll(item.uncertain)) : "none"],
+        ["Notes", item.notes.length ? list(plainAll(item.notes)) : null],
         ["Next step", nextStep(item)],
       ]),
       el("div", { class: "row" },
@@ -509,19 +635,7 @@ function show(v) {
   return String(v);
 }
 
-function copyButton(text, source) {
-  return actionButton("Copy command", async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch (error) {
-      getSelection().selectAllChildren(source);
-      throw new Error("Copying was refused. The command is selected; copy it with the keyboard.");
-    }
-    message("Command copied.");
-  }, null, "Copying");
-}
-
-async function vacancyScreen({ arg: id }) {
+async function vacancyScreen({ arg: id, onDirty }) {
   if (!id) return [heading("Vacancy"), empty("No vacancy chosen. ", link("vacancies", "Go to the list"), ".")];
   const d = await api("/api/vacancy?id=" + encodeURIComponent(id));
   const v = d.vacancy;
@@ -529,18 +643,23 @@ async function vacancyScreen({ arg: id }) {
     heading(v.title, badge(d.decision), badge(d.verification), badge(d.status)),
     el("div", { class: "muted wrap", text: [v.company, v.location, v.country, v.arrangement, v.employment_type].filter(Boolean).join(" · ") })];
   if (v.url) out.push(el("div", null, safeLink(v.url)));
+  if (d.credit) out.push(el("div", { class: "muted" }, "Vacancy listed by ", safeLink(d.credit.url, d.credit.name)));
   if (d.dismissed) {
     out.push(el("section", { class: "card caution" },
-      el("p", { class: "wrap", text: "Dismissed (" + d.dismissed + "). It is kept but not shortlisted." })));
+      el("p", { class: "wrap", text: "Dismissed (" + d.dismissed + "). It is kept but not shortlisted." }),
+      el("div", { class: "row" }, actionButton("Show it again", async () => {
+        await api("/api/vacancy/restore", { id });
+        await changed("The vacancy is shortlisted again.");
+      }))));
   }
 
   const SEVERITY = { block: "BLOCKED", review: "REVIEW" };
-  const reason = ([severity, text]) => [badge(SEVERITY[severity] || severity, severity), " " + text];
+  const reason = ([severity, text]) => [badge(SEVERITY[severity] || severity, severity), " " + plain(text)];
   const evidence = d.duplicate_evidence.map((e) => e.join(" - "));
   const verify = actionButton("Check now", async () => {
     const here = stayingHere();
     const r = await api("/api/vacancy/verify", { id });
-    if (here()) await changed("Check result: " + r.status + ". " + r.detail);
+    if (here()) await changed("Check result: " + r.status + ". " + plain(r.detail));
   }, null, "Checking");
   const seen = (what) => actionButton("I saw it " + what, async () => {
     await api("/api/vacancy/seen", { id, seen: what });
@@ -552,7 +671,7 @@ async function vacancyScreen({ arg: id }) {
       d.reasons.length ? list(d.reasons.map(reason)) : muted("No rule raised anything."),
       el("h3", { text: "Confirmed by your profile" }), d.meets.length ? list(d.meets) : muted("Nothing positively confirmed."),
       d.skills_mentioned.length ? el("p", { class: "wrap", text: "Your skills the posting mentions: " + d.skills_mentioned.join(", ") }) : null,
-      d.model_notes.length ? [el("h3", { text: "Notes from a model" }), list(d.model_notes)] : null,
+      d.model_notes.length ? [el("h3", { text: "Notes from a model" }), list(plainAll(d.model_notes))] : null,
       d.advice ? el("details", null, el("summary", { text: "Model advice (does not change the decision)" }), show(d.advice)) : null,
       muted("ELIGIBLE means no rule stops this, not that you qualify.")),
     el("div", { class: "stack" },
@@ -570,40 +689,48 @@ async function vacancyScreen({ arg: id }) {
     el("details", null, el("summary", { text: "All stored fields" }),
       show(Object.fromEntries(Object.entries(v).filter(([k]) => k !== "description"))))));
 
+  const edit = editForm(id, v);
+  onDirty(edit.dirty);
+  out.push(edit.node);
+
   const file = el("input", { type: "file", accept: ".md,.txt,.docx,.pdf", required: true });
   const checks = d.documents;
   out.push(card("Documents",
-    d.files.length ? list(d.files) : muted("No documents yet. Add at least your CV."),
-    checks.problems.length ? [el("h3", { text: "Problems" }), list(checks.problems)] : null,
-    checks.unchecked.length ? [el("h3", { text: "Not checked (you acknowledge these when approving)" }), list(checks.unchecked)] : null,
-    checks.warnings.length ? [el("h3", { text: "Warnings" }), list(checks.warnings)] : null,
+    d.files.length ? list(plainAll(d.files)) : muted("No documents yet. Add at least your CV, or draft one below."),
+    checks.problems.length && d.files.length ? [el("h3", { text: "Problems" }), list(plainAll(checks.problems))] : null,
+    checks.unchecked.length ? [el("h3", { text: "Not checked (you confirm these when approving)" }), list(plainAll(checks.unchecked))] : null,
+    checks.warnings.length ? [el("h3", { text: "Warnings" }), list(plainAll(checks.warnings))] : null,
     d.files.length && !checks.problems.length && !checks.unchecked.length ? muted("The document checks found no problem.") : null,
     form("Add document", async () => {
       const chosen = file.files[0];
       if (chosen.size > 8000000) throw new Error("That file is larger than 8 MB.");
       const r = await api("/api/vacancy/document", { id, name: chosen.name, content: await readBase64(chosen) });
       const n = r.check.problems.length;
-      await changed("Saved " + r.saved + ". " + (n ? plural(n, "problem") + " found; see Documents." : "No problems found."));
-    }, el("div", { class: "fields" }, field("File (.md, .txt, .docx or .pdf, up to 8 MB)", file)))));
+      await changed("Saved " + plain(r.saved) + ". " + (n ? plural(n, "problem") + " found; see Documents." : "No problems found."));
+    }, el("div", { class: "fields" }, field("File (.md, .txt, .docx or .pdf, up to 8 MB)", file))),
+    el("div", { class: "row" }, folderButton(id),
+      el("button", { type: "button", class: "quiet", text: "Check the documents again", onclick: refresh }))));
 
   out.push(draftCard(id, d.files));
 
-  /* Approval and submission. There is deliberately no way to approve from this window. */
   const recorded = d.submitted || (d.status && d.status !== "seen");
   if (!recorded) {
     out.push(card("Blockers and open questions",
-      d.blockers.length ? [el("h3", { text: "Blockers (resolve before approval)" }), list(d.blockers)] : muted("No blockers."),
-      d.questions.length ? [el("h3", { text: "Open questions (you answer each one in the terminal when approving)" }), list(d.questions)] : muted("No open questions.")));
-    const command = el("code", { class: "command", text: d.approve_command });
+      d.blockers.length ? [el("h3", { text: "Blockers (resolve before approval)" }), list(plainAll(d.blockers))] : muted("No blockers."),
+      d.questions.length ? [el("h3", { text: "Open questions (you answer each one when approving)" }), list(plainAll(d.questions))] : muted("No open questions.")));
     out.push(card("Approval",
       el("p", null, d.approved ? badge("approved", "approved", "good") : badge("not approved", "not approved", "warn")),
-      d.approved
-        ? el("p", { text: "This exact package is approved. If a document, the vacancy or your profile changes, the approval no longer counts." })
-        : [el("p", { text: "Approval is done by you in a terminal, not in this window. Run this command, read the package, then type the approval line it shows:" }),
-          command,
-          d.blockers.length ? muted("It will be refused while there are blockers.") : null,
-          el("div", { class: "row" }, copyButton(d.approve_command, command),
-            el("button", { type: "button", text: "Refresh", onclick: refresh }))]));
+      el("p", {
+        text: d.approved
+          ? "This exact package is approved. Now send the application yourself on the employer's site, then record it below. If a document, the vacancy or your profile changes, the approval no longer counts."
+          : "Before you send an application, read the whole package once and approve it. Rolekeel sends nothing.",
+      }),
+      el("div", { class: "row" },
+        el("button", {
+          type: "button", class: d.approved ? "" : "primary", text: d.approved ? "View the approved package" : "Review and approve",
+          onclick: () => go("review/" + encodeURIComponent(id)),
+        }),
+        d.approved ? safeLink(v.url, "Open posting") : null)));
   }
 
   const canSubmit = d.approved && !d.submitted;
@@ -627,17 +754,172 @@ async function vacancyScreen({ arg: id }) {
   if (!d.dismissed) {
     const why = input({ maxlength: "500" });
     out.push(card("Dismiss",
-      el("p", { text: "Keep the vacancy but stop shortlisting it. This window cannot undo that." }),
+      el("p", { text: "Keep the vacancy but stop shortlisting it. You can show it again later." }),
       form("Dismiss vacancy", async () => {
-        if (!confirm("Dismiss this vacancy? It cannot be undone from this window.")) return;
-        await api("/api/vacancy/dismiss", { id, reason: why.value });
+                await api("/api/vacancy/dismiss", { id, reason: why.value });
         await changed("Dismissed.");
       }, el("div", { class: "fields" }, field("Reason", why, "Optional.")), { class: "" })));
   }
   return out;
 }
 
-/* A CV draft built from facts.toml: it selects and orders what you recorded, and writes nothing new. */
+function folderButton(id) {
+  return actionButton("Open documents folder", async () => {
+    await api("/api/vacancy/open", { id });
+    message("The folder is open. It may be behind this window.");
+  }, null, "Opening");
+}
+
+/* Correct what the posting says. Only changed fields are sent; an empty optional field is cleared. */
+function editForm(id, v) {
+  const remote = [v.remote_countries || []].flat().join(", ");
+  const before = {
+    company: v.company || "", title: v.title || "", location: v.location || "", country: v.country || "", url: v.url || "",
+    arrangement: String(v.arrangement || "").toLowerCase(), sponsorship: String(v.sponsorship || "").toLowerCase(),
+    remote_countries: remote, description: v.description || "",
+  };
+  const f = {
+    company: input({ value: before.company, required: true }),
+    title: input({ value: before.title, required: true }),
+    location: input({ value: before.location }),
+    country: input({ value: before.country, maxlength: "2" }),
+    url: input({ value: before.url }),
+    arrangement: select([["", "Not said"], ["onsite", "On site"], ["hybrid", "Hybrid"], ["remote", "Remote"]], before.arrangement),
+    sponsorship: select([["", "Not said"], ["offered", "Offered"], ["not_offered", "Not offered"]], before.sponsorship),
+    remote_countries: input({ value: before.remote_countries }),
+    description: el("textarea", { rows: "10", value: before.description, required: true }),
+  };
+  const changes = () => Object.fromEntries(Object.entries(f)
+    .filter(([k, node]) => node.value !== (k === "description" ? before[k].replace(/\r\n?/g, "\n") : before[k]))
+    .map(([k, node]) => [k, node.value.trim()]));
+  const body = form("Save changes", async () => {
+    const values = changes();
+    if (!Object.keys(values).length) throw new Error("Nothing was changed.");
+    if (values.country) values.country = values.country.toUpperCase();
+    if (values.remote_countries !== undefined) values.remote_countries = values.remote_countries.split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
+    await api("/api/vacancy/edit", { id, ...values });
+    await changed("Saved.");
+  }, [muted("Fill in what the posting really says; missing facts lead to REVIEW. Saving a change cancels an earlier approval."),
+    el("div", { class: "fields" },
+      field("Company", f.company), field("Job title", f.title), field("Location", f.location),
+      field("Country code", f.country, "Two letters."), field("Posting address", f.url),
+      field("Arrangement", f.arrangement), field("Visa sponsorship", f.sponsorship),
+      field("Remote work allowed from", f.remote_countries, "Country codes or \"worldwide\", separated by commas."),
+      field("Description", f.description, "", "full"))]);
+  return {
+    node: el("details", { class: "card" }, el("summary", { text: "Correct vacancy details" }), body),
+    dirty: () => Object.keys(changes()).length > 0,
+  };
+}
+
+/* ------------------------------------------------------------------------------------------------ Review and approve */
+/* One deliberate screen. The button is not part of a form, so Enter in a field approves nothing. */
+async function reviewScreen({ arg: id, onDirty }) {
+  if (!id) return [heading("Review and approve"), empty("No vacancy chosen. ", link("vacancies", "Go to the list"), ".")];
+  const [r, d] = await Promise.all([
+    api("/api/vacancy/review?id=" + encodeURIComponent(id)), api("/api/vacancy?id=" + encodeURIComponent(id))]);
+  const v = d.vacancy;
+  const waiting = state.approving === id;
+  const kept = state.kept && state.kept.id === id && state.kept.digest === r.digest ? state.kept.answers : {};
+  const locked = r.approved || r.submitted || r.blockers.length > 0;
+
+  const areas = r.questions.map((q) => ({ key: q.key, text: q.text, area: el("textarea", { rows: "2", value: kept[q.key] || "", disabled: waiting }) }));
+  const word = input({ autocomplete: "off", spellcheck: "false", disabled: waiting });
+  const button = el("button", { type: "button", class: "primary", text: "Approve this package" });
+  const need = el("p", { class: "muted", role: "status" });
+  const answered = (a) => [...a.area.value.trim()].length >= r.minimum_answer;
+  const check = () => {
+    const open = areas.filter((a) => !answered(a)).length;
+    const wordOk = word.value.trim() === r.confirm_word;
+    button.disabled = waiting || open > 0 || !wordOk;
+    need.textContent = waiting ? "" : open ? plural(open, "question") + " still to answer (at least " + r.minimum_answer + " characters each)."
+      : wordOk ? "" : "Type " + r.confirm_word + " to enable the button.";
+  };
+  for (const node of [...areas.map((a) => a.area), word]) node.addEventListener("input", check);
+  check();
+  onDirty(() => !locked && !waiting && state.approving !== id && areas.some((a) => a.area.value.trim()));
+
+  button.addEventListener("click", async () => {
+    if (button.disabled) return;
+    const answers = Object.fromEntries(areas.map((a) => [a.key, a.area.value]));
+    const body = { id, digest: r.digest, answers, word: word.value };
+    state.approving = id;
+    state.kept = { id, digest: r.digest, answers };
+    $("messages").replaceChildren();
+    await refresh(); // shows the waiting notice
+    let problem = "";
+    try {
+      await api("/api/vacancy/approve", body);
+      state.kept = null;
+    } catch (error) {
+      problem = error.message;
+    }
+    state.approving = "";
+    const here = route().screen.id === "review" && route().arg === id;
+    if (problem) {
+      if (here) await refresh();
+      message(problem, "error");
+    } else {
+      const text = "Approved. Send the application yourself on the employer's site, then record it under Submission.";
+      dirtyChecks = [];
+      if (here) {
+        state.flash = text;
+        go(vacancyRoute(id));
+      } else message(text);
+    }
+  });
+
+  const documentView = (doc) => {
+    const pair = Array.isArray(doc.text) ? doc.text : [doc.text, []];
+    const text = String(pair[0] || "");
+    return el("details", { class: "doc", open: true }, el("summary", { class: "wrap", text: doc.name }),
+      doc.note ? el("p", { text: "This file could not be read here: it " + plain(doc.note).replace(/^it /, "") + ". Open the folder and read it yourself." }) : null,
+      (pair[1] || []).length ? list(pair[1].map((gap) => plain(gap) + " (open the file to read that part)")) : null,
+      text ? el("div", { class: "pre command", tabindex: "0", text }) : null,
+      doc.cut ? muted("Only the beginning is shown. Open the folder to read the rest.") : null);
+  };
+
+  const out = [el("div", null, link(vacancyRoute(id), "Back to the vacancy")),
+    heading("Review and approve", badge(r.decision)),
+    el("section", { class: "card hint" },
+      el("p", null, el("strong", { text: "Rolekeel sends nothing." }),
+        " Approving records that you have checked exactly this package. You then send the application yourself on the employer's site.")),
+    card("The vacancy",
+      facts([["Job", r.title], ["Company", r.company], ["Location", [v.location, v.country].filter(Boolean).join(", ")],
+        ["Arrangement", v.arrangement], ["Posting", safeLink(r.url)],
+        ["Notes", d.reasons.length ? list(d.reasons.map(([, text]) => plain(text))) : null]]),
+      el("details", null, el("summary", { text: "Description" }), el("div", { class: "pre", tabindex: "0", text: v.description || "" }))),
+    card("Documents in this package",
+      r.documents.length ? r.documents.map(documentView) : muted("No documents yet."),
+      el("div", { class: "row" }, folderButton(id),
+        el("button", { type: "button", class: "quiet", text: "Read the documents again", onclick: refresh, disabled: waiting })))];
+
+  if (r.submitted) out.push(card("Already submitted", el("p", { text: "A submission is recorded for this vacancy." })));
+  else if (r.approved) {
+    out.push(card("Approved", el("p", null, badge("approved", "approved", "good")),
+      el("p", { text: "This exact package is approved. Send the application yourself, then record it on the vacancy page." }),
+      el("div", { class: "row" }, el("button", { type: "button", class: "primary", text: "Go to Submission", onclick: () => go(vacancyRoute(id)) }), safeLink(r.url, "Open posting"))));
+  } else if (r.blockers.length) {
+    out.push(el("section", { class: "card caution" }, el("h2", { text: "This package cannot be approved yet" }),
+      list(plainAll(r.blockers)),
+      el("div", { class: "row" },
+        el("button", { type: "button", class: "primary", text: "Back to the vacancy", onclick: () => go(vacancyRoute(id)) }),
+        r.blockers.some((b) => /profile/i.test(b)) ? el("button", { type: "button", text: "Open Profile", onclick: () => go("profile") }) : null)));
+  } else {
+    out.push(card("Your confirmation",
+      areas.length ? [el("p", { text: "Answer each open point in your own words: what you checked." }),
+        areas.map((a) => field(plain(a.text), a.area, "", "question"))] : muted("There are no open questions for this package."),
+      field("Type " + r.confirm_word + " to confirm that you have read the documents", word),
+      need,
+      waiting ? el("div", { class: "banner", role: "alert" },
+        el("strong", { text: "Waiting for your confirmation. " }),
+        "A Windows box asking yes or no has opened on top of your screen. Choose Yes to approve, or No to cancel. If you do not see it, look in the taskbar.") : null,
+      el("div", { class: "row" }, button)));
+  }
+  return out;
+}
+
+/* A CV draft built from your facts: it selects and orders what you recorded, and writes nothing new. */
 function draftCard(id, files) {
   const exists = files.includes("documents/" + id + "/cv-draft.docx");
   const draft = state.drafts.get(id);
@@ -646,32 +928,27 @@ function draftCard(id, files) {
     const here = stayingHere();
     const r = await api("/api/vacancy/cv", { id, replace: exists });
     state.drafts.set(id, r);
-    if (here()) await changed("Draft saved as " + r.file + ".");
+    if (here()) await changed("Draft saved as " + plain(r.file) + ".");
   }, null, "Drafting");
   return card("Tailored CV draft",
     el("p", null, "Builds a Word file from your recorded facts only, putting what this posting names first. Edit your facts under ",
       link("cv", "CV"), "."),
-    exists ? muted("cv-draft.docx is in this vacancy's documents folder. Open it there to read or edit it.") : null,
-    el("div", { class: "row" }, make),
+    exists ? muted("cv-draft.docx is in this vacancy's documents folder. Read and edit it there.") : null,
+    el("div", { class: "row" }, make, exists ? folderButton(id) : null),
     draft ? [
-      el("h3", { text: "Preview of " + draft.file + " as drafted" }),
+      el("h3", { text: "Preview of " + plain(draft.file) + " as drafted" }),
       el("div", { class: "pre command", tabindex: "0", text: draft.preview }),
       el("h3", { text: "Named in the posting, not in your records (not added)" }),
       draft.missing.length ? list(draft.missing) : muted("None from the skill list."),
       draft.excluded.length ? [el("h3", { text: "Left out because they are not verified or confirmed" }), list(draft.excluded)] : null,
-      draft.check.problems.length ? [el("h3", { text: "Document check problems" }), list(draft.check.problems)] : null,
+      draft.check.problems.length ? [el("h3", { text: "Document check problems" }), list(plainAll(draft.check.problems))] : null,
     ] : null);
 }
 
-/* Suggestions from saved e-mail. Reading them changes nothing; you record what you agree with. */
+/* Suggestions from your e-mail. Reading changes nothing; you record what you agree with. */
 function mailCard(panel) {
-  const file = el("input", { type: "file", accept: ".eml,.mbox" });
   const result = el("div", { "aria-live": "polite" });
-  const read = actionButton("Look for outcomes", async () => {
-    const f = file.files[0];
-    if (!f) throw new Error("Choose an .eml or .mbox file first.");
-    if (f.size > 8000000) throw new Error("That file is larger than 8 MB.");
-    const r = await api("/api/mail/suggest", { name: f.name, content: await readBase64(f) });
+  const showSuggestions = (r) => {
     const c = r.counts;
     result.replaceChildren(el("div", null,
       el("p", { text: plural(c.read, "message") + " read, " + c["with news"] + " with news, " + c.ambiguous + " not matched to one application." }),
@@ -683,10 +960,45 @@ function mailCard(panel) {
           onclick: () => showOutcomePanel(panel, m, m),
         }),
       ])) : muted("No suggestion. This does not mean there is no news.")));
+  };
+
+  const host = input({ placeholder: "imap.example.com", autocomplete: "off", spellcheck: "false", required: true });
+  const user = input({ type: "email", autocomplete: "off", required: true });
+  const password = input({ type: "password", autocomplete: "off", required: true });
+  const days = input({ type: "number", min: "1", max: "180", value: "30" });
+  const inbox = form("Check my inbox", async () => {
+    const body = { host: host.value.trim(), user: user.value.trim(), password: password.value, days: days.value };
+    password.value = ""; // used for this one request and kept nowhere
+    result.replaceChildren(muted("Reading your inbox. This can take a minute."));
+    try {
+      showSuggestions(await api("/api/mail/check", body));
+    } catch (error) {
+      result.replaceChildren();
+      throw error;
+    } finally {
+      body.password = "";
+    }
+  }, [
+    el("p", { text: "Your inbox is opened read-only: nothing is sent, moved, deleted or marked as read. The password is used for this one check and is not saved." }),
+    el("p", { class: "muted", text: "Most providers need an \"app password\" here, not your normal password: a separate password you create in your mail account's security settings and can delete there at any time. IMAP access may also need to be switched on." }),
+    el("div", { class: "fields" },
+      field("Mail server (IMAP)", host, "For example imap.gmail.com or outlook.office365.com."),
+      field("E-mail address", user), field("App password", password), field("Look back (days)", days)),
+  ]);
+
+  const file = el("input", { type: "file", accept: ".eml,.mbox" });
+  const read = actionButton("Look in this file", async () => {
+    const f = file.files[0];
+    if (!f) throw new Error("Choose an .eml or .mbox file first.");
+    if (f.size > 8000000) throw new Error("That file is larger than 8 MB.");
+    showSuggestions(await api("/api/mail/suggest", { name: f.name, content: await readBase64(f) }));
   }, null, "Reading");
-  return el("details", { class: "card" }, el("summary", { text: "Suggest outcomes from saved e-mail" }),
-    el("p", { text: "Choose a saved message (.eml) or a mailbox export (.mbox), up to 8 MB. The messages are not stored, no link is followed and your records are not changed. Check each suggestion against the message before you record it." }),
-    el("div", { class: "row end" }, field("Mail file", file), read),
+
+  return el("details", { class: "card" }, el("summary", { text: "Suggest outcomes from e-mail" }),
+    muted("Suggestions only: your records change only when you record an outcome. Check each one against the message."),
+    el("h3", { text: "From a saved message" }),
+    el("div", { class: "row end" }, field("Mail file (.eml or .mbox, up to 8 MB)", file), read),
+    el("h3", { text: "From your inbox" }), inbox,
     result);
 }
 
@@ -856,45 +1168,131 @@ async function skillsScreen() {
 }
 
 /* ------------------------------------------------------------------------------------------------ CV */
-const FACT_EXAMPLE = `[[fact]]
-kind = "employment"      # summary, education, employment, skill, project, qualification, language, other
-name = "Job title"
-organisation = "Employer"
-start = "2024-03"
-end = "2025-02"
-status = "confirmed"     # verified, confirmed, inferred, unsupported
-# evidence = "evidence/reference.pdf"   # required for "verified": a file inside your workspace
-details = ["One thing you did, in your own words."]
-`;
+const KIND_LABELS = {
+  summary: "Summary", education: "Education", employment: "Job", skill: "Skill", project: "Project",
+  qualification: "Certificate or licence", language: "Language", other: "Other",
+};
+const STATUS_LABELS = {
+  verified: "Verified: a file shows it", confirmed: "Confirmed: I state it myself",
+  inferred: "Inferred: not confirmed, do not claim", unsupported: "Unsupported: never claim",
+};
+const joined = (items) => (items || []).join("\n");
+
+function factEntry(item, data, open) {
+  const evidence = [...new Set([...data.evidence_files, item.evidence].filter(Boolean))];
+  const f = {
+    kind: select(data.kinds.map((k) => [k, KIND_LABELS[k] || k]), item.kind || "skill"),
+    name: input({ value: item.name || "" }),
+    status: select(data.statuses.map((k) => [k, STATUS_LABELS[k] || k]), item.status || "confirmed"),
+    organisation: input({ value: item.organisation || "" }),
+    start: input({ value: item.start || "", placeholder: "2024-03" }),
+    end: input({ value: item.end || "", placeholder: "2025-02" }),
+    details: el("textarea", { rows: "4", value: joined(item.details) }),
+    also: el("textarea", { rows: "2", value: joined(item.also) }),
+    evidence: select([["", "None"], ...evidence], item.evidence || ""),
+    note: input({ value: item.note || "" }),
+  };
+  const upload = el("input", { type: "file", accept: ".pdf,.docx,.txt,.md,.png,.jpg,.jpeg" });
+  upload.addEventListener("change", async () => {
+    const file = upload.files[0];
+    if (!file) return;
+    try {
+      if (file.size > 8000000) throw new Error("That file is larger than 8 MB.");
+      const saved = await api("/api/facts/evidence", { name: file.name, content: await readBase64(file) });
+      f.evidence.append(el("option", { value: saved.evidence, text: saved.evidence }));
+      f.evidence.value = saved.evidence;
+      f.evidence.dispatchEvent(new Event("input", { bubbles: true }));
+      message("File kept. Save your facts to use it.");
+    } catch (error) {
+      fail(error);
+    }
+    upload.value = "";
+  });
+  const title = el("summary", { class: "wrap" });
+  const retitle = () => {
+    title.textContent = (KIND_LABELS[f.kind.value] || f.kind.value) + ": " + (f.name.value.trim() || "(new entry)")
+      + (f.status.value === "confirmed" ? "" : " [" + f.status.value + "]");
+  };
+  for (const node of [f.kind, f.name, f.status]) node.addEventListener("input", retitle);
+  retitle();
+  const node = el("details", { class: "entry", open }, title,
+    el("div", { class: "fields" },
+      field("Kind", f.kind),
+      field("Name", f.name, "Job title, degree, skill, certificate or project name."),
+      field("How sure is this?", f.status, "Only verified and confirmed facts go into a CV."),
+      field("Employer or school", f.organisation, "Optional."),
+      field("From", f.start, "Optional, for example 2024-03."),
+      field("To", f.end, "Leave empty if it is still going on."),
+      field("What you did or can show", f.details, "One line each, in your own words. Used exactly as written.", "full"),
+      field("Other names for it", f.also, "Optional, one per line, for example another spelling."),
+      field("Evidence file", f.evidence, "Needed for \"Verified\"."),
+      field("Add an evidence file", upload, "A certificate or reference. A copy is kept on this computer."),
+      field("Private note", f.note, "Never put into a CV.")),
+    el("div", { class: "row" }, el("button", { type: "button", class: "quiet", text: "Remove this entry", onclick: () => node.remove() })));
+  node.read = () => ({
+    kind: f.kind.value, name: f.name.value.trim(), status: f.status.value, organisation: f.organisation.value.trim(),
+    start: f.start.value.trim(), end: f.end.value.trim(), evidence: f.evidence.value, note: f.note.value.trim(),
+    details: lines(f.details.value), also: lines(f.also.value),
+  });
+  return node;
+}
 
 async function cvScreen({ onDirty }) {
-  const data = await api("/api/facts");
-  const text = editor("facts.toml", data.text, 24);
+  const [data, raw] = await Promise.all([api("/api/facts/form"), api("/api/facts").catch(() => ({ text: "" }))]);
+  const entries = el("div", null, data.facts.map((item) => factEntry(item, data, false)));
+  const collect = () => [...entries.children].map((node) => node.read());
+  const before = JSON.stringify(collect());
+  const formDirty = () => JSON.stringify(collect()) !== before;
+  const text = editor("Facts file", raw.text, 18);
+  onDirty(formDirty);
   onDirty(text.dirty);
-  const save = actionButton("Save facts", async () => {
-    await api("/api/facts", { text: text.area.value });
-    text.mark();
-    await changed("facts.toml saved.");
-  }, { class: "primary" }, "Saving");
-  const insert = el("button", {
-    type: "button", text: "Insert an example entry",
+
+  const newKind = select(data.kinds.map((k) => [k, KIND_LABELS[k] || k]), "employment", { "aria-label": "Kind of new entry" });
+  const addEntry = el("button", {
+    type: "button", text: "Add an entry", disabled: !!data.problem,
     onclick: () => {
-      const now = text.area.value.replace(/\s+$/, "");
-      text.area.value = (now ? now + "\n\n" : "") + FACT_EXAMPLE;
-      text.area.focus();
+      const node = factEntry({ kind: newKind.value }, data, true);
+      entries.append(node);
+      node.querySelector("input").focus();
     },
   });
-  const begin = data.text ? null : actionButton("Start from my profile", async () => {
-    if (text.dirty() && !confirm("Discard what you typed and create the file from your profile?")) return;
+  const save = actionButton("Save facts", async () => {
+    if (text.dirty() && !confirm("The Advanced editor has unsaved changes. Saving this form discards them. Continue?")) return;
+    const items = collect();
+    const unnamed = items.findIndex((item) => !item.name);
+    if (unnamed >= 0) {
+      entries.children[unnamed].open = true;
+      throw new Error("Give every entry a name, or remove the empty one.");
+    }
+    await api("/api/facts/form", { facts: items });
+    dirtyChecks = [];
+    await changed("Your facts are saved.");
+  }, { class: "primary", disabled: !!data.problem }, "Saving");
+  const begin = data.exists ? null : actionButton("Start from my profile", async () => {
+    if (formDirty() && !confirm("Discard what you typed and start from your profile?")) return;
     const r = await api("/api/facts/start", {});
-    await changed("facts.toml created with " + plural(r.items, "entry", "entries") + " from your profile. Add your jobs, studies and projects.");
+    dirtyChecks = [];
+    await changed("Added " + plural(r.items, "entry", "entries") + " from your profile. Now add your jobs, studies and projects.");
   });
+  const saveText = actionButton("Save text", async () => {
+    if (formDirty() && !confirm("The form has unsaved changes. Saving the text discards them. Continue?")) return;
+    await api("/api/facts", { text: text.area.value });
+    dirtyChecks = [];
+    await changed("Saved. The previous version is kept as a backup.");
+  }, null, "Saving");
+
   return [heading("CV"),
-    el("p", null, "A CV draft is built only from the facts below: nothing is written for you. To draft one, open a vacancy under ",
+    el("p", null, "A CV draft is built only from the facts below: nothing is written for you. To draft one, open a job under ",
       link("vacancies", "Vacancies"), " and use \"Draft a CV\"."),
-    card("facts.toml",
-      muted("What you can claim. Only verified and confirmed facts are used; a document that names an inferred or unsupported item cannot be approved. An invalid file is not saved."),
-      text.area, el("div", { class: "row" }, save, insert, begin))];
+    data.problem ? el("section", { class: "card caution" }, el("h2", { text: "Your facts file has an error" }),
+      el("p", { class: "wrap", text: data.problem }), muted("Correct it under Advanced. The form is off so that nothing gets overwritten.")) : null,
+    card("What you can claim",
+      data.facts.length ? muted("Open an entry to change it.") : muted("Nothing recorded yet. Start from your profile, then add your jobs, studies and projects."),
+      entries,
+      el("div", { class: "row" }, newKind, addEntry, begin),
+      el("div", { class: "row save-row" }, save)),
+    el("details", { class: "card", open: !!data.problem }, el("summary", { text: "Advanced: edit the facts file as text" }),
+      muted("Not needed for normal use. An invalid file is not saved."), text.area, el("div", { class: "row" }, saveText))];
 }
 
 /* ------------------------------------------------------------------------------------------------ Profile */
@@ -911,6 +1309,22 @@ function languageRow(name, level) {
   return row;
 }
 
+/* A group of tick boxes. Values already in the profile that are not offered stay as their own box. */
+function checks(options, selected) {
+  const chosen = (selected || []).map((x) => String(x).toLowerCase());
+  const all = [...options, ...chosen.filter((x) => !options.some(([v]) => v === x)).map((x) => [x, x])];
+  const boxes = all.map(([value, label]) => {
+    const box = el("input", { type: "checkbox", value });
+    box.checked = chosen.includes(value);
+    return { box, node: el("label", { class: "check" }, box, " " + label) };
+  });
+  return { node: el("div", { class: "checks" }, boxes.map((b) => b.node)), values: () => boxes.filter((b) => b.box.checked).map((b) => b.box.value) };
+}
+const ARRANGEMENTS = [["onsite", "On site"], ["hybrid", "Hybrid"], ["remote", "Remote (any)"],
+  ["remote-worldwide", "Remote, open worldwide"], ["remote-regional", "Remote, limited to some countries"]];
+const EMPLOYMENT = [["full-time", "Full-time"], ["part-time", "Part-time"], ["internship", "Internship"],
+  ["working-student", "Working student"], ["temporary", "Temporary"]];
+
 function guidedForm(values) {
   const f = {
     name: input({ value: values.name, required: true, autocomplete: "off" }),
@@ -924,7 +1338,14 @@ function guidedForm(values) {
     years_experience: input({ type: "number", min: "0", step: "any", value: String(Number(values.years_experience) || 0) }),
     skills: el("textarea", { rows: "7", value: values.skills.join("\n") }),
     qualifications: el("textarea", { rows: "4", value: values.qualifications.join("\n") }),
+    search_countries: input({ value: (values.search_countries || []).join(", "), placeholder: "DE, AT, NL" }),
+    exclude_employers: el("textarea", { rows: "3", value: (values.exclude_employers || []).join("\n") }),
+    exclude_titles: el("textarea", { rows: "3", value: (values.exclude_titles || []).join("\n") }),
+    experience_shortfall: select([["review", "Show it to me, marked for review"], ["block", "Leave it out when the posting firmly requires it"]],
+      values.experience_shortfall === "block" ? "block" : "review"),
   };
+  const arrangements = checks(ARRANGEMENTS, values.arrangements);
+  const employment = checks(EMPLOYMENT, values.employment_types);
   const languages = el("div", null, Object.entries(values.languages).map(([name, level]) => languageRow(name, String(level).toLowerCase())));
   if (!languages.children.length) languages.append(languageRow("", "none"));
   const collect = () => ({
@@ -933,6 +1354,11 @@ function guidedForm(values) {
     work_authorisation: codes(f.work_authorisation.value), needs_sponsorship: codes(f.needs_sponsorship.value),
     years_experience: f.years_experience.value || 0, skills: lines(f.skills.value), qualifications: lines(f.qualifications.value),
     languages: Object.fromEntries([...languages.children].map((row) => row.read()).filter(([name]) => name)),
+    // region names defined under Advanced are kept as written
+    search_countries: f.search_countries.value.split(/[,;]+/).map((x) => x.trim()).filter(Boolean).map((x) => x.length === 2 ? x.toUpperCase() : x),
+    arrangements: arrangements.values(), employment_types: employment.values(),
+    exclude_employers: lines(f.exclude_employers.value), exclude_titles: lines(f.exclude_titles.value),
+    experience_shortfall: f.experience_shortfall.value,
   });
   const group = (title, ...body) => el("fieldset", null, el("legend", { text: title }), body);
   const content = [
@@ -957,6 +1383,17 @@ function guidedForm(values) {
       field("Years of experience", f.years_experience, "Relevant work experience. 0 is fine."),
       field("Skills", f.skills, "One per line. Only skills you really have."),
       field("Qualifications", f.qualifications, "One per line: degrees, licences, certificates."))),
+    group("What you are looking for", muted("Tick or fill nothing where you have no preference. A job that does not fit these wishes is marked for review."),
+      el("div", { class: "fields" },
+        field("Countries you want to work in", f.search_countries, "Two-letter codes separated by commas. Searches skip postings that are clearly elsewhere. Empty means anywhere."))),
+    group("Kind of work place", arrangements.node),
+    group("Kind of employment", employment.node),
+    group("Leave out", el("div", { class: "fields" },
+      field("Employers", f.exclude_employers, "One per line. Their jobs are blocked."),
+      field("Words in job titles", f.exclude_titles, "One per line, for example: sales. Matching jobs are blocked."))),
+    group("When a job asks for more experience than you have", el("div", { class: "fields" },
+      field("If the gap is more than about a year", f.experience_shortfall,
+        "A small gap is only noted. \"Leave it out\" applies only when the posting states the years as a firm requirement; unclear wording is still shown for review."))),
   ];
   return { content, collect };
 }
@@ -973,103 +1410,242 @@ async function profileScreen({ overview, onDirty }) {
   const guided = guidedForm(values);
   const before = JSON.stringify(guided.collect());
   const guidedDirty = () => JSON.stringify(guided.collect()) !== before;
-  const text = editor("profile.toml", profile.text, 24);
+  const text = editor("Profile file", profile.text, 24);
   onDirty(guidedDirty);
   onDirty(text.dirty);
 
   const saveGuided = form("Save profile", async () => {
     if (text.dirty() && !confirm("The text editor below has unsaved changes. Saving this form discards them. Continue?")) return;
     await api("/api/setup", guided.collect());
-    await changed("Profile saved. The previous file is kept as profile.toml.bak.");
+    dirtyChecks = [];
+    await changed("Profile saved. The previous version is kept as a backup.");
   }, guided.content);
 
   const saveText = actionButton("Save text", async () => {
     if (guidedDirty() && !confirm("The form above has unsaved changes. Saving the text discards them. Continue?")) return;
     await api("/api/profile", { text: text.area.value });
-    await changed("profile.toml saved. The previous file is kept as profile.toml.bak.");
-  }, { class: "primary" }, "Saving");
+    dirtyChecks = [];
+    await changed("Saved. The previous version is kept as a backup.");
+  }, null, "Saving");
 
   return [heading("Profile"),
     !overview.profile_filled && el("section", { class: "card hint" }, el("h2", { text: "Start here" }),
       el("p", { text: "Rolekeel compares each vacancy with the facts you write down. Everything stays in your workspace on this computer. Empty means \"not said\", and such points are marked for your review." }),
-      el("p", null, "After saving, add ", link("sources", "job sources"), " or ", link("vacancies", "add a job"), ".")),
+      el("p", { text: "After saving, the next step is to add job sources." })),
+    overview.profile_filled && !overview.has_sources && !overview.vacancies && !overview.demo
+      ? el("section", { class: "card hint" }, el("h2", { text: "Next step: add job sources" }),
+        el("div", { class: "row" }, el("button", { type: "button", class: "primary", text: "Add job sources", onclick: () => go("sources") })))
+      : null,
     el("section", { class: "card" }, el("h2", { text: "Guided setup" }),
-      muted("Saving rewrites profile.toml: your other settings stay, comments in the file do not. The previous file is kept as profile.toml.bak."),
+      muted("Settings that are not on this form stay as they are."),
       saveGuided),
-    el("details", { class: "card", open: overview.problems.length > 0 }, el("summary", { text: "Advanced: edit profile.toml" }),
-      muted("All settings, including search preferences, salary, exclusions and your own rules (docs/CONFIGURATION.md). An invalid file is not saved."),
+    el("details", { class: "card", open: overview.problems.length > 0 }, el("summary", { text: "Advanced: edit the profile file as text" }),
+      muted("Not needed for normal use. It holds further settings such as salary and your own rules. Comments in it are lost when the form above is saved. An invalid file is not saved."),
       text.area, el("div", { class: "row" }, saveText))];
 }
 
 /* ------------------------------------------------------------------------------------------------ Sources */
-const EXAMPLE = `# Lanes are your search directions, most important first. A title belongs to the first lane that matches.
-# Without lanes, every title is taken.
-[[lane]]
-name = "data"
-titles = ["data analyst", "business intelligence"]
-exclude_titles = ["senior", "director"]
+const COMPANY_BOARD = ["Company name in its careers address", "For example the last part of jobs.lever.co/companyname."];
+const BOARD_LABELS = {
+  rss: ["Feed address", "Starts with https://"],
+  jobicy: ["Search word", "For example: data"],
+  arbeitnow: ["Board", "Leave it as germany."],
+  file: ["File on this computer", "The full path of a list of jobs in JSON form."],
+};
+let laneNumber = 0;
 
-# One [[source]] per board or feed. kind: greenhouse, lever, lever-eu, ashby, personio, rss, jobicy or file.
-# board: the company's name in its careers-page address (rss: the https address of the feed). Replace the example.
-[[source]]
-kind = "greenhouse"
-board = "example-company"
-# match = "analyst"        # title contains
-# limit = 10               # new vacancies per run, newest first
-# lane = "data"            # use only this lane for this source
-`;
+function sourceRow(item, data, lanes) {
+  const f = {
+    kind: select(data.kinds.map((k) => [k.kind, k.label]), item.kind || data.kinds[0].kind),
+    board: input({ value: item.board || "", spellcheck: "false" }),
+    company: input({ value: item.company || "" }),
+    match: input({ value: item.match || "" }),
+    limit: input({ type: "number", min: "1", step: "1", value: item.limit ? String(item.limit) : "", placeholder: "10" }),
+    lane: el("select"),
+    anywhere: el("input", { type: "checkbox" }),
+  };
+  f.anywhere.checked = !!item.anywhere;
+  const boardField = field(COMPANY_BOARD[0], f.board, COMPANY_BOARD[1]);
+  const title = el("h3", { class: "wrap" });
+  const health = el("p", { class: "muted wrap" });
+  const describe = () => {
+    const [label, help] = BOARD_LABELS[f.kind.value] || COMPANY_BOARD;
+    boardField.querySelector("label").textContent = label;
+    boardField.querySelector("small").textContent = help;
+    if (f.kind.value === "arbeitnow" && !f.board.value) f.board.value = "germany";
+    const kind = data.kinds.find((k) => k.kind === f.kind.value);
+    title.textContent = (kind ? kind.label : f.kind.value) + (f.board.value ? ": " + f.board.value : "");
+    const h = data.health[f.kind.value + ":" + f.board.value.trim()];
+    health.textContent = !h ? "Not read yet." : [
+      "Last read " + (h.last_run || "never"), h.listed !== undefined ? h.listed + " listings" : "",
+      h.added !== undefined ? h.added + " new last time" : "", h.last_error ? "Problem: " + plain(h.last_error) : "",
+      h.empty_runs ? plural(h.empty_runs, "search", "searches") + " without anything new" : "",
+      h.shrunk ? "lists far fewer openings than before" : ""].filter(Boolean).join(" · ");
+  };
+  f.kind.addEventListener("input", describe);
+  f.board.addEventListener("input", describe);
+  const node = el("div", { class: "entry" }, title, health,
+    el("div", { class: "fields" },
+      field("Type", f.kind), boardField,
+      field("Employer name", f.company, "Optional. Needed for feeds that do not say."),
+      field("Only titles containing", f.match, "Optional."),
+      field("New jobs per search", f.limit, "Optional. 10 if empty."),
+      field("Search direction", f.lane, "Optional.")),
+    el("label", { class: "check" }, f.anywhere, " Keep jobs from any country, not only the countries in my profile"),
+    el("div", { class: "row" }, el("button", { type: "button", class: "quiet", text: "Remove this source", onclick: () => node.remove() })));
 
-/* Display only: registering the task stays a command the person runs. */
-function scheduleCard(data) {
-  if (!data) return null;
-  const command = el("code", { class: "command", text: data.command });
-  return card("Run automatically",
-    el("p", { text: "This window does not register anything. If you want sources read every day, run the command yourself in a terminal." }),
-    el("div", { class: "pre command", tabindex: "0", text: data.lines.join("\n") }),
-    command,
-    el("div", { class: "row" }, copyButton(data.command, command)),
-    data.last_report
-      ? el("details", null, el("summary", { text: "Last saved daily report" }), el("div", { class: "pre", tabindex: "0", text: data.last_report }))
-      : muted("No daily report has been saved yet."));
+  node.lane = (item.lane && lanes().find((row) => row.read().name === item.lane)?.key) || "";
+  node.options = () => { // directions can be added, renamed or removed while you edit
+    f.lane.replaceChildren(el("option", { value: "", text: "Any" }),
+      ...lanes().map((row) => el("option", { value: row.key, text: row.read().name || "(unnamed)" })));
+    f.lane.value = lanes().some((row) => row.key === node.lane) ? node.lane : "";
+  };
+  f.lane.addEventListener("change", () => { node.lane = f.lane.value; });
+  node.read = () => ({
+    kind: f.kind.value, board: f.board.value.trim(), company: f.company.value.trim(), match: f.match.value.trim(),
+    limit: f.limit.value.trim(), lane: lanes().find((row) => row.key === node.lane)?.read().name || "", anywhere: f.anywhere.checked,
+  });
+  node.focusFirst = () => f.board.focus();
+  describe();
+  return node;
 }
 
-async function sourcesScreen({ onDirty }) {
-  const [data, schedule] = await Promise.all([api("/api/sources"), api("/api/schedule").catch(() => null)]);
-  const text = editor("sources.toml", data.text, 18);
+function laneRow(item, changedLanes) {
+  const name = input({ value: item.name || "", placeholder: "data", oninput: changedLanes });
+  const titles = el("textarea", { rows: "3", value: joined(item.titles) });
+  const exclude = el("textarea", { rows: "3", value: joined(item.exclude_titles) });
+  const node = el("div", { class: "entry" },
+    el("div", { class: "fields" },
+      field("Name", name, "A short label of your own."),
+      field("Job titles to take", titles, "One per line. Empty takes every title."),
+      field("Titles to skip", exclude, "One per line, for example: senior.")),
+    el("div", { class: "row" },
+      el("button", {
+        type: "button", class: "quiet", text: "Move up",
+        onclick: () => { const above = node.previousElementSibling; if (above) { above.before(node); changedLanes(); } },
+      }),
+      el("button", { type: "button", class: "quiet", text: "Remove this direction", onclick: () => { node.remove(); changedLanes(); } })));
+  node.key = "lane" + (++laneNumber);
+  node.read = () => ({ name: name.value.trim(), titles: lines(titles.value), exclude_titles: lines(exclude.value) });
+  return node;
+}
+
+/* The daily search: Windows asks you to confirm, in its own box. */
+function scheduleCard(data) {
+  if (!data) return null;
+  // The server does not say which time is set, so none is suggested for an existing schedule.
+  const time = input({ type: "time", value: data.installed ? "" : "08:00", required: true });
+  const waiting = el("p", { role: "alert", class: "banner" });
+  waiting.hidden = true;
+  const install = actionButton(data.installed ? "Change the time" : "Search every day", async () => {
+    if (!time.value) throw new Error("Choose a time.");
+    waiting.hidden = false;
+    waiting.textContent = "Waiting for your confirmation. A Windows box asking yes or no has opened on top of your screen. If you do not see it, look in the taskbar.";
+    try {
+      await api("/api/schedule/install", { time: time.value });
+    } finally {
+      waiting.hidden = true;
+    }
+    await changed("Rolekeel will now search every day at " + time.value + ".");
+  }, { class: "primary" }, "Waiting");
+  const remove = data.installed ? actionButton("Stop the daily search", async () => {
+    if (!confirm("Stop searching automatically every day?")) return;
+    await api("/api/schedule/remove", {});
+    await changed("The daily search is off.");
+  }) : null;
+  const report = String(data.last_report || "").replace(/\s*\(rolekeel [^)]*\)/g, "").split("\n")
+    .filter((line) => !/rolekeel |--limit|^\s*Next\s*:/.test(line)).join("\n").trim();
+  return card("Search every day automatically",
+    el("p", null, data.installed ? badge("on", "on", "good") : badge("off", "off"),
+      " Once a day Windows reads your sources and writes a report, also when this window is closed. It cannot apply or send anything."),
+    data.supported ? el("div", { class: "row end" }, field("Time of day", time), install, remove)
+      : [muted("Setting this up is not available for this copy of Rolekeel. It needs the installed version on Windows."), el("div", { class: "row" }, remove)],
+    waiting,
+    report ? el("details", null, el("summary", { text: "Last daily report" }), el("div", { class: "pre", tabindex: "0", text: plain(report) })) : null);
+}
+
+async function sourcesScreen({ overview, onDirty }) {
+  const [data, raw, schedule] = await Promise.all([
+    api("/api/sources/form"), api("/api/sources").catch(() => ({ text: "" })), api("/api/schedule").catch(() => null)]);
+  const sourceBox = el("div");
+  const laneBox = el("div");
+  const lanes = () => [...laneBox.children];
+  const syncLanes = () => { for (const row of sourceBox.children) row.options(); };
+  for (const item of data.lanes) laneBox.append(laneRow(item, syncLanes));
+  for (const item of data.sources) sourceBox.append(sourceRow(item, data, lanes));
+  syncLanes();
+  const collect = () => ({ sources: [...sourceBox.children].map((row) => row.read()), lanes: lanes().map((row) => row.read()) });
+  const before = JSON.stringify(collect());
+  const formDirty = () => JSON.stringify(collect()) !== before;
+  const text = editor("Sources file", raw.text, 18);
+  onDirty(formDirty);
   onDirty(text.dirty);
+  const off = !!data.problem;
+
+  const none = muted("None yet. Add one above. You can also add single jobs by hand under Vacancies.");
+  none.hidden = data.sources.length > 0;
+  const addRow = (item) => {
+    none.hidden = true;
+    const row = sourceRow(item, data, lanes);
+    sourceBox.append(row);
+    row.options();
+    return row;
+  };
+  const address = input({ placeholder: "https://jobs.lever.co/companyname", spellcheck: "false", disabled: off });
+  const paste = form("Add from address", async () => {
+    if (!address.value.trim()) throw new Error("Paste the address of a careers page first.");
+    const found = await api("/api/sources/detect", { address: address.value.trim() });
+    const row = addRow(found);
+    address.value = "";
+    message("Added to the list below. Press \"Save sources\" to keep it.");
+    row.scrollIntoView({ block: "nearest" });
+  }, el("div", { class: "fields" }, field("Careers page address", address,
+    "Open an employer's list of jobs in your browser and copy the address. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds.", "full")),
+  { disabled: off });
+  const kind = select(data.kinds.map((k) => [k.kind, k.label]), data.kinds[0].kind, { "aria-label": "Type of source to add" });
+
   const save = actionButton("Save sources", async () => {
+    if (text.dirty() && !confirm("The Advanced editor has unsaved changes. Saving this form discards them. Continue?")) return;
+    const values = collect();
+    if (values.sources.some((x) => !x.board)) throw new Error("Fill in the company name or address of every source, or remove it.");
+    if (values.lanes.some((x) => !x.name)) throw new Error("Give every search direction a name, or remove it.");
+    if (!values.sources.length && !values.lanes.length && data.sources.length && !confirm("Remove all job sources?")) return;
+    await api("/api/sources/form", values);
+    dirtyChecks = [];
+    await changed("Sources saved.");
+  }, { class: "primary", disabled: off }, "Saving");
+  const saveText = actionButton("Save text", async () => {
+    if (formDirty() && !confirm("The form has unsaved changes. Saving the text discards them. Continue?")) return;
     await api("/api/sources", { text: text.area.value });
-    text.mark();
-    await changed("sources.toml saved.");
-  }, { class: "primary" }, "Saving");
-  const insert = el("button", {
-    type: "button", text: "Insert example",
-    onclick: () => {
-      const now = text.area.value.replace(/\s+$/, "");
-      text.area.value = (now ? now + "\n\n" : "") + EXAMPLE;
-      text.area.focus();
-    },
-  });
+    dirtyChecks = [];
+    await changed("Saved.");
+  }, null, "Saving");
+
   return [heading("Sources"),
-    card("sources.toml",
-      muted("Where new vacancies come from. At least one [[source]] is needed. Check a source's terms before you add it. An invalid file is not saved."),
-      text.area, el("div", { class: "row" }, save, insert)),
-    card("Source health",
-      data.health.length ? table(["Source", "Last read", "Last success", "Listings", "New last time", "Problems"], data.health.map((h) => {
-        const problems = [h.last_error, h.failures ? plural(h.failures, "failure") + " in a row" : "",
-          h.empty_runs ? plural(h.empty_runs, "run") + " without anything new" : "",
-          h.shrunk ? "lists far fewer openings than before" : ""].filter(Boolean);
-        return [h.source, h.last_run || "never", h.last_success || "never", String(h.listed ?? ""), String(h.added ?? ""),
-          problems.length ? list(problems) : "none"];
-      })) : muted("No source has been read yet. Use \"Find new jobs\" on Today.")),
-    scheduleCard(schedule)];
+    overview.has_sources && !overview.vacancies ? el("section", { class: "card hint" }, el("h2", { text: "Next step: find your first jobs" }),
+      el("div", { class: "row" }, actionButton("Find jobs now", async () => { await startSearch(false); go("today"); }, { class: "primary", disabled: searching() }, "Starting"))) : null,
+    data.problem ? el("section", { class: "card caution" }, el("h2", { text: "Your sources file has an error" }),
+      el("p", { class: "wrap", text: data.problem }), muted("Correct it under Advanced. The form is off so that nothing gets overwritten.")) : null,
+    card("Add a source", paste,
+      el("div", { class: "row" }, el("span", { class: "muted", text: "Or choose a type:" }), kind,
+        el("button", { type: "button", text: "Add", "aria-label": "Add a source of the chosen type", disabled: off, onclick: () => addRow({ kind: kind.value }).focusFirst() })),
+      muted("Check a site's terms before you add it.")),
+    card("Your sources", none, sourceBox),
+    el("details", { class: "card", open: data.lanes.length > 0 }, el("summary", { text: "Search directions (optional)" }),
+      muted("The kinds of job you want, most important first. A job belongs to the first direction that matches its title. Without any, every title is taken."),
+      laneBox,
+      el("div", { class: "row" }, el("button", { type: "button", text: "Add a direction", disabled: off, onclick: () => { laneBox.append(laneRow({}, syncLanes)); syncLanes(); } }))),
+    el("div", { class: "row save-row" }, save),
+    scheduleCard(schedule),
+    el("details", { class: "card", open: off }, el("summary", { text: "Advanced: edit the sources file as text" }),
+      muted("Not needed for normal use. An invalid file is not saved."), text.area, el("div", { class: "row" }, saveText))];
 }
 
 /* ------------------------------------------------------------------------------------------------ keep-alive */
 /* The program closes itself a few minutes after the last request, so say we are still here. */
 let lost = false;
 async function ping() {
-  if (!token) return;
+  if (!token || state.closed) return;
   try {
     await api("/api/ping");
     if (lost) message("Connected to Rolekeel again.");
@@ -1086,6 +1662,27 @@ const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 const darkNow = () => (document.documentElement.dataset.theme || (systemDark.matches ? "dark" : "light")) === "dark";
 const themeLabel = () => { $("theme").textContent = darkNow() ? "Use light theme" : "Use dark theme"; };
 
+async function closeRolekeel() {
+  const warning = (searching() ? "A search is still running and would be stopped. " : "") + (unsaved() ? "Unsaved input on this screen is lost. " : "");
+  if (!confirm(warning + "Close Rolekeel?")) return;
+  try {
+    await api("/api/quit", {});
+  } catch (error) {
+    fail(error);
+    return;
+  }
+  state.closed = true;
+  dirtyChecks = [];
+  clearTimeout(polling);
+  document.querySelector(".sidebar").hidden = true;
+  document.querySelector(".shell").className = "";
+  $("job").replaceChildren();
+  $("banner").replaceChildren();
+  $("messages").replaceChildren();
+  $("screen").replaceChildren(heading("Rolekeel is closed"), el("p", { text: "You can close this window now. Your data is saved on this computer." }));
+  window.close();
+}
+
 function start() {
   takeToken();
   const chosen = localStorage.getItem(THEME_KEY);
@@ -1099,6 +1696,7 @@ function start() {
     themeLabel();
   });
   $("skip").addEventListener("click", () => $("main").focus());
+  $("quit").addEventListener("click", closeRolekeel);
   for (const screen of SCREENS.filter((s) => !s.parent)) {
     $("nav").append(el("a", { href: "#/" + screen.id, "data-id": screen.id, text: screen.title }));
   }
@@ -1121,6 +1719,7 @@ function start() {
     return;
   }
   render(true);
+  pollJob(); // a search started before a reload is shown again
 }
 
 start();

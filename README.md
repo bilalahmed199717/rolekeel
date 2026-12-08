@@ -27,8 +27,18 @@ assistants help with the writing but forget the history, guess facts, and are ha
 
 ## The app (development branch, not released yet)
 
-A window with light and dark themes for the daily work: shortlist, vacancies, applications, statistics, skill gaps, CV
-drafts, settings and sources. It runs on your computer only; approving a package stays a command you type yourself.
+A window with light and dark themes for the daily work: setup, job sources, shortlist, vacancies, application review
+and approval, tracking, statistics, skill gaps, CV drafts and the daily schedule. No terminal or file editing is needed.
+It runs on your computer only, and it has no way to send an application.
+
+**Windows, without installing Python.** The build below makes a folder and a zip with its own Python inside; the person
+using it double-clicks `Install Rolekeel.cmd`. No ready-made download is published yet, and the build is not code signed.
+
+```bash
+python scripts/build_windows.py --python <folder of a relocatable CPython 3.11+>
+```
+
+**With Python already installed:**
 
 ```bash
 python scripts/build_app.py        # writes dist/Rolekeel.pyzw: one file, needs only Python 3.11 or newer
@@ -100,10 +110,10 @@ Recorded output of `rolekeel demo` on a fictional candidate:
 | Screening | `BLOCKED`, `REVIEW` or `ELIGIBLE` from residence, work authorisation, sponsorship, remote restrictions, languages, experience, skills, your preferences, exclusions and own rules |
 | Duplicate detection | Matches URL, requisition ID, employer, title and place against everything recorded in your tracker |
 | Document checks | Contact details, unfinished placeholders, things you must not claim; Word and (optionally) PDF |
-| Human approval | Digest-bound line typed at a terminal; one approval records one submission |
+| Human approval | In the window (review, answers, a typed word, a Windows confirmation) or a line typed at a terminal; digest-bound; one approval records one submission |
 | Tracker | Local JSON, locked and atomic writes |
 | AI advice (optional) | Copy-and-paste prompts, local models, compatible APIs, strict JSON replies |
-| Job sources (optional) | Greenhouse, Lever, Ashby, Personio, Jobicy, RSS/Atom or your own list, with lanes |
+| Job sources (optional) | Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Arbeitnow, Jobicy, RSS/Atom or your own list, with lanes |
 | Still open? | Verified open, closed, inaccessible or unverified; unreadable is never treated as closed |
 | Daily shortlist | What to look at first, why, what is unsettled and the next step |
 | History and statistics | Import past applications (preview, undo); counts of responses and follow-ups |
@@ -129,6 +139,8 @@ run there. **Planned** = not built; see the [Roadmap](#roadmap).
 | Claude Code | Experimental | see note below |
 | Codex, Gemini CLI, other agents | Experimental | instruction files follow each tool's documentation; not run |
 | Public sources (Greenhouse, Lever, Ashby, Personio, Jobicy) | Verified | live fetch and re-check; RSS in tests only |
+| Arbeitnow | Verified | one live read (0.2.0 development) |
+| Recruitee, Workable | Experimental | built to their documented answers; no live board read successfully |
 | Linux, macOS | Verified by CI | tests, demo and privacy scan on GitHub runners, Python 3.11 and 3.14; not used interactively |
 
 Note on Claude Code: a Claude Code subagent, given a copy of the repository and told to follow `AGENTS.md`, prepared

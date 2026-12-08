@@ -78,5 +78,16 @@ def install(ws, at="08:00", run=subprocess.run):
     _schtasks(["/Create", "/F", "/SC", "DAILY", "/ST", _time(at), "/TN", task_name(ws), "/TR", line], run)
 
 
+def installed(ws, run=subprocess.run):
+    """Is the task registered? Asks only; changes nothing."""
+    if os.name != "nt":
+        return False
+    try:
+        return run(["schtasks", "/Query", "/TN", task_name(ws)], capture_output=True, text=True,
+                   errors="replace").returncode == 0
+    except OSError:
+        return False
+
+
 def remove(ws, run=subprocess.run):
     _schtasks(["/Delete", "/F", "/TN", task_name(ws)], run)

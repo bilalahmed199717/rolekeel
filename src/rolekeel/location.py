@@ -86,7 +86,9 @@ def reasons(vacancy, profile):
             if residence and residence in places.named(line):  # a country or city, not just a region such as EMEA
                 eligible_place = True
                 found.append(("note", f'Remote; its location "{line}" includes where you live.'))
-            elif limit and residence and residence not in limit and relocate == "no":
+            elif (limit and residence and residence not in limit and relocate == "no"
+                  # a bare place beside a "remote" flag is often just the employer's seat
+                  and any(word in line.lower() for word in ("remote", "home", "anywhere in", " only"))):
                 found.append(("block", f'Remote, limited to "{line}"; you live in {residence} and will not relocate.'))
             else:
                 stated = f' Its location reads "{line}".' if line else ""

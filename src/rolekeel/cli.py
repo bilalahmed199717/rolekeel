@@ -285,8 +285,9 @@ def command_app(args):
     app = server.create(ws, port=args.port, report=lambda text: print(text, file=sys.stderr))
     url = server.address(app)
     out("Rolekeel is running on this computer only. Close it with Ctrl+C.")
-    out(url)
-    if not args.no_window:
+    if args.no_window:
+        out(url)  # holds this session's secret, so it is printed only when you ask for no window
+    else:
         window.open_window(url)
     if args.quit_when_closed:
         server.stop_when_unused(app)

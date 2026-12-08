@@ -87,6 +87,7 @@ main:focus, h1:focus { outline: none; }
 
 /* layout */
 .shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 100vh; }
+.sidebar { align-self: start; }
 .sidebar {
   background: var(--side);
   border-right: 1px solid var(--line);
@@ -201,6 +202,25 @@ progress::-webkit-progress-bar { background: var(--side); }
 progress::-webkit-progress-value { background: var(--accent); }
 progress::-moz-progress-bar { background: var(--accent); }
 
+/* entries in the forms, steps, tick boxes */
+.entry { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0; min-width: 0; }
+.entry h3 { margin: 0; }
+.entry > p { margin: 2px 0 6px; font-size: 13px; }
+.doc { border-top: 1px solid var(--line); padding: 8px 0; }
+.doc > .pre { font-family: inherit; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+label.check { display: inline-flex; align-items: baseline; gap: 6px; margin: 4px 0; }
+label.check input { flex: none; }
+.field.question { margin: 10px 0 14px; }
+.steps { margin: 0 0 10px; padding-left: 22px; }
+.steps li { margin-bottom: 8px; }
+.steps li.current { font-size: 15px; }
+.steps li .row { margin: 6px 0 0; }
+.job { margin-bottom: 14px; }
+.row.center { justify-content: center; }
+.save-row { margin-top: 12px; }
+.sidebar-foot button { display: block; width: 100%; margin-top: 6px; }
+
 /* narrower windows: tables become stacked cards */
 @media (max-width: 960px) {
   .shell { grid-template-columns: 170px minmax(0, 1fr); }
@@ -219,7 +239,9 @@ progress::-moz-progress-bar { background: var(--accent); }
   nav { flex-direction: row; flex-wrap: wrap; }
   nav a { border-left: 0; border-bottom: 3px solid transparent; }
   nav a[aria-current="page"] { border-bottom-color: var(--accent); }
-  .sidebar-foot { margin-top: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .sidebar-foot { margin-top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .sidebar-foot button { width: auto; margin: 0; }
+  .sidebar-foot p { flex-basis: 100%; margin: 0; }
   main { padding: 14px 12px 40px; }
   .bar-row { grid-template-columns: minmax(0, 1fr) max-content; }
   .bar-row progress { grid-column: 1 / -1; grid-row: 2; }

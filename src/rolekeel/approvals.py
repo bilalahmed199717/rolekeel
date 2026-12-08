@@ -75,7 +75,7 @@ def review(ws, vacancy_id):
             "digest": package_digest, "line": approval_line(vacancy_id, package_digest)}
 
 
-def approve(ws, vacancy_id, typed_line, *, answers=None, simulated=False):
+def approve(ws, vacancy_id, typed_line, *, answers=None, simulated=False, via="terminal"):
     """Record an approval. `answers` maps a condition key to what you checked. `simulated` exists only for the
     fictional demo workspace."""
     if simulated and not ws.is_demo:
@@ -90,7 +90,7 @@ def approve(ws, vacancy_id, typed_line, *, answers=None, simulated=False):
                              "Nothing was approved.")
     if typed_line.strip() != package["line"]:
         raise WorkspaceError("The approval line does not match this package. Nothing was approved.")
-    record = {"kind": "approval", "vacancy": vacancy_id, "digest": package["digest"], "simulated": simulated,
+    record = {"kind": "approval", "vacancy": vacancy_id, "digest": package["digest"], "simulated": simulated, "via": via,
               "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     if package["conditions"]:
         record["answers"] = [{"question": text, "answer": str(answers[key]).strip()}
