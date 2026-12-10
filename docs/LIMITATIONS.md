@@ -5,11 +5,16 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 
 ## The Windows app
 
+- A reply or outcome dated before the application is refused, and the window cannot set an earlier application date.
+- A damaged `discovery.json` stops most screens until it is moved away.
+- Reason texts change with the rules, so an approval made before may have to be repeated.
+
 - The installer and program are not code signed, so Windows SmartScreen warns before first use.
 - The window needs the Microsoft Edge WebView2 runtime (part of Windows 11); without it Rolekeel opens in a browser.
 - Closing the window does not warn about a form you have typed into and not saved.
 - Reading 400 new vacancies takes several seconds. The window does it in the background at start, after a change and
-  at the end of a search; a list opened before that has finished waits for it.
+  at the end of a search; a list opened before that has finished takes about as long as it would without it (7 seconds
+  for 400). Any saved profile change starts the reading again.
 - Moving the data folder waits for the window's own changes, but not for a daily run or a command started elsewhere.
 - Links (symlinks) inside the data folder are not moved or backed up.
 - Tested on one Windows 11 computer. Not tested: Windows 10, an account without WebView2, high contrast, screen readers.
@@ -40,6 +45,10 @@ agreed on 116, used below. Development used a separate set split by employer. Ru
 
 Flexible: suitable shown `ELIGIBLE` 2 before, 9 now, but unsuitable shown `ELIGIBLE` 6 before, 11 now. Strict: suitable
 shown `ELIGIBLE` 2 before, 6 now; unsuitable excluded 34 before, 41 now.
+
+The labellers also listed each posting's requirements, a stricter measure. By those lists, of the 13 `ELIGIBLE` jobs
+2 should be, 6 have an open mandatory requirement and 5 an unmet one (before: 1, 3 and 5 of 9). Borderline jobs excluded
+rose from 2 to 4 of 14.
 
 Read it as: better, and still a first sort. Most suitable jobs still say `REVIEW`, 45 of 82 unsuitable jobs are not
 excluded, and two in three jobs of another occupation are not recognised. The labellers are AI, the people fictional.
