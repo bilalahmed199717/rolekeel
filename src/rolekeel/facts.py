@@ -72,6 +72,11 @@ def parse(ws, text):
     return items
 
 
+def level_label(level):
+    """"B2", but "native" is a word, not a code."""
+    return "native" if str(level).lower() == "native" else str(level).upper()
+
+
 def starter(ws):
     """A first facts.toml from what your profile already states (so: "confirmed"). Employment, education and projects
     are yours to add. Never overwrites."""
@@ -84,7 +89,7 @@ def starter(ws):
              "# Status: verified (needs evidence = a file in this folder), confirmed, inferred, unsupported.", ""]
     items = [("skill", s) for s in profile.get("skills", [])]
     items += [("education" if is_degree(q) else "qualification", q) for q in profile.get("qualifications", [])]
-    items += [("language", f"{name.title()} ({str(level).upper()})") for name, level in profile.get("languages", {}).items()
+    items += [("language", f"{name.title()} ({level_label(level)})") for name, level in profile.get("languages", {}).items()
               if str(level).lower() != "none"]
     for kind, name in items:
         lines += ["[[fact]]", f'kind = "{kind}"', f"name = {json.dumps(str(name), ensure_ascii=False)}",

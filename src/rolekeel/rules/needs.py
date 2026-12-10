@@ -9,7 +9,7 @@ import re
 
 from .. import occupations
 from . import document, experience
-from .common import wished
+from .common import NEGATED, clause, wished
 from .conditions import vocabulary
 
 # ------------------------------------------------------------------------------------------ is it asked, or only wished
@@ -358,16 +358,55 @@ _EXAMINED_NURSE = re.compile(r"\b(?:examinierte|anerkannte|ausgebildete)[rn]?\s+
                              r"(?:gesundheits- und )?(?:kranken|kinderkranken)pfleg\w*)", re.I)
 
 
+# A named further training or qualification level: "Weiterbildung zur Pflegedienstleitung", "CIPD Level 7", "ACCA
+# qualification". It is a requirement of its own: holding the profession it builds on does not show it.
+_NAMED = (
+    re.compile(r"(?i:\b(?:(?:fach|zusatz)?weiterbildung|fortbildung|(?:zusatz)?qualifikation)\s+(?:zur|zum|als)\s+"
+               r"(?:(?:eine[rm]?|der|dem)\s+)?)(?P<name>[A-ZÄÖÜ][\w:*/-]+(?:\s+(?:für\s+)?[A-ZÄÖÜ][\w:*/-]+){0,2})"),
+    re.compile(r"(?i:\b(?:fachweiterbildung|zusatzqualifikation)\s+(?:(?:in|für)\s+(?:der\s+|die\s+)?)?)"
+               r"(?P<name>(?!Ist\b|Wird\b)[A-ZÄÖÜ][\w/-]{3,}(?:\s+(?:und\s+)?[A-ZÄÖÜ][\w/-]{3,}){0,2})"),
+    re.compile(r"\b(?P<name>(?!IT\b|UK\b|US\b|EU\b)[A-Z][A-Za-z&]*[A-Z][A-Za-z&]*|[A-Z]{2,})\s+(?i:level)\s*(?P<level>\d)\b"),
+    re.compile(r"(?i:\blevel\s*(?P<level>\d)\s+(?:(?P<body>[\w&]+)\s+)?(?:diploma|certificate|qualification|award|nvq)"
+               r"(?:\s+in\s+(?P<name>[\w&]+(?:\s+(?!is\b|or\b|are\b|would\b)[\w&]+){0,3}))?)"),
+    re.compile(r"\b(?P<name>(?:[A-Z]{3,}(?:\s*[/,]\s*|\s+(?:or|oder)\s+))*(?!IT\b|UK\b|US\b|EU\b)[A-Z]{3,})(?:[- ]qualified\b|\s+(?i:qualification|diploma|membership)\b)"),
+)
+# training the employer offers, or that you only need to be ready for
+_NOT_BROUGHT = re.compile(r"\bwir (?:bieten|ermöglichen|unterstützen|fördern|finanzieren|übernehmen)|\bmöglichkeit|\bangebot|"
+                          r"\bbereitschaft\b|\binteresse an\b|\bwe offer\b|\bwe(?:\s+will|\s+can|(?:'|’)ll)\s+(?:offer|support|fund|pay|sponsor)|\bfunded\b|"
+                          r"\bwilling(?:ness)?\b|\bopportunit", re.I)
+
+
+def _trainings(part):
+    """-> [{"label", "words": text whose words a qualification of yours must hold, "level"}]."""
+    found = {}
+    for pattern in _NAMED:
+        for match in pattern.finditer(part):
+            groups = match.groupdict()
+            words = " ".join(x for x in (groups.get("body"), groups.get("name")) if x)
+            level = int(groups["level"]) if groups.get("level") else None
+            around = clause(part, match)  # an offer or a "no" elsewhere in the sentence cancels nothing
+            if not words and level is None or _NOT_BROUGHT.search(around) or NEGATED.search(around):
+                continue
+            key = level if level is not None else words.casefold()
+            found.setdefault(key, {"label": match.group(0).strip(), "words": words, "level": level})
+    return list(found.values())
+
+
 def _documents(text, part):
     for name, pattern in _LICENCES.items():
         if pattern.search(part) and not _NO_LICENCE.search(part):
             yield "licence", {"name": name}
     match = _PROFESSION.search(part)
+    trainings = _trainings(part)
+    more = {"training": trainings} if trainings else {}
     if not match and _EXAMINED_NURSE.search(part):
-        yield "certification", {"name": "pflege", "field": "health"}
+        yield "certification", {"name": "pflege", "field": "health", **more}
     elif match:
         name = (match.group("name") or match.group("bar")).lower()
-        yield "certification", {"name": name, "field": _PROFESSION_FIELD.get(name, "law" if "bar" in name else "health")}
+        yield "certification", {"name": name, "field": _PROFESSION_FIELD.get(name, "law" if "bar" in name else "health"),
+                                **more}
+    elif trainings:
+        yield "certification", {"name": part, "field": "", **more}
     elif _CERTIFICATE.search(part) and not _NOT_ASKED_CERTIFICATE.search(part) \
             and not any(p.search(part) for p in _LICENCES.values()):
         yield "certification", {"name": part, "field": ""}

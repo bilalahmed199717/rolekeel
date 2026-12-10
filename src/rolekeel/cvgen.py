@@ -108,8 +108,46 @@ def language_of(text):
     return "de" if german >= 3 and german > english else "en"
 
 
+_MONTH_NAMES = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_GERMAN_MONTHS = {"mär": 3, "mai": 5, "okt": 10, "dez": 12}
+
+
+def _moment(value):
+    """(year, month) of a date as people write it: "2021-09", "09/2021", "1.9.2021", "Sep 2021", "2021"; (0, 0) unread."""
+    text = str(value or "").casefold()
+    year = re.search(r"(?<!\d)(?:19|20)\d\d(?!\d)", text)
+    if not year:
+        return 0, 0
+    month = re.match(r"\s*[-./]\s*(1[0-2]|0?[1-9])(?!\d)", text[year.end():]) \
+        or re.search(r"(?<!\d)(1[0-2]|0?[1-9])\s*[-./]\s*$", text[:year.start()])
+    if month:
+        return int(year.group()), int(month.group(1))
+    for word in re.findall(r"[a-zä]{3,}", text):
+        number = _GERMAN_MONTHS.get(word[:3]) or (_MONTH_NAMES.index(word[:3]) + 1 if word[:3] in _MONTH_NAMES else 0)
+        if number:
+            return int(year.group()), number
+    return int(year.group()), 0
+
+
+# among entries without a date, the higher degree is taken as the later one
+_DEGREE_ORDER = (r"ph\.?\s?d|doctor|promotion", r"\bmaster|\bm\.?sc\b|\bmba\b|\bdiplom\b", r"\bbachelor|\bb\.?sc\b|\bb\.a\.",
+                 r"ausbildung|apprentice|vocational", r"abitur|a[- ]levels?\b|school|schul")
+
+
+def _recency(item):
+    start, end = str(item.get("start") or "").strip(), str(item.get("end") or "").strip()
+    if end.casefold() in _ONGOING or start and not end:
+        return (9999, 12), _moment(start), 0
+    last = _moment(end) if end else _moment(item.get("name"))
+    rank = 0
+    if not (start or end) and _kind(item) == "education":
+        rank = next((len(_DEGREE_ORDER) - n for n, words in enumerate(_DEGREE_ORDER)
+                     if re.search(words, item["name"], re.I)), 0)
+    return last, _moment(start), rank
+
+
 def _newest(items):
-    return sorted(items, key=lambda f: str(f.get("end") or "9999") + str(f.get("start") or ""), reverse=True)
+    return sorted(items, key=_recency, reverse=True)
 
 
 def _heading(item):
@@ -125,7 +163,8 @@ class _Posting:
 
     def __init__(self, ws, vacancy_id):
         self.vacancy, self.profile = ws.vacancy(vacancy_id), ws.profile()
-        self.items = facts.load(ws)
+        # facts.toml files written earlier say "English (NATIVE)"
+        self.items = [{**f, "name": f["name"].replace("(NATIVE)", "(native)")} for f in facts.load(ws)]
         self.usable = [f for f in self.items if f["status"] in facts.CLAIMABLE]
         if not self.usable:
             raise WorkspaceError("A CV is built from facts.toml, which has no verified or confirmed facts yet. "
@@ -184,7 +223,7 @@ class _Posting:
         for language, level in self.vacancy.get("required_languages", {}).items():
             found = [f for f in shown if f["kind"] == "language"
                      and re.search(rf"(?<!\w){re.escape(language)}(?!\w)", _text_of(f), re.I)]
-            add(f"{language.title()} ({level.upper()})", "language", found,
+            add(f"{language.title()} ({facts.level_label(level)})", "language", found,
                 mine.get(language.casefold(), "none") != "none")
         return rows
 

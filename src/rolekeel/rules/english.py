@@ -1,7 +1,7 @@
 """English requirement wording, in English or German postings."""
 import re
 
-from .common import DOUBT, LEVEL_WORD, NAMES, NEGATED, PREFERRED, RANK, cefr_for, clause, sentences, soft
+from .common import BOARD_FOOTER, DOUBT, LEVEL_WORD, NAMES, NEGATED, PREFERRED, RANK, cefr_for, clause, sentences, soft
 
 LANGUAGE = "english"
 STOPWORDS = frozenset("the and you with for our are is will your we of to in a an be as on this have or".split())
@@ -33,7 +33,7 @@ _NATIVE_ELSEWHERE = re.compile(
 def classify_english(text):
     """-> (status, evidence); status: native | level | unclear | not_demanding | not_mentioned."""
     level_hit = unclear = mention = ""
-    for s in sentences(text):
+    for s in sentences(BOARD_FOOTER.sub(" ", text)):
         if not ENGLISH_MENTION.search(s):
             continue
         mention = mention or s
@@ -66,7 +66,7 @@ _SOLID = re.compile(
 
 def _solid(text):
     """The first sentence that plainly asks for solid English, or ""."""
-    for sentence in sentences(text):
+    for sentence in sentences(BOARD_FOOTER.sub(" ", text)):
         match = _SOLID.search(sentence)
         if match and not (PREFERRED.search(sentence) or DOUBT.search(sentence) or NEGATED.search(sentence)):
             return sentence[:200]

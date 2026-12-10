@@ -5,7 +5,10 @@ import re
 from .common import LANGUAGE_CUE, NAMES, NEGATED, PREFERRED, RANK, cefr_for, clause, sentences
 
 LANGUAGE = "german"
-STOPWORDS = frozenset("und der die das mit für ist sind wir du sie ein eine bei von zu im auf deine unser werden".split())
+STOPWORDS = frozenset("und der die das mit für ist sind wir du sie ein eine bei von zu im auf deine unser werden "
+                      "den dem des einen einem einer oder nicht auch sowie am im nach aus über vom zum zur ihr ihre "
+                      "dein unsere unseren uns bist hast suchen bieten aufgaben kenntnisse erfahrung ausbildung "
+                      "abgeschlossene bereich mehr deiner ihren ihrer".split())
 
 GERMAN_MENTION = re.compile(r"\b(german|deutsch)\b|deutschkenntnis|deutschsprach|german[- ]speaking|auf deutsch\b|"
                             r"in german\b|deutsche[nrsm]?\s+sprache", re.I)
