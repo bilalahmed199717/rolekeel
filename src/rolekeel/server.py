@@ -198,6 +198,7 @@ POST = {
     "/api/notify": appstate.set_notify,
     "/api/area": service.save_area,
     "/api/facts/start": lambda ws, b: service.start_facts(ws),
+    "/api/follow-up": lambda ws, b: service.follow_up(ws, b.get("id"), b.get("action"), b.get("date")),
     "/api/mail/suggest": lambda ws, b: service.mail_suggestions(ws, b.get("name"), b.get("content")),
     "/api/sources/form": forms.save_sources,
     "/api/sources/detect": lambda ws, b: forms.detect_source(b.get("address")),

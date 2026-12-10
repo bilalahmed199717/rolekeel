@@ -36,7 +36,7 @@ class Documents(WorkspaceCase):
         storage.write_text(self.ws.facts_path, text)
         result = cvgen.write(self.ws, self.CHOSEN)
         lines = documents.read(self.ws.root / result["file"])[0].splitlines()
-        self.assertIn("2025-01 \u2013 2025-06", lines)
+        self.assertIn("Jan 2025 \u2013 Jun 2025", lines)
 
     def test_unknown_template_or_paper_writes_nothing(self):
         for options in ({"template": "fancy"}, {"paper": "a5"}):

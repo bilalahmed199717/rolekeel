@@ -1112,6 +1112,8 @@ async function reviewScreen(ctx) {
 /* A CV draft built from your facts: it selects and orders what you recorded, and writes nothing new. */
 const REQUIREMENT_STATUS = { in_cv: "in the CV", profile_only: "only in your profile: add it to your facts", no_evidence: "nothing recorded" };
 
+const SUPPORT = { shown: "backed by", related: "possibly related, you judge", none: "nothing recorded backs this", short: "recorded, but it does not cover what is asked", outside: "not something a CV entry settles" };
+
 function forgetDrafts(id) {
   for (const kind of ["cv", "letter"]) state.drafts.delete(kind + ":" + id);
 }
@@ -1145,7 +1147,10 @@ function draftCard(id, files) {
     draft.requirements?.length ? [el("h3", { text: "What the posting asks, and what backs it" }),
       table(["Asked", "Backed by"], draft.requirements.map((r) => [r.requirement + (r.preferred ? " (nice to have)" : ""),
         REQUIREMENT_STATUS[r.status] + (r.where === "listed" ? ", listed only: no job or project shows it" : "")
-        + (r.facts.length ? " (" + r.facts.join(", ") + ")" : "")]))] : null,
+        + (r.evidence?.length ? ": " + r.evidence.join("; ") : r.facts.length ? " (" + r.facts.join(", ") + ")" : "")]))] : null,
+    draft.conditions?.length ? [el("h3", { text: "What else it asks, set against your facts" }),
+      table(["Asked", "Your facts"], draft.conditions.map((r) => [r.requirement + (r.mandatory ? "" : " (nice to have)"),
+        SUPPORT[r.support] + (r.evidence.length ? ": " + r.evidence.join("; ") : "")]))] : null,
     draft.order_why?.length ? el("details", null, el("summary", { text: "Why the sections are in this order" }), list(draft.order_why)) : null,
     draft.why?.length ? el("details", null, el("summary", { text: "Why each item was chosen" }),
       list(draft.why.map((w) => w.item + ": " + w.why))) : null,
@@ -1331,7 +1336,9 @@ const bar = (label, part, whole) => el("div", { class: "bar-row" },
   el("span", { text: share(part, whole) }));
 const MEASURES = [["responses", "Any response"], ["assessments_or_beyond", "Assessment or beyond"],
   ["interviews_or_beyond", "Interview or beyond"], ["offers", "Offers"], ["rejections", "Rejections"]];
-const measures = (group) => MEASURES.map(([key, label]) => bar(label, group[key], group.applications));
+const measures = (group) => [MEASURES.map(([key, label]) => bar(label, group[key], group.applications)),
+  group.response_range ? muted("With " + group.applications + " applications the response share could plausibly be anywhere from "
+    + Math.round(100 * group.response_range[0]) + "% to " + Math.round(100 * group.response_range[1]) + "%.") : null];
 
 function breakdown(title, groups, onlyRepeated) {
   const all = Object.entries(groups);
@@ -1343,6 +1350,11 @@ function breakdown(title, groups, onlyRepeated) {
       [name, g.applications < ENOUGH ? el("div", { class: "muted", text: "too few to compare" }) : null],
       String(g.applications), share(g.responses, g.applications), share(g.interviews_or_beyond, g.applications), share(g.offers, g.applications)])) : null,
     shown.length > 20 ? muted("The 20 largest groups are shown.") : null);
+}
+
+function followUpButton(p, action, text) {
+  return actionButton(text, async () => { await api("/api/follow-up", { id: p.id, action }); await refresh(); },
+    { "aria-label": text + ": " + p.company + ", " + p.title }, "Saving");
 }
 
 async function insightsScreen() {
@@ -1363,14 +1375,19 @@ async function insightsScreen() {
     s.recommendations?.length ? card("What the numbers suggest", list(s.recommendations)) : null,
     s.stalled?.length ? card("Interviews and assessments with no news",
       table(["Days", "Company", "Job", "Stage"], s.stalled.map((p) => [String(p.days), p.company, p.title, p.status]))) : null,
+    s.caveats?.length ? card("Read these figures with care", list(s.caveats)) : null,
     s.response_times?.counted ? card("Time to a response", el("p", null, plural(s.response_times.counted, "dated response") + ": between " +
       s.response_times.shortest + " and " + s.response_times.longest + " days" +
       (s.response_times.median_days !== null ? ", half within " + s.response_times.median_days + " days." : "."))) : null,
     card("Follow-up list",
-      muted("A reminder to look, not a reason by itself to contact anyone."),
+      muted("A reminder to look, not a reason by itself to contact anyone. Nothing is ever sent for you."),
       s.follow_up.length
-        ? table(["Days waiting", "Company", "Job"], s.follow_up.map((p) => [String(p.days), p.company, p.title]))
-        : muted("Nothing has been waiting " + s.follow_up_days + " days or more.")),
+        ? table(["Days waiting", "Company", "Job", "Your choice"], s.follow_up.map((p) => [String(p.days), p.company, p.title,
+          el("div", { class: "row" }, followUpButton(p, "done", "I followed up"), followUpButton(p, "stop", "Do not follow up"))]))
+        : muted("Nothing has been waiting " + s.follow_up_days + " days or more."),
+      s.follow_up_held?.length ? el("details", null, el("summary", { text: "Left off the list: " + s.follow_up_held.length }),
+        el("ul", null, s.follow_up_held.map((p) => el("li", null, p.company + ", " + p.title + ": " + p.why + " ",
+          p.why.startsWith("you followed up") ? null : followUpButton(p, "resume", "Remind me again"))))) : null),
     breakdown("By role category", s.by_category),
     breakdown("By source", s.by_source),
     breakdown("By CV variant", s.by_cv_variant, true),
@@ -1394,10 +1411,11 @@ async function skillsScreen() {
   if (!n) return [head, empty("No postings to read yet. Add vacancies, or read your sources from Today.")];
   const rows = (items) => items.map((row) => [
     bar(row.skill, row.postings, n),
+    row.required ? el("div", { class: "muted", text: "stated as a requirement in " + row.required }) : null,
     row.as_preferred ? el("div", { class: "muted", text: "also nice-to-have in " + row.as_preferred }) : null,
   ]);
   return [head,
-    el("p", { text: "Across " + plural(n, "posting") + " you could still consider (not blocked, not dismissed). A mention is counted, not a checked requirement." }),
+    el("p", { text: "Across " + plural(n, "posting") + " you could still consider (not blocked, not dismissed). This comes from reading the postings' wording, which can miss or misread things." }),
     n < 20 ? muted("Few postings so far: treat this as a hint, not a trend.") : null,
     el("div", { class: "grid" },
       card("Asked for and not in your records", data.missing.length ? rows(data.missing) : muted("Nothing from the skill list.")),
@@ -1421,7 +1439,7 @@ function careerCards(advice) {
         d.direction, String(d.postings), d.asked_mentions ? d.held_mentions + " of " + d.asked_mentions : "-",
         d.missing.slice(0, 5).map((m) => m.skill).join(", ") || "-"]))),
     advice.unlock?.length ? card("Skills that would open the most postings",
-      table(["Skill", "Postings asking", "Would complete"], advice.unlock.slice(0, 8).map((u) => [u.skill, String(u.postings), String(u.completes)]))) : null,
+      table(["Skill", "Postings naming it", "Requiring it", "Would complete"], advice.unlock.slice(0, 8).map((u) => [u.skill, String(u.postings), String(u.required), String(u.completes)]))) : null,
   ];
 }
 
