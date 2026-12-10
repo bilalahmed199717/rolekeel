@@ -142,3 +142,9 @@ def outside(job, wanted):
     if str(job.get("arrangement") or "").lower() != "remote" and job.get("country"):
         found.add(code(job["country"]))
     return bool(found) and not found & wanted
+
+
+def country_code(text):
+    """"Germany", "de" or "UK" -> the two-letter code; anything else is returned upper-cased, to be refused."""
+    word = str(text or "").strip()
+    return COUNTRIES.get(word.lower().rstrip("."), code(word))

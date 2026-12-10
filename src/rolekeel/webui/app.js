@@ -401,6 +401,7 @@ function damagedBanner(item) {
 function nextStep(item) {
   const text = String(item.next || "");
   if (/^(Check it is still open|Find the posting)/.test(text)) {
+    if (!item.checkable) return "Check that it is still open: look at the posting, then record what you saw on the vacancy page.";
     return "Check that it is still open: open the vacancy and use \"Check now\", or record what you saw on the posting.";
   }
   if (/^Put your CV/.test(text)) return "Open the vacancy and add your CV.";
@@ -484,6 +485,15 @@ async function startSearch(everything) {
 
 const searching = () => !!(state.job && state.job.running);
 
+/* A list that was not read to its end, said with numbers. */
+function cutLine(cut) {
+  if (!cut) return "";
+  const n = (x) => x.toLocaleString("en-US");
+  return cut.total ? "List cut off: only the newest " + n(cut.read) + " of " + n(cut.total) + " were read, "
+    + n(cut.total - cut.read) + " older ones were not."
+    : "List cut off: only the newest " + n(cut.read) + " were read; the source may have more and does not say how many.";
+}
+
 /* Some sources ask to be named and linked wherever their vacancies are shown. */
 function creditLine(credit) {
   return credit ? el("div", { class: "muted" }, "Vacancy listed by ", safeLink(credit.url, credit.name)) : null;
@@ -503,9 +513,10 @@ function sourceResult(r) {
   if (r.waiting) parts.push(r.waiting + " waiting for a later search (limit)");
   if (r.closed) parts.push(r.closed + " now closed");
   return [name, ": " + parts.join(", ") + ".",
+    r.cut ? el("div", { class: "banner", text: cutLine(r.cut) }) : null,
     r.shrunk ? " The board lists far fewer openings than before." : "",
     r.skipped.length ? list(plainAll(r.skipped)) : null,
-    r.added.length ? list(r.added.map((id) => vacancyLink(id, id.replace(/-/g, " ")))) : null];
+    r.added.length ? list(r.added.map((id) => vacancyLink(id, r.titles?.[id] || id.replace(/-/g, " ")))) : null];
 }
 
 /* ---- first run: the way from nothing to a first application */
@@ -549,9 +560,11 @@ async function todayScreen(ctx) {
   if (!overview.profile_filled && overview.demo) {
     out.push(el("p", null, link("profile", "Fill in the profile"), "."));
   }
-  out.push(muted([plural(overview.vacancies, "vacancy", "vacancies") + " stored", plural(overview.applications, "application"),
-    overview.waiting + " waiting for a response", overview.follow_up + " to follow up",
-    "sources last read: " + (overview.last_discovery || "never")].join(" · ")));
+  out.push(el("p", { class: "muted" },
+    plural(overview.vacancies, "vacancy", "vacancies") + " stored · " + plural(overview.applications, "application")
+    + " · " + overview.waiting + " waiting for a response · ",
+    overview.follow_up ? link("insights/follow-up", overview.follow_up + " to follow up") : "0 to follow up",
+    " · sources last read: " + (overview.last_discovery || "never")));
 
   const job = state.job;
   if (job && !job.running && !state.hideSearch && (job.sources.length || job.error)) {
@@ -631,22 +644,29 @@ function addJobForm(open) {
   const f = {
     company: input({ required: true }), title: input({ required: true }),
     url: input({ type: "url", placeholder: "https://" }), location: input({}),
-    country: input({ maxlength: "2", placeholder: "DE" }),
+    country: input({ placeholder: "DE or Germany" }),
     arrangement: select([["", "Not said"], ["onsite", "On site"], ["hybrid", "Hybrid"], ["remote", "Remote"]], ""),
     description: el("textarea", { rows: "9", required: true }),
   };
   const dirty = () => [f.company, f.title, f.description].some((n) => n.value.trim());
   const body = form("Add job", async () => {
     const values = Object.fromEntries(Object.entries(f).map(([k, node]) => [k, node.value.trim()]));
-    values.country = values.country.toUpperCase();
-    const result = await api("/api/vacancy/add", values);
+    let result = await api("/api/vacancy/add", values);
+    if (result.duplicate) {
+      const d = result.duplicate;
+      if (!await ask("This looks like a job you already have: " + d.title + ", " + d.company + ". Add a second entry anyway?", "Add anyway")) {
+        message("Nothing was added. The job is already listed under Vacancies.");
+        return;
+      }
+      result = await api("/api/vacancy/add", { ...values, confirm: true });
+    }
     dirtyChecks = [];
     go(vacancyRoute(result.id));
   }, el("div", { class: "fields" },
     field("Company", f.company), field("Job title", f.title),
     field("Posting address", f.url, "Used to find the posting again and to detect duplicates."),
     field("Location", f.location, "City or free text, as the posting says it."),
-    field("Country code", f.country, "Two letters. Leave empty if unknown."),
+    field("Country", f.country, "Name or two-letter code. Leave empty if unknown."),
     field("Arrangement", f.arrangement),
     field("Description", f.description, "Paste the whole posting. Requirements are read from this text.", "full")));
   return { node: el("details", { class: "card", open }, el("summary", { text: "Add a job" }), body), dirty };
@@ -814,7 +834,7 @@ async function vacancyScreen(ctx) {
   const SEVERITY = { block: "BLOCKED", review: "REVIEW" };
   const reason = ([severity, text]) => [badge(SEVERITY[severity] || severity, severity), " " + plain(text)];
   const evidence = d.duplicate_evidence.map((e) => e.join(" - "));
-  const verify = actionButton("Check now", async () => {
+  const verify = !d.checkable ? null : actionButton("Check now", async () => {
     const here = stayingHere();
     const r = await api("/api/vacancy/verify", { id });
     if (here()) await changed("Check result: " + r.status + ". " + plain(r.detail));
@@ -862,6 +882,7 @@ async function vacancyScreen(ctx) {
           ? list(d.history.map((h) => [h.date || "date unknown", h.status, h.note].filter(Boolean).join(" - ")))
           : muted("Nothing recorded.")),
       card("Is it still open?", el("p", null, badge(d.verification), d.checked_on ? " last checked " + d.checked_on : ""),
+        d.checkable ? null : muted("No source can be asked about this job. Open the posting and record what you see."),
         el("div", { class: "row" }, verify, seen("open"), seen("closed"))))), standing, asked);
 
   out.push(card("Description",
@@ -905,7 +926,7 @@ async function vacancyScreen(ctx) {
         onclick: () => { forgetDrafts(id); refresh(); } })), // a draft preview shows the file as it was written
     saveCopies(id, d.files)));
 
-  out.push(draftCard(id, d.files));
+  out.push(draftCard(id, d.files, checks.problems));
 
   const recorded = d.submitted || (d.status && d.status !== "seen");
   if (!recorded) {
@@ -933,7 +954,9 @@ async function vacancyScreen(ctx) {
   const sentOn = input({ type: "date", value: today(), max: today(), required: true, disabled: !canSubmit });
   keepFields(ctx, "submission", { sentOn, note, cv });
   out.push(card("Submission",
-    d.submitted ? el("p", { text: "A submission is recorded for this vacancy." })
+    d.submitted ? [el("p", { text: "A submission is recorded for this vacancy." }),
+      el("div", { class: "row" }, el("button", { type: "button", text: "View the application package",
+        onclick: () => go("review/" + encodeURIComponent(id)) }))]
       : [el("p", { text: "Rolekeel sends nothing. Submit the application yourself on the employer's site, then record it here." }),
         form("I submitted it", async () => {
           if (!await ask("Record that you have submitted this application yourself? This is recorded once.")) return;
@@ -1000,7 +1023,7 @@ function editForm(ctx, id, v) {
     company: input({ value: before.company, required: true }),
     title: input({ value: before.title, required: true }),
     location: input({ value: before.location }),
-    country: input({ value: before.country, maxlength: "2" }),
+    country: input({ value: before.country }),
     url: input({ value: before.url }),
     arrangement: select([["", "Not said"], ["onsite", "On site"], ["hybrid", "Hybrid"], ["remote", "Remote"]], before.arrangement),
     sponsorship: select([["", "Not said"], ["offered", "Offered"], ["not_offered", "Not offered"]], before.sponsorship),
@@ -1014,7 +1037,6 @@ function editForm(ctx, id, v) {
   const body = form("Save changes", async () => {
     const values = changes();
     if (!Object.keys(values).length) throw new Error("Nothing was changed.");
-    if (values.country) values.country = values.country.toUpperCase();
     if (values.remote_countries !== undefined) values.remote_countries = values.remote_countries.split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
     await api("/api/vacancy/edit", { id, ...values });
     ctx.saved("edit");
@@ -1022,7 +1044,7 @@ function editForm(ctx, id, v) {
   }, [muted("Fill in what the posting really says; missing facts lead to REVIEW. Saving a change cancels an earlier approval."),
     el("div", { class: "fields" },
       field("Company", f.company), field("Job title", f.title), field("Location", f.location),
-      field("Country code", f.country, "Two letters."), field("Posting address", f.url),
+      field("Country", f.country, "Name or two-letter code."), field("Posting address", f.url),
       field("Arrangement", f.arrangement), field("Visa sponsorship", f.sponsorship),
       field("Remote work allowed from", f.remote_countries, "Country codes or \"worldwide\", separated by commas."),
       field("Description", f.description, "", "full"))]);
@@ -1115,8 +1137,8 @@ async function reviewScreen(ctx) {
   };
 
   const out = [el("div", null, link(vacancyRoute(id), "Back to the vacancy")),
-    heading("Review and approve", badge(r.decision)),
-    el("section", { class: "card hint" },
+    heading(r.submitted ? "Application package" : "Review and approve", badge(r.decision)),
+    r.submitted ? muted("The documents and the posting as they are stored now.") : el("section", { class: "card hint" },
       el("p", null, el("strong", { text: "Rolekeel sends nothing." }),
         " Approving records that you have checked exactly this package. You then send the application yourself on the employer's site.")),
     card("The vacancy",
@@ -1164,7 +1186,7 @@ function forgetDrafts(id) {
   for (const kind of ["cv", "letter"]) state.drafts.delete(kind + ":" + id);
 }
 
-function draftCard(id, files) {
+function draftCard(id, files, problems) {
   const has = (name) => files.includes("documents/" + id + "/" + name);
   const key = (kind) => kind + ":" + id;
   const template = select([["classic", "Classic"], ["modern", "Modern"]], state.template, {
@@ -1212,7 +1234,8 @@ function draftCard(id, files) {
     el("div", { class: "row" }, make("cv", "a CV", "cv-draft.docx", "/api/vacancy/cv"),
       make("letter", "a cover letter", "cover-letter-draft.docx", "/api/vacancy/letter"),
       has("cv-draft.docx") || has("cover-letter-draft.docx") ? folderButton(id) : null),
-    has("cover-letter-draft.docx") ? muted("The cover letter has a marked blank for your own words. Fill it in Word before you approve.") : null,
+    problems.some((p) => p.includes("cover-letter-draft.docx") && p.includes("[Your own words"))
+      ? muted("The cover letter has a marked blank for your own words. Fill it in Word, save, then press \"Check the documents again\".") : null,
     has("cv-draft.docx") ? shown(state.drafts.get(key("cv"))) : null,
     has("cover-letter-draft.docx") ? shown(state.drafts.get(key("letter"))) : null);
 }
@@ -1296,9 +1319,9 @@ function showOutcomePanel(panel, application, suggestion, recorded) {
 const COLUMN_HELP = [
   ["company", "required"], ["title", "required: the job title"],
   ["status", "required: seen, applied, assessment, interview, offer, rejected or withdrawn"],
-  ["applied_on", "day you applied, YYYY-MM-DD"], ["status_on", "day of the current status, YYYY-MM-DD"],
+  ["applied_on", "day you applied, 2026-09-03 or 03.09.2026"], ["status_on", "day of the current status, written the same way"],
   ["furthest_stage", "applied, assessment, interview or offer"], ["url", "posting address"],
-  ["requisition_id", "the employer's job number"], ["location", "city or free text"], ["country", "two-letter code"],
+  ["requisition_id", "the employer's job number"], ["location", "city or free text"], ["country", "name or two-letter code"],
   ["source", "where you found it"], ["category", "your own role group"], ["cv_variant", "which CV you sent"], ["note", "free text"],
 ];
 
@@ -1307,9 +1330,8 @@ function importResult(r) {
   return [
     el("p", {
       role: "status",
-      text: "Preview: " + (r.errors.length
-        ? plural(r.errors.length, "row") + " invalid, so nothing can be imported until they are corrected."
-        : plural(r.added.length, "record") + " would be added, " + r.skipped.length + " skipped."),
+      text: "Preview: " + plural(r.added.length, "record") + " would be added, " + r.skipped.length + " skipped as already recorded"
+        + (r.errors.length ? ", " + plural(r.errors.length, "row") + " invalid and left out. Correct them first, or import only the good rows." : "."),
     }),
     r.errors.length ? [el("h3", { text: "Errors" }), rows(r.errors)] : null,
     r.skipped.length ? [el("h3", { text: "Skipped" }), rows(r.skipped)] : null,
@@ -1325,11 +1347,12 @@ function importCard() {
   let chosen = null;
   const importButton = actionButton("Import", async () => {
     const r = await api("/api/history/import", chosen);
-    if (r.errors.length || !r.added.length) {
+    if (!r.added.length) {
       showResult(r);
       return;
     }
-    await changed("Imported " + plural(r.added.length, "record") + ". The previous tracker is saved as " + r.backup + ".");
+    await changed("Imported " + plural(r.added.length, "record")
+      + (r.errors.length ? ", left out " + plural(r.errors.length, "invalid row") : "") + ". The previous tracker is saved as " + r.backup + ".");
   }, { class: "primary" }, "Importing");
   importButton.hidden = true;
   file.addEventListener("change", () => { chosen = null; importButton.hidden = true; result.replaceChildren(); });
@@ -1339,8 +1362,10 @@ function importCard() {
     const body = { name: f.name, content: await readUtf8(f) };
     const r = await api("/api/history/preview", body);
     if (file.files[0] !== f) return;
-    chosen = body;
-    importButton.hidden = r.errors.length > 0 || !r.added.length;
+    chosen = { ...body, skip_invalid: r.errors.length > 0, expected: { added: r.added.length, errors: r.errors.length } };
+    importButton.hidden = !r.added.length;
+    importButton.textContent = r.errors.length
+      ? "Import " + plural(r.added.length, "good row") + ", leave out " + r.errors.length : "Import";
     showResult(r);
   }, null, "Reading");
   const undo = actionButton("Undo last import", async () => {
@@ -1349,7 +1374,7 @@ function importCard() {
     await changed("Removed " + plural(r.removed, "record") + ", kept " + r.kept + " you had changed. Backup: " + r.backup + ".");
   });
   return el("details", { class: "card" }, el("summary", { text: "Import past applications" }),
-    el("p", { text: "A CSV file (comma or semicolon) with a header row, or a JSON list of objects. Leave unknown values empty. One invalid row stops the whole import. Imported records are history, not approvals." }),
+    el("p", { text: "A CSV file (comma or semicolon) with a header row, or a JSON list of objects. Leave unknown values empty. The preview shows every row that would be left out. Dates: 2026-09-03 or 03.09.2026. Imported records are history, not approvals." }),
     el("details", null, el("summary", { text: "Column names" }), facts(COLUMN_HELP.map(([name, help]) => [el("code", { text: name }), help]))),
     el("div", { class: "row end" }, field("File", file), preview, importButton, undo),
     result);
@@ -1412,13 +1437,14 @@ function followUpButton(p, action, text) {
     { "aria-label": text + ": " + p.company + ", " + p.title }, "Saving");
 }
 
-async function insightsScreen() {
+async function insightsScreen({ arg }) {
   const s = await api("/api/stats");
   const n = s.overall.applications;
   if (!n) return [heading("Insights"), empty("Nothing to analyse yet. ", link("applications", "Import your past applications"), " or record new ones.")];
   const figure = (number, label) => el("div", { class: "figure" }, el("strong", { text: String(number) }), label);
   const statuses = Object.entries(s.status_now).sort((a, b) => b[1] - a[1]);
   const missing = Object.entries(s.missing).filter(([, count]) => count);
+  if (arg === "follow-up") setTimeout(() => $("follow-up")?.scrollIntoView(), 0);
   return [heading("Insights"),
     el("p", { text: "Counts from your own records as of " + s.as_of + ". They do not show causes: a rejection or silence does not say why. Percentages appear only where a group has " + ENOUGH + " or more applications." }),
     el("div", { class: "figures" }, figure(n, "applications"), figure(s.imported, "of them imported"),
@@ -1434,7 +1460,7 @@ async function insightsScreen() {
     s.response_times?.counted ? card("Time to a response", el("p", null, plural(s.response_times.counted, "dated response") + ": between " +
       s.response_times.shortest + " and " + s.response_times.longest + " days" +
       (s.response_times.median_days !== null ? ", half within " + s.response_times.median_days + " days." : "."))) : null,
-    card("Follow-up list",
+    el("section", { class: "card", id: "follow-up" }, el("h2", { text: "Follow-up list" }),
       muted("A reminder to look, not a reason by itself to contact anyone. Nothing is ever sent for you."),
       s.follow_up.length
         ? table(["Days waiting", "Company", "Job", "Your choice"], s.follow_up.map((p) => [String(p.days), p.company, p.title,
@@ -1628,7 +1654,8 @@ async function cvScreen({ onDirty }) {
 
 /* ------------------------------------------------------------------------------------------------ Profile */
 const LEVELS = [["none", "none"], ["a1", "A1"], ["a2", "A2"], ["b1", "B1"], ["b2", "B2"], ["c1", "C1"], ["c2", "C2"], ["native", "native"]];
-const codes = (text) => text.toUpperCase().split(/[\s,;]+/).filter(Boolean);
+// names such as "United Kingdom" hold spaces, so only commas, semicolons and lines separate; the program reads them
+const codes = (text) => text.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
 const lines = (text) => text.split("\n").map((s) => s.trim()).filter(Boolean);
 
 function languageRow(name, level) {
@@ -1708,7 +1735,7 @@ function guidedForm(values) {
     name: input({ value: values.name, required: true, autocomplete: "off" }),
     email: input({ type: "email", value: values.email, autocomplete: "off" }),
     phone: input({ value: values.phone, autocomplete: "off", placeholder: "+" }),
-    country: input({ value: values.country, maxlength: "2", placeholder: "DE" }),
+    country: input({ value: values.country, placeholder: "DE or Germany" }),
     city: input({ value: values.city }),
     relocate: select([["", "Not said"], ["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]], String(values.relocate || "").toLowerCase()),
     work_authorisation: input({ value: values.work_authorisation.join(", "), placeholder: "DE, FR" }),
@@ -1730,7 +1757,7 @@ function guidedForm(values) {
   if (!languages.children.length) languages.append(languageRow("english", ""), languageRow("german", ""));
   const collect = () => ({
     name: f.name.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(),
-    country: f.country.value.trim().toUpperCase(), city: f.city.value.trim(), relocate: f.relocate.value,
+    country: f.country.value.trim(), city: f.city.value.trim(), relocate: f.relocate.value,
     work_authorisation: codes(f.work_authorisation.value), needs_sponsorship: codes(f.needs_sponsorship.value),
     years_experience: f.years_experience.value, skills: lines(f.skills.value), qualifications: lines(f.qualifications.value),
     languages: Object.fromEntries([...languages.children].map((row) => row.read()).filter(([name, level]) => name && level)),
@@ -1748,13 +1775,13 @@ function guidedForm(values) {
       field("E-mail", f.email, "Used only to check your documents."),
       field("Phone", f.phone, "With + and the country code. Used only to check your documents."))),
     group("Where you are", el("div", { class: "fields" },
-      field("Country you live in", f.country, "Two-letter code, for example DE or PK."),
+      field("Country you live in", f.country, "Name or two-letter code, for example Germany or PK."),
       field("City", f.city),
       field("Would you relocate?", f.relocate))),
     group("Right to work",
       muted("Write only what is true today. Rolekeel knows no immigration law; it compares these lists with each posting. A country goes in one list, not both."),
       el("div", { class: "fields" },
-        field("Countries where you may work now", f.work_authorisation, "Two-letter codes separated by commas."),
+        field("Countries where you may work now", f.work_authorisation, "Names or two-letter codes separated by commas."),
         field("Countries where you need sponsorship", f.needs_sponsorship, "Where you could work only if the employer sponsors a visa."))),
     group("Languages",
       muted("Your level in each language: none, A1 to C2, or native. Enter \"none\" for a language you do not speak but see in postings."),
@@ -1767,7 +1794,7 @@ function guidedForm(values) {
     group("Study, experience and licences", background.nodes),
     group("What you are looking for", muted("Tick or fill nothing where you have no preference. A job that does not fit these wishes is marked for review."),
       el("div", { class: "fields" },
-        field("Countries you want to work in", f.search_countries, "Two-letter codes separated by commas. Searches skip postings that are clearly elsewhere. Empty means anywhere."))),
+        field("Countries you want to work in", f.search_countries, "Names or two-letter codes separated by commas. Searches skip postings that are clearly elsewhere. Empty means anywhere."))),
     group("Kind of work place", arrangements.node),
     group("Kind of employment", employment.node),
     group("Leave out", el("div", { class: "fields" },
@@ -1868,7 +1895,7 @@ async function welcomeScreen({ onDirty }) {
     back.disabled = at === 0;
     // after the button has put its own label back
     setTimeout(() => { next.textContent = at === steps.length - 1 ? "Finish and find jobs" : "Next"; }, 0);
-    if (at === steps.length - 1 && !chose) germany.checked = !sources.sources.length && guided.collect().country === "DE";
+    if (at === steps.length - 1 && !chose) germany.checked = !sources.sources.length && ["de", "germany", "deutschland"].includes(guided.collect().country.toLowerCase());
     window.scrollTo(0, 0);
     title.focus();
   };
@@ -1920,15 +1947,16 @@ async function profileScreen({ overview, onDirty }) {
 }
 
 /* ------------------------------------------------------------------------------------------------ Sources */
+const WHOLE_BOARDS = { arbeitnow: "germany", "teaching-vacancies": "england" }; // one list, whatever is typed
 const COMPANY_BOARD = ["Company name in its careers address", "For example the last part of jobs.lever.co/companyname."];
 const BOARD_LABELS = {
   rss: ["Feed address", "Starts with https://"],
   jobicy: ["Search word", "For example: data"],
-  arbeitnow: ["Board", "Leave it as germany."],
+  arbeitnow: ["Board", "Leave it as germany. The whole list is read, slowly (a few minutes); if it is cut off, the last search says so."],
   himalayas: ["Search words", "For example: data analyst. Remote jobs; the newest 20 per search."],
   "nhs-jobs": ["Search words", "No longer read automatically. Remove this source and add jobs by hand."],
   jobtech: ["Search words", "For example: sjuksk\u00f6terska. Sweden; the newest 100 per search."],
-  "teaching-vacancies": ["Board", "Type england."],
+  "teaching-vacancies": ["Board", "Leave it as england. Up to the newest 6,000 jobs are read."],
   file: ["File on this computer", "The full path of a list of jobs in JSON form."],
 };
 let laneNumber = 0;
@@ -1951,7 +1979,8 @@ function sourceRow(item, data, lanes) {
     const [label, help] = BOARD_LABELS[f.kind.value] || COMPANY_BOARD;
     boardField.querySelector("label").textContent = label;
     boardField.querySelector("small").textContent = help;
-    if (f.kind.value === "arbeitnow" && !f.board.value) f.board.value = "germany";
+    const standard = WHOLE_BOARDS[f.kind.value];
+    if (standard && !f.board.value) f.board.value = standard;
     const kind = data.kinds.find((k) => k.kind === f.kind.value);
     title.textContent = (kind ? kind.label : f.kind.value) + (f.board.value ? ": " + f.board.value : "");
     const h = data.health[f.kind.value + ":" + f.board.value.trim()];
@@ -1959,9 +1988,14 @@ function sourceRow(item, data, lanes) {
       "Last read " + (h.last_run || "never"), h.listed !== undefined ? h.listed + " listings" : "",
       h.added !== undefined ? h.added + " new last time" : "", h.last_error ? "Problem: " + plain(h.last_error) : "",
       h.empty_runs ? plural(h.empty_runs, "search", "searches") + " without anything new" : "",
-      h.shrunk ? "lists far fewer openings than before" : ""].filter(Boolean).join(" · ");
+      h.shrunk ? "lists far fewer openings than before" : "", cutLine(h.cut)].filter(Boolean).join(" · ");
   };
-  f.kind.addEventListener("input", describe);
+  let chosenKind = f.kind.value;
+  f.kind.addEventListener("input", () => { // a board filled in for the previous type is not carried over
+    if (f.board.value === WHOLE_BOARDS[chosenKind]) f.board.value = "";
+    chosenKind = f.kind.value;
+    describe();
+  });
   f.board.addEventListener("input", describe);
   const node = el("div", { class: "entry" }, title, health,
     el("div", { class: "fields" },
@@ -2019,7 +2053,8 @@ function healthCard(overview) {
     overview.problem ? el("p", { text: plain(overview.problem) }) : null,
     table(["Source", "State", "Last read", "Last success", "Listed", "New"], overview.sources.map((r) => [
       [r.board + " (" + r.kind + ")", r.credit ? el("div", null, safeLink(r.credit.url, r.credit.name)) : null,
-        r.error ? el("div", { class: "muted wrap", text: plain(r.error) }) : null],
+        r.error ? el("div", { class: "muted wrap", text: plain(r.error) }) : null,
+        r.cut ? el("div", { class: "muted wrap", text: cutLine(r.cut) }) : null],
       [state_(r), r.failures ? el("div", { class: "muted", text: "failed on " + plural(r.failures, "day") }) : null,
         r.resting_until ? el("div", { class: "muted", text: "until " + r.resting_until }) : null],
       r.last_run || "-", r.last_success || "-", String(r.found ?? "-"), String(r.new ?? "-")])));
@@ -2219,17 +2254,28 @@ async function sourcesScreen(ctx) {
   const kind = select(data.kinds.map((k) => [k.kind, k.label]), data.kinds[0].kind, { "aria-label": "Type of source to add" });
   keepFields(ctx, "add", { address, kind });
 
-  const save = actionButton("Save sources", async () => {
-    if (text.dirty() && !await ask("The Advanced editor has unsaved changes. Saving this form discards them. Continue?")) return;
+  const saveSources = async () => {
+    if (text.dirty() && !await ask("The Advanced editor has unsaved changes. Saving this form discards them. Continue?")) return false;
     const values = collect();
     if (values.sources.some((x) => !x.board)) throw new Error("Fill in the company name or address of every source, or remove it.");
     if (values.lanes.some((x) => !x.name)) throw new Error("Give every search direction a name, or remove it.");
-    if (!values.sources.length && !values.lanes.length && data.sources.length && !await ask("Remove all job sources?")) return;
+    if (!values.sources.length && !values.lanes.length && data.sources.length && !await ask("Remove all job sources?")) return false;
     await api("/api/sources/form", values);
     ctx.saved("sources", "sourcesText");
     dirtyChecks = [];
     await changed("Sources saved.");
-  }, { class: "primary", disabled: off }, "Saving");
+    return true;
+  };
+  const saveButton = () => actionButton("Save sources", saveSources, { class: "primary", disabled: off }, "Saving");
+  const save = saveButton();
+  const findNow = async () => {
+    if (formDirty()) {
+      if (!await ask("Your changes to the sources are not saved yet. Save them and search?", "Save and search")) return;
+      if (!await saveSources()) return;
+    }
+    await startSearch(false);
+    go("today");
+  };
   const saveText = actionButton("Save text", async () => {
     if (formDirty() && !await ask("The form has unsaved changes. Saving the text discards them. Continue?")) return;
     await api("/api/sources", { text: text.area.value });
@@ -2240,7 +2286,7 @@ async function sourcesScreen(ctx) {
 
   return [heading("Sources"),
     overview.has_sources && !overview.vacancies ? el("section", { class: "card hint" }, el("h2", { text: "Next step: find your first jobs" }),
-      el("div", { class: "row" }, actionButton("Find jobs now", async () => { await startSearch(false); go("today"); }, { class: "primary", disabled: searching() }, "Starting"))) : null,
+      el("div", { class: "row" }, actionButton("Find jobs now", findNow, { class: "primary", disabled: searching() }, "Starting"))) : null,
     data.problem ? el("section", { class: "card caution" }, el("h2", { text: "Your sources file has an error" }),
       el("p", { class: "wrap", text: data.problem }), muted("Correct it under Advanced. The form is off so that nothing gets overwritten.")) : null,
     card("Add a source", paste,
@@ -2250,7 +2296,7 @@ async function sourcesScreen(ctx) {
       muted("UK health service jobs are not read automatically. Search them on the NHS Jobs website and add the ones you want under Vacancies."),
       safeLink("https://www.jobs.nhs.uk", "Open the NHS Jobs website")),
     healthCard(health),
-    card("Your sources", none, sourceBox),
+    card("Your sources", none, sourceBox, el("div", { class: "row" }, saveButton())),
     suggestedCard(health && { ...health, kinds: data.kinds }, (item) => {
       addRow(item).scrollIntoView({ block: "nearest" });
       message("Added to your sources. Press \"Save sources\" to keep it.");

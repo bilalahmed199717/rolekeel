@@ -15,7 +15,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from . import (__version__, analytics, appstate, approvals, area, boards, cache, careers, cvgen, discovery, documents, duplicates, employers, facts, followups, forms, history,
-               mail, notify, recovery, requirements, schedule, screening, shortlist, skills, storage, tracker)
+               mail, notify, places, recovery, requirements, schedule, screening, shortlist, skills, storage, tracker)
 from .rules import compare
 from .schema import WorkspaceError, check_profile
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
@@ -103,9 +103,13 @@ def overview(ws):
 def daily_list(ws, lane=None, limit=25):
     items, left_out = shortlist.build(ws, lane=lane or None)
     state = discovery.load(ws)["vacancies"]
+    names = _record_names(ws)
     for item in items:
         item.pop("order", None)
-        item["credit"] = _credit(state.get(item["id"], {}).get("source", ""))
+        entry = state.get(item["id"], {})
+        item["credit"] = _credit(entry.get("source", ""))
+        item["checkable"] = discovery.checkable(entry)
+        item["uncertain"] = [_named(text, names) for text in item["uncertain"]]
     return {"items": items[:limit], "total": len(items), "left_out": left_out,
             "lanes": [lane_["name"] for lane_ in lanes_of(ws)]}
 
@@ -114,6 +118,27 @@ def _credit(source):
     """Some sources ask to be named and linked wherever their vacancies are shown."""
     name, url = boards.CREDIT.get(str(source).split(":", 1)[0], ("", ""))
     return {"name": name, "url": url} if name else None
+
+
+def _record_names(ws):
+    """Record id -> what a person calls that application."""
+    names = {}
+    for record in tracker.records(ws) or []:
+        status, sent = str(record.get("status") or "seen"), tracker.applied_date(record)
+        if sent:
+            status = f"applied {sent}" if status == "applied" else f"{status}, applied {sent}"
+        names[str(record.get("id"))] = f"{record.get('company')}, {record.get('title')} ({status})"
+    return names
+
+
+def _named(text, names):
+    """A message with record ids in it, said with company and title. For display only: approvals hash the original."""
+    if not text.startswith("You may have applied"):  # only that message holds record ids
+        return text
+    for key, name in names.items():
+        if key in text:
+            text = re.sub(rf"(?<![\w-]){re.escape(key)}(?![\w-])", lambda _: name, text)
+    return text
 
 
 def _ledger(ws, vacancy_id):
@@ -132,8 +157,9 @@ def vacancy_detail(ws, vacancy_id):
     ledger = _ledger(ws, vacancy_id)
     assessment = ws.assessments / f"{vacancy_id}.json"
     result = screening.assess(vacancy, ws.profile(), titles=shortlist.target_titles(ws))
+    names = _record_names(ws)
     return {
-        "vacancy": vacancy,
+        "vacancy": vacancy, "checkable": discovery.checkable(state),
         "relevance": result["relevance"], "requirements": result["requirements"],
         "competitiveness": result["competitiveness"], "waiting_on": result["waiting_on"],
         "freshness": discovery.freshness(state, date.today()),
@@ -142,13 +168,14 @@ def vacancy_detail(ws, vacancy_id):
         "meets": shortlist.satisfied(vacancy, ws.profile()),
         "skills_mentioned": shortlist.skills_mentioned(vacancy, ws.profile()),
         "duplicate": package["duplicate"]["decision"],
-        "duplicate_evidence": package["duplicate"]["evidence"],
+        "duplicate_evidence": [(names.get(str(key), key), strength, basis)
+                               for key, strength, basis in package["duplicate"]["evidence"]],
         "verification": discovery.verification(state, date.today()),
         "checked_on": state.get("checked_on", ""),
         "dismissed": state.get("dismissed", ""),
         "source": state.get("source", ""), "credit": _credit(state.get("source", "")),
         "files": package["files"], "documents": package["documents"], "blockers": package["blockers"],
-        "questions": [text for _, text in package["conditions"]],
+        "questions": [_named(text, names) for _, text in package["conditions"]],
         "approved": any(r.get("kind") == "approval" and r.get("digest") == package["digest"]
                         and (ws.is_demo or not r.get("simulated")) for r in ledger),
         "submitted": any(r.get("kind") == "submitted" for r in ledger),
@@ -217,7 +244,7 @@ def approval_review(ws, vacancy_id):
     vacancy = package["vacancy"]
     return {"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"], "url": vacancy.get("url", ""),
             "decision": package["eligibility"]["decision"], "blockers": package["blockers"],
-            "questions": [{"key": key, "text": text} for key, text in package["conditions"]],
+            "questions": [{"key": key, "text": _named(text, _record_names(ws))} for key, text in package["conditions"]],
             "documents": previews, "digest": package["digest"], "confirm_word": CONFIRM_WORD,
             "minimum_answer": approvals.MINIMUM_ANSWER,
             "approved": any(r.get("kind") == "approval" and r.get("digest") == package["digest"]
@@ -400,6 +427,12 @@ def add_vacancy(ws, data):
     fields = ("company", "title", "description", "country", "location", "url", "arrangement")
     vacancy = {k: _text(data.get(k, ""), k).strip() for k in fields}
     vacancy = {k: v for k, v in vacancy.items() if v}
+    if vacancy.get("country"):
+        vacancy["country"] = places.country_code(vacancy["country"])
+    if data.get("confirm") is not True:
+        same = _same_stored(ws, vacancy)
+        if same:
+            return {"duplicate": {k: same[k] for k in ("id", "company", "title")}}
     base = re.sub(r"[^a-z0-9]+", "-", f"{vacancy.get('company', '')} {vacancy.get('title', '')}".lower()).strip("-")[:50]
     base = base.strip("-") or f"job-{datetime.now():%Y%m%d%H%M%S}"
     vacancy_id, number = base, 1
@@ -408,6 +441,18 @@ def add_vacancy(ws, data):
         vacancy_id = f"{base}-{number}"
     ws.add_vacancy(vacancy_id, vacancy)
     return {"id": vacancy_id}
+
+
+def _same_stored(ws, vacancy):
+    """A stored vacancy that looks like this one, or None."""
+    for vacancy_id in ws.vacancy_ids():
+        try:
+            other = ws.vacancy(vacancy_id)
+        except (WorkspaceError, ValueError):
+            continue
+        if duplicates.compare(vacancy, other)[0]:
+            return other
+    return None
 
 
 def set_status(ws, vacancy_id, status, note="", on="", reopened=False):
@@ -534,6 +579,16 @@ def setup_values(ws):
             "phone": contact.get("phone", "")}
 
 
+def _country_list(items):
+    """Names and codes, also several codes in one entry ("DE PK") -> two-letter codes."""
+    found = []
+    for item in items:
+        whole = places.country_code(item)
+        parts = [whole] if len(whole) == 2 else [places.country_code(part) for part in item.split()]
+        found += [part for part in parts if part not in found]
+    return found
+
+
 def save_setup(ws, values):
     """Merge the guided fields into the profile; every other setting you have stays. Comments are not kept (the previous
     file is saved as profile.toml.bak)."""
@@ -542,6 +597,9 @@ def save_setup(ws, values):
     except (tomllib.TOMLDecodeError, OSError, ValueError):
         raise WorkspaceError("profile.toml cannot be read; correct it in the text editor first.")
     profile["name"] = _text(values.get("name", ""), "name", 200).strip()
+    values = dict(values)
+    if str(values.get("country") or "").strip():
+        values["country"] = places.country_code(values["country"])
     if values.get("years_experience") in (None, ""):
         profile.pop("years_experience", None)  # not said is not the same as none
     else:
@@ -559,6 +617,8 @@ def save_setup(ws, values):
         if not (isinstance(items, list) and all(isinstance(i, str) for i in items)):
             raise WorkspaceError(f"{field} must be a list.")
         profile[field] = [i.strip() for i in items if i.strip()]
+        if field in ("work_authorisation", "needs_sponsorship"):
+            profile[field] = _country_list(profile[field])
     for table, fields in (("location", ("country", "city", "relocate")), ("contact", ("email", "phone"))):
         profile.setdefault(table, {}).update({f: _text(values.get(f, ""), f, 200).strip() for f in fields})
     languages = values.get("languages", {})
@@ -576,6 +636,10 @@ def save_setup(ws, values):
             raise WorkspaceError(f"{field} must be a list.")
         target = profile if table is None else profile.setdefault(table, {})
         target[entry] = [i.strip() for i in items if i.strip()]
+        if field == "search_countries":  # names become codes; a region you defined stays as written
+            regions = {name.lower() for name in profile.get("regions", {})}
+            target[entry] = [i if i.lower() in regions or len(places.country_code(i)) != 2 else places.country_code(i)
+                             for i in target[entry]]
     if "background" in values:
         given = values["background"]
         if not isinstance(given, dict):
@@ -613,7 +677,7 @@ def save_sources_text(ws, text):
 
 
 # --------------------------------------------------------------------------------------------------------------- history
-def import_history(ws, name, content, dry_run):
+def import_history(ws, name, content, dry_run, skip_invalid=False, expected=None):
     suffix = Path(_text(name, "file name", 200)).suffix.lower()
     if suffix not in (".csv", ".json"):
         raise WorkspaceError("Choose a .csv or .json file.")
@@ -621,7 +685,7 @@ def import_history(ws, name, content, dry_run):
         path = Path(folder) / f"import{suffix}"
         storage.write_text(path, _text(content, "file", 5_000_000).lstrip("﻿"))
         try:
-            result = history.run(ws, path, dry_run=dry_run)
+            result = history.run(ws, path, dry_run=dry_run, skip_invalid=skip_invalid, expected=expected)
         except (WorkspaceError, ValueError) as error:  # name what you chose, not the temporary copy
             raise WorkspaceError(str(error).replace(path.name, Path(name.replace("\\", "/")).name))
     return {"added": [{k: e.get(k, "") for k in ("company", "title", "status", "applied_on")} for e in result["added"]],

@@ -378,7 +378,7 @@ def source_health(ws, today=None):
                      "left_out": health.get("left_out", 0),
                      "error": health.get("last_error", ""),
                      "failures": health.get("failures", 0), "empty_runs": health.get("empty_runs", 0),
-                     "resting_until": until, "shrunk": bool(health.get("shrunk"))})
+                     "resting_until": until, "shrunk": bool(health.get("shrunk")), "cut": health.get("cut")})
     return {"sources": rows, "problem": ""}
 
 
@@ -440,7 +440,8 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
     verifiable, complete = source["kind"] in boards.LIVE, source["kind"] in boards.COMPLETE
     mine = {i: e for i, e in state["vacancies"].items() if e.get("source") == key}
     try:
-        narrow = {"countries": sorted(countries)} if source["kind"] == "himalayas" and countries else {}
+        narrow = ({"countries": sorted(countries)}
+                  if countries and source["kind"] in ("himalayas", *boards.HOME) else {})
         jobs = fetch(source["kind"], source["board"], company=source.get("company", ""), **narrow)
     except WorkspaceError as error:
         summary["error"] = health["last_error"] = str(error)
@@ -465,6 +466,7 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
     if not shrunk:  # the earlier size stays the yardstick while the drop is in doubt
         health.update({"listed": count, "shrunk_days": 0})
     summary["listed"] = len(jobs)
+    summary["cut"] = health["cut"] = getattr(jobs, "cut", None)
     from . import employers  # it uses this module
 
     if source["kind"] in employers.AGGREGATORS and jobs and not shrunk:
@@ -684,6 +686,11 @@ def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None
 
 
 # -------------------------------------------------------------------------------------------------------- verification
+def checkable(entry):
+    """Whether verify() can ask a source about this vacancy; one you added by hand has none to ask."""
+    return str(entry.get("source") or "").partition(":")[0] in boards.LIVE and bool(entry.get("requisition_id"))
+
+
 def verify(ws, vacancy_ids, today=None, check=boards.check_one):
     """Re-check chosen vacancies at their source. -> [(id, status, detail)]."""
     today = today or date.today()
