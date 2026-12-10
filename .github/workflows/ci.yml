@@ -30,7 +30,11 @@ jobs:
           ROLEKEEL_REAL_SCHEDULER: "1"
         shell: bash
         run: |
-          python -m unittest discover -s tests -p test_schedule_windows.py -v > scheduler.txt 2>&1 && { cat scheduler.txt; exit 0; }
+          python -m unittest discover -s tests -p test_schedule_windows.py -v > scheduler.txt 2>&1 && {
+            cat scheduler.txt
+            if grep -q "NOT VERIFIED" scheduler.txt; then echo "::notice::Scheduler: registered, but the task did not start here"
+            else echo "::notice::Scheduler: registered, moved, run by Windows (report written) and removed"; fi
+            exit 0; }
           cat scheduler.txt
           echo "::error::$(tail -25 scheduler.txt | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
           exit 1
