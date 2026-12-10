@@ -122,6 +122,10 @@ Any `block` reason gives `BLOCKED`, otherwise any `review` reason gives `REVIEW`
 | Citizenship or security-clearance wording | review |
 | Preferences not met: arrangement, target country, employment or contract type, hours, salary | review |
 | More experience asked than your tolerance (block only if you choose it) | review |
+| "Several years" of experience, or years in a field your profile does not show | review |
+| German asked as "fluent", "good" or B1 and above, and your German is A2 or lower | block |
+| A driving licence asked; a named field of study unlike yours; most skills in the requirements section missing | review |
+| Hiring limited to named countries that do not include yours | block or review |
 | Qualifications or most required skills missing | review |
 | Residency limit in the text elsewhere: block if `relocate = "no"` and the wording is plain | block or review |
 | Right to work required where you would need sponsorship that is not offered | block |

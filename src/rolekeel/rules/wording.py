@@ -20,7 +20,7 @@ _WHO = re.compile(r"\b(?:citizens?|nationals|citizenship|nationality)\b|\bbe (?:
                   r"\bpermanent residents?\b|\bclearance\b", re.I)
 _LIMIT = re.compile(r"\b(?:only|must|required|require\w*|mandatory|essential|need\w*|have to|has to|open to|reserved|"
                     r"eligible|applicants?|candidates?|hold|active|security)\b", re.I)
-_NO_LIMIT = re.compile(r"\b(?:do(?:es)? not|don't|no) need\b|\bnot (?:required|necessary)\b|\bregardless\b|\bno clearance\b",
+_NO_LIMIT = re.compile(r"\b(?:do(?:es)? not|don't|no) need\b|\bnot (?:required|necessary)\b|\bregardless\b|\bwithout regard\b|\bno clearance\b",
                        re.I)
 
 

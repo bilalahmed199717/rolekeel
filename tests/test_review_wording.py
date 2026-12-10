@@ -49,9 +49,10 @@ class Languages(unittest.TestCase):
             self.assertNotEqual(decide(text, languages={"english": "c1", "french": "native"}), "BLOCKED", text)
 
     def test_a_country_adjective_does_not_block(self):
-        for text in ("A German driving licence is required.", "Valid German work permit required.",
-                     "Knowledge of German labour law is required."):
+        for text in ("Valid German work permit required.", "Knowledge of German labour law is required."):
             self.assertEqual(decide(text), "ELIGIBLE", text)
+        # not a language demand; the licence itself is a question while the profile says nothing about one
+        self.assertEqual(decide("A German driving licence is required."), "REVIEW")
 
     def test_citizenship_wording_is_not_a_language_block(self):
         self.assertNotEqual(decide("No German citizenship is needed for this position."), "BLOCKED")

@@ -35,7 +35,7 @@ CASES = {
         ("ELIGIBLE", "", job(country="DE", arrangement="onsite", employment_type="working-student", hours_per_week=18)),
         ("REVIEW", "outside your range", job(country="DE", arrangement="onsite", hours_per_week=40)),
         ("BLOCKED", "not offered", job(country="US", arrangement="onsite", sponsorship="not_offered")),
-        ("REVIEW", "check your A2", job(country="DE", description="Fluent German is required for this role.")),
+        ("REVIEW", "check your A2", job(country="DE", description="German is required for this role.")),
     ],
     "remote-from-pakistan": [
         ("ELIGIBLE", "", job(country="US", contract_type="contractor", **WORLD)),

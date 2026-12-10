@@ -1,4 +1,8 @@
-"""Languages without dedicated wording rules. This module only ever asks for REVIEW: it never blocks."""
+"""Languages without dedicated wording rules.
+
+They ask for REVIEW. They block only on a plain demand ("fluent Dutch", "Dutch is required") for a language your profile
+lists as "none", or on a required native speaker where it lists a lower level. A language it does not mention is a question.
+"""
 import re
 import unicodedata
 
@@ -32,6 +36,20 @@ _ONE = rf"(?:{'|'.join(NAMES)})"
 _LIST = re.compile(rf"\b{_ONE}(?:\s*(?:,|/|\bor\b)\s*(?:(?:fluent|native|good|in)\s+)?{_ONE}\b)+", re.I)
 
 
+_QUALITY = r"(?:native|fluent|fluency in|proficient in|business[- ]fluent|excellent|perfect|c1|c2)"
+_DEMANDED = r"(?:is |are )?(?:strictly )?(?:required|mandatory|essential|a must|a prerequisite)"
+def _plain_demand(language, sentence, part):
+    """True when this part of the sentence, with nothing optional or open about it, asks for the language."""
+    if soft(sentence, part) or re.search(r"\bor\b|/|\bif\b|\bnot\b|n't\b|\bunless\b", part, re.I):
+        return False
+    return bool(re.search(rf"\b{_QUALITY}\b[^,;.]{{0,25}}?\b{language}\b|\b{language}\b\s*{_DEMANDED}|"
+                          rf"\b{language}\b[^,;.]{{0,12}}\b(?:native|c1|c2)\b", part, re.I))
+
+
+_PEOPLE = re.compile(r"\s+(?:engineers|colleagues|team|teams|office|entity|subsidiary|market|headquarters|government|law)\b",
+                     re.I)
+
+
 def _alternatives(sentence):
     """Sets of languages the sentence offers as a choice: "French or Spanish", "French, Dutch or English"."""
     choices = []
@@ -48,13 +66,23 @@ def reasons(text, levels, covered):
         if _FOREIGN_NAME.search(sentence) and _FOREIGN_DEMAND.search(sentence):
             found.append(("review", f'A language requirement written in another language: "{sentence[:160]}"'))
             continue
-        matches = list(_WORD.finditer(sentence))
+        # "our French engineers" are people, not a language demand
+        matches = [m for m in _WORD.finditer(sentence) if not _PEOPLE.match(sentence, m.end())]
         if not matches or not (LANGUAGE_CUE.search(sentence) or STRONG.search(sentence)):
             continue
         spoken = {ALIASES.get(m.group(0).lower(), m.group(0).lower()): m for m in matches}
         choices = _alternatives(sentence)
         for language, match in sorted(spoken.items()):
             mine = levels.get(language, "none")
+            native_only = (mine not in ("none", "native", "c2")
+                           and re.search(rf"\bnative\s+{language}\b[^.;]{{0,15}}\b(?:required|mandatory|essential)", sentence, re.I))
+            if language not in covered and (levels.get(language) == "none" or native_only) \
+                    and _plain_demand(language, sentence, clause(sentence, match)):
+                known = any(language in c and any(levels.get(o, "none") != "none" for o in c - {language}) for c in choices)
+                if not known:
+                    have = f"your profile says {mine.upper()}" if mine != "none" else "your profile does not list it"
+                    found.append(("block", f'{language.title()} is required and {have}: "{sentence[:160]}"'))
+                    continue
             if language in covered or mine in ("c2", "native"):
                 continue
             known_alternative = any(language in c and any(levels.get(o, "none") != "none" for o in c - {language})
@@ -64,6 +92,7 @@ def reasons(text, levels, covered):
             else:
                 have = f"your profile says {mine.upper()}" if mine != "none" else "your profile does not list it"
                 found.append(("review", f'{language.title()} appears to be required and {have}: "{sentence[:160]}"'))
+    found.sort(key=lambda item: ("block", "review", "note").index(item[0]))
     return found[:4]
 
 

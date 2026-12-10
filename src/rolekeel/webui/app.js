@@ -111,6 +111,20 @@ function message(text, kind) {
 }
 const fail = (error) => message(error.message || String(error), "error");
 
+/* A yes/no question in the app's own box, "Cancel" preselected -> Promise of true or false. */
+function ask(text, yes) {
+  return new Promise((resolve) => {
+    const done = (answer) => { box.close(); box.remove(); resolve(answer); };
+    const no = el("button", { type: "button", text: "Cancel", onclick: () => done(false) });
+    const box = el("dialog", { class: "ask", "aria-label": "Please confirm", oncancel: (event) => { event.preventDefault(); done(false); } },
+      el("p", { class: "wrap", text }),
+      el("div", { class: "row" }, no, el("button", { type: "button", class: "primary", text: yes || "OK", onclick: () => done(true) })));
+    document.body.append(box);
+    box.showModal();
+    no.focus();
+  });
+}
+
 /* ------------------------------------------------------------------------------------------------ wording */
 /* Some messages from the program are worded for its command line or name its files. Say them for this window.
    Used for the program's own messages only, never for a posting, a document or anything you typed. */
@@ -134,6 +148,8 @@ const WORDING = [
   [/Install Rolekeel first[\s\S]*/g, "Daily runs need the installed version of Rolekeel."],
   [/Settle first: /g, "Settle first: "],
   [/\[\[(\w+)\]\]/g, "$1"],
+  [/(?:profile\.toml: |Profile: )?language level for (\w+) must be one of: .*/g,
+    (all, name) => "Choose a level for " + name[0].toUpperCase() + name.slice(1) + "."],
   [/profile\.toml: /g, "Profile: "],
   [/profile\.toml(?!\.bak)/g, "your profile"],
   [/sources\.toml/g, "your sources"],
@@ -742,7 +758,7 @@ async function vacancyScreen({ arg: id, onDirty }) {
     d.submitted ? el("p", { text: "A submission is recorded for this vacancy." })
       : [el("p", { text: "Rolekeel sends nothing. Submit the application yourself on the employer's site, then record it here." }),
         form("I submitted it", async () => {
-          if (!confirm("Record that you have submitted this application yourself? This is recorded once.")) return;
+          if (!await ask("Record that you have submitted this application yourself? This is recorded once.")) return;
           await api("/api/vacancy/submitted", { id, note: note.value, cv: cv.value });
           await changed("Submission recorded.");
         }, el("div", { class: "fields" }, field("Note", note, "Optional."), field("CV variant", cv, "Optional name, to compare CV versions later.")),
@@ -934,7 +950,7 @@ function draftCard(id, files) {
     onchange: (e) => { state.paper = e.target.value; },
   });
   const make = (kind, noun, name, route) => actionButton((has(name) ? "Replace the " : "Draft ") + noun, async () => {
-    if (has(name) && !confirm("Overwrite " + name + "? Any edits you made in that file are lost.")) return;
+    if (has(name) && !await ask("Overwrite " + name + "? Any edits you made in that file are lost.")) return;
     const here = stayingHere();
     const r = await api(route, { id, replace: has(name), template: state.template, paper: state.paper });
     state.drafts.set(key(kind), r);
@@ -1082,7 +1098,7 @@ function importCard() {
     showResult(r);
   }, null, "Reading");
   const undo = actionButton("Undo last import", async () => {
-    if (!confirm("Take back the latest import? Records you changed afterwards stay.")) return;
+    if (!await ask("Take back the latest import? Records you changed afterwards stay.")) return;
     const r = await api("/api/history/undo", {});
     await changed("Removed " + plural(r.removed, "record") + ", kept " + r.kept + " you had changed. Backup: " + r.backup + ".");
   });
@@ -1287,7 +1303,7 @@ async function cvScreen({ onDirty }) {
     },
   });
   const save = actionButton("Save facts", async () => {
-    if (text.dirty() && !confirm("The Advanced editor has unsaved changes. Saving this form discards them. Continue?")) return;
+    if (text.dirty() && !await ask("The Advanced editor has unsaved changes. Saving this form discards them. Continue?")) return;
     const items = collect();
     const unnamed = items.findIndex((item) => !item.name);
     if (unnamed >= 0) {
@@ -1299,13 +1315,13 @@ async function cvScreen({ onDirty }) {
     await changed("Your facts are saved.");
   }, { class: "primary", disabled: !!data.problem }, "Saving");
   const begin = data.exists ? null : actionButton("Start from my profile", async () => {
-    if (formDirty() && !confirm("Discard what you typed and start from your profile?")) return;
+    if (formDirty() && !await ask("Discard what you typed and start from your profile?")) return;
     const r = await api("/api/facts/start", {});
     dirtyChecks = [];
     await changed("Added " + plural(r.items, "entry", "entries") + " from your profile. Now add your jobs, studies and projects.");
   });
   const saveText = actionButton("Save text", async () => {
-    if (formDirty() && !confirm("The form has unsaved changes. Saving the text discards them. Continue?")) return;
+    if (formDirty() && !await ask("The form has unsaved changes. Saving the text discards them. Continue?")) return;
     await api("/api/facts", { text: text.area.value });
     dirtyChecks = [];
     await changed("Saved. The previous version is kept as a backup.");
@@ -1445,14 +1461,14 @@ async function profileScreen({ overview, onDirty }) {
   onDirty(text.dirty);
 
   const saveGuided = form("Save profile", async () => {
-    if (text.dirty() && !confirm("The text editor below has unsaved changes. Saving this form discards them. Continue?")) return;
+    if (text.dirty() && !await ask("The text editor below has unsaved changes. Saving this form discards them. Continue?")) return;
     await api("/api/setup", guided.collect());
     dirtyChecks = [];
     await changed("Profile saved. The previous version is kept as a backup.");
   }, guided.content);
 
   const saveText = actionButton("Save text", async () => {
-    if (guidedDirty() && !confirm("The form above has unsaved changes. Saving the text discards them. Continue?")) return;
+    if (guidedDirty() && !await ask("The form above has unsaved changes. Saving the text discards them. Continue?")) return;
     await api("/api/profile", { text: text.area.value });
     dirtyChecks = [];
     await changed("Saved. The previous version is kept as a backup.");
@@ -1579,7 +1595,7 @@ function scheduleCard(data) {
     await changed("Rolekeel will now search every day at " + time.value + ".");
   }, { class: "primary" }, "Waiting");
   const remove = data.installed ? actionButton("Stop the daily search", async () => {
-    if (!confirm("Stop searching automatically every day?")) return;
+    if (!await ask("Stop searching automatically every day?")) return;
     await api("/api/schedule/remove", {});
     await changed("The daily search is off.");
   }) : null;
@@ -1635,17 +1651,17 @@ async function sourcesScreen({ overview, onDirty }) {
   const kind = select(data.kinds.map((k) => [k.kind, k.label]), data.kinds[0].kind, { "aria-label": "Type of source to add" });
 
   const save = actionButton("Save sources", async () => {
-    if (text.dirty() && !confirm("The Advanced editor has unsaved changes. Saving this form discards them. Continue?")) return;
+    if (text.dirty() && !await ask("The Advanced editor has unsaved changes. Saving this form discards them. Continue?")) return;
     const values = collect();
     if (values.sources.some((x) => !x.board)) throw new Error("Fill in the company name or address of every source, or remove it.");
     if (values.lanes.some((x) => !x.name)) throw new Error("Give every search direction a name, or remove it.");
-    if (!values.sources.length && !values.lanes.length && data.sources.length && !confirm("Remove all job sources?")) return;
+    if (!values.sources.length && !values.lanes.length && data.sources.length && !await ask("Remove all job sources?")) return;
     await api("/api/sources/form", values);
     dirtyChecks = [];
     await changed("Sources saved.");
   }, { class: "primary", disabled: off }, "Saving");
   const saveText = actionButton("Save text", async () => {
-    if (formDirty() && !confirm("The form has unsaved changes. Saving the text discards them. Continue?")) return;
+    if (formDirty() && !await ask("The form has unsaved changes. Saving the text discards them. Continue?")) return;
     await api("/api/sources", { text: text.area.value });
     dirtyChecks = [];
     await changed("Saved.");
@@ -1684,7 +1700,7 @@ async function dataScreen() {
   const picked = s.picked || {};
   const waiting = el("p", { role: "alert", class: "banner" });
   waiting.hidden = true;
-  const ask = async (path) => {
+  const askServer = async (path) => {
     waiting.hidden = false;
     waiting.textContent = WAITING_FOR_YES;
     try {
@@ -1708,7 +1724,7 @@ async function dataScreen() {
         ? plan.to + " already holds Rolekeel data. Nothing will be copied; Rolekeel will use it as it is."
         : plan.files + " files (" + sizeText(plan.bytes) + ") will be copied to " + plan.to + ". Every file is checked, and the old folder stays as it is." }),
       el("div", { class: "row" }, actionButton(plan.action === "use" ? "Use this folder" : "Move my data there", async () => {
-        const done = await ask("/api/storage/move");
+        const done = await askServer("/api/storage/move");
         await changed("Rolekeel now uses " + done.data + ". The old folder was kept. " + (done.schedule || ""));
       }, { class: "primary" }, "Working")));
   };
@@ -1733,7 +1749,7 @@ async function dataScreen() {
       chosenLine("Backup file", picked["restore-file"]), chosenLine("Restore into", picked["restore-folder"]),
       el("div", { class: "row" }, choose("Choose backup file", "restore-file"), choose("Choose empty folder", "restore-folder"),
         actionButton("Restore", async () => {
-          const r = await ask("/api/storage/restore");
+          const r = await askServer("/api/storage/restore");
           await changed("Restored. Rolekeel now uses " + r.data + ". " + (r.schedule || ""));
         }, { disabled: !(picked["restore-file"] && picked["restore-folder"]) }, "Restoring"))),
     card("Copies for you",
@@ -1783,7 +1799,7 @@ const themeLabel = () => { $("theme").textContent = darkNow() ? "Use light theme
 
 async function closeRolekeel() {
   const warning = (searching() ? "A search is still running and would be stopped. " : "") + (unsaved() ? "Unsaved input on this screen is lost. " : "");
-  if (!confirm(warning + "Close Rolekeel?")) return;
+  if (!await ask(warning + "Close Rolekeel?")) return;
   try {
     await api("/api/quit", {});
   } catch (error) {
@@ -1819,14 +1835,16 @@ function start() {
   for (const screen of SCREENS.filter((s) => !s.parent)) {
     $("nav").append(el("a", { href: "#/" + screen.id, "data-id": screen.id, text: screen.title }));
   }
-  window.addEventListener("hashchange", () => {
+  window.addEventListener("hashchange", async () => {
     if (location.hash && !location.hash.startsWith("#/")) {
       takeToken(); // a newly printed address pasted into the same window
     } else if (location.hash === shownHash) {
       return;
-    } else if (unsaved() && !confirm("You have unsaved input on this screen. Leave without saving?")) {
-      history.replaceState(null, "", shownHash || location.pathname);
-      return;
+    } else if (unsaved()) {
+      const wanted = location.hash;
+      history.replaceState(null, "", shownHash || location.pathname); // stay until the person has answered
+      if (!await ask("You have unsaved input on this screen. Leave without saving?", "Leave")) return;
+      history.replaceState(null, "", wanted);
     }
     render(true);
   });

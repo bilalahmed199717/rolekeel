@@ -1,7 +1,7 @@
 """English requirement wording, in English or German postings."""
 import re
 
-from .common import DOUBT, LEVEL_WORD, NAMES, NEGATED, PREFERRED, RANK, clause, sentences, soft
+from .common import DOUBT, LEVEL_WORD, NAMES, NEGATED, PREFERRED, RANK, cefr_for, clause, sentences, soft
 
 LANGUAGE = "english"
 STOPWORDS = frozenset("the and you with for our are is will your we of to in a an be as on this have or".split())
@@ -65,9 +65,14 @@ def reasons(text, level):
     if status == "unclear" and level not in ("c2", "native"):
         return [("review", f'English is mentioned but the requirement is unclear: "{evidence}"')]
     if status == "level":
-        needed = max((RANK[w.lower()] for w in LEVEL_WORD.findall(evidence)), default=RANK["c1"])
+        explicit = cefr_for(evidence, "english")
+        if explicit is None and LEVEL_WORD.search(evidence) and not re.search(r"fluen|fließend|verhandlungssicher", evidence, re.I):
+            return []  # the level in this sentence belongs to German
+        needed = RANK["c1"] if explicit is None else explicit
         if level == "none":
             return [("block", f'English is required and your profile has none: "{evidence}"')]
+        if explicit is not None and explicit >= RANK["b2"] and RANK[level] <= RANK["a2"]:
+            return [("block", f'English is required above your {level.upper()}: "{evidence}"')]
         if RANK[level] < needed:
             return [("review", f'Asks for more English than your profile states ({level.upper()}): "{evidence}"')]
     if status == "not_demanding" and level == "none" and not PREFERRED.search(evidence) and not NEGATED.search(evidence):

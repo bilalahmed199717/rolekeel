@@ -1,7 +1,7 @@
 """German requirement wording, in English or German postings."""
 import re
 
-from .common import LANGUAGE_CUE, LEVEL_WORD, NAMES, NEGATED, PREFERRED, RANK, clause, sentences
+from .common import LANGUAGE_CUE, NAMES, NEGATED, PREFERRED, RANK, cefr_for, clause, sentences
 
 LANGUAGE = "german"
 STOPWORDS = frozenset("und der die das mit für ist sind wir du sie ein eine bei von zu im auf deine unser werden".split())
@@ -26,7 +26,37 @@ GERMAN_REQUIRED = re.compile(
     r"\bsehr\s+gut(es)?\s+deutsch\b|"
     r"\b(full|professional|working|full working|full professional)\s+(working\s+)?proficiency\s+(in\s+)?(the\s+)?german\b|"
     r"\b(a1|a2|b1|b2|c1|c2)\b[^.;]{0,25}\bin\s+(both\s+)?(english\s+and\s+german|german(\s+and\s+english)?)\b|"
-    r"\bgerman[- ]speaker\b|\(german[- ]speaking\))", re.I)
+    r"\bgerman[- ]speaker\b|\(german[- ]speaking\)|"
+    # "Deutsch auf C1-Niveau", "C1 Deutsch"
+    r"\bdeutsch\w*\s+(?:auf\s+)?(?:mindestens\s+)?(?:dem\s+)?(?:niveau\s+)?\(?[bc][12]\b|\b[bc][12][- ]?(?:niveau\s+)?(?:deutsch|german)|"
+    # "gute Deutsch- und Englischkenntnisse", "sichere Kenntnisse in Deutsch"
+    r"(?:fließend\w*|verhandlungssicher\w*|sicher\w*|gute\w*|exzellent\w*|ausgezeichnet\w*|hervorragend\w*)\s+(?:\w+\s+)?"
+    r"(?:(?:sprach)?kenntnisse\s+(?:der|in)\s+(?:der\s+)?)?(?:englisch\w*-?\s*(?:und|&|sowie|\+|/)\s*)?deutsch|"
+    r"communicat\w+\s+(?:in\s+)?(?:both\s+)?(?:english\s+and\s+german|german\s+and\s+english))", re.I)
+_QUALITY_WORD = re.compile(
+    r"(?P<high>\bfließend\w*|\bfluen\w*|\bverhandlungssicher\w*|\bbusiness[- ](?:fluen\w*|level)|\bvery good\b|\bsehr\s+gut\w*|"
+    r"\bexcellent\b|\bexzellent\w*|\bausgezeichnet\w*|\bhervorragend\w*|\bproficien\w*|\badvanced\b)|"
+    r"(?P<good>\bgood\b|\bstrong\b|\bgute\w*|\bsicher\w*)|"
+    r"(?P<basic>\bbasic\w*|\bgrundkenntnisse\b|\bgrundlegend\w*|\bconversational\b|\bsome\b|\berste\b)", re.I)
+
+
+def _quality(sentence):
+    """The level that the quality word belonging to German asks for, or None: "fluent English and basic German" asks
+    for basic German."""
+    for part in _SEGMENT.split(sentence):
+        mention = re.search(r"german|deutsch", part, re.I)
+        if not mention:
+            continue
+        words = list(_QUALITY_WORD.finditer(part))
+        before = [w for w in words if w.start() < mention.start()]
+        after = [w for w in words if w.start() >= mention.start()
+                 and not re.search(r"english|englisch", part[w.end():], re.I)]
+        word = before[-1] if before else after[0] if after else None
+        if word:
+            return {"high": RANK["c1"], "good": RANK["b1"], "basic": None}[word.lastgroup]
+    return None
+
+
 STRONG_REQUIREMENT = re.compile(r"(erforderlich|zwingend|vorausgesetzt|notwendig|required|mandatory|\bmust\b|essential|"
                                 r"fließend|fluent|verhandlungssicher|\b(b2|c1|c2)\b)", re.I)
 _DE = r"(?:german|deutsch)\w*(?:[-\s]+(?:language|skills?|knowledge|proficiency|kenntnisse|sprachkenntnisse))*"
@@ -55,7 +85,7 @@ _COUNTRY_ADJECTIVE = re.compile(
     r"\b(?:our|the|a|an|their|its|of|with|to|for|include|includes|including|large|major|leading|strong|good)\s+german\s+"
     r"(?:office|market|subsidiary|entity|company|companies|customers?|clients?|law|banks?|branch|site|headquarters|"
     r"government|tax|economy|operations|colleagues|region|locations?|authorities|regulations?|automotive|industry|"
-    r"stakeholders|gaap|work ethic|engineering standards)\b", re.I)
+    r"stakeholders|gaap|work ethic|engineering standards|public holidays)\b", re.I)
 
 
 # "a German work permit" is never about the language, whatever else the sentence says.
@@ -114,13 +144,21 @@ def classify_german(text):
 def reasons(text, level):
     status, evidence = classify_german(text)
     if status == "mandatory":
-        needed = max((RANK[w.lower()] for w in LEVEL_WORD.findall(evidence)), default=None)
+        explicit = cefr_for(evidence, "german")
+        needed = explicit
+        if needed is None:
+            needed = _quality(evidence)
         if level not in ("none", "native") and re.search(r"\bnative\b|muttersprach", evidence, re.I):
             return [("review", f'A native speaker may be asked for; your profile says {level.upper()}: "{evidence}"')]
         if level == "none":
             return [("block", f'German is required and your profile has none: "{evidence}"')]
         if needed is not None and RANK[level] >= needed:
             return [("note", f'German requirement is covered by your {level.upper()}: "{evidence}"')]
+        # "fluent", "good" or B1 and up is unmet with only the basics; a nearer gap is for you to judge
+        if needed is not None and needed >= RANK["b1"] and RANK[level] <= RANK["a2"] and RANK[level] < needed:
+            return [("block", f'German is required above your {level.upper()}: "{evidence}"')]
+        if explicit is not None and RANK[level] < explicit:
+            return [("review", f'German is required above your {level.upper()}; check it: "{evidence}"')]
         if RANK[level] >= RANK["c1"]:
             return [("note", f'German is required; your profile says {level.upper()}: "{evidence}"')]
         return [("review", f'German is required; check your {level.upper()} is enough: "{evidence}"')]

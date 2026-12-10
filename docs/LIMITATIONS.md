@@ -5,7 +5,25 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 
 ## How screening was measured
 
-**The newest and strictest check.** 83 postings collected on 2026-12-08, mostly German working-student and early-career
+**The newest check (2026-12-10).** 102 postings from 92 employers not used before, 54 in German and 45 in English,
+labelled by an AI labeller that had read neither the code nor the rules, for four fictional people. Both versions were
+run once; no rule was written from these cases.
+
+| 39 should be excluded, 40 need your look, 23 are suitable | Before | Now | Now, excluding experience gaps |
+|---|---|---|---|
+| Unsuitable jobs excluded | 6 | 12 | 22 |
+| Unsuitable jobs shown `ELIGIBLE` | 1 | 1 | 1 |
+| Suitable jobs wrongly excluded | 0 | 0 | 0 |
+| Suitable jobs shown `ELIGIBLE` | 3 | 12 | 12 |
+| "Needs your look" jobs shown `ELIGIBLE` | 1 | 5 | 5 |
+| All answers `REVIEW` | 91 | 72 | 61 |
+| Agrees with the label | 48 of 102 | 59 of 102 | 69 of 102 |
+
+Read it as: better, and still a first sort. Most answers are still `REVIEW`, two in three unsuitable jobs are not
+excluded unless you choose to exclude experience gaps, and 5 jobs that deserved a question were shown as clean. One
+profile had no suitable case and the set leans to German postings. Skills are recognised mostly in technical fields.
+
+**An earlier check.** 83 postings collected on 2026-12-08, mostly German working-student and early-career
 roles, 45 in German, labelled by an AI labeller that had not read the rules, for four fictional people. Run without any
 rule having been written from them:
 

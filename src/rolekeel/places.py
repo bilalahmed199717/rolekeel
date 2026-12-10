@@ -99,6 +99,28 @@ def restriction(text):
     return found
 
 
+_STRICT = {**_REGIONS, "eu": set(_EU), "european union": set(_EU), "european": _EUROPE}
+_STRICT_REGION = re.compile(r"(?<!\w)(" + "|".join(sorted(_STRICT, key=len, reverse=True)) + r")(?!\w)", re.I)
+_EVERYWHERE = re.compile(r"\b(?:worldwide|anywhere in the world|global(?:ly)?)\b", re.I)
+
+
+def included(text, country):
+    """Does this wording name a region that certainly contains the country? ("EU" means members only.)"""
+    if not country:
+        return False
+    return any(country in _STRICT[r.lower()] for r in _STRICT_REGION.findall(str(text or "")))
+
+
+def names_region(text):
+    """Does a text name a region ("Europe", "EMEA", "worldwide") rather than only countries?"""
+    return bool(_STRICT_REGION.search(str(text or "")) or _EVERYWHERE.search(str(text or "")))
+
+
+def remote_includes(line, country):
+    """Does a remote posting's location line certainly allow this country: it says worldwide."""
+    return bool(country) and bool(_EVERYWHERE.search(str(line or "")))
+
+
 def searched(profile):
     """-> the countries you want postings from, or an empty set when you did not say (or said anywhere)."""
     chosen = profile.get("search", {}).get("countries", [])

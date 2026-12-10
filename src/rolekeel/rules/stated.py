@@ -49,11 +49,18 @@ _CITIZEN = re.compile(
     r"\b(?:must|only|required to)\b[^.;]{0,30}?\b(?:be\s+)?(?:a\s+|an\s+)?(" + "|".join(map(re.escape, NATIONALITIES)) +
     r")\s+(?:citizens?|nationals?)\b", re.I)
 
+_ACROSS = re.compile(r"\bacross\b[^.;]{0,40}\btime[- ]?zones?\b", re.I)
+_EUROPEAN_ZONE = re.compile(r"\b(?:CET|CEST|European?)\b")
+_FAR_ZONE = re.compile(r"\b(?:US|PST|EST|CST|PT|ET|APAC|IST|American|Pacific|Eastern)\b")
+_HIRING_LIST = re.compile(r"\b(?:able to|can(?: only)?|only)\s+(?:currently\s+)?hire\w*\s+(?:\w+\s+){0,2}?in the following\b",
+                          re.I)
+
 # the applicant has to be a student now
 _ENROLLED = re.compile(
     r"\b(?:currently\s+enrolled\b|you\s+are\s+(?:currently\s+)?(?:enrolled|studying)\b|"
     r"enrolled\s+(?:as\s+an?\s+(?:\w+\s+)?student|(?:in|at)\s+an?\s+(?:\w+[’']?s?\s+){0,2}"
     r"(?:bachelor|master|degree|university|studies|programme|program))|"
+    r"pursuing\s+(?:a|an|your)\s+(?:\w+\s+){0,2}(?:bachelor|master|degree)|"
     r"(?:du\s+studierst|sie\s+studieren|immatrikuliert|eingeschriebene?r?\s+student))", re.I)
 _STUDYING = re.compile(r"\bstudent\b|\bongoing\b|\bin progress\b|\benrolled\b|\bexpected\b", re.I)
 
@@ -126,6 +133,16 @@ def _places(sentence, match):
     return found
 
 
+def _named_countries(text):
+    """Every country named in a text; the short forms ("US", "UK") only in capitals."""
+    found = set()
+    for name, code in COUNTRIES.items():
+        short = len(name) <= 3
+        if re.search(rf"(?<!\w){re.escape(name.upper() if short else name)}(?!\w)", text, 0 if short else re.I):
+            found.add(code)
+    return found
+
+
 def _plain(sentence):
     return not (DOUBT.search(sentence) or PREFERRED.search(sentence))
 
@@ -143,6 +160,8 @@ def reasons(vacancy, profile):
     degree = highest_degree(profile)
     studying = (any(_STUDYING.search(q) for q in profile.get("qualifications", []))
                 or "working-student" in [str(t).lower() for t in profile.get("employment_types", [])])
+    from .. import places  # it reads COUNTRIES from this module
+
     found = []
     for sentence in sentences(_undot(text)):
         short = sentence[:150]
@@ -157,7 +176,21 @@ def reasons(vacancy, profile):
                 else:
                     found.append(("review", f'Applicants are expected to live in {named}: "{short}"'))
         elif _TIMEZONE.search(sentence):
-            found.append(("review", f'Working hours or time zone are specified: "{short}"'))
+            # helping people "across" several zones describes the work; a European zone suits a European residence
+            fits = (_ACROSS.search(sentence)
+                    or (places.included(sentence, residence)
+                        or _EUROPEAN_ZONE.search(sentence) and places.included("Europe", residence))
+                    and not _FAR_ZONE.search(sentence))
+            found.append(("note" if fits else "review", f'Working hours or time zone are specified: "{short}"'))
+
+        if _HIRING_LIST.search(sentence) and residence:
+            rest = text[max(text.find(sentence), 0):]
+            listed = _named_countries(rest)
+            if listed and residence not in listed:
+                # a region in the list may well hold your country, so then it stays a question
+                clear = relocate == "no" and not places.names_region(rest)
+                found.append(("block" if clear else "review",
+                              f'The employer hires only in listed countries, without yours: "{short}"'))
 
         match = _RIGHT.search(sentence)
         if match and not _places(sentence, match) & authorised:

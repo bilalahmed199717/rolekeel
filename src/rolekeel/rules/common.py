@@ -31,6 +31,28 @@ LANGUAGE_CUE = re.compile(r"fluen|native|proficien|bilingu|multilingu|trilingu|s
                           r"communicat|mother tongue|\b(?:a1|a2|b1|b2|c1|c2|level)\b|sprach|kenntnis|fließend|muttersprach", re.I)
 
 
+_LANGUAGE_NAMES = re.compile(r"\b(?:german|deutsch\w*|english|englisch\w*)", re.I)
+
+
+def cefr_for(sentence, language):
+    """The CEFR level the sentence attaches to "german" or "english". Each level belongs to the nearest language name;
+    one level for two names ("English and German at C1") counts for both; "C1/C2" asks for the lower one."""
+    names = list(_LANGUAGE_NAMES.finditer(sentence))
+    levels = list(LEVEL_WORD.finditer(sentence))
+    if not names or not levels:
+        return None
+    spoken = {"german" if n.group(0).lower()[0] in "gd" and not n.group(0).lower().startswith("eng") else "english"
+              for n in names}
+    found = []
+    for level in levels:
+        def distance(name):
+            return level.start() - name.end() if name.end() <= level.start() else name.start() - level.end()
+        nearest = "english" if min(names, key=distance).group(0).lower().startswith("eng") else "german"
+        if nearest == language or (len(levels) == 1 and len(spoken) == 2):
+            found.append(RANK[level.group(1).lower()])
+    return min(found) if found else None
+
+
 def soft(sentence, part):
     """True when the sentence says the thing is optional."""
     if re.search(r"\bnot\s+(?:just|only|optional)\b", sentence, re.I):

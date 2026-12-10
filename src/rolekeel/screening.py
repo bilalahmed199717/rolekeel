@@ -12,47 +12,13 @@ The same logic serves every market: wording rules are in `rules/`, places and pe
 import re
 
 from . import location, preferences, rules
-from .rules import stated
+from .rules import conditions, sections, stated
+from .rules import experience as experience_rules
 from .rules.common import PREFERRED, RANK, language_key, sentences
 from .rules.english import classify_english  # noqa: F401  (part of the public interface)
 from .rules.german import classify_german  # noqa: F401
 
 BLOCKED, REVIEW, ELIGIBLE = "BLOCKED", "REVIEW", "ELIGIBLE"
-
-NUMBER_WORDS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
-YEARS = re.compile(
-    r"(\d{1,2})\s*\+\s*(?:years?|yrs|jahre\w*)\b(?!\s+(?:old|of age))|"
-    r"\bminimum\s+(?:of\s+)?(\d{1,2})\s+(?:years?|yrs)\b(?!\s+(?:old|of age))|"
-    r"(\d{1,2})\s*\+?\s*(?:-\s*\d{1,2}\s*)?(?:years?|yrs|jahre\w*)\b[^.;]{0,50}(?:experience|erfahrung|required)|"
-    r"(?:mindestens|min\.?|at least)\s+(\d{1,2})\s+(?:years?|jahre\w*)\b(?!\s+(?:old|of age))|"
-    r"(?:experience|erfahrung)\b[^.;\d]{0,25}(\d{1,2})\s*\+?\s*(?:years?|jahre)|"
-    r"(\d{1,2})\s*-\s*\d{1,2}\s*\+?\s*(?:years?|yrs|jahre\w*)\s+(?:in|as|of|als)\b(?!\s+(?:a\s+row|age|business))|"
-    r"\bexp(?:erience)?\s*:\s*(\d{1,2})\s*(?:-\s*\d{1,2}\s*)?\+?\s*(?:years?|yrs)\b", re.I)
-# "Our firm has 25 years of experience" describes the employer
-EMPLOYER_HISTORY = re.compile(r"^(?:we|our|the (?:company|firm|group))\b[^\d]{0,40}\b(?:have|has|bring|brings|with)\b", re.I)
-ABOUT_APPLICANT = re.compile(r"\b(?:candidates?|applicants?|someone|you|looking for|seeking|seeks?|require\w*|need\w*|"
-                             r"hir(?:e|ing))\b", re.I)
-
-
-def _years_asked(sentence):
-    """The years of experience a sentence asks of the applicant, or None."""
-    sentence = re.sub("[–—]", "-", sentence)  # "3–5 years"
-    for value, word in enumerate(NUMBER_WORDS, start=2):
-        sentence = re.sub(rf"\b{word}\b(?=\s+(?:years?|yrs)\b)", str(value), sentence, flags=re.I)
-    match = YEARS.search(sentence)
-    if not match or (EMPLOYER_HISTORY.search(sentence) and not ABOUT_APPLICANT.search(sentence)):
-        return None
-    return int(next(g for g in match.groups() if g))
-
-
-_QUALIFIER = re.compile(r"[,;(]\s*(?:ideally|preferably|idealerweise|vorzugsweise|bevorzugt)\b.*", re.I)
-
-
-def _only_wished(sentence):
-    """"5 years, ideally in retail" asks for five years; only the field is a wish."""
-    before = _QUALIFIER.sub("", sentence)
-    return bool(PREFERRED.search(before if _years_asked(before) is not None else sentence))
-
 
 def _listed_languages(vacancy, levels):
     """Languages written into the vacancy file itself, in any language."""
@@ -67,33 +33,11 @@ def _listed_languages(vacancy, levels):
     return found
 
 
-_REQUIREMENTS = re.compile(
-    r"^\W*(?:(?:minimum|minimal|basic|required|key)\s+)?(?:requirements?|qualifications)\b|^\W*must[- ]haves?\b|"
-    r"^\W*you might be a (?:good|great) fit|^\W*you are\s*:|^\W*(?:deine |ihre )?qualifikation|"
-    r"^\W*(?:what you(?:'|’|´)?(?:ll)?\s*(?:bring|need|have)|what we(?:'|’)?(?:re| are)\s+looking for|who you are|about you|"
-    r"your (?:profile|skills|experience)|you (?:have|bring|should have)|(?:dein|ihr) profil|das bringst du mit|"
-    r"das bringen sie mit|anforderungen|was du mitbringst|wir erwarten)\b", re.I)
-_NOT_REQUIREMENTS = re.compile(
-    r"^\W*(?:nice[- ]to[- ]haves?|preferred|bonus|good to have|a plus|what we offer|we offer|benefits|perks|why |"
-    r"about (?:us|the company|the team)|what you(?:'|’)?ll do|your (?:tasks|responsibilities)|responsibilities|"
-    r"(?:deine|ihre) aufgaben|wir bieten|das bieten wir|unser angebot)", re.I)
-
-
 def requirement_lines(text):
     """The sentences that stand under a "requirements" heading, until another heading takes over."""
-    inside, found = False, set()
-    for line in str(text or "").split("\n"):
-        heading = len(line.strip()) <= 70
-        if heading and _NOT_REQUIREMENTS.search(line):
-            inside = False
-        elif heading and _REQUIREMENTS.search(line):
-            inside = True
-        elif inside:
-            found.update(sentences(line))
-    return found
+    return sections.split(text)[0]
 
 
-MANDATORY_YEARS = re.compile(r"\b(?:at least|minimum|min\.|must|required|requires?|mindestens)\b", re.I)
 SENIOR_TITLE = re.compile(r"\b(?:senior|sr\.?|lead|principal|head of|director)\b", re.I)
 
 
@@ -104,17 +48,22 @@ def experience(vacancy, profile):
     tolerance = float(policy.get("experience_tolerance_years", 1))
     have = float(profile.get("years_experience", 0))
     found = []
-    listed = requirement_lines(vacancy.get("description", ""))
-    for sentence in sentences(vacancy.get("description", "")):
-        asked = _years_asked(sentence)
-        if asked is None or asked <= have:
+    for sentence, asked, mandatory in experience_rules.asked(vacancy, profile, have):
+        if asked is None:
+            found.append(("review", f'Several years of experience are asked: "{sentence[:160]}" (your profile: {have:g})'))
             continue
         text = f'Experience asked: "{sentence[:160]}" (your profile: {have:g})'
-        if _only_wished(sentence) or asked - have <= tolerance:
+        if experience_rules.only_wished(sentence):
+            if asked > have:
+                found.append(("note", text))
+        elif asked <= have:
+            if asked >= 2 and experience_rules.foreign_field(sentence, profile):
+                found.append(("review", f'Experience is asked in a field your profile does not show: "{sentence[:160]}"'))
+        elif asked - have <= tolerance:
             found.append(("note", text))
-            continue
-        blocks = policy.get("experience_shortfall") == "block" and (MANDATORY_YEARS.search(sentence) or sentence in listed)
-        found.append(("block" if blocks else "review", text))
+        else:
+            blocks = policy.get("experience_shortfall") == "block" and mandatory
+            found.append(("block" if blocks else "review", text))
     if found:
         return [min(found, key=lambda item: ("block", "review", "note").index(item[0]))]
     if SENIOR_TITLE.search(str(vacancy.get("title") or "")) and have < 3:
@@ -129,6 +78,10 @@ def _background(vacancy, profile):
     missing = [q for q in vacancy.get("required_qualifications", []) if q.casefold() not in held]
     if missing:
         found.append(("review", "Required qualifications not in your profile: " + ", ".join(missing)))
+
+    text = f"{vacancy.get('title', '')}\n{vacancy.get('description', '')}"
+    found += (conditions.licence(text, profile) + conditions.study_field(text, profile)
+              + conditions.missing_skills(text, profile))
 
     skills = {str(s).casefold() for s in profile.get("skills", [])}
     required = [str(s) for s in vacancy.get("required_skills", [])]

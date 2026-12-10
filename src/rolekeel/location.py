@@ -1,11 +1,12 @@
 """Where you live, where the job is, where you may work, and from where a remote job may be done.
 
-These are four different facts and none is inferred from another. No country's law is encoded here: the profile
+These are four different facts. The one inference: where a vacancy records no country, an unambiguous location line may
+confirm that you can work there; it can never exclude. No country's law is encoded here: the profile
 states where you may work, and anything the profile and the posting do not settle is REVIEW.
 """
 import re
 
-from .rules import wording
+from .rules import sections, wording
 from .schema import GROUP_CODES, code, is_country_code
 
 WORLDWIDE = ("worldwide", "anywhere", "global")
@@ -48,6 +49,31 @@ def sponsorship_status(vacancy):
     return wording.sponsorship(vacancy.get("description", ""))
 
 
+_REMOTE_CUE = re.compile(r"\bremote\b|\bhome[- ]?(?:office|based)\b|\banywhere\b", re.I)
+_PRESENCE = re.compile(
+    r"\b(?:office|on[- ]?site)\b[^.;]{0,40}\b(?:\d|one|two|three|four|five|once|twice)\s*(?:times|days)?\s*(?:a|per)\s+week|"
+    r"\b(?:\d|one|two|three|four|five)\s+days?\s+(?:a|per)\s+week\s+(?:in|at|from)\s+(?:the|our)\b|"
+    r"\bat least \d (?:times|days) a week\b|\bfrom our (?-i:[A-Z])\w+ (?:HQ|office)\b|"
+    r"\b(?-i:[A-Z])\w+[- ]based\b[^.;]{0,20}\brelocat|\binternship in (?-i:[A-Z])\w+|"
+    r"\b(?:role|position|job) is (?:fully )?on[- ]?site\b|\bon[- ]?site (?:role|position)\b", re.I)
+# any of these and the text does not clearly ask for presence
+_WORKS_AWAY = re.compile(r"\bremote\b|\bhome[- ]?(?:office|based)\b|\bwork(?:ing)? from home\b|\bmobiles? arbeiten\b|"
+                         r"\banywhere\b", re.I)
+
+
+def inferred_country(vacancy):
+    """The one country the location line names, for an on-site looking job; "" whenever there is any doubt."""
+    from . import places
+
+    line = str(vacancy.get("location") or "")
+    if _REMOTE_CUE.search(f"{line} {vacancy.get('title', '')}"):
+        return ""
+    if not sections.split(vacancy.get("description", ""))[0]:
+        return ""  # no requirements section found: too little of the posting was understood to say more
+    found = places.named(line)
+    return next(iter(found)) if len(found) == 1 else ""
+
+
 def reasons(vacancy, profile):
     home = profile.get("location", {})
     residence = code(home.get("country"))
@@ -83,7 +109,10 @@ def reasons(vacancy, profile):
 
             line = str(vacancy.get("location") or "")[:80]
             limit = places.restriction(line)
-            if residence and residence in places.named(line):  # a country or city, not just a region such as EMEA
+            if places.remote_includes(line, residence):
+                eligible_place = True
+                found.append(("note", f'Remote; its location "{line}" includes where you live.'))
+            elif residence and residence in places.named(line):  # a country or city, not just a region such as EMEA
                 eligible_place = True
                 found.append(("note", f'Remote; its location "{line}" includes where you live.'))
             elif (limit and residence and residence not in limit and relocate == "no"
@@ -117,6 +146,12 @@ def reasons(vacancy, profile):
                 found.append(("review", f"Your profile does not confirm that you may work in {residence}, "
                                         "where you live."))
             condition(residence)
+    elif not country and (guess := inferred_country(vacancy)) and guess in authorised:
+        # a country read from the location line may only confirm that you can work there; it never blocks
+        country = guess
+        found.append(("note", f'No country is recorded; the location "{str(vacancy.get("location"))[:60]}" '
+                              f"is in {guess}."))
+        condition(guess)
     elif not country:
         found.append(("review", "No country given, so work authorisation cannot be checked."))
     elif not is_country_code(country):
@@ -137,8 +172,17 @@ def reasons(vacancy, profile):
         extra = " The posting says it does not sponsor." if status == "not_offered" else ""
         found.append(("review", f"Your profile does not confirm work authorisation for {country}.{extra}"))
 
-    if arrangement != "remote" and is_country_code(country) and residence and country != residence:
-        if relocate == "no":
+    recorded = code(vacancy.get("country"))  # an inferred country is never a reason to exclude
+    if arrangement != "remote" and is_country_code(recorded) and residence and recorded != residence:
+        wished = {str(a).lower() for a in profile.get("search", {}).get("arrangements", [])}
+        remote_only = bool(wished) and not wished & {"onsite", "hybrid"}
+        text = f"{vacancy.get('title', '')}\n{vacancy.get('description', '')}"
+        presence = arrangement in ("onsite", "hybrid") or (
+            _PRESENCE.search(text) and not _WORKS_AWAY.search(f"{text} {vacancy.get('location', '')}"))
+        if relocate == "no" and remote_only and presence:
+            found.append(("block", f"The job needs presence in {country}; you live in {residence}, look for remote "
+                                   "work only and will not relocate."))
+        elif relocate == "no":
             from . import places
 
             wanted = places.searched(profile)  # block only when your own country list rules it out as well

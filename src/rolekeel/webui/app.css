@@ -248,3 +248,7 @@ label.check input { flex: none; }
   dl.facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
   dl.facts dd { margin-bottom: 6px; }
 }
+
+dialog.ask { max-width: min(420px, calc(100vw - 32px)); padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); }
+dialog.ask::backdrop { background: rgb(0 0 0 / 0.5); }
+dialog.ask .row { justify-content: flex-end; margin-top: 14px; }
