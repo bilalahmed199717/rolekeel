@@ -35,6 +35,9 @@
 - Targeting of imported jobs by title, country, city, place of work and kind of job; sources JobTech (Sweden) and
   Teaching Vacancies (England)
 - German cover letters
+- Title matching covers translations, word forms and German compounds; jobs held back by filters are listed and can be
+  added
+- Stored postings are read in the background at start and after changes
 - Measured limits: [docs/LIMITATIONS.md](docs/LIMITATIONS.md)
 
 ## 0.1.0 (2026-12-07)

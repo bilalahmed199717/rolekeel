@@ -16,7 +16,7 @@ import tomllib
 from datetime import date, timedelta
 from functools import lru_cache
 
-from . import area, boards, duplicates, places, storage
+from . import area, boards, duplicates, places, storage, titles
 from .rules.stated import COUNTRIES
 from .schema import WorkspaceError, code, is_country_code
 
@@ -24,6 +24,7 @@ OPEN, CLOSED, INACCESSIBLE, UNVERIFIED = "open", "closed", "inaccessible", "unve
 OPEN_NOW, OPEN_STALE = "verified open", "open when last checked"
 STALE_AFTER_DAYS = 3
 SHRUNK_DAYS = 3
+KEPT_LEFT_OUT = 100  # postings per source that can still be taken in after a filter left them out
 NEW_DAYS, RECENT_DAYS, OLD_AFTER_DAYS = 3, 14, 30
 WINDOWS = ("arbeitnow", "jobicy", "himalayas", "rss", "jobtech", "teaching-vacancies")  # only the newest entries are listed
 LANE_KEYS = ("name", "titles", "exclude_titles")
@@ -136,6 +137,24 @@ def targeting(ws):
         return {}
 
 
+def search_titles(ws, sources=(), lanes=()):
+    """Every title you search for: [target] and your lanes."""
+    return [*targeting(ws).get("titles", []), *(t for lane in lanes for t in lane.get("titles", []))]
+
+
+def suggest_titles(ws, limit=12):
+    """Further titles worth searching for. -> [{"title", "because"}]; see titles.suggest."""
+    try:
+        lanes = configuration(ws)[1]
+    except WorkspaceError:
+        lanes = []
+    try:
+        profile = ws.profile()
+    except WorkspaceError:
+        profile = {}
+    return titles.suggest(profile, search_titles(ws, lanes=lanes), limit)
+
+
 def off_target(job, target):
     """-> "title", "arrangement" or "employment_type" when the job clearly is not what you target, else "".
 
@@ -143,7 +162,7 @@ def off_target(job, target):
     title = str(job.get("title") or "")
     # "(Senior) Analyst" is open to others too
     if title and (any(_names(x, _OPTIONAL.sub(" ", title)) for x in target.get("exclude_titles", [])) or
-                  (target.get("titles") and not any(_names(x, title) for x in target["titles"]))):
+                  (target.get("titles") and not any(_wanted(x, title) for x in target["titles"]))):
         return "title"
     arrangement = str(job.get("arrangement") or "").lower()
     if target.get("arrangements") and arrangement and arrangement not in target["arrangements"]:
@@ -171,35 +190,48 @@ def _plain_title(text):
 
 
 @lru_cache(maxsize=1024)
-def _wordings(phrase):
+def _variants(phrase):
     """The phrase, and the same with a job name in it replaced by its synonyms."""
     phrase = _plain_title(phrase).casefold()
     if not phrase:
-        return re.compile(r"(?!)")  # a gender marker alone names nothing
+        return ()  # a gender marker alone names nothing
     found = {phrase}
     for group in SYNONYMS:
         for name in group:
             pattern = rf"(?<!\w){re.escape(name)}(?!\w)"
             if re.search(pattern, phrase):
                 found |= {re.sub(pattern, lambda _: other, phrase) for other in group}
-    return re.compile("|".join(rf"(?<!\w){re.escape(x)}(?:s|in|innen)?(?!\w)" for x in sorted(found)), re.I)
+    return tuple(sorted(found))
+
+
+@lru_cache(maxsize=1024)
+def _wordings(phrase):
+    found = _variants(phrase)
+    if not found:
+        return re.compile(r"(?!)")
+    return re.compile("|".join(rf"(?<!\w){re.escape(x)}(?:s|in|innen)?(?!\w)" for x in found), re.I)
 
 
 def _names(phrase, title):
     return _wordings(phrase).search(_plain_title(title))
 
 
+def _wanted(phrase, title):
+    """A wanted title matches word by word; an excluded one only as written (see _names), so it excludes no more."""
+    return bool(_names(phrase, title)) or any(titles.words_match(x, title) for x in _variants(phrase))
+
+
 def lane_of(title, source, lanes):
     """-> the lane name, "" when no lanes are defined, None when the title belongs to no lane."""
     if not lanes:
         return ""
-    for lane in lanes:
-        if source.get("lane") and lane["name"] != source["lane"]:
-            continue
-        if any(x.strip() and _names(x, title) for x in lane.get("exclude_titles", [])):
-            continue
-        if not lane.get("titles") or any(x.strip() and _names(x, title) for x in lane["titles"]):
-            return lane["name"]
+    open_to = [lane for lane in lanes if (not source.get("lane") or lane["name"] == source["lane"])
+               and not any(x.strip() and _names(x, title) for x in lane.get("exclude_titles", []))]
+    # a lane that names the title as written goes before an earlier one that only has its words
+    for matches in (_names, _wanted):
+        for lane in open_to:
+            if not lane.get("titles") or any(x.strip() and matches(x, title) for x in lane["titles"]):
+                return lane["name"]
     return None
 
 
@@ -292,7 +324,7 @@ def source_health(ws, today=None):
 
     -> {"sources": [{"source", "kind", "board", "company", "lane", "credit" ({"name", "url"} or None), "status"
     ("never run", "resting", "failing", "empty", "ok"), "last_run", "last_success", "found", "matching", "new",
-    "elsewhere", "out_of_area", "off_target", "error", "failures" (days in a row), "empty_runs", "resting_until", "shrunk"}],
+    "elsewhere", "out_of_area", "off_target", "left_out", "error", "failures" (days in a row), "empty_runs", "resting_until", "shrunk"}],
     "problem": text}"""
     today = today or date.today()
     try:
@@ -323,6 +355,7 @@ def source_health(ws, today=None):
                      "found": health.get("listed", 0), "matching": health.get("matching", 0),
                      "new": health.get("added", 0), "elsewhere": health.get("elsewhere", 0),
                      "out_of_area": health.get("out_of_area", 0), "off_target": health.get("off_target", 0),
+                     "left_out": health.get("left_out", 0),
                      "error": health.get("last_error", ""),
                      "failures": health.get("failures", 0), "empty_runs": health.get("empty_runs", 0),
                      "resting_until": until, "shrunk": bool(health.get("shrunk"))})
@@ -368,7 +401,8 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
         health.update({"signature": signature, "empty_runs": 0, "failures": 0})
     summary = {"source": key, "error": "", "listed": 0, "matching": 0, "added": [], "duplicate": 0, "waiting": 0,
                "closed": 0, "elsewhere": 0, "out_of_area": 0, "expired": 0, "skipped": [],
-               "off_target": 0, "off_target_why": {}}
+               "off_target": 0, "off_target_why": {}, "left_out": 0, "left_out_titles": []}
+    left, searched = [], search_titles(ws, lanes=lanes)
     repeated_today = health.get("last_run") == today.isoformat()
     health["last_run"] = today.isoformat()
     verifiable, complete = source["kind"] in boards.LIVE, source["kind"] in boards.COMPLETE
@@ -435,9 +469,12 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
     for job in jobs:
         title = str(job.get("title") or "")
         lane = lane_of(title, source, lanes)
-        if lane is None or wanted not in title.lower():
-            continue
         vacancy_id = boards.slug(job)
+        if lane is None or wanted not in title.lower():
+            gone = job.get("expires") and job["expires"] < today.isoformat()
+            if vacancy_id not in stored and not (gone or places.outside(job, countries) or area.outside(job, near)):
+                left.append(("lane" if lane is None else "match", vacancy_id, "", job))
+            continue
         if vacancy_id not in stored:  # each is counted and reported, so a wrong setting is visible
             reason = ("expired" if job.get("expires") and job["expires"] < today.isoformat() else
                       "elsewhere" if places.outside(job, countries) else
@@ -449,6 +486,7 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
             if why:
                 summary["off_target"] += 1
                 summary["off_target_why"][why] = summary["off_target_why"].get(why, 0) + 1
+                left.append((why, vacancy_id, lane, job))
                 continue
         summary["matching"] += 1
         number = str(job.get("requisition_id") or "")
@@ -473,6 +511,7 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
             continue
         if len(summary["added"]) >= quota:
             summary["waiting"] += 1
+            left.append(("limit", vacancy_id, lane, job))  # a partial listing may not show it next time
             continue
         try:
             ws.add_vacancy(vacancy_id, record)
@@ -487,6 +526,8 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
         health["empty_runs"] = 0
     elif not repeated_today:
         health["empty_runs"] = health.get("empty_runs", 0) + 1
+    _remember_left_out(ws, key, source, left, searched, today, verifiable, summary)
+    health.update({"left_out": summary["left_out"]})
     health.update({"added": len(summary["added"]), "matching": summary["matching"], "elsewhere": summary["elsewhere"],
                    "out_of_area": summary["out_of_area"], "off_target": summary["off_target"]})
     return summary
@@ -499,6 +540,97 @@ def _entry(source, job, lane, today, verifiable):
             "first_seen": today.isoformat(), "last_seen": today.isoformat(),
             "status": OPEN if verifiable else UNVERIFIED, "checked_on": today.isoformat() if verifiable else "",
             "status_detail": "listed on the employer's board" if verifiable else "from a file; not checked"}
+
+
+# ------------------------------------------------------------------------------------------------------------ left out
+def _left_out_file(ws):
+    return ws.root / "left_out.json"
+
+
+def _read_left_out(ws):
+    try:
+        data = storage.read_json(_left_out_file(ws)) if _left_out_file(ws).exists() else {}
+    except (WorkspaceError, ValueError, OSError):
+        return {}  # only a convenience copy of the last readings; the next one rebuilds it
+    return data if isinstance(data, dict) else {}
+
+
+def _remember_left_out(ws, key, source, left, searched, today, verifiable, summary):
+    """Keep what the filters (or the limit) left out of this reading, so nothing disappears without a word."""
+    rows = []
+    for why, vacancy_id, lane, job in left:
+        title = str(job.get("title") or "")
+        near = why in ("limit", "arrangement", "employment_type") or titles.close(title, searched)
+        rows.append({"id": vacancy_id, "title": title, "company": str(job.get("company") or ""),
+                     "location": str(job.get("location") or ""), "url": str(job.get("url") or ""), "why": why,
+                     "close": near, "record": {k: v for k, v in job.items() if k not in boards.META},
+                     "entry": _entry(source, job, lane, today, verifiable)})
+    rows.sort(key=lambda r: r["record"].get("published") or r["entry"]["published"], reverse=True)
+    rows.sort(key=lambda r: not r["close"])  # when there are too many to keep, the closest stay
+    summary["left_out"] = len(rows)
+    summary["left_out_titles"] = _by_title([{**r, "source": key} for r in rows])[:25]
+    data = _read_left_out(ws)
+    data[key] = {"seen_on": today.isoformat(), "total": len(rows), "jobs": rows[:KEPT_LEFT_OUT]}
+    storage.write_json(_left_out_file(ws), data)
+
+
+def _by_title(rows):
+    found = {}
+    for row in rows:
+        item = found.setdefault((titles.plain(row["title"]), row["why"]), {
+            "title": row["title"], "why": row["why"], "close": row["close"], "count": 0, "companies": [], "ids": [],
+            "sources": []})
+        item["count"] += 1
+        item["ids"].append(row["id"])
+        for field, value in (("companies", row["company"]), ("sources", row["source"])):
+            if value and value not in item[field]:
+                item[field].append(value)
+    return sorted(found.values(), key=lambda i: (not i["close"], -i["count"], i["title"].casefold()))
+
+
+def left_out(ws):
+    """What the last reading of each configured source did not import because of your titles, lanes, targeting or limit.
+
+    -> {"total" (all postings), "kept" (those that can still be taken in), "close" (kept ones near what you search),
+    "titles": [{"title", "why" ("title", "lane", "match", "arrangement", "employment_type" or "limit"), "close",
+    "count", "companies", "ids", "sources"}]}, close titles first. Countries and distance are not listed here."""
+    try:
+        keys = {source_key(s) for s in configuration(ws)[0]}
+    except WorkspaceError:
+        keys = set()
+    stored, state = set(ws.vacancy_ids()), _read_left_out(ws)
+    rows, total = [], 0
+    for key, record in state.items():
+        if key not in keys:
+            continue
+        waiting = [{**r, "source": key} for r in record.get("jobs", []) if r["id"] not in stored]
+        total += record.get("total", 0) - (len(record.get("jobs", [])) - len(waiting))
+        rows += waiting
+    return {"total": total, "kept": len(rows), "close": sum(r["close"] for r in rows), "titles": _by_title(rows)}
+
+
+def keep(ws, ids, today=None):
+    """Import left-out vacancies after all. -> {"added": [id], "duplicate": [id], "missing": [id]}; nothing is fetched."""
+    today = today or date.today()
+    result = {"added": [], "duplicate": [], "missing": []}
+    with storage.locked(ws.root / "discovery.json"):
+        state, stored = load(ws), _stored(ws)
+        held = {r["id"]: r for record in _read_left_out(ws).values() for r in record.get("jobs", [])}
+        for vacancy_id in dict.fromkeys(ids):
+            row = held.get(vacancy_id)
+            if vacancy_id in stored or (row and any(duplicates.compare(row["record"], other)[0] == "definitive"
+                                                    for other in stored.values())):
+                result["duplicate"].append(vacancy_id)
+            elif row is None:
+                result["missing"].append(vacancy_id)
+            else:
+                ws.add_vacancy(vacancy_id, row["record"])
+                stored[vacancy_id] = row["record"]
+                # the listing it was seen in may be days old by now
+                state["vacancies"][vacancy_id] = {**row["entry"], "kept_on": today.isoformat()}
+                result["added"].append(vacancy_id)
+        _store(ws, state)
+    return result
 
 
 def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None, fetch=boards.fetch,
@@ -575,6 +707,36 @@ def dismiss(ws, vacancy_id, reason=""):
         entry = state["vacancies"].setdefault(vacancy_id, {"status": UNVERIFIED})
         entry["dismissed"] = reason or "dismissed"
         _store(ws, state)
+
+
+# ---------------------------------------------------------------------------------------------------- what else to read
+def suggest_sources(ws, limit=8):
+    """Public sources you have not added that cover your titles and countries. Nothing is requested or saved.
+
+    -> [{"kind", "board", "because"}]. Employer careers pages come from employers.suggest()."""
+    try:
+        sources, lanes = configuration(ws)
+    except WorkspaceError:
+        sources, lanes = [], []
+    target = targeting(ws)
+    countries = set(target.get("countries", [])) or _wanted_countries(ws)
+    wanted = [t for t in dict.fromkeys(search_titles(ws, lanes=lanes)) if t.strip()]
+    if not wanted:
+        wanted = [s["title"] for s in suggest_titles(ws, 3)]
+    found = []
+    if "DE" in countries:
+        found.append(("arbeitnow", "germany", "a job board for Germany"))
+    if "SE" in countries:
+        found += [("jobtech", t, f"the Swedish employment service, searched for {t}") for t in wanted[:3]]
+    if "GB" in countries and any(titles.words_match(w, t) for t in wanted for w in ("teacher", "teaching assistant")):
+        found.append(("teaching-vacancies", "england", "school jobs in England"))
+    if "remote" in target.get("arrangements", ["remote"]):
+        found += [("himalayas", t, f"remote jobs, searched for {t}") for t in wanted[:3]]
+    used = {(s["kind"], s["board"].casefold()) for s in sources}
+    # these read one list whatever the board says
+    whole = {s["kind"] for s in sources if s["kind"] in ("arbeitnow", "teaching-vacancies")}
+    return [{"kind": k, "board": b, "because": why} for k, b, why in found
+            if (k, b.casefold()) not in used and k not in whole][:limit]
 
 
 # ----------------------------------------------------------------------------------------------------------- relevance

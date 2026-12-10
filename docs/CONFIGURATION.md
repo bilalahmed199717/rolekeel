@@ -257,13 +257,30 @@ unclear location, is kept. The employment type is read from the title first (`We
 then from what the source states; a working student job also counts as part-time. Remote jobs are not filtered by city,
 and a source with `anywhere = true` ignores countries and cities. The run counts what was left out.
 
-Titles in lanes and in `[target]` ignore gender markers such as `(m/w/d)` or `:in`, read hyphens as spaces, and know
-common German and English names for the same job (`data analyst` finds `Datenanalyst`). The list is short and holds
-exact equivalents only, so list the other titles you want.
+A title in `[target]` or a lane matches when **all of its words** are in the posting's title, in any order and with
+other words between them: `social media manager` finds "Social Media & Content Manager*in". Gender markers are ignored,
+hyphens are read as spaces, common German and English names for the same job are known (`data analyst` finds
+`Datenanalyst`), and so are word forms and the usual compounds (`software developer` finds "Software Engineering
+Intern" and "Werkstudent Software Development"; `Lagermitarbeiter` finds "Mitarbeiter im Lager"). `Junior` is not asked
+for unless the posting's title is a senior one. Excluded titles are read as written, so they never exclude more.
+
+A different job is not matched, however close: list those titles too. `discovery.suggest_titles(workspace)` proposes
+some from the titles you have and from your profile's skills, study fields and experience; nothing is added by itself.
+
+#### What was left out
+
+Postings that your titles, lanes, `match`, arrangements, employment types or a source's `limit` held back are not
+silently lost. Each run counts them by title, and the last reading of each source keeps up to 100 of them (those closest
+to what you search first) in `left_out.json` in your workspace. `discovery.left_out(workspace)` lists them and
+`discovery.keep(workspace, ids)` imports the ones you pick, without asking the source again. Postings outside your
+countries or radius are only counted.
 
 #### Which sources earn their place
 
 `discovery.source_relevance(workspace)` counts, per source, how many imported vacancies are on your field.
+
+`discovery.suggest_sources(workspace)` names public sources you have not added that cover your titles and countries (it
+requests nothing), and `employers.suggest(workspace)` names employers seen in job-board listings that fit your lanes.
 
 Not included, because they need a key or registration: USAJOBS and the Norwegian vacancy feed (its open token is
 rotated; a lasting one needs an e-mail registration).

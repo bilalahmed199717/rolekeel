@@ -453,6 +453,7 @@ function sourceResult(r) {
   if (r.elsewhere) parts.push(r.elsewhere + " outside the countries you search, skipped");
   if (r.out_of_area) parts.push(r.out_of_area + " too far from your places");
   if (r.off_target) parts.push(r.off_target + " not the kind of job you asked for");
+  if (r.left_out) parts.push(r.left_out + " held back (see Sources)");
   if (r.expired) parts.push(r.expired + " past their closing date");
   if (r.waiting) parts.push(r.waiting + " waiting for a later search (limit)");
   if (r.closed) parts.push(r.closed + " now closed");
@@ -1909,6 +1910,27 @@ function scheduleCard(data) {
     report ? el("details", null, el("summary", { text: "Last daily report" }), el("div", { class: "pre", tabindex: "0", text: plain(report) })) : null);
 }
 
+const LEFT_WHY = { title: "title not wanted", lane: "title not in your directions", match: "title filter of the source",
+  arrangement: "place of work", employment_type: "kind of job", limit: "over the source's limit" };
+
+/* What the last search held back, so that nothing is lost without your seeing it. */
+function leftOutCard(found) {
+  if (!found || !(found.titles?.length || found.suggested?.length)) return null;
+  const rows = (found.titles || []).slice(0, 40);
+  const take = (row) => row.ids.length ? actionButton("Add", async () => {
+    const result = await api("/api/discovery/keep", { ids: row.ids });
+    await changed(plural(result.added.length, "job", "jobs") + " added to your vacancies.");
+  }, { class: "quiet", "aria-label": "Add " + row.title }) : "";
+  return card("Left out by your filters",
+    muted("From the last reading of your sources: " + plural(found.total, "posting", "postings") + " held back. Add any you want, or widen your titles above. Jobs in other countries or too far away are not listed."),
+    rows.length ? table(["Title", "Why", "Count", ""], rows.map((row) => [
+      [el("div", { class: "wrap", text: plain(row.title) }), row.close ? badge("close", "close to your search", "warn") : null,
+        el("div", { class: "muted wrap", text: plain(row.companies.slice(0, 3).join(" · ")) })],
+      LEFT_WHY[row.why] || row.why, String(row.count), take(row)])) : null,
+    found.suggested?.length ? [el("h3", { text: "Titles you could also search for" }),
+      list(found.suggested.map((s) => s.title + " (" + plain(s.because) + ")"))] : null);
+}
+
 /* What a search imports at all. Everything left empty takes everything. */
 function targetCard(known) {
   const titles = el("textarea", { rows: "4", value: joined(known.titles), placeholder: "data analyst\nbusiness analyst" });
@@ -1943,9 +1965,9 @@ function targetCard(known) {
 }
 
 async function sourcesScreen({ overview, onDirty }) {
-  const [data, raw, schedule, health] = await Promise.all([
+  const [data, raw, schedule, health, held] = await Promise.all([
     api("/api/sources/form"), api("/api/sources").catch(() => ({ text: "" })), api("/api/schedule").catch(() => null),
-    api("/api/sources/overview").catch(() => null)]);
+    api("/api/sources/overview").catch(() => null), api("/api/discovery/left-out").catch(() => null)]);
   const sourceBox = el("div");
   const laneBox = el("div");
   const lanes = () => [...laneBox.children];
@@ -2013,6 +2035,7 @@ async function sourcesScreen({ overview, onDirty }) {
     healthCard(health),
     card("Your sources", none, sourceBox),
     target.node,
+    leftOutCard(held),
     el("details", { class: "card", open: data.lanes.length > 0 }, el("summary", { text: "Search directions (optional)" }),
       muted("The kinds of job you want, most important first. A job belongs to the first direction that matches its title. Without any, every title is taken."),
       laneBox,

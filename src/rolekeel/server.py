@@ -59,6 +59,7 @@ GET = {
     "/api/facts": lambda ws, q: service.facts_text(ws),
     "/api/careers": lambda ws, q: service.career_advice(ws),
     "/api/sources/overview": lambda ws, q: service.source_overview(ws),
+    "/api/discovery/left-out": lambda ws, q: {**discovery.left_out(ws), "suggested": discovery.suggest_titles(ws)},
 }
 
 
@@ -162,7 +163,15 @@ def _submitted(ws, body):
     return {}
 
 
+def _keep(ws, body):
+    ids = body.get("ids")
+    if not (isinstance(ids, list) and ids and all(isinstance(i, str) for i in ids)):
+        raise WorkspaceError("ids must be a list of postings.")
+    return discovery.keep(ws, ids)
+
+
 POST = {
+    "/api/discovery/keep": _keep,
     "/api/vacancy/add": service.add_vacancy,
     "/api/vacancy/verify": _verify,
     "/api/vacancy/seen": _seen,
