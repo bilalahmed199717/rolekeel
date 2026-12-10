@@ -3,6 +3,15 @@
 The starting point is the "Known limitations" list of version 0.1.0. This page tracks each one on the development
 branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 
+## The Windows app
+
+- The installer and program are not code signed, so Windows SmartScreen warns before first use.
+- The window needs the Microsoft Edge WebView2 runtime (part of Windows 11); without it Rolekeel opens in a browser.
+- Closing the window does not warn about a form you have typed into and not saved.
+- The first view of a long vacancy list reads every posting (about a twentieth of a second each); later views are quick.
+- Tested on one Windows 11 computer. Not tested: Windows 10, an account without WebView2, high contrast, screen readers.
+- No installer for macOS or Linux.
+
 ## How screening was measured
 
 **The newest check (2026-12-10).** 102 postings from 92 employers not used before, 54 in German and 45 in English,
