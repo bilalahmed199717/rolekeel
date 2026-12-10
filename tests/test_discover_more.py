@@ -175,9 +175,10 @@ class Running(WorkspaceCase):
                    remote_job(3, companyName="Marrowby", description=other)])
         discovery._store(self.ws, self.state)
         found = {r["company"]: r for r in employers.suggest(self.ws)}
-        self.assertEqual((found["Quillfeather"]["openings"], found["Quillfeather"]["careers"]["board"]),
-                         (2, "quillfeather"))
-        self.assertIsNone(found["Marrowby"]["careers"])  # an address naming someone else is not offered
+        self.assertEqual((found["Quillfeather"]["openings"], found["Quillfeather"]["website"]),
+                         (2, "https://boards.greenhouse.io/quillfeather/jobs/5"))
+        self.assertIsNone(found["Quillfeather"]["careers"])  # greenhouse is never suggested as a source
+        self.assertEqual(found["Marrowby"]["website"], "")  # an address naming someone else is not offered
         self.assertIn("SQL", found["Quillfeather"]["your_skills"])
         (self.ws.root / "sources.toml").write_text(
             text + '[[source]]\nkind = "greenhouse"\nboard = "quillfeather"\n', encoding="utf-8")

@@ -241,7 +241,7 @@ def _confirmed(server, question):
 
 
 def _schedule_install(server, body):
-    at = str(body.get("time", "08:00"))
+    at = str(body.get("time", "08:17"))
     schedule.describe(server.workspace, at)  # checks the time before asking
     _confirmed(server, f"Let Windows run Rolekeel every day at {at}?\n\nIt reads your job sources and writes a report. "
                        "It cannot apply or send anything.")

@@ -111,7 +111,8 @@ def show_run(summaries, out=None):
     for item in summaries:
         name = _source_name(item["source"])
         if item.get("resting_until"):
-            out(f"{name}: resting until {item['resting_until']} (nothing new or unreadable lately; --all reads it now)")
+            why = item.get("why") or "nothing new or unreadable lately; --all reads it now"
+            out(f"{name}: resting until {item['resting_until']} ({why})")
             continue
         if item["error"]:
             failed += 1
@@ -668,7 +669,7 @@ def parser():
         (("--user",), {}), (("--days",), {"type": int, "default": 30}))
     add("schedule", command_schedule, "run 'daily' automatically (nothing is scheduled unless you install it)",
         (("action",), {"nargs": "?", "choices": ["show", "install", "remove", "refresh"], "default": "show"}),
-        (("--time",), {"default": "08:00"}))
+        (("--time",), {"default": "08:17"}))
     add("demo", command_demo, "run the full workflow on fictional data (no accounts, no AI, no network)")
     add("init", command_init, "create your private workspace outside the repository")
     add("daily", command_daily, "read due sources, check the best vacancies are open, show the shortlist",

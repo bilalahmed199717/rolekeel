@@ -252,15 +252,19 @@ board = "example-company"
 | `kind` | `board` | A missing vacancy means |
 |---|---|---|
 | `greenhouse`, `lever`, `lever-eu`, `ashby`, `personio` | the company's name in its careers-page address | closed |
-| `workable` | the company's name in its careers-page address (`apply.workable.com/<name>`): Workable's [documented public endpoint](https://workable.readme.io/reference/jobs-1) | nothing |
+| `workable` | the company's name in its careers-page address (`apply.workable.com/<name>`): Workable's [public endpoint](https://workable.readme.io/reference/jobs-1) | nothing |
 | `recruitee` | the company's name in `<name>.recruitee.com`. Recruitee [documents](https://docs.recruitee.com/reference/authentication-1) that from 10 February 2027 it answers only with the employer's token, which Rolekeel does not use | nothing |
-| `arbeitnow` | any word, for example `germany`; reads the newest pages of arbeitnow.com. Its terms ask for a link back and permit personal use; commercial use needs their agreement | nothing |
+| `arbeitnow` | any word, for example `germany`; reads the newest pages of arbeitnow.com. Its terms ask for a link back; commercial use of its API needs their agreement | nothing |
 | `rss` | the https address of a feed (for example a Teamtailor careers site); `company` names the employer | nothing |
-| `jobicy` | a search tag such as `data`; credit Jobicy and apply through its link | nothing |
+| `jobicy` | a search tag such as `data`; credit Jobicy and apply through its link. Read at most once an hour | nothing |
 | `himalayas` | the words to search for, such as `data analyst`; remote jobs, the newest 20 results (per country, when you search at most three). Its API terms ask you to name and link Himalayas, apply through its link and not pass jobs on to other boards | nothing, until the expiry date it gives |
 | `jobtech` | the words to search for, such as `data analyst`: Platsbanken, the Swedish Public Employment Service's [JobSearch API](https://data.arbetsformedlingen.se/dataservice/jobsearch/) (CC0, no key), the newest 100 matches | nothing, until the application deadline passes |
-| `teaching-vacancies` | `england`: school jobs from the Department for Education's [API](https://teaching-vacancies.service.gov.uk/api/v1/jobs.json) (Open Government Licence, no key), the newest pages only. Its terms forbid charging applicants a fee | nothing, until the closing date passes |
+| `teaching-vacancies` | `england`: school jobs from the Department for Education's [API](https://teaching-vacancies.service.gov.uk/api/v1/jobs.json) (Open Government Licence v3.0, no key), the newest pages only. Its terms forbid charging applicants a fee | nothing, until the closing date passes |
 | `file` | the path of a JSON list of vacancies | nothing |
+
+What each provider's pages said, with requests per run, is in [SOURCES.md](SOURCES.md). Employer careers pages
+(Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor) are documented for the employer's own site, or not
+clearly for programs like this one: Rolekeel reads one only when you add it and never offers it as a source.
 
 Check a source's terms before you add it. Feeds are read only where the site's `robots.txt` allows. A source that
 fails or brings nothing new several days running rests for a few days; `--all` reads it anyway, and changing the
@@ -355,9 +359,10 @@ labelled `new` (up to 3 days), `recent` (14), `ageing` (30) or `old`; `gone` whe
 ### Employers seen on job boards
 
 From the listings of job boards and feeds (never by crawling), Rolekeel counts which employers have openings that fit
-your lanes and which of your skills they name. It offers an employer's own careers page only when that address appears
-in a listing (a link to one Workable posting does not name the employer, so it is not used) (including a Greenhouse, Lever or Ashby widget or API address, and a Teamtailor site). Nothing is added
-unless you add it.
+your lanes and which of your skills they name. It links an employer's own careers page, for you to open, only when that
+address appears
+in a listing (a link to one Workable posting does not name the employer, so it is not used) (including a Greenhouse, Lever or Ashby widget or API address, and a Teamtailor site). To read it, add
+it as a source yourself.
 
 Sources rarely say who may apply, so imported vacancies often start as `REVIEW`. Complete `country`,
 `remote_countries` or `sponsorship` in the vacancy file from the posting.

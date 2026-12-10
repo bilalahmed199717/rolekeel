@@ -12,6 +12,7 @@ State is kept in discovery.json beside your vacancies; vacancy files themselves 
 import hashlib
 import json
 import re
+import time
 import tomllib
 from datetime import date, timedelta
 from functools import lru_cache
@@ -421,6 +422,13 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
                 "shrunk": False}
     countries, near = _where(ws, source, target)
     health = state["sources"].setdefault(key, {})
+    least = boards.LEAST_SECONDS.get(source["kind"], 0)
+    if least:  # the source's own limit: not even --all reads it sooner
+        again = health.get("read_at", 0) + least
+        if time.time() < again <= time.time() + least:
+            return {"source": key, "resting_until": time.strftime("%H:%M", time.localtime(again)),
+                    "why": "the source asks to be read at most once an hour"}
+        health["read_at"] = time.time()
     if health.get("signature") != signature:
         health.update({"signature": signature, "empty_runs": 0, "failures": 0})
     summary = {"source": key, "error": "", "listed": 0, "matching": 0, "added": [], "duplicate": 0, "waiting": 0,
@@ -754,7 +762,8 @@ def suggest_sources(ws, limit=8):
         wanted = [s["title"] for s in suggest_titles(ws, 3)]
     found = []
     if "DE" in countries:
-        found.append(("arbeitnow", "germany", "a job board for Germany"))
+        found.append(("arbeitnow", "germany", "a job board for Germany. Its terms before you add it: link back to "
+                                              "Arbeitnow, and commercial use of its API needs its agreement"))
     if "SE" in countries:
         found += [("jobtech", t, f"the Swedish employment service, searched for {t}") for t in wanted[:3]]
     if "GB" in countries and any(titles.words_match(w, t) for t in wanted for w in ("teacher", "teaching assistant")):
