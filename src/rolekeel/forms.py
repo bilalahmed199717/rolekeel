@@ -87,11 +87,12 @@ def _entries(values):
 # ------------------------------------------------------------------------------------------------------------- sources
 SOURCE_KINDS = (
     ("greenhouse", "Greenhouse careers page"), ("lever", "Lever careers page"), ("lever-eu", "Lever careers page (EU)"),
-    ("ashby", "Ashby careers page"), ("personio", "Personio careers page"), ("recruitee", "Recruitee careers page (experimental)"),
-    ("workable", "Workable careers page (experimental)"), ("arbeitnow", "Arbeitnow job board (Germany)"),
+    ("ashby", "Ashby careers page"), ("personio", "Personio careers page"), ("recruitee", "Recruitee careers page (until February 2027)"),
+    ("workable", "Workable careers page"), ("arbeitnow", "Arbeitnow job board (Germany)"),
     ("jobicy", "Jobicy remote jobs"), ("himalayas", "Himalayas remote jobs"),
     ("jobtech", "Platsbanken (Swedish Public Employment Service)"),
     ("teaching-vacancies", "Teaching Vacancies (school jobs in England)"),
+    ("nhs-jobs", "NHS Jobs (National Health Service, UK)"),
     ("rss", "RSS or Atom feed"), ("file", "A file on this computer"),
 )
 _HOSTS = (
@@ -112,6 +113,12 @@ def detect_source(address):
     # the same boards as written in an embedded widget or an API address
     segments = [p for p in parts.path.split("/") if p]
     named, kind = "", ""
+    if host == "apply.workable.com" and first in ("j", "api"):
+        raise WorkspaceError("This link to a single posting does not name the employer. Open the employer's list of "
+                             "jobs (apply.workable.com/their-name) and paste that address.")
+    own = re.fullmatch(r"([a-z0-9-]+)\.workable\.com", host)
+    if own and own.group(1) not in ("www", "apply", "jobs", "help", "resources"):
+        return {"kind": "workable", "board": own.group(1)}
     if re.fullmatch(r"(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io", host) and first == "embed":
         named, kind = " ".join(query.get("for", [])), "greenhouse"
     elif host == "boards-api.greenhouse.io" and segments[:2] == ["v1", "boards"]:
@@ -145,8 +152,11 @@ def detect_source(address):
         return {"kind": "jobtech", "board": words}
     if host == "teaching-vacancies.service.gov.uk":
         return {"kind": "teaching-vacancies", "board": "england"}
+    keyword = " ".join(query.get("keyword", [])).strip()
+    if host in ("jobs.nhs.uk", "www.jobs.nhs.uk", "beta.jobs.nhs.uk") and 0 < len(keyword) <= 80:
+        return {"kind": "nhs-jobs", "board": keyword}
     raise WorkspaceError("This address is not a careers page Rolekeel can read. Supported: Greenhouse, Lever, Ashby, "
-                         "Personio, Recruitee, Workable, Teamtailor, a Himalayas or Platsbanken search, Teaching Vacancies, or an RSS feed. You can still add single "
+                         "Personio, Recruitee, Workable, Teamtailor, a Himalayas, Platsbanken or NHS Jobs search, Teaching Vacancies, or an RSS feed. You can still add single "
                          "vacancies by hand.")
 
 

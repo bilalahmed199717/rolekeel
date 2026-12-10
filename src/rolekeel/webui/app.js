@@ -1743,7 +1743,7 @@ async function welcomeScreen({ onDirty }) {
     ["What you are looking for", [wishes, workPlace, employment, leaveOut, strictness]],
     ["Where to find jobs", [
       el("div", { class: "fields" }, field("Job titles you want", titles, "One per line. Leave empty to take every title.", "full"),
-        field("An employer's careers page", address, "Optional. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds.", "full")),
+        field("An employer's careers page", address, "Optional. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor, NHS Jobs searches and RSS feeds.", "full")),
       el("label", { class: "check" }, germany, " Also read Arbeitnow's public list of jobs in Germany"),
       muted(sources.sources.length ? "You already have " + plural(sources.sources.length, "source") + "; they stay." : "You can add and remove sources later. Check a site's terms before you add it.")]],
   ];
@@ -1853,6 +1853,9 @@ const BOARD_LABELS = {
   jobicy: ["Search word", "For example: data"],
   arbeitnow: ["Board", "Leave it as germany."],
   himalayas: ["Search words", "For example: data analyst. Remote jobs; the newest 20 per search."],
+  "nhs-jobs": ["Search words", "For example: staff nurse. UK health service; only the start of each advert is given."],
+  jobtech: ["Search words", "For example: sjuksk\u00f6terska. Sweden; the newest 100 per search."],
+  "teaching-vacancies": ["Board", "Type england."],
   file: ["File on this computer", "The full path of a list of jobs in JSON form."],
 };
 let laneNumber = 0;
@@ -1973,6 +1976,18 @@ function employerCard(overview, follow) {
       [e.company, el("div", { class: "muted wrap", text: e.titles.slice(0, 3).join(" · ") })], String(e.openings), String(e.matching),
       e.careers ? el("button", { type: "button", text: "Add as source", "aria-label": "Add " + e.company + " as a source",
         onclick: () => follow({ kind: e.careers.kind, board: e.careers.board, company: e.company }) }) : "address not known"])));
+}
+
+function suggestedCard(overview, follow, off) {
+  if (!overview?.suggested?.length) return null;
+  const names = new Map(overview.kinds.map((k) => [k.kind, k.label]));
+  return card("Sources you could add",
+    muted("Picked from your titles and countries; nothing has been requested from them. Check a site's terms before you add it."),
+    table(["Source", "Why", ""], overview.suggested.map((s) => {
+      const button = el("button", { type: "button", text: "Add", disabled: off, "aria-label": "Add " + s.kind + " " + s.board,
+        onclick: () => { follow({ kind: s.kind, board: s.board }); button.disabled = true; } });
+      return [(names.get(s.kind) || s.kind) + ": " + s.board, s.because, button];
+    })));
 }
 
 /* The daily search: Windows asks you to confirm, in its own box. */
@@ -2126,7 +2141,7 @@ async function sourcesScreen(ctx) {
     message("Added to the list below. Press \"Save sources\" to keep it.");
     row.scrollIntoView({ block: "nearest" });
   }, el("div", { class: "fields" }, field("Careers page address", address,
-    "Open an employer's list of jobs in your browser and copy the address. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds.", "full")),
+    "Open an employer's list of jobs in your browser and copy the address. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor, NHS Jobs searches and RSS feeds.", "full")),
   { disabled: off });
   const kind = select(data.kinds.map((k) => [k.kind, k.label]), data.kinds[0].kind, { "aria-label": "Type of source to add" });
   keepFields(ctx, "add", { address, kind });
@@ -2161,6 +2176,10 @@ async function sourcesScreen(ctx) {
       muted("Check a site's terms before you add it.")),
     healthCard(health),
     card("Your sources", none, sourceBox),
+    suggestedCard(health && { ...health, kinds: data.kinds }, (item) => {
+      addRow(item).scrollIntoView({ block: "nearest" });
+      message("Added to your sources. Press \"Save sources\" to keep it.");
+    }, off),
     target.node,
     leftOutCard(held),
     el("details", { class: "card", open: data.lanes.length > 0 }, el("summary", { text: "Search directions (optional)" }),
