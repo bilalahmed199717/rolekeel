@@ -241,7 +241,8 @@ def vacancies(ws):
                          "relevance": result["relevance"]["level"], "score": result["relevance"]["score"],
                          "history": duplicates.check(vacancy, index)["decision"],
                          "verification": discovery.verification(entry, today), "status": status.get(vacancy_id, ""),
-                         "dismissed": bool(entry.get("dismissed")), "lane": entry.get("lane", "")})
+                         "dismissed": bool(entry.get("dismissed")), "lane": entry.get("lane", ""),
+                         "found_by": entry.get("found_by", "")})
     return {"items": rows, "searches": appstate.load(ws)["searches"],
             "waiting": sorted(waiting.items(), key=lambda item: (-item[1], item[0]))}
 

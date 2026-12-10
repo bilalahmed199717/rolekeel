@@ -2,8 +2,8 @@
 
 The order is fixed and visible: roles in another field go last; then eligibility, a listing that names only other
 countries, doubt about having applied before, whether the vacancy was checked as open, your lane priority, and one fit
-number (see `priority`: how close the role is to your field, years you are short, the title's seniority,
-competitiveness), then skills of yours the posting mentions, open questions, age. None of this is a probability of
+number (see `priority`: how close the role is to your field, how much of the posting's wording is of your field, years
+you are short, the title's seniority, another kind of job than you asked for, competitiveness), then skills of yours the posting mentions, open questions, age. None of this is a probability of
 success, and a model's advice never changes the order.
 """
 import re
@@ -85,9 +85,9 @@ def _next_step(ws, vacancy_id, vacancy, result, state, questions):
 
 
 def target_titles(ws):
-    """The job titles your lanes in sources.toml look for."""
+    """The job titles you search for in sources.toml: [target] and your lanes."""
     try:
-        return [t for found in discovery.configuration(ws)[1] for t in found.get("titles", [])]
+        return discovery.search_titles(ws, lanes=discovery.configuration(ws)[1])
     except WorkspaceError:
         return []
 
@@ -101,7 +101,7 @@ COMPETITIVENESS_POINTS = {"strong": 6, "weak": -6}
 def priority(result):
     """How far up a vacancy belongs, from a `screening.assess` result. It orders; it never excludes."""
     fit = result["relevance"]
-    return (fit["score"]
+    return (relevance.fit_points(fit)
             - YEAR_POINTS * min(result["experience_gap"], 5)
             - TITLE_POINTS * min(fit.get("seniority_gap", 0), 5)
             + COMPETITIVENESS_POINTS.get((result.get("competitiveness") or {}).get("level"), 0))
@@ -167,6 +167,8 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
         skills, age = skills_mentioned(vacancy, profile), _age(entry, today)
         fit, gap = result["relevance"], result["experience_gap"]
         why = []
+        if entry.get("found_by"):
+            why.append(f"not one of your job titles, taken because {entry['found_by']}")
         if entry.get("lane"):
             why.append(f"lane '{entry['lane']}'")
         if skills:
@@ -176,6 +178,8 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
                         relevance.UNRELATED: "in another field"}[fit["level"]])
         if fit.get("seniority_gap"):
             why.append(f"{fit['seniority']} title")
+        if fit.get("other_kind"):
+            why.append(fit["other_kind"])
         strength = (result.get("competitiveness") or {}).get("level")
         if strength in COMPETITIVENESS_POINTS:
             why.append(f"{strength} competitiveness")

@@ -298,8 +298,15 @@ hyphens are read as spaces, common German and English names for the same job are
 Intern" and "Werkstudent Software Development"; `Lagermitarbeiter` finds "Mitarbeiter im Lager"). `Junior` is not asked
 for unless the posting's title is a senior one. Excluded titles are read as written, so they never exclude more.
 
-A different job is not matched, however close: list those titles too. `discovery.suggest_titles(workspace)` proposes
+A different job does not match, however close: list those titles too. `discovery.suggest_titles(workspace)` proposes
 some from the titles you have and from your profile's skills, study fields and experience; nothing is added by itself.
+
+Titles name only one wording each, so a posting whose title matches none of yours is **still imported when it reads as
+your field**: its field is one of yours and the field of a title you search for, or its title is close to one of them. It is marked "not one of your job
+titles" with the reason. This never happens for a title in `exclude_titles`, for a title usually too senior for your
+`years_experience`, or past a source's `match`; the other filters above still apply. Under a source's `limit`, jobs that
+match your titles are imported first (a title of another field, or too senior for you, after the rest), then the others
+closest to your field first.
 
 #### What was left out
 

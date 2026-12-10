@@ -492,6 +492,7 @@ function sourceResult(r) {
   if (r.duplicate) parts.push(plural(r.duplicate, "duplicate") + " skipped");
   if (r.elsewhere) parts.push(r.elsewhere + " outside the countries you search, skipped");
   if (r.out_of_area) parts.push(r.out_of_area + " too far from your places");
+  if (r.by_field) parts.push(r.by_field + " of the new ones not named by your job titles but read as your field");
   if (r.off_target) parts.push(r.off_target + " not the kind of job you asked for");
   if (r.left_out) parts.push(r.left_out + " held back (see Sources)");
   if (r.expired) parts.push(r.expired + " past their closing date");
@@ -709,7 +710,7 @@ async function vacanciesScreen({ onDirty }) {
     results.replaceChildren(table(["Job", "Company", "Location", "Decision", "Posted", "Still open", "History", "Status"], shown.slice(0, state.rows).map((v) =>
       v.error
         ? [v.id, "Unreadable file: " + v.error, "", "", "", "", "", ""]
-        : [[vacancyLink(v.id, v.title), el("div", { class: "muted", text: [RELEVANCE[v.relevance], v.lane ? "direction " + v.lane : ""].filter(Boolean).join(" · ") })],
+        : [[vacancyLink(v.id, v.title), el("div", { class: "muted", text: [RELEVANCE[v.relevance], v.lane ? "direction " + v.lane : "", v.found_by ? "beyond your job titles" : ""].filter(Boolean).join(" · ") })],
           v.company, v.location, badge(v.decision), v.age_label || "", badge(v.verification), badge(v.history),
           [badge(v.status), v.dismissed ? [" ", badge("dismissed")] : null]])),
     shown.length > state.rows ? el("button", { type: "button", text: "Show more (" + (shown.length - state.rows) + " not shown)",
@@ -1804,7 +1805,7 @@ async function welcomeScreen({ onDirty }) {
     ["Your background", [background, studies]],
     ["What you are looking for", [wishes, workPlace, employment, leaveOut, strictness]],
     ["Where to find jobs", [
-      el("div", { class: "fields" }, field("Job titles you want", titles, "One per line. Leave empty to take every title.", "full"),
+      el("div", { class: "fields" }, field("Job titles you want", titles, "One per line. These come first. Other titles that read as your field are taken too, and marked. Leave empty to take every title.", "full"),
         field("An employer's careers page", address, "Optional. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds.", "full")),
       el("label", { class: "check" }, germany, " Also read Arbeitnow's public list of jobs in Germany"),
       muted(sources.sources.length ? "You already have " + plural(sources.sources.length, "source") + "; they stay." : "You can add and remove sources later. Check a site's terms before you add it.")]],
@@ -1985,7 +1986,7 @@ function laneRow(item, changedLanes) {
   const node = el("div", { class: "entry" },
     el("div", { class: "fields" },
       field("Name", name, "A short label of your own."),
-      field("Job titles to take", titles, "One per line. Empty takes every title."),
+      field("Job titles to take", titles, "One per line. These come first; other titles of your field are taken too. Empty takes every title."),
       field("Titles to skip", exclude, "One per line, for example: senior.")),
     el("div", { class: "row" },
       el("button", {
@@ -2141,9 +2142,9 @@ function targetCard(known) {
   };
   const node = el("details", { class: "card", open: Object.keys(known).length > 0 },
     el("summary", { text: "Only import jobs like these (optional)" }),
-    muted("Applies to new jobs from every source. A job whose title, place or type is not stated is never left out for that reason. Strict titles can miss jobs, so list several."),
+    muted("Applies to new jobs from every source. A job whose title, place or type is not stated is never left out for that reason. Other titles that read as your field are taken too and marked; titles you skip never are."),
     el("div", { class: "fields" },
-      field("Job titles to take", titles, "One per line. German and English forms of common titles both match."),
+      field("Job titles to take", titles, "One per line. These come first. German and English forms of common titles both match."),
       field("Titles to skip", exclude, "One per line."),
       field("Countries", countries, "One per line. Empty uses the countries in your profile."),
       field("Cities", cities, "One per line."),
