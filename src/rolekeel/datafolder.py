@@ -189,11 +189,16 @@ def _stamped(folder, stem, suffix, now=None):
     return path
 
 
-def backup(ws, destination):
-    """One zip of everything in the data folder -> its path."""
+def check_backup_folder(ws, destination):
     folder = check_folder(destination)
     if _inside(folder, ws.root.resolve()):
         raise WorkspaceError("Keep backups outside the data folder.")
+    return folder
+
+
+def backup(ws, destination):
+    """One zip of everything in the data folder -> its path."""
+    folder = check_backup_folder(ws, destination)
     _check_writable(folder)
     folder.mkdir(parents=True, exist_ok=True)
     target = _stamped(folder, "rolekeel-backup", ".zip")

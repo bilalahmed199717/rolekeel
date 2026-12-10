@@ -9,6 +9,7 @@ Documents that mention an inferred or unsupported item cannot be approved.
 """
 import json
 import re
+import shutil
 import tomllib
 
 from . import storage
@@ -75,7 +76,9 @@ def starter(ws):
     """A first facts.toml from what your profile already states (so: "confirmed"). Employment, education and projects
     are yours to add. Never overwrites."""
     if ws.facts_path.exists():
-        raise WorkspaceError("facts.toml already exists; nothing was changed.")
+        if load(ws):
+            raise WorkspaceError("facts.toml already exists; nothing was changed.")
+        shutil.copyfile(ws.facts_path, ws.facts_path.with_name(ws.facts_path.name + ".bak"))  # it may hold notes
     profile = ws.profile()
     lines = ["# What you can claim. Add your jobs, studies and projects; each line of 'details' is used as written.",
              "# Status: verified (needs evidence = a file in this folder), confirmed, inferred, unsupported.", ""]

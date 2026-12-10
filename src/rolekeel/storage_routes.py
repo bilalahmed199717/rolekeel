@@ -30,7 +30,7 @@ def _picked(server, purpose):
 
 def choose(server, body):
     purpose = body.get("purpose")
-    if purpose not in PURPOSES:
+    if not isinstance(purpose, str) or purpose not in PURPOSES:
         raise WorkspaceError("Unknown choice.")
     if server.pick is None:
         raise WorkspaceError(NO_PICKER)
@@ -39,6 +39,8 @@ def choose(server, body):
     if not path:
         return {"chosen": "", "preview": None}
     preview = datafolder.preview(server.workspace, path) if purpose == "data" else None
+    if purpose == "backup":
+        datafolder.check_backup_folder(server.workspace, path)  # refused now, not shown as chosen
     server.picked[purpose] = path
     return {"chosen": str(path), "preview": preview}
 
@@ -123,7 +125,7 @@ def export_history(server, body):
 
 
 def open_folder(server, body):
-    what = body.get("what")
+    what = str(body.get("what"))
     folder = {"data": server.workspace.root, "export": settings.load().get("export_folder")}.get(what)
     if not folder or not Path(folder).is_dir():
         raise WorkspaceError("That folder is not there yet.")

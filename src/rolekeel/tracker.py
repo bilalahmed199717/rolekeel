@@ -49,6 +49,10 @@ def save(ws, vacancy, status, note="", on="", extra=None):
         if status == "seen" and entry.get("status") not in (None, "", "seen"):
             raise WorkspaceError(f"{vacancy['id']} is already '{entry['status']}'; going back to 'seen' would hide that from "
                                  "the duplicate check. Nothing was changed.")
+        sent = applied_date(entry)
+        if on and sent and status not in ("seen", "applied") and on < sent:
+            raise WorkspaceError(f"This application is recorded as sent on {sent}; what happened afterwards cannot be "
+                                 "dated before that. Nothing was changed.")
         entry["status"] = status
         for key, value in (extra or {}).items():
             if key in EXTRA and value:

@@ -33,9 +33,11 @@ def _filled(profile):
 
 
 def lanes_of(ws):
-    if not (ws.root / "sources.toml").is_file():
+    """The search directions; none while sources.toml cannot be read (the overview says so)."""
+    try:
+        return discovery.configuration(ws)[1]
+    except (WorkspaceError, OSError):
         return []
-    return discovery.configuration(ws)[1]
 
 
 def statistics(ws, follow_up_days=14):
@@ -56,13 +58,29 @@ def overview(ws):
     records = tracker.records(ws)
     if records is None:
         problems.append("tracker.json is unreadable, so nothing can be called new.")
-    state = discovery.load(ws)
+    try:
+        state = discovery.load(ws)
+    except (WorkspaceError, ValueError, OSError) as error:  # the window still has to open, for the backups too
+        state, problems = {"sources": {}}, [*problems, str(error)]
+    if (ws.root / "sources.toml").is_file():
+        try:
+            discovery.configuration(ws)
+        except (WorkspaceError, OSError) as error:
+            problems.append(str(error))
+    try:
+        facts.load(ws)
+    except (WorkspaceError, ValueError, OSError) as error:
+        problems.append(str(error))
+    try:
+        storage.read_jsonl(ws.approvals_path)
+    except (ValueError, OSError) as error:
+        problems.append(str(error))
     last = max((h.get("last_success", "") for h in state["sources"].values()), default="")
     stats = analytics.summary(records or [])
     return {
         "version": __version__, "demo": ws.is_demo, "name": str(profile.get("name") or ""),
         "profile_filled": _filled(profile), "fictional": not ws.is_demo and profile.get("name") in FICTIONAL_NAMES,
-        "has_sources": (ws.root / "sources.toml").is_file(), "last_discovery": last,
+        "has_sources": discovery.has_sources(ws), "last_discovery": last,
         "vacancies": len(ws.vacancy_ids()), "applications": stats["overall"]["applications"],
         "waiting": len(stats["pending"]), "follow_up": len(stats["follow_up"]), "problems": problems,
     }
@@ -242,7 +260,7 @@ def save_area(ws, body):
         raise WorkspaceError("places must be a list.")
     try:
         radius = int(body.get("radius_km") or 50)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise WorkspaceError("The distance must be a whole number of kilometres.")
     return area.save(ws, places, radius)
 
@@ -344,9 +362,34 @@ def add_document(ws, vacancy_id, name, content_base64):
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / name
     if target.exists():
-        raise WorkspaceError(f"{name} is already there; remove it from the folder or rename the new one.")
+        raise WorkspaceError(f"{name} is already there; remove it under Documents or rename the new one.")
     target.write_bytes(data)
     return {"saved": ws.relative(target), "check": documents.check(ws, vacancy_id, ws.profile())}
+
+
+def remove_document(ws, vacancy_id, name):
+    """Take a file out of the application package. It is moved to removed/<id>/ in the data folder, never deleted."""
+    ws.vacancy(vacancy_id)
+    name = _text(name, "file name", 500)
+    found = next((p for p in documents.folder_files(ws, vacancy_id)
+                  if p.relative_to(ws.documents / vacancy_id).as_posix() == name), None)
+    if found is None:
+        raise WorkspaceError("That document is not there.")
+    if any(r.get("kind") == "submitted" and r.get("vacancy") == vacancy_id
+           for r in storage.read_jsonl(ws.approvals_path)):
+        raise WorkspaceError("A submission is recorded for this vacancy: its documents are the record of what you sent.")
+    folder = ws.root / "removed" / vacancy_id
+    folder.mkdir(parents=True, exist_ok=True)
+    target, number = folder / found.name, 1
+    while target.exists():
+        number += 1
+        target = folder / f"{found.stem} ({number}){found.suffix}"
+    try:
+        found.rename(target)
+    except OSError:  # on Windows a file that is open in Word cannot be moved
+        raise WorkspaceError(f"{found.name} could not be moved. Close it in any program that has it open and try again. "
+                             "Nothing was changed.")
+    return {"moved_to": ws.relative(target)}
 
 
 # --------------------------------------------------------------------------------------------------- settings and setup
@@ -429,6 +472,11 @@ def save_setup(ws, values):
             profile["years_experience"] = float(values["years_experience"])
         except (TypeError, ValueError):
             raise WorkspaceError("Years of experience must be a number.")
+        if not 0 <= profile["years_experience"] < 100:
+            raise WorkspaceError("Years of experience must be between 0 and 99.")
+    email = str(values.get("email") or "").strip()
+    if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise WorkspaceError(f"'{email}' is not an e-mail address. Correct it, or leave it empty.")
     for field in SETUP_LISTS:
         items = values.get(field, [])
         if not (isinstance(items, list) and all(isinstance(i, str) for i in items)):
@@ -495,7 +543,10 @@ def import_history(ws, name, content, dry_run):
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / f"import{suffix}"
         storage.write_text(path, _text(content, "file", 5_000_000).lstrip("﻿"))
-        result = history.run(ws, path, dry_run=dry_run)
+        try:
+            result = history.run(ws, path, dry_run=dry_run)
+        except (WorkspaceError, ValueError) as error:  # name what you chose, not the temporary copy
+            raise WorkspaceError(str(error).replace(path.name, Path(name.replace("\\", "/")).name))
     return {"added": [{k: e.get(k, "") for k in ("company", "title", "status", "applied_on")} for e in result["added"]],
             "skipped": result["skipped"], "errors": result["errors"], "backup": result["backup"]}
 

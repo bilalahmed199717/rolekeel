@@ -131,7 +131,7 @@ def _recommendations(data):
         if data["missing"][field] * 2 > n:
             out.append(f"Record the {label}: it is missing for {data['missing'][field]} of {n} applications.")
     if n < SMALL:
-        out.append(f"Only {n} application(s) recorded: too few to compare sources, lanes or CVs. "
+        out.append(f"Only {n} application(s) recorded: too few to compare sources, search directions or CVs. "
                    f"Comparisons start at {SMALL} per group.")
         return out
     for row in data["comparisons"]:

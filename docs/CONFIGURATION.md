@@ -261,7 +261,8 @@ source or your lanes ends the rest.
 
 #### Targeting
 
-An optional `[target]` table says what to import. It applies to every source, on top of your lanes.
+An optional `[target]` table says what to import. It applies to every source, on top of your lanes. It may stand alone in the file, before the first
+`[[source]]` is added; nothing is read until there is one.
 
 ```toml
 [target]

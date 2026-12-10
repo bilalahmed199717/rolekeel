@@ -9,6 +9,7 @@ import zipfile
 import zlib
 
 from . import facts, storage
+from .schema import WorkspaceError
 
 TEXT_TYPES = (".md", ".txt")
 # International format only (+.. or 00..), on one line; a bracket holds at most three digits, so years are not swallowed.
@@ -138,7 +139,10 @@ def check(ws, vacancy_id, profile):
     skills = {str(s).lower() for s in profile.get("skills", [])}
     watched = [(str(s), "your profile lists under never_claim") for s in profile.get("never_claim", [])
                if str(s).lower() not in skills]
-    watched += facts.not_claimable(ws)
+    try:
+        watched += facts.not_claimable(ws)
+    except (WorkspaceError, ValueError) as error:  # what you must not claim is unknown, so nothing can be approved
+        problems.append(f"The documents could not be checked against your facts: {error}")
     for path in files:
         name = ws.relative(path)
         try:

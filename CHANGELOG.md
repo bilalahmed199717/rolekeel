@@ -2,6 +2,11 @@
 
 ## 0.2.0 (unreleased, development)
 
+- Fixed: typed input survives a redraw of the same screen; e-mail suggestions stay after one is recorded; guided setup
+  finishes with job titles and no source; an import filter is kept without sources; damaged files are named and no
+  longer stop the whole window
+- A document can be removed from a package in the window; it is moved to `removed/` in your data folder, not deleted.
+  An e-mail address is checked when you save it, and an outcome cannot be dated before the application
 - Screening policies follow one table (docs/CONFIGURATION.md). **Changed behaviour:** a named language level above
   yours now excludes; years in an area are compared with your years in that area; on-site jobs far from your city
   exclude when you will not relocate and the posting asks you to be there

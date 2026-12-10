@@ -67,8 +67,10 @@ def configuration(ws):
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         raise WorkspaceError(f"sources.toml is not valid TOML: {error}")
     sources, lanes = data.get("source", []), data.get("lane", [])
-    _check_target(data.get("target", {}))
-    if set(data) - {"source", "lane", "target"} or not (isinstance(sources, list) and sources and isinstance(lanes, list)):
+    target = _check_target(data.get("target", {}))
+    only_target = bool(target) and not lanes  # a filter saved before the first source, or after the last was removed
+    if set(data) - {"source", "lane", "target"} or not (
+            isinstance(sources, list) and (sources or only_target) and isinstance(lanes, list)):
         raise WorkspaceError("sources.toml holds [[source]] sections and optional [[lane]] sections.")
     if not all(isinstance(item, dict) for item in [*sources, *lanes]):
         raise WorkspaceError("sources.toml holds [[source]] sections and optional [[lane]] sections.")
@@ -126,6 +128,16 @@ def _check_target(target):
             raise WorkspaceError("[target] radius_km is a whole number from 1 to 2000.")
         clean["radius_km"] = radius
     return clean
+
+
+def has_sources(ws):
+    """Whether there is anything to read. A sources.toml that cannot be understood counts: it is there to be mended."""
+    if not (ws.root / "sources.toml").is_file():
+        return False
+    try:
+        return bool(configuration(ws)[0])
+    except WorkspaceError:
+        return True
 
 
 def targeting(ws):
@@ -240,7 +252,10 @@ def load(ws):
     path = ws.root / "discovery.json"
     if not path.exists():
         return {"schema": 1, "vacancies": {}, "sources": {}}
-    data = storage.read_json(path)
+    try:
+        data = storage.read_json(path)
+    except ValueError:
+        data = None
     if not (isinstance(data, dict) and isinstance(data.get("vacancies"), dict) and isinstance(data.get("sources"), dict)):
         raise WorkspaceError("discovery.json is damaged. Move it away; it will be rebuilt by the next fetch.")
     return data

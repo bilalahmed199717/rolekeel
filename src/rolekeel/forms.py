@@ -178,9 +178,10 @@ def save_sources(ws, values):
     if not found:
         if lanes:
             raise WorkspaceError("Add at least one job source, or remove the search directions too.")
-        if path.is_file():
-            path.replace(path.with_name(path.name + ".bak"))
-        return {}
+        if not target:
+            if path.is_file():
+                path.replace(path.with_name(path.name + ".bak"))
+            return {}
     text = table_list("lane", lanes) + ("\n" if lanes else "") + table_list("source", found)
     if target:
         text = "\n".join(["[target]", *(f"{k} = {toml_value(v)}" for k, v in target.items()), "", text])

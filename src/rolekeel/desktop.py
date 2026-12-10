@@ -198,13 +198,19 @@ def show(webview, ws):
     view = webview.create_window(TITLE, server.address(app), width=1240, height=860, min_size=(420, 560),
                                  text_select=True, zoomable=True)
 
+    asked_in_page = threading.Event()
+
     def closing():
-        if app.job.snapshot()["running"] and shell.confirm is not None:
+        if not asked_in_page.is_set() and app.job.snapshot()["running"] and shell.confirm is not None:
             return shell.confirm("A job search is still running. Close Rolekeel and stop it?")
         return True
 
+    def quit_from_page():
+        asked_in_page.set()  # destroy() raises `closing` too, and the page has already asked
+        view.destroy()
+
     view.events.closing += closing
-    app.pick, app.close_window = _picker(webview, view), view.destroy
+    app.pick, app.close_window = _picker(webview, view), quit_from_page
     thread = threading.Thread(target=app.serve_forever, daemon=True)
     thread.start()
     try:

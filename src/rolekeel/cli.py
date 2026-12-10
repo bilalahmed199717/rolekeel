@@ -141,6 +141,10 @@ def show_run(summaries, out=None):
     return failed
 
 
+NO_SOURCES = ("No job sources yet: sources.toml holds only your filter. Add a"
+              " [[source]], or use Sources in the window.")
+
+
 def command_fetch(args):
     ws = Workspace.open(args.workspace)
     if bool(args.kind) != bool(args.board):
@@ -149,6 +153,8 @@ def command_fetch(args):
         sources, lanes = [{"kind": args.kind, "board": args.board}], []
     else:
         sources, lanes = discovery.configuration(ws)
+        if not sources:
+            out(NO_SOURCES)
     summaries = discovery.run(ws, sources, lanes, everything=args.all or bool(args.kind), limit=args.limit,
                               match=args.match)
     if args.kind and summaries[0].get("error"):
@@ -161,6 +167,8 @@ def command_fetch(args):
 def command_sources(args):
     ws = Workspace.open(args.workspace)
     sources, lanes = discovery.configuration(ws)
+    if not sources:
+        out(NO_SOURCES)
     state = discovery.load(ws)
     if lanes:
         out("Lanes, in priority order: " + ", ".join(lane["name"] for lane in lanes))
@@ -230,7 +238,10 @@ def _daily(args, ws, out, found=None):
     if not args.offline:
         if (ws.root / "sources.toml").is_file():
             out("== Sources ==")
-            results = discovery.run(ws, *discovery.configuration(ws))
+            configured = discovery.configuration(ws)
+            if not configured[0]:
+                out(NO_SOURCES)
+            results = discovery.run(ws, *configured)
             if found is not None:
                 found.extend(results)
             failed = show_run(results, out)

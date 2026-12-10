@@ -181,6 +181,7 @@ POST = {
     "/api/vacancy/document": lambda ws, b: service.add_document(ws, str(b.get("id", "")), b.get("name"),
                                                                 b.get("content")),
     "/api/vacancy/submitted": _submitted,
+    "/api/vacancy/document/remove": lambda ws, b: service.remove_document(ws, str(b.get("id", "")), b.get("name")),
     "/api/profile": lambda ws, b: service.save_profile_text(ws, b.get("text")),
     "/api/setup": service.save_setup,
     "/api/sources": lambda ws, b: service.save_sources_text(ws, b.get("text")),

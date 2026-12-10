@@ -5,7 +5,9 @@
  *
  * To add a screen: write `async function myScreen(ctx)` that returns an array of nodes, and add one entry to
  * SCREENS. ctx.arg is the part of the address after the screen id, ctx.overview is /api/overview, and
- * ctx.onDirty(fn) registers an "has unsaved input" check. */
+ * ctx.onDirty(fn) registers an "has unsaved input" check.
+ * ctx.keep(name, take) and ctx.kept(name) carry typed input over a redraw of the same screen: take() returns what to
+ * put back (undefined when nothing was typed), and ctx.saved(...names) forgets it once it has been saved. */
 "use strict";
 
 /* ------------------------------------------------------------------------------------------------ token */
@@ -152,10 +154,10 @@ const WORDING = [
     (all, name) => "Choose a level for " + name[0].toUpperCase() + name.slice(1) + "."],
   [/profile\.toml: /g, "Profile: "],
   [/profile\.toml(?!\.bak)/g, "your profile"],
-  [/sources\.toml/g, "your sources"],
-  [/facts\.toml/g, "your facts"],
-  [/tracker\.json/g, "your application records"],
-  [/discovery\.json/g, "the search records"],
+  [/sources\.toml/g, "your sources file"],
+  [/facts\.toml/g, "your facts file"],
+  [/tracker\.json/g, "your application records file"],
+  [/discovery\.json/g, "the search records file (discovery.json)"],
 ];
 const plain = (text) => WORDING.reduce((t, [from, to]) => t.replace(from, to), String(text ?? ""));
 const plainAll = (items) => items.map(plain);
@@ -257,10 +259,27 @@ const state = {
   job: null, hideSearch: false, // the background search
   approving: "", kept: null, // an approval that is waiting, and answers kept after "No"
   flash: "", closed: false,
+  mail: null, // suggestions from the last look at your e-mail, held in memory only
 };
 let generation = 0;
 let shownHash = "";
 let dirtyChecks = [];
+let keepers = new Map(); // name -> take(), for the screen that is shown
+let carried = new Map(); // what a redraw is putting back
+const saved = (...names) => names.forEach((name) => { keepers.delete(name); carried.delete(name); });
+const takeTyped = () => new Map([...carried, ...[...keepers].map(([name, take]) => [name, take()])]
+  .filter(([, value]) => value !== undefined));
+
+/* Plain fields: what differs from what the screen drew them with. */
+function keepFields(ctx, name, fields) {
+  const drawn = Object.fromEntries(Object.entries(fields).map(([key, node]) => [key, node.value]));
+  const typed = ctx.kept(name) || {};
+  for (const [key, value] of Object.entries(typed)) if (fields[key]) fields[key].value = value;
+  ctx.keep(name, () => {
+    const now = Object.entries(fields).filter(([key, node]) => node.value !== drawn[key]).map(([key, node]) => [key, node.value]);
+    return now.length ? Object.fromEntries(now) : undefined;
+  });
+}
 const unsaved = () => dirtyChecks.some((check) => check());
 
 function route() {
@@ -292,10 +311,13 @@ async function render(navigated) {
     if (state.flash) message(state.flash);
     state.flash = "";
     dirtyChecks = [];
+    keepers = new Map();
+    carried = new Map();
     $("screen").replaceChildren(muted("Loading."));
   }
   let nodes;
   const checks = [];
+  const next = new Map();
   try {
     const overview = await api("/api/overview");
     if (mine !== generation) return;
@@ -307,7 +329,11 @@ async function render(navigated) {
         return;
       }
     }
-    nodes = await screen.render({ arg, overview, onDirty: (check) => checks.push(check) });
+    // read as late as possible: you may go on typing while the program is asked
+    let typed = null;
+    const kept = (name) => (typed = typed || takeTyped()).get(name);
+    nodes = await screen.render({ arg, overview, onDirty: (check) => checks.push(check), kept,
+      keep: (name, take) => next.set(name, take), saved });
   } catch (error) {
     if (mine !== generation) return;
     $("screen").replaceChildren(heading(screen.title),
@@ -318,6 +344,8 @@ async function render(navigated) {
   }
   if (mine !== generation) return;
   dirtyChecks = checks;
+  keepers = next;
+  carried = new Map();
   const scroll = window.scrollY;
   const box = el("div", { class: "stack" }, nodes);
   $("screen").replaceChildren(box);
@@ -725,12 +753,14 @@ async function vacanciesScreen({ onDirty }) {
 /* ------------------------------------------------------------------------------------------------ Vacancy detail */
 const OUTCOMES = ["assessment", "interview", "offer", "rejected", "withdrawn"];
 
-function outcomeForm(id, suggested) {
+function outcomeForm(id, suggested, recorded, ctx) {
   const status = select(OUTCOMES, suggested ? suggested.suggested : "assessment");
   const date = input({ type: "date", value: suggested ? suggested.date : today(), max: today(), required: true });
   const note = input({ maxlength: "2000" });
+  if (ctx) keepFields(ctx, "outcome", { status, date, note });
   return form("Record outcome", async () => {
     await api("/api/vacancy/status", { id, status: status.value, date: date.value, note: note.value });
+    if (recorded) recorded();
     await changed("Outcome recorded.");
   }, el("div", { class: "fields" }, field("What happened", status), field("On which day", date), field("Note", note, "Optional, for yourself.")));
 }
@@ -742,7 +772,8 @@ function show(v) {
   return String(v);
 }
 
-async function vacancyScreen({ arg: id, onDirty }) {
+async function vacancyScreen(ctx) {
+  const { arg: id, onDirty } = ctx;
   if (!id) return [heading("Vacancy"), empty("No vacancy chosen. ", link("vacancies", "Go to the list"), ".")];
   const d = await api("/api/vacancy?id=" + encodeURIComponent(id));
   const v = d.vacancy;
@@ -812,14 +843,24 @@ async function vacancyScreen({ arg: id, onDirty }) {
     el("details", null, el("summary", { text: "All stored fields" }),
       show(Object.fromEntries(Object.entries(v).filter(([k]) => k !== "description"))))));
 
-  const edit = editForm(id, v);
+  const edit = editForm(ctx, id, v);
   onDirty(edit.dirty);
   out.push(edit.node);
 
   const file = el("input", { type: "file", accept: ".md,.txt,.docx,.pdf", required: true });
   const checks = d.documents;
+  const document_ = (path) => {
+    const name = path.slice(("documents/" + id + "/").length);
+    return [name, " ", d.submitted ? null : actionButton("Remove", async () => {
+      if (!await ask("Remove " + name + " from this application? It is moved to removed/" + id + "/ in your data folder, "
+        + "not deleted. An approval of this package no longer counts.", "Remove")) return;
+      const r = await api("/api/vacancy/document/remove", { id, name });
+      forgetDrafts(id);
+      await changed("Removed from this application. It is kept as " + r.moved_to + ".");
+    }, { class: "quiet", "aria-label": "Remove " + name })];
+  };
   out.push(card("Documents",
-    d.files.length ? list(plainAll(d.files)) : muted("No documents yet. Add at least your CV, or draft one below."),
+    d.files.length ? list(d.files.map(document_)) : muted("No documents yet. Add at least your CV, or draft one below."),
     checks.problems.length && d.files.length ? [el("h3", { text: "Problems" }), list(plainAll(checks.problems))] : null,
     checks.unchecked.length ? [el("h3", { text: "Not checked (you confirm these when approving)" }), list(plainAll(checks.unchecked))] : null,
     checks.warnings.length ? [el("h3", { text: "Warnings" }), list(plainAll(checks.warnings))] : null,
@@ -828,11 +869,14 @@ async function vacancyScreen({ arg: id, onDirty }) {
       const chosen = file.files[0];
       if (chosen.size > 8000000) throw new Error("That file is larger than 8 MB.");
       const r = await api("/api/vacancy/document", { id, name: chosen.name, content: await readBase64(chosen) });
-      const n = r.check.problems.length;
-      await changed("Saved " + plain(r.saved) + ". " + (n ? plural(n, "problem") + " found; see Documents." : "No problems found."));
+      const n = r.check.problems.filter((p) => p.startsWith(r.saved + ":")).length;
+      const others = r.check.problems.length - n;
+      await changed("Saved " + chosen.name + ". " + (n ? plural(n, "problem") + " found in it; see Documents." : "No problem found in it.")
+        + (others ? " Documents also lists " + plural(others, "other problem") + "." : ""));
     }, el("div", { class: "fields" }, field("File (.md, .txt, .docx or .pdf, up to 8 MB)", file))),
     el("div", { class: "row" }, folderButton(id),
-      el("button", { type: "button", class: "quiet", text: "Check the documents again", onclick: refresh })),
+      el("button", { type: "button", class: "quiet", text: "Check the documents again",
+        onclick: () => { forgetDrafts(id); refresh(); } })), // a draft preview shows the file as it was written
     saveCopies(id, d.files)));
 
   out.push(draftCard(id, d.files));
@@ -860,27 +904,31 @@ async function vacancyScreen({ arg: id, onDirty }) {
   const canSubmit = d.approved && !d.submitted;
   const note = input({ maxlength: "2000", disabled: !canSubmit });
   const cv = input({ maxlength: "200", disabled: !canSubmit });
+  keepFields(ctx, "submission", { note, cv });
   out.push(card("Submission",
     d.submitted ? el("p", { text: "A submission is recorded for this vacancy." })
       : [el("p", { text: "Rolekeel sends nothing. Submit the application yourself on the employer's site, then record it here." }),
         form("I submitted it", async () => {
           if (!await ask("Record that you have submitted this application yourself? This is recorded once.")) return;
           await api("/api/vacancy/submitted", { id, note: note.value, cv: cv.value });
+          ctx.saved("submission");
           await changed("Submission recorded.");
         }, el("div", { class: "fields" }, field("Note", note, "Optional."), field("CV variant", cv, "Optional name, to compare CV versions later.")),
         { disabled: !canSubmit }),
         canSubmit ? null : muted("Available after you have approved this package.")]));
 
   out.push(card("Record a later outcome",
-    recorded ? outcomeForm(id)
+    recorded ? outcomeForm(id, null, () => ctx.saved("outcome"), ctx)
       : muted("Available once an application is recorded. If you applied before using Rolekeel, import it under Applications.")));
 
   if (!d.dismissed) {
     const why = input({ maxlength: "500" });
+    keepFields(ctx, "dismiss", { why });
     out.push(card("Dismiss",
       el("p", { text: "Keep the vacancy but stop shortlisting it. You can show it again later." }),
       form("Dismiss vacancy", async () => {
-                await api("/api/vacancy/dismiss", { id, reason: why.value });
+      await api("/api/vacancy/dismiss", { id, reason: why.value });
+      ctx.saved("dismiss");
         await changed("Dismissed.");
       }, el("div", { class: "fields" }, field("Reason", why, "Optional.")), { class: "" })));
   }
@@ -895,7 +943,7 @@ function folderButton(id) {
 }
 
 /* Correct what the posting says. Only changed fields are sent; an empty optional field is cleared. */
-function editForm(id, v) {
+function editForm(ctx, id, v) {
   const remote = [v.remote_countries || []].flat().join(", ");
   const before = {
     company: v.company || "", title: v.title || "", location: v.location || "", country: v.country || "", url: v.url || "",
@@ -916,12 +964,14 @@ function editForm(id, v) {
   const changes = () => Object.fromEntries(Object.entries(f)
     .filter(([k, node]) => node.value !== (k === "description" ? before[k].replace(/\r\n?/g, "\n") : before[k]))
     .map(([k, node]) => [k, node.value.trim()]));
+  keepFields(ctx, "edit", f);
   const body = form("Save changes", async () => {
     const values = changes();
     if (!Object.keys(values).length) throw new Error("Nothing was changed.");
     if (values.country) values.country = values.country.toUpperCase();
     if (values.remote_countries !== undefined) values.remote_countries = values.remote_countries.split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
     await api("/api/vacancy/edit", { id, ...values });
+    ctx.saved("edit");
     await changed("Saved.");
   }, [muted("Fill in what the posting really says; missing facts lead to REVIEW. Saving a change cancels an earlier approval."),
     el("div", { class: "fields" },
@@ -931,20 +981,26 @@ function editForm(id, v) {
       field("Remote work allowed from", f.remote_countries, "Country codes or \"worldwide\", separated by commas."),
       field("Description", f.description, "", "full"))]);
   return {
-    node: el("details", { class: "card" }, el("summary", { text: "Correct vacancy details" }), body),
+    node: el("details", { class: "card", open: Object.keys(changes()).length > 0 },
+      el("summary", { text: "Correct vacancy details" }), body),
     dirty: () => Object.keys(changes()).length > 0,
   };
 }
 
 /* ------------------------------------------------------------------------------------------------ Review and approve */
 /* One deliberate screen. The button is not part of a form, so Enter in a field approves nothing. */
-async function reviewScreen({ arg: id, onDirty }) {
+async function reviewScreen(ctx) {
+  const { arg: id, onDirty } = ctx;
   if (!id) return [heading("Review and approve"), empty("No vacancy chosen. ", link("vacancies", "Go to the list"), ".")];
   const [r, d] = await Promise.all([
     api("/api/vacancy/review?id=" + encodeURIComponent(id)), api("/api/vacancy?id=" + encodeURIComponent(id))]);
   const v = d.vacancy;
   const waiting = state.approving === id;
-  const kept = state.kept && state.kept.id === id && state.kept.digest === r.digest ? state.kept.answers : {};
+  // answers survive a re-read of the same package only; the typed word never does
+  const typed = ctx.kept("review");
+  const kept = { ...(state.kept && state.kept.id === id && state.kept.digest === r.digest ? state.kept.answers : {}),
+    ...(typed && typed.digest === r.digest ? typed.answers : {}) };
+  const changedSince = !!typed && typed.digest !== r.digest;
   const locked = r.approved || r.submitted || r.blockers.length > 0;
 
   const areas = r.questions.map((q) => ({ key: q.key, text: q.text, area: el("textarea", { rows: "2", value: kept[q.key] || "", disabled: waiting }) }));
@@ -959,6 +1015,10 @@ async function reviewScreen({ arg: id, onDirty }) {
     need.textContent = waiting ? "" : open ? plural(open, "question") + " still to answer (at least " + r.minimum_answer + " characters each)."
       : wordOk ? "" : "Type " + r.confirm_word + " to enable the button.";
   };
+  ctx.keep("review", () => {
+    const answers = Object.fromEntries(areas.filter((a) => a.area.value).map((a) => [a.key, a.area.value]));
+    return Object.keys(answers).length ? { digest: r.digest, answers } : undefined;
+  });
   for (const node of [...areas.map((a) => a.area), word]) node.addEventListener("input", check);
   check();
   onDirty(() => !locked && !waiting && state.approving !== id && areas.some((a) => a.area.value.trim()));
@@ -993,11 +1053,16 @@ async function reviewScreen({ arg: id, onDirty }) {
     }
   });
 
+  const unread = (doc) => {
+    const why = plain(doc.note).replace(/^it /, "").replace(/\.$/, "");
+    return (doc.text && doc.text.length ? "Part of this file could not be read here: " : "This file could not be read here: it ")
+      + why + "." + (/read it yourself/i.test(why) ? "" : " Open the folder and read it yourself.");
+  };
   const documentView = (doc) => {
     const pair = Array.isArray(doc.text) ? doc.text : [doc.text, []];
     const text = String(pair[0] || "");
     return el("details", { class: "doc", open: true }, el("summary", { class: "wrap", text: doc.name }),
-      doc.note ? el("p", { text: "This file could not be read here: it " + plain(doc.note).replace(/^it /, "") + ". Open the folder and read it yourself." }) : null,
+      doc.note ? el("p", { text: unread(doc) }) : null,
       (pair[1] || []).length ? list(pair[1].map((gap) => plain(gap) + " (open the file to read that part)")) : null,
       text ? el("div", { class: "pre command", tabindex: "0", text }) : null,
       doc.cut ? muted("Only the beginning is shown. Open the folder to read the rest.") : null);
@@ -1031,6 +1096,7 @@ async function reviewScreen({ arg: id, onDirty }) {
         r.blockers.some((b) => /profile/i.test(b)) ? el("button", { type: "button", text: "Open Profile", onclick: () => go("profile") }) : null)));
   } else {
     out.push(card("Your confirmation",
+      changedSince ? el("p", { class: "banner", text: "The package changed since you wrote your answers, so they were cleared. Read it again and answer afresh." }) : null,
       areas.length ? [el("p", { text: "Answer each open point in your own words: what you checked." }),
         areas.map((a) => field(plain(a.text), a.area, "", "question"))] : muted("There are no open questions for this package."),
       field("Type " + r.confirm_word + " to confirm that you have read the documents", word),
@@ -1045,6 +1111,10 @@ async function reviewScreen({ arg: id, onDirty }) {
 
 /* A CV draft built from your facts: it selects and orders what you recorded, and writes nothing new. */
 const REQUIREMENT_STATUS = { in_cv: "in the CV", profile_only: "only in your profile: add it to your facts", no_evidence: "nothing recorded" };
+
+function forgetDrafts(id) {
+  for (const kind of ["cv", "letter"]) state.drafts.delete(kind + ":" + id);
+}
 
 function draftCard(id, files) {
   const has = (name) => files.includes("documents/" + id + "/" + name);
@@ -1092,24 +1162,30 @@ function draftCard(id, files) {
       make("letter", "a cover letter", "cover-letter-draft.docx", "/api/vacancy/letter"),
       has("cv-draft.docx") || has("cover-letter-draft.docx") ? folderButton(id) : null),
     has("cover-letter-draft.docx") ? muted("The cover letter has a marked blank for your own words. Fill it in Word before you approve.") : null,
-    shown(state.drafts.get(key("cv"))), shown(state.drafts.get(key("letter"))));
+    has("cv-draft.docx") ? shown(state.drafts.get(key("cv"))) : null,
+    has("cover-letter-draft.docx") ? shown(state.drafts.get(key("letter"))) : null);
 }
 
 /* Suggestions from your e-mail. Reading changes nothing; you record what you agree with. */
-function mailCard(panel) {
+function mailCard(ctx, panel, items) {
   const result = el("div", { "aria-live": "polite" });
   const showSuggestions = (r) => {
+    state.mail = r;
     const c = r.counts;
+    // what has been recorded meanwhile, here or elsewhere, is no longer suggested
+    const status = new Map(items.map((a) => [a.id, a.status]));
+    const open = r.suggestions.filter((m) => !m.recorded && status.has(m.id) && status.get(m.id) !== m.suggested);
     result.replaceChildren(el("div", null,
       el("p", { text: plural(c.read, "message") + " read, " + c["with news"] + " with news, " + c.ambiguous + " not matched to one application." }),
-      r.suggestions.length ? table(["Application", "Now", "Suggested", "Date", "Subject", "Action"], r.suggestions.map((m) => [
+      open.length ? table(["Application", "Now", "Suggested", "Date", "Subject", "Action"], open.map((m) => [
         [el("div", { text: m.company }), el("div", { class: "muted", text: m.title })],
-        badge(m.now), badge(m.suggested), m.date || "unknown", m.subject,
+        badge(status.get(m.id)), badge(m.suggested), m.date || "unknown", m.subject,
         el("button", {
           type: "button", text: "Review and record", "aria-label": "Review and record: " + m.company + ", " + m.title,
-          onclick: () => showOutcomePanel(panel, m, m),
+          onclick: () => showOutcomePanel(panel, m, m, () => { m.recorded = true; }),
         }),
-      ])) : muted("No suggestion. This does not mean there is no news.")));
+      ])) : muted(r.suggestions.length ? "Every suggestion has been recorded."
+        : "No suggestion. This does not mean there is no news.")));
   };
 
   const host = input({ placeholder: "imap.example.com", autocomplete: "off", spellcheck: "false", required: true });
@@ -1119,6 +1195,7 @@ function mailCard(panel) {
   const inbox = form("Check my inbox", async () => {
     const body = { host: host.value.trim(), user: user.value.trim(), password: password.value, days: days.value };
     password.value = ""; // used for this one request and kept nowhere
+    state.mail = null;
     result.replaceChildren(muted("Reading your inbox. This can take a minute."));
     try {
       showSuggestions(await api("/api/mail/check", body));
@@ -1141,10 +1218,14 @@ function mailCard(panel) {
     const f = file.files[0];
     if (!f) throw new Error("Choose an .eml or .mbox file first.");
     if (f.size > 8000000) throw new Error("That file is larger than 8 MB.");
+    state.mail = null;
     showSuggestions(await api("/api/mail/suggest", { name: f.name, content: await readBase64(f) }));
   }, null, "Reading");
 
-  return el("details", { class: "card" }, el("summary", { text: "Suggest outcomes from e-mail" }),
+  keepFields(ctx, "mail", { host, user, days }); // never the password
+  if (state.mail) showSuggestions(state.mail);
+
+  return el("details", { class: "card", open: !!state.mail }, el("summary", { text: "Suggest outcomes from e-mail" }),
     muted("Suggestions only: your records change only when you record an outcome. Check each one against the message."),
     el("h3", { text: "From a saved message" }),
     el("div", { class: "row end" }, field("Mail file (.eml or .mbox, up to 8 MB)", file), read),
@@ -1152,9 +1233,9 @@ function mailCard(panel) {
     result);
 }
 
-function showOutcomePanel(panel, application, suggestion) {
+function showOutcomePanel(panel, application, suggestion, recorded) {
   panel.replaceChildren(card("Record outcome: " + application.company + ", " + application.title,
-    outcomeForm(application.id, suggestion),
+    outcomeForm(application.id, suggestion, recorded),
     el("div", { class: "row" }, el("button", { type: "button", class: "quiet", text: "Cancel", onclick: () => panel.replaceChildren() }))));
   panel.scrollIntoView({ block: "nearest" });
   panel.querySelector("select").focus();
@@ -1223,7 +1304,7 @@ function importCard() {
     result);
 }
 
-async function applicationsScreen() {
+async function applicationsScreen(ctx) {
   const [{ items }, vacancies] = await Promise.all([api("/api/applications"), api("/api/vacancies").catch(() => ({ items: [] }))]);
   const stored = new Set(vacancies.items.map((v) => v.id));
   items.sort((a, b) => String(b.applied_on || "").localeCompare(String(a.applied_on || "")));
@@ -1232,7 +1313,7 @@ async function applicationsScreen() {
     type: "button", text: "Record outcome", "aria-label": "Record outcome: " + a.title + ", " + a.company,
     onclick: () => showOutcomePanel(panel, a),
   });
-  return [heading("Applications"), importCard(), mailCard(panel), panel,
+  return [heading("Applications"), importCard(), mailCard(ctx, panel, items), panel,
     items.length ? table(["Job", "Company", "Status", "Applied on", "Source", "Action"], items.map((a) => [
       [stored.has(a.id) ? vacancyLink(a.id, a.title) : el("span", { text: a.title }),
         a.imported ? el("div", { class: "muted", text: "imported" }) : null,
@@ -1305,11 +1386,11 @@ async function skillsScreen() {
   const [data, advice] = await Promise.all([api("/api/skills?lane=" + encodeURIComponent(state.skillLane)),
     api("/api/careers").catch(() => null)]);
   const n = data.postings;
-  const picker = lanes.length ? select([["", "All lanes"], ...lanes.map((name) => [name, name])], state.skillLane, {
+  const picker = lanes.length ? select([["", "All directions"], ...lanes.map((name) => [name, name])], state.skillLane, {
     id: "skill-lane",
     onchange: (e) => { state.skillLane = e.target.value; refresh().then(() => $("skill-lane") && $("skill-lane").focus()); },
   }) : null;
-  const head = heading("Skills", picker && [el("label", { for: "skill-lane", text: "Lane" }), picker]);
+  const head = heading("Skills", picker && [el("label", { for: "skill-lane", text: "Direction" }), picker]);
   if (!n) return [head, empty("No postings to read yet. Add vacancies, or read your sources from Today.")];
   const rows = (items) => items.map((row) => [
     bar(row.skill, row.postings, n),
@@ -1445,7 +1526,7 @@ async function cvScreen({ onDirty }) {
     dirtyChecks = [];
     await changed("Your facts are saved.");
   }, { class: "primary", disabled: !!data.problem }, "Saving");
-  const begin = data.exists ? null : actionButton("Start from my profile", async () => {
+  const begin = data.facts.length || data.problem ? null : actionButton("Start from my profile", async () => {
     if (formDirty() && !await ask("Discard what you typed and start from your profile?")) return;
     const r = await api("/api/facts/start", {});
     dirtyChecks = [];
@@ -1641,7 +1722,8 @@ async function welcomeScreen({ onDirty }) {
   onDirty(dirty);
   const [aboutYou, whereYouAre, rightToWork, languages, background, studies, wishes, workPlace, employment, leaveOut, strictness] = guided.content;
 
-  const titles = el("textarea", { rows: "4", value: joined(sources.lanes[0]?.titles), placeholder: "data analyst\nbusiness analyst" });
+  const titles = el("textarea", { rows: "4", placeholder: "data analyst\nbusiness analyst",
+    value: joined(sources.lanes.length ? sources.lanes[0].titles : sources.target?.titles) });
   const address = input({ placeholder: "https://jobs.lever.co/companyname", spellcheck: "false" });
   const germany = el("input", { type: "checkbox" });
   let chose = false; // until you tick or untick it, the box follows the country you gave
@@ -1687,9 +1769,18 @@ async function welcomeScreen({ onDirty }) {
     if (germany.checked && !list_.some((s) => s.kind === "arbeitnow" && s.board === "germany")) list_.push({ kind: "arbeitnow", board: "germany" });
     const lanes = sources.lanes.slice();
     const wanted = lines(titles.value);
-    if (wanted.length) lanes[0] = { exclude_titles: [], ...lanes[0], name: lanes[0]?.name || "main", titles: wanted };
-    else if (lanes.length === 1 && lanes[0].name === "main" && !(lanes[0].exclude_titles || []).length) lanes.length = 0;
-    if (list_.length || lanes.length) await api("/api/sources/form", { sources: list_, lanes });
+    // without a source there can be no search direction: the titles are then the filter of what gets imported
+    const asFilter = !list_.length || (!sources.lanes.length && !!sources.target?.titles);
+    const target = { ...(sources.target || {}) };
+    let write = list_.length > 0 || lanes.length > 0;
+    if (asFilter) {
+      write = write || wanted.length > 0 || !!target.titles;
+      if (wanted.length) target.titles = wanted;
+      else delete target.titles;
+    } else if (wanted.length) {
+      lanes[0] = { exclude_titles: [], ...lanes[0], name: lanes[0]?.name || "main", titles: wanted };
+    } else if (lanes.length === 1 && lanes[0].name === "main" && !(lanes[0].exclude_titles || []).length) lanes.length = 0;
+    if (write) await api("/api/sources/form", { sources: list_, lanes, ...(asFilter ? { target } : {}) });
     dirtyChecks = [];
     saved = JSON.stringify(guided.collect());
     state.flash = "Setup saved. You can change any of it under Profile and Sources.";
@@ -1858,16 +1949,17 @@ function healthCard(overview) {
       r.last_run || "-", r.last_success || "-", String(r.found ?? "-"), String(r.new ?? "-")])));
 }
 
-function areaCard(current) {
+function areaCard(ctx, current) {
   if (!current) return null;
   const places = el("textarea", { rows: "3", value: joined(current.places), placeholder: "Hamburg\nPorto, PT" });
   const radius = input({ type: "number", min: "1", max: "2000", value: String(current.radius_km || 50) });
+  keepFields(ctx, "area", { places, radius });
   return card("Where to search",
     muted("Optional. New jobs further than this from every place are skipped. Remote jobs and places Rolekeel does not know are never skipped."),
     current.unknown?.length ? el("p", { class: "banner", text: "Not found: " + current.unknown.join(", ") + ". While a place is unknown, distance is not used." }) : null,
     form("Save places", async () => {
       await api("/api/area", { places: lines(places.value), radius_km: radius.value });
-      dirtyChecks = [];
+      ctx.saved("area");
       await changed("Places saved.");
     }, el("div", { class: "fields" }, field("Places, one per line", places, "A town, or town and country code."), field("Distance in km", radius))),
     el("p", { class: "muted" }, "Place data: ", safeLink(current.credit[1], current.credit[0])));
@@ -1884,9 +1976,10 @@ function employerCard(overview, follow) {
 }
 
 /* The daily search: Windows asks you to confirm, in its own box. */
-function scheduleCard(data) {
+function scheduleCard(ctx, data) {
   if (!data) return null;
   const time = input({ type: "time", value: data.installed ? data.time || "" : "08:00", required: true });
+  keepFields(ctx, "schedule", { time });
   const notifyBox = el("input", { type: "checkbox", onchange: async (e) => {
     try { await api("/api/notify", { on: e.target.checked }); } catch (error) { fail(error); }
   } });
@@ -1899,6 +1992,7 @@ function scheduleCard(data) {
     waiting.textContent = "Waiting for your confirmation. A Windows box asking yes or no has opened on top of your screen. If you do not see it, look in the taskbar.";
     try {
       await api("/api/schedule/install", { time: time.value });
+      ctx.saved("schedule");
     } finally {
       waiting.hidden = true;
     }
@@ -1981,7 +2075,8 @@ function targetCard(known) {
   return { node, collect };
 }
 
-async function sourcesScreen({ overview, onDirty }) {
+async function sourcesScreen(ctx) {
+  const { overview, onDirty } = ctx;
   const [data, raw, schedule, health, held] = await Promise.all([
     api("/api/sources/form"), api("/api/sources").catch(() => ({ text: "" })), api("/api/schedule").catch(() => null),
     api("/api/sources/overview").catch(() => null), api("/api/discovery/left-out").catch(() => null)]);
@@ -1992,7 +2087,7 @@ async function sourcesScreen({ overview, onDirty }) {
   for (const item of data.lanes) laneBox.append(laneRow(item, syncLanes));
   for (const item of data.sources) sourceBox.append(sourceRow(item, data, lanes));
   syncLanes();
-  const target = targetCard(data.target || {});
+  let target = targetCard(data.target || {});
   const collect = () => ({ sources: [...sourceBox.children].map((row) => row.read()), lanes: lanes().map((row) => row.read()), target: target.collect() });
   const before = JSON.stringify(collect());
   const formDirty = () => JSON.stringify(collect()) !== before;
@@ -2000,9 +2095,21 @@ async function sourcesScreen({ overview, onDirty }) {
   onDirty(formDirty);
   onDirty(text.dirty);
   const off = !!data.problem;
+  // what was typed and not yet saved comes back after a redraw
+  const draft = ctx.kept("sources");
+  if (draft) {
+    laneBox.replaceChildren(...draft.lanes.map((item) => laneRow(item, syncLanes)));
+    sourceBox.replaceChildren(...draft.sources.map((item) => sourceRow(item, data, lanes)));
+    syncLanes();
+    target = targetCard(draft.target);
+  }
+  ctx.keep("sources", () => formDirty() ? collect() : undefined);
+  const typedText = ctx.kept("sourcesText");
+  if (typedText !== undefined) text.area.value = typedText;
+  ctx.keep("sourcesText", () => text.dirty() ? text.area.value : undefined);
 
   const none = muted("None yet. Add one above. You can also add single jobs by hand under Vacancies.");
-  none.hidden = data.sources.length > 0;
+  none.hidden = sourceBox.children.length > 0;
   const addRow = (item) => {
     none.hidden = true;
     const row = sourceRow(item, data, lanes);
@@ -2022,6 +2129,7 @@ async function sourcesScreen({ overview, onDirty }) {
     "Open an employer's list of jobs in your browser and copy the address. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds.", "full")),
   { disabled: off });
   const kind = select(data.kinds.map((k) => [k.kind, k.label]), data.kinds[0].kind, { "aria-label": "Type of source to add" });
+  keepFields(ctx, "add", { address, kind });
 
   const save = actionButton("Save sources", async () => {
     if (text.dirty() && !await ask("The Advanced editor has unsaved changes. Saving this form discards them. Continue?")) return;
@@ -2030,12 +2138,14 @@ async function sourcesScreen({ overview, onDirty }) {
     if (values.lanes.some((x) => !x.name)) throw new Error("Give every search direction a name, or remove it.");
     if (!values.sources.length && !values.lanes.length && data.sources.length && !await ask("Remove all job sources?")) return;
     await api("/api/sources/form", values);
+    ctx.saved("sources", "sourcesText");
     dirtyChecks = [];
     await changed("Sources saved.");
   }, { class: "primary", disabled: off }, "Saving");
   const saveText = actionButton("Save text", async () => {
     if (formDirty() && !await ask("The form has unsaved changes. Saving the text discards them. Continue?")) return;
     await api("/api/sources", { text: text.area.value });
+    ctx.saved("sources", "sourcesText");
     dirtyChecks = [];
     await changed("Saved.");
   }, null, "Saving");
@@ -2058,12 +2168,12 @@ async function sourcesScreen({ overview, onDirty }) {
       laneBox,
       el("div", { class: "row" }, el("button", { type: "button", text: "Add a direction", disabled: off, onclick: () => { laneBox.append(laneRow({}, syncLanes)); syncLanes(); } }))),
     el("div", { class: "row save-row" }, save),
-    areaCard(health?.area),
+    areaCard(ctx, health?.area),
     employerCard(health, (item) => {
       addRow(item).scrollIntoView({ block: "nearest" });
       message("Added to your sources. Press \"Save sources\" to keep it.");
     }),
-    scheduleCard(schedule),
+    scheduleCard(ctx, schedule),
     el("details", { class: "card", open: off }, el("summary", { text: "Advanced: edit the sources file as text" }),
       muted("Not needed for normal use. An invalid file is not saved."), text.area, el("div", { class: "row" }, saveText))];
 }
@@ -2074,6 +2184,12 @@ let lost = false;
 /* ------------------------------------------------------------------------------------------------ your data */
 const sizeText = (bytes) => bytes < 1e6 ? Math.max(1, Math.round(bytes / 1e3)) + " KB" : (bytes / 1e6).toFixed(1) + " MB";
 const WAITING_FOR_YES = "Waiting for your answer in the confirmation box on top of your screen.";
+
+/* What is held about the vacancies of one data folder means nothing in another. */
+function otherFolder() {
+  state.mail = null;
+  state.drafts.clear();
+}
 
 /* Folders and files are chosen in a Windows dialog opened by the program; this page never sends a path. */
 async function dataScreen() {
@@ -2091,6 +2207,7 @@ async function dataScreen() {
     }
   };
   const choose = (text, purpose, then) => actionButton(text, async () => {
+    if (purpose === "data") planBox.replaceChildren(); // the plan was for the folder chosen before
     const r = await api("/api/storage/choose", { purpose });
     if (r.chosen) await (then ? then(r) : refresh());
   }, { disabled: !s.can_choose }, "Choosing");
@@ -2106,6 +2223,7 @@ async function dataScreen() {
         : plan.files + " files (" + sizeText(plan.bytes) + ") will be copied to " + plan.to + ". Every file is checked, and the old folder stays as it is." }),
       el("div", { class: "row" }, actionButton(plan.action === "use" ? "Use this folder" : "Move my data there", async () => {
         const done = await askServer("/api/storage/move");
+        otherFolder();
         await changed("Rolekeel now uses " + done.data + ". The old folder was kept. " + (done.schedule || ""));
       }, { class: "primary" }, "Working")));
   };
@@ -2131,6 +2249,7 @@ async function dataScreen() {
       el("div", { class: "row" }, choose("Choose backup file", "restore-file"), choose("Choose empty folder", "restore-folder"),
         actionButton("Restore", async () => {
           const r = await askServer("/api/storage/restore");
+          otherFolder();
           await changed("Restored. Rolekeel now uses " + r.data + ". " + (r.schedule || ""));
         }, { disabled: !(picked["restore-file"] && picked["restore-folder"]) }, "Restoring"))),
     card("Copies for you",
