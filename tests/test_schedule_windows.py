@@ -21,8 +21,8 @@ class RealScheduler(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
-        self.old = Workspace.init(Path(folder.name) / "my data")  # a space, as in many home folders
-        self.new = Workspace.init(Path(folder.name) / "moved ü")
+        self.old = Workspace.create(Path(folder.name) / "my data")  # a space, as in many home folders
+        self.new = Workspace.create(Path(folder.name) / "moved ü")
         for ws in (self.old, self.new):
             self.addCleanup(self._forget, ws)
 
