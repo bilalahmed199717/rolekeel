@@ -1,0 +1,49 @@
+import unittest
+
+import helpers  # noqa: F401  (puts src on the path)
+from helpers import WorkspaceCase
+from rolekeel import appstate, location, notify
+from rolekeel.schema import WorkspaceError
+
+
+class SavedSearches(WorkspaceCase):
+    def test_saved_replaced_removed_and_damaged_file(self):
+        appstate.save_search(self.ws, {"name": "Mine", "query": {"text": "data", "other": "x"}})
+        found = appstate.save_search(self.ws, {"name": "mine", "query": {"sort": "newest"}})["searches"]
+        self.assertEqual(found, [{"name": "mine", "query": {"sort": "newest"}}])
+        self.assertEqual(appstate.remove_search(self.ws, {"name": "MINE"})["searches"], [])
+        with self.assertRaises(WorkspaceError):
+            appstate.save_search(self.ws, {"name": " ", "query": {}})
+        (self.ws.root / "app.json").write_text("{broken", encoding="utf-8")
+        self.assertEqual(appstate.load(self.ws), {"searches": [], "notify": True})
+
+
+class Notification(unittest.TestCase):
+    def test_only_counts_are_said(self):
+        self.assertEqual(notify.summary([]), "")
+        said = notify.summary([{"added": ["acme-secret-role"], "error": ""}, {"added": [], "error": "<boom>"}])
+        self.assertEqual(said, "1 new job found. 1 job source could not be read.")
+
+    def test_text_is_not_part_of_the_command(self):
+        calls = []
+
+        def run(command, **options):
+            calls.append((command, options["env"]["ROLEKEEL_TOAST"]))
+            return type("Done", (), {"returncode": 0})()
+
+        if notify.available():
+            self.assertTrue(notify.send("<a> & 'b'", run=run))
+            self.assertNotIn("'b'", " ".join(calls[0][0]))
+            self.assertIn("&lt;a&gt; &amp;", calls[0][1])
+
+
+class TownNames(unittest.TestCase):
+    def test_a_bare_town_confirms_only_when_it_is_clear(self):
+        german = "Du bringst mit und wir bieten: für die Arbeit mit uns und deine Ideen oder ihre Wünsche. " * 2
+        self.assertEqual(location._town_country("Hamburg", german), "DE")
+        self.assertEqual(location._town_country("Nowhereville Zzz", german), "")
+        self.assertEqual(location._town_country("Birmingham", "We are looking for you."), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -33,9 +33,9 @@ not read the code. Run once; no rule was changed afterwards.
 | Agrees with the label | 38 | 34 | 38 | 42 |
 
 **`ELIGIBLE` does not mean you qualify.** On this set almost half of the unsuitable jobs were shown as eligible. The
-misses are mostly demands no rule reads: "you are an enrolled student", a required field of study or degree, experience
-in a particular area stated without a number, and a stated city of residence abroad. The earlier gains below did not
-carry over to these profiles and postings.
+misses are mostly demands no rule reads: a required field of study or degree, experience in a particular area, and a
+stated city of residence abroad. Enrolment is read, but the profile cannot yet say "I am not a student", so such jobs
+stay `REVIEW`. The earlier gains below did not carry over to these profiles and postings.
 
 Relevance (your field, a related field, another field; new, orders the list only) agreed with the labeller on 67 of 120.
 It never called one of the 41 in-field postings "another field", but found only 13 of the 34 that were.
@@ -83,7 +83,8 @@ excluded and 0 wrongly excluded, a figure that is no longer from unseen cases.
 
 So treat screening as a first sort, not a judgement: it rarely clears a job it should not, and leaves most of the
 reading to you. Two further things were tried on these cases and not adopted: reading the country from the location line
-(more suitable jobs shown eligible, but also 3 unsuitable ones and 9 more unsettled ones), and ordering the shortlist by
+(more suitable jobs shown eligible, but also 3 unsuitable ones and 9 more unsettled ones; a much narrower version,
+for bare town names only, was adopted later), and ordering the shortlist by
 a BM25 retrieval score (ranked suitable above excluded jobs 58% of the time, against 61% for counting your skills).
 
 **Real postings, earlier set.** 120 public postings from 28 employers, each labelled for one of three fictional people by an AI
