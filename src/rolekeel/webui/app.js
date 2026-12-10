@@ -1646,8 +1646,8 @@ function guidedForm(values) {
     search_countries: input({ value: (values.search_countries || []).join(", "), placeholder: "DE, AT, NL" }),
     exclude_employers: el("textarea", { rows: "3", value: (values.exclude_employers || []).join("\n") }),
     exclude_titles: el("textarea", { rows: "3", value: (values.exclude_titles || []).join("\n") }),
-    screening_policy: select([["flexible", "Flexible: show it to me"], ["balanced", "Balanced: show it lower down, with a note (recommended)"],
-      ["strict", "Strict: leave it out when the years are a firm requirement"]], values.screening_policy || "balanced"),
+    screening_policy: select([["flexible", "Flexible: ask me about a missing degree or area"], ["balanced", "Balanced: exclude a missing degree or area (recommended)"],
+      ["strict", "Strict: also exclude when the years are clearly short"]], values.screening_policy || "balanced"),
   };
   const background = backgroundFields(values.background || {});
   const arrangements = checks(ARRANGEMENTS, values.arrangements);
@@ -1702,7 +1702,7 @@ function guidedForm(values) {
       field("Words in job titles", f.exclude_titles, "One per line, for example: sales. Matching jobs are blocked."))),
     group("How strictly to screen", el("div", { class: "fields" },
       field("When a job asks for more experience than you have", f.screening_policy,
-        "Preferred requirements never exclude a job, and unknown facts are never treated as met or as a gap. Flexible asks about a missing degree, field or area of experience; Balanced excludes for those; Strict also excludes for too few years and asks about related experience. Language, enrolment, licence and permit requirements you do not meet exclude in every setting."))),
+        "Preferred requirements never change a result, and unknown facts are never treated as met. Flexible asks about a missing degree, study field or area of experience; Balanced excludes for those; Strict also excludes for too few years. In every setting a missing skill or only related experience is a question, and a language, enrolment, licence, certificate, residence or permit requirement you do not meet excludes."))),
   ];
   return { content, collect };
 }

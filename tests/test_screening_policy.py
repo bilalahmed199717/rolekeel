@@ -43,14 +43,13 @@ class PolicyTable(unittest.TestCase):
             self.assertEqual(self.item(kind, "unmet"), ["block", "block", "block"], kind)
         for kind in ("degree_level", "study_field", "experience_area"):
             self.assertEqual(self.item(kind, "unmet"), ["review", "block", "block"], kind)
-            self.assertEqual(self.item(kind, "transferable"), ["note", "review", "review"], kind)
-        self.assertEqual(self.item("experience_years", "unmet"), ["note", "review", "block"])
-        self.assertEqual(self.item("skill", "unmet"), ["note", "note", "review"])
+            self.assertEqual(self.item(kind, "transferable"), ["review"] * 3, kind)
+        self.assertEqual(self.item("experience_years", "unmet"), ["review", "review", "block"])
+        for kind in ("skill", "other", "hours"):
+            self.assertEqual(self.item(kind, "unmet"), ["review"] * 3, kind)
         self.assertEqual(self.item("experience_years", "unknown"), ["review"] * 3)
         self.assertEqual(self.item("skill", "unknown"), ["review"] * 3)
         self.assertEqual(self.item("degree_level", "met"), [None] * 3)
-        self.assertEqual(compare.severity({"type": "skill", "status": "unmet", "mandatory": True}, "flexible", True),
-                         "review")
 
     def test_wished_for_never_counts(self):
         self.assertEqual(self.item("licence", "unmet") and
@@ -58,7 +57,7 @@ class PolicyTable(unittest.TestCase):
 
     def test_the_three_policies_differ(self):
         self.assertEqual(decisions("You have experience in sales."), ["REVIEW", "BLOCKED", "BLOCKED"])
-        self.assertEqual(decisions("At least 9 years of professional experience."), ["ELIGIBLE", "REVIEW", "BLOCKED"])
+        self.assertEqual(decisions("At least 9 years of professional experience."), ["REVIEW", "REVIEW", "BLOCKED"])
 
 
 class YearsInAnArea(unittest.TestCase):
@@ -146,10 +145,9 @@ class WhatIsNotAsked(unittest.TestCase):
                      "Du studierst Marketing oder du suchst ein Orientierungspraktikum."):
             self.assertNotIn(("enrolment", True), self.asked(line), line)
 
-    def test_basic_tool_knowledge_is_noted_not_asked_about(self):
+    def test_a_missing_tool_is_a_question_even_when_only_basics_are_asked(self):
         line = "First knowledge of Kafka, e.g. from a course, is expected."
-        self.assertEqual(run(line)["decision"], "ELIGIBLE")
-        # without a complete list the tool is unknown, and unknown is still a question
+        self.assertEqual(decisions(line), ["REVIEW"] * 3)
         open_list = copy.deepcopy(FACTS)
         del open_list["background"]["experience_complete"]
         self.assertEqual(run(line, profile=open_list)["decision"], "REVIEW")

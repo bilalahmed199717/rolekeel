@@ -32,7 +32,7 @@ class PolicyTest(unittest.TestCase):
     LARGE = vacancy("Data Analyst", "Requirements\nAt least 6 years of experience in data analysis.")
 
     def test_balanced_is_the_default_and_only_strict_blocks_a_confirmed_mandatory_gap(self):
-        self.assertEqual(decisions(self.LARGE), ["ELIGIBLE", "REVIEW", "BLOCKED"])
+        self.assertEqual(decisions(self.LARGE), ["REVIEW", "REVIEW", "BLOCKED"])
         self.assertEqual(assess(self.LARGE)["decision"], "REVIEW")
         self.assertEqual(assess(self.LARGE)["experience_gap"], 4)
 

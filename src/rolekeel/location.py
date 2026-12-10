@@ -129,9 +129,15 @@ def _out_of_reach(vacancy, home, residence, arrangement):
     if not here:
         return []
     # "Standort Erfurt" is Erfurt, and "Burg bei Magdeburg" is as far as Magdeburg
-    line = re.sub(r"\b(?:standort|filiale|niederlassung)\b", " ", str(vacancy.get("location") or ""), flags=re.I)
+    line = re.sub(r"\b(?:standort|filiale|niederlassung|stadtgebiet|großraum)\b", " ", str(vacancy.get("location") or ""),
+                  flags=re.I)
     line = re.sub(r"[^,;|/]+\bbei\s+", "", line)
-    far = area.distance_km({**vacancy, "location": line.strip()}, {"resolved": [{"lat": here[0][2], "lon": here[0][3]}]})
+    # the job is in the country you live in (recorded, or read from this line), so a name borne elsewhere too is yours
+    far = area.distance_km({**vacancy, "location": line.strip(), "country": residence}, {"resolved": [{"lat": here[0][2], "lon": here[0][3]}]})
+    if far is None and (known := area.lookup(line.strip(), residence)):
+        # a town whose English name is also a region elsewhere ("Hanover"): in your country it is that town
+        far = area.distance_km({**vacancy, "location": known[0][0], "country": residence},
+                               {"resolved": [{"lat": here[0][2], "lon": here[0][3]}]})
     if far is None or far <= FAR_KM:
         return []
     place = str(vacancy.get("location"))[:60]

@@ -7,7 +7,7 @@ import re
 import unicodedata
 from collections import Counter
 
-from .common import ALIASES, LANGUAGE_CUE, NAMES, STRONG, clause, sentences, soft
+from .common import ALIASES, LANGUAGE_CUE, NAMES, PREFERRED, STRONG, clause, sentences, soft
 
 # Language names as German postings write them. Only the bare form ("Französisch", "Französischkenntnisse"):
 # "französische Küche" is not a language demand.
@@ -47,9 +47,15 @@ _LIST = re.compile(rf"\b{_ONE}(?:\s*(?:,|/|\bor\b)\s*(?:(?:fluent|native|good|in
 
 _QUALITY = r"(?:native|fluent|fluency in|proficient in|business[- ]fluent|excellent|perfect|c1|c2)"
 _DEMANDED = r"(?:is |are )?(?:strictly )?(?:required|mandatory|essential|a must|a prerequisite)"
+def _wished_aside(language, sentence):
+    """"Spanish (strongly preferred)": a wish written in brackets right after the language."""
+    aside = re.search(rf"\b{language}\b\s*\(([^)]{{0,40}})\)", sentence, re.I)
+    return bool(aside and PREFERRED.search(aside.group(1)))
+
+
 def _plain_demand(language, sentence, part):
     """True when this part of the sentence, with nothing optional or open about it, asks for the language."""
-    if soft(sentence, part) or re.search(r"\bor\b|/|\bif\b|\bnot\b|n't\b|\bunless\b", part, re.I):
+    if soft(sentence, part) or _wished_aside(language, sentence) or re.search(r"\bor\b|/|\bif\b|\bnot\b|n't\b|\bunless\b", part, re.I):
         return False
     return bool(re.search(rf"\b{_QUALITY}\b[^,;.]{{0,25}}?\b{language}\b|\b{language}\b\s*{_DEMANDED}|"
                           rf"\b{language}\b[^,;.]{{0,12}}\b(?:native|c1|c2)\b", part, re.I))
@@ -98,7 +104,7 @@ def reasons(text, levels, covered):
                 continue
             known_alternative = any(language in c and any(levels.get(o, "none") != "none" for o in c - {language})
                                     for c in choices)
-            if soft(sentence, clause(sentence, match)) or known_alternative:
+            if soft(sentence, clause(sentence, match)) or _wished_aside(language, sentence) or known_alternative:
                 found.append(("note", f'{language.title()} is mentioned but does not look required: "{written[:160]}"'))
             else:
                 have = f"your profile says {mine.upper()}" if mine != "none" else "your profile does not list it"

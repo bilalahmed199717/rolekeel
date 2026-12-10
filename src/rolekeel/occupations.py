@@ -2,8 +2,13 @@
 
 Hand-written English and German word stems (stems match inside German compounds; gender endings do not matter because
 nothing is anchored at the end of a word). No data files and no model. A title that matches nothing has no family:
-that means "not recognised", never "unrelated". Nothing here has any part in eligibility.
+that means "not recognised", never "unrelated".
+
+The shortlist order reads these families, and so does `rules/compare.py` for experience asked in a named area. There a
+family can exclude only when every telling word of the area is one of its words (`wholly`): "clinical trial data" or a
+"competitive landscape" must not turn one incidental stem into an unmet requirement.
 """
+import functools
 import re
 
 
@@ -64,16 +69,18 @@ FAMILIES = {
     FINANCE: _family(
         r"financ|finanz|accounting|accountant|accounts (?:payable|receivable)|general ledger|buchhalt|"
         r"rechnungswesen|controll(?:er|ing)|\bsteuer(?:berat|fach|recht)|\btax\b|\baudit|payroll|lohnabrechn|treasury|"
-        r"versicherung|insurance|\bbank(?:ing|kauf)|underwrit"),
+        r"versicherung|insurance|\bbank(?:ing|kauf)|underwrit|"
+        r"bookkeep|buchführung|accounts (?:assistant|clerk)|taxation|month[- ]end|invoic|reconciliation|\bvat\b|datev"),
     HR: _family(
         r"human resources|recruit|rekrutier|talent (?:acquisition|specialist|partner|manage)|"
         r"personal(?:wesen|referent|sachbearbeit|abteilung|disponent|berat|entwickl|manage)|"
-        r"\bpeople (?:operations|partner|advisor|manage|and culture|& culture)", r"HR"),
+        r"\bpeople (?:operations|partner|advisor|manage|and culture|& culture)|"
+        r"employee (?:relations|records)|applicant tracking|learning (?:and|&) development", r"HR|L&D"),
     OFFICE: _family(
         r"sachbearbeit|office (?:assist|manage|admin)|büro(?:kauf|assist|manage|kraft)|datenerfass|data[- ]entry|"
         r"assistenz|administrative|administration\b|verwaltung|sekretär|secretar|receptionist|empfang"),
     LOGISTICS: _family(
-        r"logistic|logistik|supply chain|\blager(?:ist|mitarbeit|helf|fach|\b)|warehouse|fulfil?lment|kommission|"
+        r"logistic|logistik|supply chain|\blager(?:ist|mitarbeit|helf|fach|\b)|(?<!data )(?<!data-)warehouse|fulfil?lment|kommission|"
         r"order picking|forklift|stapler|procurement|\beinkauf|purchasing|\bstock\b|inventory|"
         r"(?<!personal)disponent|spedition|versandmitarbeit"),
     DRIVING: _family(r"\bfahrer(?:in)?\b|\bdriver\b|kurier|courier|zusteller|lieferfahr|\bchauffeur"),
@@ -88,24 +95,29 @@ FAMILIES = {
         r"\bshk\b|heizung|sanitär|klimatechnik|kältetechnik|wärmepump|plumb|\bhvac\b|versorgungstechnik|"
         r"haustechnik|facility (?:technician|engineer)|hausmeister"),
     CONSTRUCTION: _family(
-        r"anlagenbau|anlagenplan|anlagentechnik|verfahrenstechnik|energieanlag|windenergie|windpark|kraftwerk|"
+        r"maschinenbau|mechanical engineer|anlagenbau|anlagenplan|anlagentechnik|verfahrenstechnik|energieanlag|windenergie|windpark|kraftwerk|"
         r"erneuerbare[n]? energie|bauingenieur|bauleit|baustelle|hochbau|tiefbau|(?<!\w)ingenieur|konstrukteur|"
         r"(?:civil|process|structural|chemical|manufacturing) engineer|pipeline integrity|installateur|"
-        r"\bconstruction\b|maurer|zimmerer|dachdecker"),
+        r"\bconstruction\b|maurer|zimmerer|dachdecker|carpenter|joiner|tischler|schreiner|\bmaler\b|lackierer|"
+        r"roofer|bricklay|plaster(?:er|ing)\b|\bpainter\b|\bgardener|gärtner|landscap|bauzeichner"),
     QUALITY: _family(
         r"quality|qualitäts|prüftechni|\bprüfer\b|prüffeld|inspector|inspection"),
     HEALTH: _family(
         r"pflege(?:fach|kraft|helf|dienst|r\b)|(?<=in der )pflege|\bnurs(?:e|ing)\b|krankenpfleg|\barzt\b|ärztin|"
-        r"medizinische[rn]? fachangestellt|therapeut|apothek|pharmazeut|\bcaregiver\b|physician|\bdental|zahnmed"),
+        r"medizinische[rn]? fachangestellt|therapeut|apothek|pharmazeut|\bcaregiver\b|physician|\bdental|zahnmed|"
+        r"patient care|geriatric|wound care|intensive care|hospital ward|operating theat|clinical|vital signs|medication|"
+        r"healthcare assistant|care (?:assistant|home|worker)|midwi|paramedic|hebamme|notfallsanitäter|"
+        r"krankenschwester|pharmacy|pharmacist|physio|\bpflege\b|stationsleitung|intensivstation|care coordinator|support worker|"
+        r"\bmfa\b"),
     EDUCATION: _family(r"teacher|teaching|lehrer|lehrkraft|\btutor|erzieher|pädagog|nachhilfe|dozent|kindergarten|"
-                       r"\bkita\b|lecturer"),
+                       r"\bkita\b|lecturer|childcare|nursery|early years|classroom|social work|sozialarbeit|sozialarbeiter"),
     LAW: _family(r"\blegal\b|jurist|\bjura\b|rechtswissenschaft|rechtsanw|\bcounsel\b|paralegal|\blaw(?:yer)?\b"),
     HOSPITALITY: _family(r"gastronom|\bkoch\b|\bköchin|\bküche|kellner|barista|waiter|waitress|chef de\b|(?:head|sous|pastry)[- ]chef|^chef\b|bartender|"
-                         r"housekeeping|reinigung|\bcleaner\b|hotelfach|restaurant"),
+                         r"housekeeping|reinigung|\bcleaner\b|hotelfach|restaurant|hospitality|front of house|catering|\bhotel|housekeeper|servicekraft|friseur|hair(?:dress|styl)"),
     RETAIL: _family(r"verkäufer|kassierer|\bcashier\b|\bretail\b|store (?:manager|associate)|filial|shop assistant|"
                     r"einzelhandel"),
     SCIENCE: _family(r"\bchemi(?:st\b|ker|elaborant)|\bbiolog|\bphysik|physicist|laborant|laboratory|"
-                     r"wissenschaftliche[rn]? mitarbeit|research (?:scientist|associate|assistant)"),
+                     r"wissenschaftliche[rn]? mitarbeit|research (?:scientist|associate|assistant)|lab(?:oratory)? technician"),
     SPORT: _family(r"\bfitness|\bsport|personal trainer|\byoga\b"),
     SECURITY: _family(r"security (?:guard|officer)|sicherheits(?:mitarbeit|dienst)|\bwachschutz|objektschutz"),
 }
@@ -142,6 +154,30 @@ _NEIGHBOURS = (
     (CONSTRUCTION, SCIENCE), (RETAIL, HOSPITALITY),
 )
 
+# the same work under a German and an English name, so that one is found where the other is written
+_SAME_WORDS = tuple((re.compile(words, re.I), same) for words, same in (
+    (r"customer service|kundenservice|kundensupport|kundenbetreuung", "customer support"),
+    (r"\bmontage\b", "assembly"), (r"instandhaltung|\bwartung\b", "maintenance"),
+    (r"kreditorenbuchhaltung", "accounts payable"), (r"debitorenbuchhaltung", "accounts receivable"),
+    (r"lohnbuchhaltung|(?:lohn|gehalts)abrechnung\w*", "payroll"),
+    (r"(?:finanz)?buchhaltung|buchführung|bookkeeping", "accounting"), (r"\bvertrieb\w*", "sales"),
+    (r"personalwesen|personalmanagement", "human resources"), (r"\brecruiting\b", "recruitment"),
+    (r"softwareentwicklung", "software development"), (r"datenanalyse", "data analysis"),
+    (r"lagerlogistik", "warehouse logistics"), (r"qualitäts(?:kontrolle|prüfung)", "quality inspection"),
+    (r"projektmanagement", "project management"), (r"schwei(?:ß|ss)(?:en|arbeiten)", "welding"),
+    (r"\bhydraulik\b", "hydraulics"), (r"\bpneumatik\b", "pneumatics"), (r"altenpflege", "geriatric care"),
+    (r"intensivpflege", "intensive care"), (r"krankenpflege", "nursing"),
+    (r"personalverantwortung|führungserfahrung|mitarbeiterführung", "people management"),
+))
+
+
+def same_words(text):
+    """The text with one name for each piece of work that has several."""
+    for pattern, same in _SAME_WORDS:
+        text = pattern.sub(same, text)
+    return text
+
+
 _GENDER = re.compile(r"\((?:[mwfdx]\s*[/|,]\s*)+[mwfdx]\s*\)|\((?:all genders|gn|mensch)\)|(?<=\w)[:*_]in(?:nen)?\b",
                      re.I)
 
@@ -153,12 +189,31 @@ def clean_title(title):
 
 def families(text):
     """-> the families a title (or any short phrase) names."""
+    return set(_families(str(text or "")))
+
+
+@functools.lru_cache(maxsize=4000)  # your own skills and areas are the same phrases for every posting
+def _families(text):
     text = clean_title(text)
     found = {name for name, pattern in FAMILIES.items() if pattern.search(text)}
     for name, dropped in _OVERRIDES:
         if name in found:
             found.difference_update(dropped)
-    return found
+    return frozenset(found)
+
+
+# words that go with any field and say nothing about which
+_ANY_FIELD = frozenset(("development", "management", "engineering", "operations", "process", "processes", "role",
+                        "representative", "activities", "tasks", "systems", "work"))
+
+
+def wholly(phrase, telling):
+    """True when each word of the phrase that tells something (`telling(word)`) belongs to a family's own words."""
+    text = same_words(clean_title(phrase))
+    spans = [m.span() for pattern in FAMILIES.values() for m in pattern.finditer(text)]
+    return bool(spans) and all(any(start < word.end() and word.start() < end for start, end in spans)
+                               for word in re.finditer(r"[\w+#&]{2,}", text)
+                               if word.group().lower() not in _ANY_FIELD and telling(word.group()))
 
 
 def neighbours(names):

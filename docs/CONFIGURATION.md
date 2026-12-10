@@ -148,7 +148,7 @@ Any `block` reason gives `BLOCKED`, otherwise any `review` reason gives `REVIEW`
 | Preferences not met: arrangement, target country, employment or contract type, hours, salary | review |
 | German asked as "fluent", "good" or B1 and above, and your German is A2 or lower | block |
 | Hiring limited to named countries that do not include yours | block or review |
-| Qualifications or most required skills missing | review |
+| Qualifications or required skills missing | review |
 | Residency limit in the text elsewhere: block if `relocate = "no"` and the wording is plain | block or review |
 | Right to work required where you would need sponsorship that is not offered | block |
 | A test score above yours, plainly required (none listed: review) | block |
@@ -159,21 +159,21 @@ experience area, skill, licence, certification, residence and hours. Each is com
 `unmet`, `unknown` or `transferable`, with the sentence it comes from. Wished-for ("ideally", "a plus", "von Vorteil")
 never affects the decision.
 
-What `[screening] policy` does with a **mandatory** requirement. "block" is `BLOCKED`, "review" is `REVIEW`, "note"
-stays `ELIGIBLE` with a visible note. A wished-for requirement never changes eligibility, and missing information is
-never treated as confirmation.
+What `[screening] policy` does with a **mandatory** requirement. "block" is `BLOCKED`, "review" is `REVIEW`. A
+requirement that is met has no effect. A preferred one never changes a decision, and missing information is never
+treated as confirmation. A stricter policy never gives a milder decision. The table is one data structure in
+`src/rolekeel/policy.py`.
 
-| Requirement and its status | `flexible` | `balanced` (default) | `strict` |
-| --- | --- | --- | --- |
-| Met | - | - | - |
-| Language, enrolment, authorisation, residence, licence, certification: unmet | block | block | block |
-| Degree level or study field: unmet | review | block | block |
-| Experience in a named area: unmet (0 years, or absent from a complete list) | review | block | block |
-| Total years of experience: short by more than your tolerance (1 year) | note | review | block |
-| Degree, study field or area experience: only related to yours | note | review | review |
-| A single missing skill or tool (not more than half of those asked) | note | note | review |
-| Most asked skills or tools missing | review | review | review |
-| Any requirement: unknown | review | review | review |
+<!-- policy table -->
+| Requirement | Status | `flexible` | `balanced` (default) | `strict` |
+| --- | --- | --- | --- | --- |
+| `language`, `enrolment`, `authorisation`, `residence`, `licence`, `certification`, `hours` | `unmet` | block | block | block |
+| Degree level, study field, experience in a named area: `degree_level`, `study_field`, `experience_area` | `unmet` (0 years, or absent from a complete list) | review | block | block |
+| Total years of experience: `experience_years` | `unmet` (short by more than your tolerance, 1 year) | review | review | block |
+| A skill or tool, or anything else: `skill`, `other` | `unmet` | review | review | review |
+| Any requirement | `transferable` (only related to yours) | review | review | review |
+| Any requirement | `unknown` | review | review | review |
+<!-- end of policy table -->
 
 How the statuses are reached:
 
@@ -183,15 +183,18 @@ How the statuses are reached:
   when even your total is too small). Without `[background.experience]`, your total is used for your own field.
   Without `years_experience`, your longest area is a lower bound; areas are never added up.
 - "A or B" needs one of them; "A, B and C" needs all of them.
+- An area is read with the same occupation families the shortlist uses. With a complete list it is unmet only when every
+  telling word of the area belongs to another occupation; anything else stays a question.
+- "Knowledge of X" is asked as a skill even when the word list does not know X. It is met by your listed areas and
+  skills, and otherwise unknown.
 - A named language level (C1) above yours is unmet. Wording such as "fluent" or "very good" one step above your level
   stays a question, because it names no level.
-- Weekly hours: more than your limit is unmet. Years that the posting does not plainly demand are a question under
-  `strict`, not an exclusion.
+- Weekly hours: at least more than your limit is unmet. A range that only reaches above it is a question.
 - When you will not relocate, an on-site job more than 100 km from your city is unmet only if the posting asks you to be
   there; if it says nothing about it, or also mentions remote work or other sites, it is a question.
 
-- "A degree or ongoing studies" is met by either. "First" or "basic knowledge" of a tool is only noted when your
-  experience list is marked complete.
+- "A degree or ongoing studies" is met by either. A missing tool is a question even when only first or basic knowledge
+  of it is asked.
 - Company and founder descriptions are not read as requirements.
 - Questions are also raised for a volunteer role, commission-only pay, and a team-lead title when your profile states no
   leadership experience.
