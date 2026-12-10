@@ -4,8 +4,8 @@ Employer boards (the whole list of openings, so absence means "no longer listed"
 ashby, personio. Partial listings (presence confirms, absence proves nothing): recruitee and workable (not yet confirmed
 against a live board), rss (any RSS or
 Atom feed you give, including Teamtailor career sites), arbeitnow (Germany-focused board, newest pages only; link
-back to it, personal use) and jobicy (remote work; credit Jobicy and use its links). "file" reads a list you
-already have. Only add sources whose terms allow this use. To add one, write a parser and register it here.
+back to it, personal use), jobicy (remote work; credit Jobicy and use its links) and himalayas (remote work; the same,
+see its API terms). "file" reads a list you already have. Only add sources whose terms allow this use. To add one, write a parser and register it here.
 """
 import email.utils
 import hashlib
@@ -25,7 +25,7 @@ from .rules.stated import COUNTRIES
 from .schema import WorkspaceError
 
 AGENT = "rolekeel"
-META = ("published", "updated")  # kept in discovery state, not in the vacancy file
+META = ("published", "updated", "expires", "links")  # kept in discovery state, not in the vacancy file
 OPEN, CLOSED, INACCESSIBLE, UNVERIFIED = "open", "closed", "inaccessible", "unverified"
 _LARGEST = 25_000_000
 
@@ -43,6 +43,11 @@ def plain_text(raw):
     text = re.sub(r"(?i)<\s*(br|/p|/li|/h\d|/div)[^>]*>", "\n", text)
     text = html.unescape(re.sub(r"<[^>]+>", " ", text))
     return re.sub(r"[ \t\xa0]+", " ", re.sub(r"\n\s*\n+", "\n", text)).strip()
+
+
+def _links(raw):
+    """The https addresses a posting's HTML links to: the text we keep no longer shows them."""
+    return " ".join(dict.fromkeys(re.findall(r"href=[\"'](https://[^\"'<>\s]+)", html.unescape(str(raw or "")))))[:4000]
 
 
 def _day(value):
@@ -151,7 +156,8 @@ def _arbeitnow(board, data):
         yield {"title": item.get("title"), "url": item.get("url"), "company": item.get("company_name"),
                "location": item.get("location") or "", "description": plain_text(item.get("description")),
                "arrangement": "remote" if item.get("remote") else "",
-               "requisition_id": str(item.get("slug") or ""), "published": _day(item.get("created_at"))}
+               "requisition_id": str(item.get("slug") or ""), "published": _day(item.get("created_at")),
+               "links": _links(item.get("description"))}
 
 
 def _local(element):
@@ -174,7 +180,8 @@ def _feed(board, root, company=""):
                "description": plain_text(values.get("encoded") or values.get("content") or values.get("description")
                                          or values.get("summary") or ""),
                "requisition_id": values.get("guid") or values.get("id") or "",
-               "published": _day(values.get("pubDate") or values.get("published") or values.get("updated"))}
+               "published": _day(values.get("pubDate") or values.get("published") or values.get("updated")),
+               "links": _links(values.get("encoded") or values.get("content") or values.get("description"))}
 
 
 def _jobicy(board, data):
@@ -182,7 +189,36 @@ def _jobicy(board, data):
         yield {"title": html.unescape(str(item.get("jobTitle") or "")), "url": item.get("url"),
                "company": html.unescape(str(item.get("companyName") or "")), "location": item.get("jobGeo") or "",
                "description": plain_text(item.get("jobDescription") or item.get("jobExcerpt")), "arrangement": "remote",
-               "requisition_id": str(item.get("id", "")), "published": _day(item.get("pubDate"))}
+               "requisition_id": str(item.get("id", "")), "published": _day(item.get("pubDate")),
+               "links": _links(item.get("jobDescription"))}
+
+
+_HIMALAYAS_TIME = {"Full Time": "full-time", "Part Time": "part-time", "Intern": "internship", "Temporary": "temporary"}
+_HIMALAYAS_PAY = {"annual": "year", "monthly": "month", "hourly": "hour"}
+
+
+def _himalayas(board, data):
+    for item in data.get("jobs", []):
+        limits = [str(x) for x in item.get("locationRestrictions") or []]
+        codes = [_country(x) for x in limits]
+        job = {"title": item.get("title"), "company": item.get("companyName"), "url": item.get("applicationLink"),
+               "description": plain_text(item.get("description")), "arrangement": "remote",
+               # documented: an empty list means no country restriction
+               "location": ", ".join(limits) or "Worldwide", "requisition_id": str(item.get("guid") or ""),
+               "employment_type": _HIMALAYAS_TIME.get(item.get("employmentType"), ""),
+               "contract_type": "contractor" if item.get("employmentType") == "Contractor" else "",
+               "published": _day(item.get("pubDate")), "expires": _day(item.get("expiryDate")),
+               "links": _links(item.get("description"))}
+        if not limits:
+            job["remote_countries"] = ["worldwide"]
+        elif all(codes):
+            job["remote_countries"] = codes
+        pay = {k: v for k, v in (("min", item.get("minSalary")), ("max", item.get("maxSalary")))
+               if isinstance(v, (int, float)) and v > 0}
+        period = _HIMALAYAS_PAY.get(item.get("salaryPeriod"))
+        if pay and period and item.get("currency"):
+            job["salary"] = {**pay, "currency": str(item["currency"]), "period": period}
+        yield job
 
 
 class Listing(list):
@@ -199,7 +235,7 @@ def parse(kind, board, payload, company=""):
     """Source data -> vacancy dicts. Entries without a title or a description are left out."""
     parsers = {"greenhouse": _greenhouse, "lever": _lever, "lever-eu": _lever, "ashby": _ashby,
                "personio": _personio, "jobicy": _jobicy, "recruitee": _recruitee, "workable": _workable,
-               "arbeitnow": _arbeitnow}
+               "arbeitnow": _arbeitnow, "himalayas": _himalayas}
     try:
         jobs = list(_feed(board, payload, company) if kind == "rss" else parsers[kind](board, payload))
         found = Listing({k: v for k, v in job.items() if v not in ("", None)} for job in jobs
@@ -271,16 +307,18 @@ _URLS = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs?conte
          "recruitee": "https://{}.recruitee.com/api/offers/",
          "workable": "https://www.workable.com/api/accounts/{}?details=true",
          "arbeitnow": "https://www.arbeitnow.com/api/job-board-api",
-         "jobicy": "https://jobicy.com/api/jobs?count=50&tag={}"}
+         "jobicy": "https://jobicy.com/api/jobs?count=50&tag={}",
+         "himalayas": "https://himalayas.app/jobs/api/search?q={}&sort=recent"}
 _SINGLE = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs/{}",
            "lever": "https://api.lever.co/v0/postings/{}/{}",
            "lever-eu": "https://api.eu.lever.co/v0/postings/{}/{}"}
 # absence from the list means removed
 COMPLETE = ("greenhouse", "lever", "lever-eu", "ashby", "personio")
 # recruitee and workable are not yet confirmed against a live board, so absence there closes nothing
-LIVE = COMPLETE + ("rss", "jobicy", "arbeitnow", "recruitee", "workable")  # presence confirms the vacancy is open
+LIVE = COMPLETE + ("rss", "jobicy", "arbeitnow", "himalayas", "recruitee", "workable")  # presence confirms the vacancy is open
 # Aggregators whose terms ask for a link back: shown next to their vacancies.
-CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("Jobicy", "https://jobicy.com")}
+CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("Jobicy", "https://jobicy.com"),
+          "himalayas": ("Himalayas", "https://himalayas.app")}
 ARBEITNOW_PAGES = 5  # newest first; older entries are simply not read
 
 
@@ -315,6 +353,8 @@ def fetch(kind, board, timeout=30, company="", get=None):
         return parse(kind, board, _xml(get(board, timeout)), company)
     if kind == "arbeitnow":
         return _pages(kind, board, _URLS[kind], timeout, get)
+    if kind == "himalayas":
+        return _search(board, timeout, company, get)
     url = _URLS[kind].format(_check_name(board))
     if kind in ("personio", "recruitee") and not robots_allow(url, timeout, get):  # each employer has its own host
         raise SourceError("This employer's site does not allow automated reading (robots.txt).", "refused")
@@ -334,6 +374,18 @@ def _pages(kind, board, url, timeout, get):
         if urllib.parse.urlsplit(url)[:2] != ("https", host):
             break
     return parse(kind, board, {"data": entries})
+
+
+def _search(words, timeout, company, get):
+    """Himalayas: `words` is what to search for, for example "data analyst". Only the newest 20 are read: its
+    robots.txt shuts out addresses with a page number."""
+    words = str(words or "").strip()
+    if not 0 < len(words) <= 80:
+        raise WorkspaceError("For himalayas, give the words to search for (at most 80 characters).")
+    data = _json(get(_URLS["himalayas"].format(urllib.parse.quote_plus(words)), timeout))
+    if not (isinstance(data, dict) and isinstance(data.get("jobs"), list)):
+        raise SourceError("The source did not answer with the expected data.")
+    return parse("himalayas", words, data, company)
 
 
 def check_one(kind, board, requisition_id, timeout=30, get=None):

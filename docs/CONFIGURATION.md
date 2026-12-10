@@ -54,7 +54,8 @@ titles = []                # words or phrases, for example "sales"
 
 [screening]
 # experience_tolerance_years = 1   # missing years that are only a note
-# experience_shortfall = "review"  # or "block", for a larger shortfall that is plainly mandatory
+# policy = "balanced"             # "flexible", "balanced" or "strict": what a larger, mandatory experience gap does
+#                                   flexible: a note; balanced: REVIEW and lower in the list; strict: BLOCKED
 
 [test_scores]
 # ielts = 6.5              # also toefl, toeic, duolingo
@@ -179,6 +180,7 @@ board = "example-company"
 | `arbeitnow` | any word, for example `germany`; reads the newest pages of arbeitnow.com. Its terms ask for a link back and permit personal use; commercial use needs their agreement | nothing |
 | `rss` | the https address of a feed (for example a Teamtailor careers site); `company` names the employer | nothing |
 | `jobicy` | a search tag such as `data`; credit Jobicy and apply through its link | nothing |
+| `himalayas` | the words to search for, such as `data analyst`; remote jobs, the newest 20 results. Its API terms ask you to name and link Himalayas, apply through its link and not pass jobs on to other boards | nothing, until the expiry date it gives |
 | `file` | the path of a JSON list of vacancies | nothing |
 
 Check a source's terms before you add it. Feeds are read only where the site's `robots.txt` allows. A source that
@@ -188,6 +190,40 @@ source or your lanes ends the rest.
 **Verification states:** `verified open` (listed in the last three days), `open when last checked`, `closed`,
 `inaccessible` (the source could not be read, which says nothing about the vacancy) and `unverified`.
 `rolekeel verify <id> --seen open|closed` records what you saw yourself.
+
+Not included, because automated reading is not clearly permitted: SmartRecruiters (its API host's `robots.txt` shuts
+out all but one named crawler), Remotive (`robots.txt` disallows `/api/`), Bundesagentur fuer Arbeit (no official
+public API or permission was found; the community-documented one needs a key), The Muse (terms page refused our request) and
+Remote OK (its feed adds a tracking tag tied to the requester to the posting text).
+
+### Preferred places and radius
+
+`area.toml` in your workspace (separate from `profile.toml`, so a model is never told it):
+
+```toml
+places = ["Lisbon", "Porto, PT"]
+radius_km = 50               # 1 to 2000
+```
+
+New on-site and hybrid vacancies farther than the radius from every place are not imported; the run counts them.
+Remote jobs, unknown or unclear locations, a country, state or region on its own, and sources with `anywhere = true` are never filtered. If one of your own
+places is unknown, nothing is filtered. Distances are straight lines between town centres, from an offline list of
+places with 15,000 people or more: [GeoNames](https://www.geonames.org), CC BY 4.0
+(`src/rolekeel/demo_data/places.txt`). A small village that shares its name with a larger town elsewhere in the same
+country can be misjudged.
+
+### Age, disappeared listings and source health
+
+Each fetched vacancy keeps the posted date (when the source gives one), the day first seen and the day last seen. It is
+labelled `new` (up to 3 days), `recent` (14), `ageing` (30) or `old`; `gone` when a successful read no longer lists it
+(on a source that shows only its newest entries that does not mean closed), and `closed`. Each source has a status:
+`ok`, `failing`, `empty` (nothing listed, or nothing fits your lanes), `resting` or `never run`.
+
+### Employers seen on job boards
+
+From the listings of job boards and feeds (never by crawling), Rolekeel counts which employers have openings that fit
+your lanes and which of your skills they name. It offers an employer's own careers page only when that address appears
+in a listing. Nothing is added unless you add it.
 
 Sources rarely say who may apply, so imported vacancies often start as `REVIEW`. Complete `country`,
 `remote_countries` or `sponsorship` in the vacancy file from the posting.

@@ -1,13 +1,14 @@
 """The daily shortlist: which stored vacancies deserve your time first, and why.
 
-The order is fixed and visible: eligibility, a listing that names only other countries, doubt about having applied
-before, whether the vacancy was checked as open, your lane priority, skills of yours the posting mentions, open
-questions, age. There is no score and no probability of success, and a model's advice never changes the order.
+The order is fixed and visible: roles in another field go last; then eligibility, a listing that names only other
+countries, doubt about having applied before, whether the vacancy was checked as open, your lane priority, how close the
+role is to your field (lowered by years of experience you are short), skills of yours the posting mentions, open
+questions, age. None of this is a probability of success, and a model's advice never changes the order.
 """
 import re
 from datetime import date
 
-from . import discovery, duplicates, places, screening, tracker
+from . import discovery, duplicates, places, relevance, screening, tracker
 from .location import expand
 from .schema import WorkspaceError, code
 
@@ -82,11 +83,24 @@ def _next_step(ws, vacancy_id, vacancy, result, state, questions):
     return f"rolekeel review {vacancy_id}"
 
 
+def target_titles(ws):
+    """The job titles your lanes in sources.toml look for."""
+    try:
+        return [t for found in discovery.configuration(ws)[1] for t in found.get("titles", [])]
+    except WorkspaceError:
+        return []
+
+
+def priority(result):
+    """How far up a vacancy belongs: its relevance score, less 8 for each year (at most five) you are short."""
+    return result["relevance"]["score"] - 8 * min(result["experience_gap"], 5)
+
+
 def build(ws, today=None, lane=None):
     """-> (ordered items, counts of what was left out and why)."""
     today = today or date.today()
     profile, history, state = ws.profile(), tracker.records(ws), discovery.load(ws)
-    lanes = discovery.lane_order(ws)
+    lanes, titles = discovery.lane_order(ws), target_titles(ws)
     status = {r.get("id"): r.get("status") for r in history or []}
     seen_before = None if history is None else duplicates.Index(history)
     left_out = {"already handled": 0, "dismissed": 0, "closed": 0, "blocked": 0, "applied before": 0, "unreadable": 0}
@@ -110,7 +124,7 @@ def build(ws, today=None, lane=None):
         if verification == discovery.CLOSED:
             left_out["closed"] += 1
             continue
-        result = screening.assess(vacancy, profile)
+        result = screening.assess(vacancy, profile, titles=titles)
         if result["decision"] == screening.BLOCKED:
             left_out["blocked"] += 1
             continue
@@ -132,21 +146,28 @@ def build(ws, today=None, lane=None):
         elif verification == discovery.OPEN_STALE:
             questions.append(f"Last confirmed open on {entry.get('checked_on')}.")
         skills, age = skills_mentioned(vacancy, profile), _age(entry, today)
+        fit, gap = result["relevance"], result["experience_gap"]
         why = []
         if entry.get("lane"):
             why.append(f"lane '{entry['lane']}'")
         if skills:
             why.append("the posting mentions " + ", ".join(skills[:6]))
+        if fit["level"] != relevance.UNKNOWN:
+            why.append({relevance.ON: "in your field", relevance.ADJACENT: "next to your field",
+                        relevance.UNRELATED: "in another field"}[fit["level"]])
+        if gap:
+            why.append(f"asks {gap:g} more year(s) of experience than you have")
         if verification in (discovery.OPEN_NOW, discovery.OPEN_STALE):
             why.append(f"confirmed open on {entry.get('checked_on')}")
         if age is not None:
             why.append(f"{'published' if entry.get('published') else 'first seen'} {age} day(s) ago")
-        order = (result["decision"] != screening.ELIGIBLE, bool(away), duplicate["decision"] == duplicates.NEEDS_REVIEW,
+        order = (fit["level"] == relevance.UNRELATED, result["decision"] != screening.ELIGIBLE, bool(away), duplicate["decision"] == duplicates.NEEDS_REVIEW,
                  [discovery.OPEN_NOW, discovery.OPEN_STALE, discovery.UNVERIFIED, discovery.INACCESSIBLE].index(verification),
-                 lanes.get(entry.get("lane"), len(lanes)), -len(skills), len(questions),
+                 lanes.get(entry.get("lane"), len(lanes)), -priority(result), -len(skills), len(questions),
                  age if age is not None else 10 ** 6, vacancy_id)
         items.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"],
                       "url": vacancy.get("url", ""), "decision": result["decision"], "verification": verification,
+                      "relevance": fit, "experience_gap": gap,
                       "why": why, "meets": satisfied(vacancy, profile), "uncertain": questions,
                       "notes": [text for severity, text in result["reasons"] if severity == "note"],
                       "next": _next_step(ws, vacancy_id, vacancy, result, verification, questions), "order": order})

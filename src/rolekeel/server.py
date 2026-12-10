@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from . import approvals, discovery, forms, schedule, service, storage_routes, window
+from . import appstate, approvals, discovery, forms, notify, schedule, service, storage_routes, window
 from .schema import WorkspaceError
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
@@ -56,6 +56,8 @@ GET = {
     "/api/facts/form": lambda ws, q: forms.fact_list(ws),
     "/api/skills": lambda ws, q: service.skill_gaps(ws, q.get("lane")),
     "/api/facts": lambda ws, q: service.facts_text(ws),
+    "/api/careers": lambda ws, q: service.career_advice(ws),
+    "/api/sources/overview": lambda ws, q: service.source_overview(ws),
 }
 
 
@@ -138,10 +140,14 @@ POST = {
     "/api/history/import": lambda ws, b: service.import_history(ws, b.get("name"), b.get("content"), False),
     "/api/history/undo": lambda ws, b: service.undo_import(ws),
     "/api/vacancy/cv": lambda ws, b: service.draft_cv(ws, str(b.get("id", "")), b.get("replace"), b.get("template"),
-                                                      b.get("paper")),
+                                                      b.get("paper"), b.get("language")),
     "/api/vacancy/letter": lambda ws, b: service.draft_letter(ws, str(b.get("id", "")), b.get("replace"),
                                                               b.get("template"), b.get("paper")),
     "/api/facts": lambda ws, b: service.save_facts_text(ws, b.get("text")),
+    "/api/searches/save": appstate.save_search,
+    "/api/searches/remove": appstate.remove_search,
+    "/api/notify": appstate.set_notify,
+    "/api/area": service.save_area,
     "/api/facts/start": lambda ws, b: service.start_facts(ws),
     "/api/mail/suggest": lambda ws, b: service.mail_suggestions(ws, b.get("name"), b.get("content")),
     "/api/sources/form": forms.save_sources,
@@ -196,6 +202,12 @@ def _schedule_remove(server, body):
     return {}
 
 
+def _notify_test(server, body):
+    if not notify.send("This is a test. Rolekeel can notify you after the daily search."):
+        raise WorkspaceError("Windows did not accept the notification. Check Settings, System, Notifications.")
+    return {}
+
+
 def _mail_check(server, body):
     return service.mail_check(server.workspace, body, server.imap)
 
@@ -216,7 +228,7 @@ def _open_documents(server, body):
 # actions that act on this computer or commit you: the request must carry this window's Origin
 OWN_WINDOW = {"/api/vacancy/approve": _approve, "/api/vacancy/open": _open_documents,
               "/api/schedule/install": _schedule_install, "/api/schedule/remove": _schedule_remove,
-              "/api/mail/check": _mail_check, "/api/quit": _quit, **storage_routes.ROUTES}
+              "/api/mail/check": _mail_check, "/api/notify/test": _notify_test, "/api/quit": _quit, **storage_routes.ROUTES}
 
 
 class Handler(BaseHTTPRequestHandler):

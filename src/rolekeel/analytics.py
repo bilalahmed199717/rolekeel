@@ -1,6 +1,7 @@
 """What your own records show: volumes, outcomes, progression, pending applications and gaps in the data.
 
-Counts and proportions only. No causes are inferred: a rejection or silence does not say why.
+Counts and proportions only. No causes are inferred: a rejection or silence does not say why. A group's share is
+given only for SMALL or more applications, with the range it could plausibly lie in (95% Wilson interval).
 """
 import re
 from collections import Counter
@@ -83,6 +84,37 @@ def _stalled(rows, today, after):
     return sorted(found, key=lambda p: -p["days"])
 
 
+def interval(part, whole):
+    """-> [lowest, highest] share consistent with `part` of `whole` (Wilson, 95%), or None without data."""
+    if not whole:
+        return None
+    z, share = 1.96, part / whole
+    bottom = 1 + z * z / whole
+    middle = share + z * z / (2 * whole)
+    spread = z * ((share * (1 - share) + z * z / (4 * whole)) / whole) ** 0.5
+    return [round(max(0.0, (middle - spread) / bottom), 2), round(min(1.0, (middle + spread) / bottom), 2)]
+
+
+def _comparisons(rows, fields):
+    """Best and weakest group per field, over applications old enough to have had an answer.
+
+    -> [{"by", "best", "worst", "clear"}]; "clear" is False while the two ranges overlap, so chance may explain it."""
+    found = []
+    for label, field, fallback in fields:
+        groups = [(name, g["responses"], g["applications"]) for name, g in _breakdown(rows, field, fallback).items()
+                  if name != "(not recorded)" and g["applications"] >= SMALL]
+        if len(groups) < 2:
+            continue
+        groups.sort(key=lambda g: (-g[1] / g[2], g[0]))
+        best, worst = groups[0], groups[-1]
+        if best[1] / best[2] - worst[1] / worst[2] < 0.15:
+            continue
+        side = [{"name": n, "responses": r, "applications": a, "range": interval(r, a)} for n, r, a in (best, worst)]
+        found.append({"by": label, "best": side[0], "worst": side[1],
+                      "clear": side[0]["range"][0] > side[1]["range"][1]})
+    return found
+
+
 def _recommendations(data):
     """Plain next steps, from counts only. Nothing here says why anything happened."""
     n = data["overall"]["applications"]
@@ -102,21 +134,23 @@ def _recommendations(data):
         out.append(f"Only {n} application(s) recorded: too few to compare sources, lanes or CVs. "
                    f"Comparisons start at {SMALL} per group.")
         return out
-    for key, label in (("by_source", "source"), ("by_category", "lane"), ("by_cv_variant", "CV")):
-        groups = [(name, g["responses"], g["applications"]) for name, g in data[key].items()
-                  if name != "(not recorded)" and g["applications"] >= SMALL]
-        if len(groups) < 2:
-            continue
-        groups.sort(key=lambda g: (-g[1] / g[2], g[0]))
-        best, worst = groups[0], groups[-1]
-        if best[1] / best[2] - worst[1] / worst[2] >= 0.15:
-            out.append(f"By {label}: {best[0]} has {best[1]} responses in {best[2]} applications, {worst[0]} has "
-                       f"{worst[1]} in {worst[2]}. A difference in counts, not a proven cause.")
+    for row in data["comparisons"]:
+        best, worst = row["best"], row["worst"]
+        meaning = "A difference in counts, not a proven cause." if row["clear"] else \
+            "The ranges overlap, so this may well be chance: keep recording before you change anything."
+        out.append(f"By {row['by']}: {best['name']} has {best['responses']} responses in {best['applications']} "
+                   f"applications, {worst['name']} has {worst['responses']} in {worst['applications']}. {meaning}")
+    times = data["response_times"]
+    if times["counted"] >= SMALL:
+        out.append(f"Of {times['counted']} dated responses, {times['within']['14']} arrived within 14 days.")
     return out
 
 
 def _group(rows):
-    return {"applications": len(rows), "responses": sum(map(responded, rows)),
+    size, answers = len(rows), sum(map(responded, rows))
+    return {"applications": size, "responses": answers, "enough": size >= SMALL,
+            "response_rate": round(answers / size, 2) if size >= SMALL else None,
+            "response_range": interval(answers, size) if size >= SMALL else None,
             "assessments_or_beyond": sum(furthest(r) >= 2 for r in rows),
             "interviews_or_beyond": sum(furthest(r) >= 3 for r in rows),
             "offers": sum(furthest(r) >= 4 for r in rows), "rejections": sum("rejected" in _statuses(r) for r in rows)}
@@ -145,6 +179,19 @@ def _breakdown(rows, field, fallback=None):
     return {name: _group(members) for name, members in _grouped(rows, field, fallback).items()}
 
 
+def _funnel(overall):
+    """-> [{"stage", "count", "of_previous" (0-1, or None when the stage before is too small to say)}]."""
+    steps, before = [], None
+    for stage, key in (("applied", "applications"), ("any response", "responses"),
+                       ("assessment or beyond", "assessments_or_beyond"),
+                       ("interview or beyond", "interviews_or_beyond"), ("offer", "offers")):
+        count = overall[key]
+        steps.append({"stage": stage, "count": count,
+                      "of_previous": round(count / before, 2) if before is not None and before >= SMALL else None})
+        before = count
+    return steps
+
+
 def summary(records, today=None, follow_up_days=14, mature_days=30, category_of=None):
     today = today or date.today()
     rows = applications(records)
@@ -156,13 +203,20 @@ def summary(records, today=None, follow_up_days=14, mature_days=30, category_of=
                for name in ("source", "category", "cv_variant", "url")}
     missing["applied_on"] = sum(not tracker.applied_date(r) for r in rows)
     sources = _grouped(rows, "source")
+    category = category_of and (lambda r: category_of(str(r.get("title") or "")))
+    fields = (("source", "source", None), ("lane", "category", category), ("CV", "cv_variant", None))
+    dated = [d for d in map(response_days, rows) if d is not None]
+    months = {}
+    for record in rows:
+        if tracker.applied_date(record):
+            months.setdefault(tracker.applied_date(record)[:7], []).append(record)
     data = {
         "as_of": today.isoformat(),
         "overall": _group(rows),
         "mature": {"days": mature_days, **_group(old)},
         "status_now": dict(Counter(str(r.get("status")) for r in rows)),
         "imported": sum(r.get("origin") == "imported" for r in rows),
-        "by_category": _breakdown(rows, "category", category_of and (lambda r: category_of(str(r.get("title") or "")))),
+        "by_category": _breakdown(rows, "category", category),
         "by_source": {name: _group(members) for name, members in sources.items()},
         "by_cv_variant": _breakdown(rows, "cv_variant"),
         "pending": pending,
@@ -170,9 +224,16 @@ def summary(records, today=None, follow_up_days=14, mature_days=30, category_of=
         "follow_up": [p for p in pending if p["days"] is not None and p["days"] >= follow_up_days],
         "stalled": _stalled(rows, today, follow_up_days),
         "response_times": {**_times(rows),
-                           "by_source": {name: _times(members) for name, members in sources.items()}},
+                           "within": {str(days): sum(d <= days for d in dated) for days in (7, 14, 30)},
+                           **{key: {name: _times(members) for name, members in _grouped(rows, field, back).items()}
+                              for key, field, back in (("by_source", "source", None),
+                                                       ("by_category", "category", category),
+                                                       ("by_cv_variant", "cv_variant", None))}},
+        "by_month": {month: _group(months[month]) for month in sorted(months)},
+        "comparisons": _comparisons(old, fields),
         "missing": missing,
     }
+    data["funnel"] = _funnel(data["overall"])
     data["recommendations"] = _recommendations(data)
     return data
 
@@ -194,6 +255,7 @@ def report(data, limit=10):
         lines.append(f"{label}: any response {_share(group['responses'], size)}, assessment or beyond "
                      f"{_share(group['assessments_or_beyond'], size)}, interview or beyond "
                      f"{_share(group['interviews_or_beyond'], size)}, offers {_share(group['offers'], size)}")
+    lines.append("Funnel      : " + " > ".join(f"{step['stage']} {step['count']}" for step in data["funnel"]))
     for title, key in (("By role category", "by_category"), ("By source", "by_source"), ("By CV variant", "by_cv_variant")):
         lines.append(title + ":")
         shown = [(name, group) for name, group in data[key].items() if group["applications"] > 1 or key != "by_cv_variant"]

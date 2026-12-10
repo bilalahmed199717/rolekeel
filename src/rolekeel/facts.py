@@ -20,6 +20,17 @@ CLAIMABLE = ("verified", "confirmed")
 KEYS = ("kind", "name", "status", "evidence", "start", "end", "note", "also", "organisation", "details")
 
 
+_DEGREE = re.compile(
+    r"\bbachelor|\bmaster(?:'s|’s)?\s+(?:of|in|degree)\b|\bdegree\b|\bdoctorate\b|\bph\.?\s?d\b|\bdiplom(?:a)?\b|"
+    r"^(?:[bm]\.\s?(?:sc|a|eng|ed|com|tech)\b\.?|(?:bsc|msc|beng|meng|btech|mtech)\b|mba\b|llb\b|llm\b)|"
+    r"\babitur\b|\ba[- ]levels?\b|\b(?:berufs)?ausbildung\b|\bstaatsexamen\b|\bfachhochschulreife\b", re.I)
+
+
+def is_degree(name):
+    """A degree, diploma or school leaving certificate: education, not a certificate."""
+    return bool(_DEGREE.search(str(name).strip()))
+
+
 def load(ws):
     """-> list of facts; [] when there is no facts.toml."""
     try:
@@ -69,7 +80,7 @@ def starter(ws):
     lines = ["# What you can claim. Add your jobs, studies and projects; each line of 'details' is used as written.",
              "# Status: verified (needs evidence = a file in this folder), confirmed, inferred, unsupported.", ""]
     items = [("skill", s) for s in profile.get("skills", [])]
-    items += [("qualification", q) for q in profile.get("qualifications", [])]
+    items += [("education" if is_degree(q) else "qualification", q) for q in profile.get("qualifications", [])]
     items += [("language", f"{name.title()} ({str(level).upper()})") for name, level in profile.get("languages", {}).items()
               if str(level).lower() != "none"]
     for kind, name in items:

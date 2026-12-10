@@ -141,7 +141,7 @@ def save_as(server, body):
     target = server.pick("save", name)
     if not target:
         return {"saved": ""}
-    return {"saved": str(datafolder.copy_out(server.workspace, vacancy_id, name, target))}
+    return {"saved": str(datafolder.copy_out(server.workspace, vacancy_id, name, target, replace=True))}
 
 
 ROUTES = {"/api/storage/choose": choose, "/api/storage/move": move, "/api/storage/backup": backup,

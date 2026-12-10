@@ -238,6 +238,7 @@ const plural = (n, word, many) => n + " " + (n === 1 ? word : many || word + "s"
 /* ------------------------------------------------------------------------------------------------ router */
 const SCREENS = [
   { id: "today", title: "Today", render: todayScreen },
+  { id: "welcome", title: "Guided setup", render: welcomeScreen, parent: "profile" }, // no entry in the sidebar
   { id: "vacancies", title: "Vacancies", render: vacanciesScreen },
   { id: "vacancy", title: "Vacancy", render: vacancyScreen, parent: "vacancies" }, // no entry in the sidebar
   { id: "review", title: "Review and approve", render: reviewScreen, parent: "vacancies" },
@@ -251,7 +252,8 @@ const SCREENS = [
 ];
 
 const state = {
-  lane: "", skillLane: "", template: "classic", paper: "", limit: 25, filter: "", started: false, drafts: new Map(),
+  lane: "", skillLane: "", template: "classic", paper: "", language: "", limit: 25, rows: 200,
+  query: { text: "", decision: "", status: "", relevance: "", freshness: "", arrangement: "", sort: "" }, started: false, drafts: new Map(),
   job: null, hideSearch: false, // the background search
   approving: "", kept: null, // an approval that is waiting, and answers kept after "No"
   flash: "", closed: false,
@@ -301,7 +303,7 @@ async function render(navigated) {
     if (!state.started) { // first run: begin with the guided setup
       state.started = true;
       if (!overview.profile_filled && !overview.demo && screen.id === "today" && !overview.problems.length) {
-        go("profile");
+        go("welcome");
         return;
       }
     }
@@ -449,6 +451,8 @@ function sourceResult(r) {
   const parts = [plural(r.listed, "listing"), r.matching + " matching", r.added.length + " new"];
   if (r.duplicate) parts.push(plural(r.duplicate, "duplicate") + " skipped");
   if (r.elsewhere) parts.push(r.elsewhere + " outside the countries you search, skipped");
+  if (r.out_of_area) parts.push(r.out_of_area + " too far from your places");
+  if (r.expired) parts.push(r.expired + " past their closing date");
   if (r.waiting) parts.push(r.waiting + " waiting for a later search (limit)");
   if (r.closed) parts.push(r.closed + " now closed");
   return [name, ": " + parts.join(", ") + ".",
@@ -466,7 +470,7 @@ function stepsCard(overview) {
   const current = done.indexOf(false);
   const goButton = (text, path) => el("button", { type: "button", class: "primary", text, onclick: () => go(path) });
   const actions = [
-    () => goButton("Fill in my profile", "profile"),
+    () => goButton("Start the guided setup", "welcome"),
     () => goButton("Add a job source", "sources"),
     () => overview.has_sources
       ? actionButton("Find jobs now", () => startSearch(false), { class: "primary", disabled: searching() }, "Starting")
@@ -546,7 +550,7 @@ async function todayScreen(ctx) {
     out.push(el("article", { class: "card" },
       el("div", { class: "row spread" },
         el("div", null, el("h2", null, vacancyLink(item.id, item.title)), el("div", { class: "muted wrap", text: item.company })),
-        el("div", { class: "row" }, badge(item.decision), badge(item.verification))),
+        el("div", { class: "row" }, el("span", { class: "muted", text: RELEVANCE[item.relevance?.level] || "" }), badge(item.decision), badge(item.verification))),
       facts([
         ["Why", item.why.length ? item.why.join("; ").replace(/\blane '/g, "direction '") : "nothing in the records speaks for it yet"],
         ["Confirmed", item.meets.length ? list(item.meets) : "nothing positively confirmed"],
@@ -601,35 +605,102 @@ function addJobForm(open) {
   return { node: el("details", { class: "card", open }, el("summary", { text: "Add a job" }), body), dirty };
 }
 
+const NO_QUERY = { text: "", decision: "", status: "", relevance: "", freshness: "", arrangement: "", sort: "" };
+const RELEVANCE = { on: "your field", adjacent: "related field", unrelated: "other field", unknown: "field unclear" };
+const SORTS = [["", "Best match first"], ["newest", "Newest first"], ["company", "Company A to Z"], ["title", "Job title A to Z"]];
+const DECISION_RANK = { ELIGIBLE: 0, REVIEW: 1, BLOCKED: 2 };
+
+function matches(v, q) {
+  const words = q.text.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = [v.id, v.company, v.title, v.location, v.country, v.decision, v.history, v.verification, v.status, v.lane,
+    v.dismissed ? "dismissed" : "", v.error].join(" ").toLowerCase();
+  if (!words.every((w) => hay.includes(w))) return false;
+  if (q.decision === "open" ? v.decision === "BLOCKED" || v.dismissed : q.decision && v.decision !== q.decision) return false;
+  if (q.status === "new" ? !!v.status && v.status !== "seen" : q.status === "applied" && !(v.status && v.status !== "seen")) return false;
+  if (q.relevance && (q.relevance === "mine" ? v.relevance === "unrelated" : v.relevance !== q.relevance)) return false;
+  if (q.freshness && !(v.age_days != null && v.age_days <= Number(q.freshness))) return false;
+  if (q.arrangement && String(v.arrangement || "").toLowerCase() !== q.arrangement) return false;
+  return true;
+}
+
+function sorted(items, how) {
+  const text = (key) => (a, b) => String(a[key] || "").localeCompare(String(b[key] || ""));
+  const best = (a, b) => (a.dismissed - b.dismissed) || ((DECISION_RANK[a.decision] ?? 3) - (DECISION_RANK[b.decision] ?? 3))
+    || ((b.score || 0) - (a.score || 0)) || ((a.age_days ?? 9999) - (b.age_days ?? 9999));
+  const by = { newest: (a, b) => (a.age_days ?? 9999) - (b.age_days ?? 9999), company: text("company"), title: text("title") }[how] || best;
+  return [...items].sort(by);
+}
+
 async function vacanciesScreen({ onDirty }) {
-  const { items } = await api("/api/vacancies");
+  const data = await api("/api/vacancies");
+  const { items } = data;
+  let searches = data.searches || [];
   const adding = addJobForm(!items.length);
   onDirty(adding.dirty);
   const results = el("div");
   const count = el("p", { class: "muted", role: "status" });
+  const q = state.query;
   const draw = () => {
-    const needle = state.filter.trim().toLowerCase();
-    const shown = items.filter((v) => !needle || [v.id, v.company, v.title, v.location, v.decision, v.history,
-      v.verification, v.status, v.lane, v.dismissed ? "dismissed" : ""].join(" ").toLowerCase().includes(needle));
+    const shown = sorted(items.filter((v) => matches(v, q)), q.sort);
     count.textContent = shown.length + " of " + plural(items.length, "vacancy", "vacancies");
     if (!shown.length) {
-      results.replaceChildren(empty(items.length ? "No vacancy matches the filter." : "No vacancies yet. Add a job above, or read your sources from Today."));
+      results.replaceChildren(empty(items.length ? "No vacancy matches. Clear a filter to see more." : "No vacancies yet. Add a job above, or read your sources from Today."));
       return;
     }
-    results.replaceChildren(table(["Job", "Company", "Location", "Decision", "Still open", "History", "Status"], shown.map((v) =>
+    results.replaceChildren(table(["Job", "Company", "Location", "Decision", "Posted", "Still open", "History", "Status"], shown.slice(0, state.rows).map((v) =>
       v.error
-        ? [v.id, "Unreadable file: " + v.error, "", "", "", "", ""]
-        : [[vacancyLink(v.id, v.title), v.lane ? el("div", { class: "muted", text: "lane " + v.lane }) : null],
-          v.company, v.location, badge(v.decision), badge(v.verification), badge(v.history),
-          [badge(v.status), v.dismissed ? [" ", badge("dismissed")] : null]])));
+        ? [v.id, "Unreadable file: " + v.error, "", "", "", "", "", ""]
+        : [[vacancyLink(v.id, v.title), el("div", { class: "muted", text: [RELEVANCE[v.relevance], v.lane ? "direction " + v.lane : ""].filter(Boolean).join(" · ") })],
+          v.company, v.location, badge(v.decision), v.age_label || "", badge(v.verification), badge(v.history),
+          [badge(v.status), v.dismissed ? [" ", badge("dismissed")] : null]])),
+    shown.length > state.rows ? el("button", { type: "button", text: "Show more (" + (shown.length - state.rows) + " not shown)",
+      onclick: () => { state.rows += 200; draw(); } }) : "");
   };
-  const filter = input({
-    type: "search", id: "filter", value: state.filter, class: "grow", placeholder: "Company, title, place, decision, status",
-    oninput: (e) => { state.filter = e.target.value; draw(); },
+  const controls = {};
+  const choice = (key, label, options) => {
+    controls[key] = select(options, q[key], { id: "q-" + key, onchange: (e) => { q[key] = e.target.value; draw(); } });
+    return field(label, controls[key]);
+  };
+  controls.text = input({
+    type: "search", id: "filter", value: q.text, placeholder: "Company, title, place, status",
+    oninput: (e) => { q.text = e.target.value; draw(); },
   });
+  const apply = (query) => {
+    Object.assign(q, NO_QUERY, query);
+    for (const [key, node] of Object.entries(controls)) node.value = q[key];
+    draw();
+  };
+  const saved = el("div", { class: "row" });
+  const drawSaved = () => saved.replaceChildren(...searches.flatMap((s) => [
+    el("button", { type: "button", text: s.name, "aria-label": "Apply saved search " + s.name, onclick: () => apply(s.query) }),
+    el("button", { type: "button", class: "quiet", text: "×", "aria-label": "Delete saved search " + s.name, onclick: async () => {
+      if (!await ask("Delete the saved search \"" + s.name + "\"?", "Delete")) return;
+      searches = (await api("/api/searches/remove", { name: s.name })).searches;
+      drawSaved();
+    } })]));
+  const name = input({ maxlength: "60", placeholder: "Name for this search", "aria-label": "Name for this search" });
+  const save = actionButton("Save search", async () => {
+    if (!name.value.trim()) throw new Error("Give the search a name first.");
+    searches = (await api("/api/searches/save", { name: name.value.trim(), query: q })).searches;
+    name.value = "";
+    drawSaved();
+    message("Search saved.");
+  });
+  drawSaved();
   draw();
   return [heading("Vacancies"), adding.node,
-    el("div", { class: "row" }, el("label", { for: "filter", text: "Filter" }), filter), count, results];
+    el("section", { class: "card" },
+      el("div", { class: "fields" },
+        field("Search", controls.text),
+        choice("decision", "Decision", [["", "All"], ["open", "Not blocked"], ["ELIGIBLE", "Eligible"], ["REVIEW", "Review"], ["BLOCKED", "Blocked"]]),
+        choice("relevance", "Relevance", [["", "All"], ["on", "Your field"], ["mine", "Not another field"], ["unrelated", "Other fields only"]]),
+        choice("freshness", "Posted", [["", "Any time"], ["3", "Last 3 days"], ["7", "Last week"], ["30", "Last 30 days"]]),
+        choice("arrangement", "Work place", [["", "Any"], ["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "On site"]]),
+        choice("status", "Application", [["", "Any"], ["new", "Not applied"], ["applied", "Applied"]]),
+        choice("sort", "Order", SORTS)),
+      el("div", { class: "row" }, el("button", { type: "button", class: "quiet", text: "Clear filters", onclick: () => apply({}) }), name, save),
+      searches.length ? muted("Saved searches:") : null, saved),
+    count, results];
 }
 
 /* ------------------------------------------------------------------------------------------------ Vacancy detail */
@@ -684,13 +755,14 @@ async function vacancyScreen({ arg: id, onDirty }) {
   });
 
   out.push(el("div", { class: "grid" },
-    card("Decision", el("p", null, badge(d.decision)),
+    card("Decision", el("p", null, badge(d.decision), " ", el("span", { class: "muted", text: RELEVANCE[d.relevance.level] || "" })),
       d.reasons.length ? list(d.reasons.map(reason)) : muted("No rule raised anything."),
       el("h3", { text: "Confirmed by your profile" }), d.meets.length ? list(d.meets) : muted("Nothing positively confirmed."),
       d.skills_mentioned.length ? el("p", { class: "wrap", text: "Your skills the posting mentions: " + d.skills_mentioned.join(", ") }) : null,
       d.model_notes.length ? [el("h3", { text: "Notes from a model" }), list(plainAll(d.model_notes))] : null,
       d.advice ? el("details", null, el("summary", { text: "Model advice (does not change the decision)" }), show(d.advice)) : null,
-      muted("ELIGIBLE means no rule stops this, not that you qualify.")),
+      d.relevance.reasons.length ? el("details", null, el("summary", { text: "How close this is to your field" }), list(plainAll(d.relevance.reasons))) : null,
+      muted("ELIGIBLE means no rule stops this, not that you qualify. Relevance only orders the list.")),
     el("div", { class: "stack" },
       card("Applied before?", el("p", null, badge(d.duplicate)),
         evidence.length ? list(evidence) : muted("No earlier record matches."),
@@ -949,10 +1021,13 @@ function draftCard(id, files) {
   const paper = select([["", "From your country"], ["a4", "A4"], ["letter", "US Letter"]], state.paper, {
     onchange: (e) => { state.paper = e.target.value; },
   });
+  const language = select([["", "From the posting"], ["en", "English"], ["de", "German"]], state.language, {
+    onchange: (e) => { state.language = e.target.value; },
+  });
   const make = (kind, noun, name, route) => actionButton(has(name) ? "Replace the " + noun.replace(/^a /, "") : "Draft " + noun, async () => {
     if (has(name) && !await ask("Overwrite " + name + "? Any edits you made in that file are lost.")) return;
     const here = stayingHere();
-    const r = await api(route, { id, replace: has(name), template: state.template, paper: state.paper });
+    const r = await api(route, { id, replace: has(name), template: state.template, paper: state.paper, language: state.language });
     state.drafts.set(key(kind), r);
     if (here()) await changed("Draft saved as " + plain(r.file) + ".");
   }, null, "Drafting");
@@ -960,9 +1035,14 @@ function draftCard(id, files) {
     el("h3", { text: "Preview of " + plain(draft.file) + " as drafted" }),
     el("div", { class: "pre command", tabindex: "0", text: draft.preview }),
     draft.to_complete?.length ? [el("h3", { text: "To complete yourself" }), list(draft.to_complete)] : null,
+    draft.notes?.length ? [el("h3", { text: "Worth knowing" }), list(draft.notes)] : null,
+    draft.coverage?.asked ? el("p", { text: "The posting names " + plural(draft.coverage.asked, "skill") + ": " + draft.coverage.in_cv
+      + " in the draft, " + draft.coverage.profile_only + " only in your profile, " + draft.coverage.no_evidence + " with nothing recorded." }) : null,
     draft.requirements?.length ? [el("h3", { text: "What the posting asks, and what backs it" }),
-      table(["Asked", "Backed by"], draft.requirements.map((r) => [r.requirement,
-        REQUIREMENT_STATUS[r.status] + (r.facts.length ? " (" + r.facts.join(", ") + ")" : "")]))] : null,
+      table(["Asked", "Backed by"], draft.requirements.map((r) => [r.requirement + (r.preferred ? " (nice to have)" : ""),
+        REQUIREMENT_STATUS[r.status] + (r.where === "listed" ? ", listed only: no job or project shows it" : "")
+        + (r.facts.length ? " (" + r.facts.join(", ") + ")" : "")]))] : null,
+    draft.order_why?.length ? el("details", null, el("summary", { text: "Why the sections are in this order" }), list(draft.order_why)) : null,
     draft.why?.length ? el("details", null, el("summary", { text: "Why each item was chosen" }),
       list(draft.why.map((w) => w.item + ": " + w.why))) : null,
     draft.left_out?.length ? el("details", null, el("summary", { text: "Left out, and why" }),
@@ -973,7 +1053,7 @@ function draftCard(id, files) {
   return card("Tailored CV and cover letter",
     el("p", null, "Word files built from your recorded facts only, with what this posting names first. Edit your facts under ",
       link("cv", "CV"), "."),
-    el("div", { class: "fields" }, field("Design", template), field("Paper", paper)),
+    el("div", { class: "fields" }, field("Design", template), field("Paper", paper), field("CV headings", language)),
     el("div", { class: "row" }, make("cv", "a CV", "cv-draft.docx", "/api/vacancy/cv"),
       make("letter", "a cover letter", "cover-letter-draft.docx", "/api/vacancy/letter"),
       has("cv-draft.docx") || has("cover-letter-draft.docx") ? folderButton(id) : null),
@@ -1188,7 +1268,8 @@ async function insightsScreen() {
 async function skillsScreen() {
   const { lanes } = await api("/api/shortlist?limit=1").catch(() => ({ lanes: [] }));
   if (!lanes.includes(state.skillLane)) state.skillLane = "";
-  const data = await api("/api/skills?lane=" + encodeURIComponent(state.skillLane));
+  const [data, advice] = await Promise.all([api("/api/skills?lane=" + encodeURIComponent(state.skillLane)),
+    api("/api/careers").catch(() => null)]);
   const n = data.postings;
   const picker = lanes.length ? select([["", "All lanes"], ...lanes.map((name) => [name, name])], state.skillLane, {
     id: "skill-lane",
@@ -1207,10 +1288,26 @@ async function skillsScreen() {
       card("Asked for and not in your records", data.missing.length ? rows(data.missing) : muted("Nothing from the skill list.")),
       card("Asked for and already yours", data.yours.length ? rows(data.yours) : muted("None."))),
     data.recommendations?.length ? card("What to do about it", list(data.recommendations)) : null,
+    careerCards(advice),
     data.fit?.closest?.length ? card("Postings closest to your skills",
       table(["Job", "Company", "You have", "Missing"], data.fit.closest.map((c) =>
         [vacancyLink(c.id, c.title), c.company, c.held + " of " + c.asked, c.missing.join(", ") || "-"]))) : null,
     card("Yours that no posting names", data.unused.length ? list(data.unused) : muted("None."))];
+}
+
+/* Directions and next steps, counted from your facts and the stored postings; nothing is guessed by a model. */
+function careerCards(advice) {
+  if (!advice?.directions?.length) return null;
+  return [
+    advice.steps?.length ? card("Next steps", list(advice.steps.map((s) => s.text))) : null,
+    card("Directions in your stored postings",
+      advice.enough ? null : muted("Few postings so far: read these as hints."),
+      table(["Direction", "Postings", "Skills asked that you have", "Often missing"], advice.directions.map((d) => [
+        d.direction, String(d.postings), d.asked_mentions ? d.held_mentions + " of " + d.asked_mentions : "-",
+        d.missing.slice(0, 5).map((m) => m.skill).join(", ") || "-"]))),
+    advice.unlock?.length ? card("Skills that would open the most postings",
+      table(["Skill", "Postings asking", "Would complete"], advice.unlock.slice(0, 8).map((u) => [u.skill, String(u.postings), String(u.completes)]))) : null,
+  ];
 }
 
 /* ------------------------------------------------------------------------------------------------ CV */
@@ -1348,7 +1445,7 @@ const lines = (text) => text.split("\n").map((s) => s.trim()).filter(Boolean);
 
 function languageRow(name, level) {
   const language = input({ value: name, placeholder: "english", "aria-label": "Language", class: "grow" });
-  const choice = select(LEVELS, level, { "aria-label": "Level" });
+  const choice = select([["", "Not said"], ...LEVELS], level, { "aria-label": "Level" });
   const row = el("div", { class: "lang-row" }, language, choice,
     el("button", { type: "button", class: "quiet", text: "Remove", "aria-label": "Remove language", onclick: () => row.remove() }));
   row.read = () => [language.value.trim().toLowerCase(), choice.value];
@@ -1381,30 +1478,31 @@ function guidedForm(values) {
     relocate: select([["", "Not said"], ["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]], String(values.relocate || "").toLowerCase()),
     work_authorisation: input({ value: values.work_authorisation.join(", "), placeholder: "DE, FR" }),
     needs_sponsorship: input({ value: values.needs_sponsorship.join(", "), placeholder: "US, GB" }),
-    years_experience: input({ type: "number", min: "0", step: "any", value: String(Number(values.years_experience) || 0) }),
+    years_experience: input({ type: "number", min: "0", step: "any", value: String(values.years_experience ?? "") }),
     skills: el("textarea", { rows: "7", value: values.skills.join("\n") }),
     qualifications: el("textarea", { rows: "4", value: values.qualifications.join("\n") }),
     search_countries: input({ value: (values.search_countries || []).join(", "), placeholder: "DE, AT, NL" }),
     exclude_employers: el("textarea", { rows: "3", value: (values.exclude_employers || []).join("\n") }),
     exclude_titles: el("textarea", { rows: "3", value: (values.exclude_titles || []).join("\n") }),
-    experience_shortfall: select([["review", "Show it to me, marked for review"], ["block", "Leave it out when the posting firmly requires it"]],
-      values.experience_shortfall === "block" ? "block" : "review"),
+    screening_policy: select([["flexible", "Flexible: show it to me"], ["balanced", "Balanced: show it lower down, with a note (recommended)"],
+      ["strict", "Strict: leave it out when the years are a firm requirement"]], values.screening_policy || "balanced"),
   };
   const arrangements = checks(ARRANGEMENTS, values.arrangements);
   const employment = checks(EMPLOYMENT, values.employment_types);
   const languages = el("div", null, Object.entries(values.languages).map(([name, level]) => languageRow(name, String(level).toLowerCase())));
-  if (!languages.children.length) languages.append(languageRow("", "none"));
+  // the two that postings name most are offered; a row left at "Not said" is not saved
+  if (!languages.children.length) languages.append(languageRow("english", ""), languageRow("german", ""));
   const collect = () => ({
     name: f.name.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(),
     country: f.country.value.trim().toUpperCase(), city: f.city.value.trim(), relocate: f.relocate.value,
     work_authorisation: codes(f.work_authorisation.value), needs_sponsorship: codes(f.needs_sponsorship.value),
-    years_experience: f.years_experience.value || 0, skills: lines(f.skills.value), qualifications: lines(f.qualifications.value),
-    languages: Object.fromEntries([...languages.children].map((row) => row.read()).filter(([name]) => name)),
+    years_experience: f.years_experience.value, skills: lines(f.skills.value), qualifications: lines(f.qualifications.value),
+    languages: Object.fromEntries([...languages.children].map((row) => row.read()).filter(([name, level]) => name && level)),
     // region names defined under Advanced are kept as written
     search_countries: f.search_countries.value.split(/[,;]+/).map((x) => x.trim()).filter(Boolean).map((x) => x.length === 2 ? x.toUpperCase() : x),
     arrangements: arrangements.values(), employment_types: employment.values(),
     exclude_employers: lines(f.exclude_employers.value), exclude_titles: lines(f.exclude_titles.value),
-    experience_shortfall: f.experience_shortfall.value,
+    screening_policy: f.screening_policy.value,
   });
   const group = (title, ...body) => el("fieldset", null, el("legend", { text: title }), body);
   const content = [
@@ -1426,7 +1524,7 @@ function guidedForm(values) {
       languages,
       el("button", { type: "button", text: "Add language", onclick: () => { const row = languageRow("", "none"); languages.append(row); row.querySelector("input").focus(); } })),
     group("Background", el("div", { class: "fields" },
-      field("Years of experience", f.years_experience, "Relevant work experience. 0 is fine."),
+      field("Years of experience", f.years_experience, "Relevant work experience. 0 is fine; leave empty if unsure."),
       field("Skills", f.skills, "One per line. Only skills you really have."),
       field("Qualifications", f.qualifications, "One per line: degrees, licences, certificates."))),
     group("What you are looking for", muted("Tick or fill nothing where you have no preference. A job that does not fit these wishes is marked for review."),
@@ -1437,9 +1535,9 @@ function guidedForm(values) {
     group("Leave out", el("div", { class: "fields" },
       field("Employers", f.exclude_employers, "One per line. Their jobs are blocked."),
       field("Words in job titles", f.exclude_titles, "One per line, for example: sales. Matching jobs are blocked."))),
-    group("When a job asks for more experience than you have", el("div", { class: "fields" },
-      field("If the gap is more than about a year", f.experience_shortfall,
-        "A small gap is only noted. \"Leave it out\" applies only when the posting states the years as a firm requirement; unclear wording is still shown for review."))),
+    group("How strictly to screen", el("div", { class: "fields" },
+      field("When a job asks for more experience than you have", f.screening_policy,
+        "A small gap is only noted, preferred experience never excludes a job, and unknown facts are never treated as a gap. Other firm requirements apply in every setting."))),
   ];
   return { content, collect };
 }
@@ -1448,6 +1546,88 @@ function editor(label, text, rows) {
   const area = el("textarea", { class: "code", spellcheck: "false", wrap: "off", rows: String(rows), "aria-label": label, value: text });
   let saved = area.value;
   return { area, dirty: () => area.value !== saved, mark: () => { saved = area.value; } };
+}
+
+/* The first start, one small step at a time. Each step is saved before the next, so closing loses nothing. */
+async function welcomeScreen({ onDirty }) {
+  const [values, storage, sources] = await Promise.all([api("/api/setup"), api("/api/storage").catch(() => null), api("/api/sources/form")]);
+  const guided = guidedForm(values);
+  let saved = JSON.stringify(guided.collect());
+  const dirty = () => JSON.stringify(guided.collect()) !== saved;
+  onDirty(dirty);
+  const [aboutYou, whereYouAre, rightToWork, languages, background, wishes, workPlace, employment, leaveOut, strictness] = guided.content;
+
+  const titles = el("textarea", { rows: "4", value: joined(sources.lanes[0]?.titles), placeholder: "data analyst\nbusiness analyst" });
+  const address = input({ placeholder: "https://jobs.lever.co/companyname", spellcheck: "false" });
+  const germany = el("input", { type: "checkbox" });
+  let chose = false; // until you tick or untick it, the box follows the country you gave
+  germany.addEventListener("change", () => { chose = true; });
+  const sourcesDirty = () => !!address.value.trim();
+  onDirty(sourcesDirty);
+
+  const steps = [
+    ["Your data", [
+      el("p", { text: "Rolekeel keeps everything on this computer, in one folder:" }),
+      el("p", { class: "wrap" }, el("strong", { text: storage ? storage.data : "your workspace folder" })),
+      el("p", null, "To keep it somewhere else, ", link("data", "choose another folder"), " first and then return here."),
+      muted("Nothing is sent to anyone, and no AI service is needed.")]],
+    ["About you", [aboutYou, whereYouAre]],
+    ["Right to work and languages", [rightToWork, languages]],
+    ["Your background", [background]],
+    ["What you are looking for", [wishes, workPlace, employment, leaveOut, strictness]],
+    ["Where to find jobs", [
+      el("div", { class: "fields" }, field("Job titles you want", titles, "One per line. Leave empty to take every title.", "full"),
+        field("An employer's careers page", address, "Optional. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds.", "full")),
+      el("label", { class: "check" }, germany, " Also read Arbeitnow's public list of jobs in Germany"),
+      muted(sources.sources.length ? "You already have " + plural(sources.sources.length, "source") + "; they stay." : "You can add and remove sources later. Check a site's terms before you add it.")]],
+  ];
+
+  let at = 0;
+  const title = el("h2", { tabindex: "-1" });
+  const progress = el("progress", { max: String(steps.length), "aria-label": "Setup progress" });
+  const panels = steps.map(([, body]) => el("div", { class: "stack" }, body));
+  const back = el("button", { type: "button", text: "Back", onclick: () => show_(at - 1) });
+  const next = actionButton("Next", async () => {
+    const values_ = guided.collect();
+    if (at === 1 && !values_.name) throw new Error("Enter your name to go on.");
+    if (at >= 1 && dirty()) {
+      await api("/api/setup", values_);
+      saved = JSON.stringify(values_);
+    }
+    if (at < steps.length - 1) return show_(at + 1);
+    await saveSources();
+  }, { class: "primary" }, "Saving");
+  const saveSources = async () => {
+    const list_ = sources.sources.slice();
+    if (address.value.trim()) list_.push(await api("/api/sources/detect", { address: address.value.trim() }));
+    if (germany.checked && !list_.some((s) => s.kind === "arbeitnow" && s.board === "germany")) list_.push({ kind: "arbeitnow", board: "germany" });
+    const lanes = sources.lanes.slice();
+    const wanted = lines(titles.value);
+    if (wanted.length) lanes[0] = { exclude_titles: [], ...lanes[0], name: lanes[0]?.name || "main", titles: wanted };
+    else if (lanes.length === 1 && lanes[0].name === "main" && !(lanes[0].exclude_titles || []).length) lanes.length = 0;
+    if (list_.length || lanes.length) await api("/api/sources/form", { sources: list_, lanes });
+    dirtyChecks = [];
+    saved = JSON.stringify(guided.collect());
+    state.flash = "Setup saved. You can change any of it under Profile and Sources.";
+    if (list_.length) await startSearch(false);
+    go("today");
+  };
+  const show_ = (n) => {
+    at = Math.max(0, Math.min(steps.length - 1, n));
+    panels.forEach((panel, i) => { panel.hidden = i !== at; });
+    title.textContent = "Step " + (at + 1) + " of " + steps.length + ": " + steps[at][0];
+    progress.value = at + 1;
+    back.disabled = at === 0;
+    // after the button has put its own label back
+    setTimeout(() => { next.textContent = at === steps.length - 1 ? "Finish and find jobs" : "Next"; }, 0);
+    if (at === steps.length - 1 && !chose) germany.checked = !sources.sources.length && guided.collect().country === "DE";
+    window.scrollTo(0, 0);
+    title.focus();
+  };
+  const page = [heading("Guided setup", el("button", { type: "button", class: "quiet", text: "Skip for now", onclick: () => go("today") })),
+    progress, el("section", { class: "card" }, title, panels, el("div", { class: "row spread" }, back, next))];
+  setTimeout(() => show_(0), 0);
+  return page;
 }
 
 async function profileScreen({ overview, onDirty }) {
@@ -1482,8 +1662,9 @@ async function profileScreen({ overview, onDirty }) {
       ? el("section", { class: "card hint" }, el("h2", { text: "Next step: add job sources" }),
         el("div", { class: "row" }, el("button", { type: "button", class: "primary", text: "Add job sources", onclick: () => go("sources") })))
       : null,
-    el("section", { class: "card" }, el("h2", { text: "Guided setup" }),
+    el("section", { class: "card" }, el("h2", { text: "Your profile" }),
       muted("Settings that are not on this form stay as they are."),
+      el("div", { class: "row" }, el("button", { type: "button", text: "Go through the guided setup", onclick: () => go("welcome") })),
       saveGuided),
     el("details", { class: "card", open: overview.problems.length > 0 }, el("summary", { text: "Advanced: edit the profile file as text" }),
       muted("Not needed for normal use. It holds further settings such as salary and your own rules. Comments in it are lost when the form above is saved. An invalid file is not saved."),
@@ -1496,6 +1677,7 @@ const BOARD_LABELS = {
   rss: ["Feed address", "Starts with https://"],
   jobicy: ["Search word", "For example: data"],
   arbeitnow: ["Board", "Leave it as germany."],
+  himalayas: ["Search words", "For example: data analyst. Remote jobs; the newest 20 per search."],
   file: ["File on this computer", "The full path of a list of jobs in JSON form."],
 };
 let laneNumber = 0;
@@ -1576,11 +1758,55 @@ function laneRow(item, changedLanes) {
   return node;
 }
 
+const HEALTH = { ok: ["working", "good"], failing: ["failing", "bad"], empty: ["nothing new lately", "warn"],
+  resting: ["resting", "warn"], "never run": ["not read yet", ""] };
+
+function healthCard(overview) {
+  if (!overview?.sources?.length) return null;
+  const state_ = (row) => { const [text, kind] = HEALTH[row.status] || [row.status, ""]; return badge(text, text, kind); };
+  return card("Source health",
+    overview.problem ? el("p", { text: plain(overview.problem) }) : null,
+    table(["Source", "State", "Last read", "Last success", "Listed", "New"], overview.sources.map((r) => [
+      [r.board + " (" + r.kind + ")", r.credit ? el("div", null, safeLink(r.credit.url, r.credit.name)) : null,
+        r.error ? el("div", { class: "muted wrap", text: plain(r.error) }) : null],
+      [state_(r), r.failures ? el("div", { class: "muted", text: "failed on " + plural(r.failures, "day") }) : null,
+        r.resting_until ? el("div", { class: "muted", text: "until " + r.resting_until }) : null],
+      r.last_run || "-", r.last_success || "-", String(r.found ?? "-"), String(r.new ?? "-")])));
+}
+
+function areaCard(current) {
+  if (!current) return null;
+  const places = el("textarea", { rows: "3", value: joined(current.places), placeholder: "Hamburg\nPorto, PT" });
+  const radius = input({ type: "number", min: "1", max: "2000", value: String(current.radius_km || 50) });
+  return card("Where to search",
+    muted("Optional. New jobs further than this from every place are skipped. Remote jobs and places Rolekeel does not know are never skipped."),
+    current.unknown?.length ? el("p", { class: "banner", text: "Not found: " + current.unknown.join(", ") + ". While a place is unknown, distance is not used." }) : null,
+    form("Save places", async () => {
+      await api("/api/area", { places: lines(places.value), radius_km: radius.value });
+      dirtyChecks = [];
+      await changed("Places saved.");
+    }, el("div", { class: "fields" }, field("Places, one per line", places, "A town, or town and country code."), field("Distance in km", radius))),
+    el("p", { class: "muted" }, "Place data: ", safeLink(current.credit[1], current.credit[0])));
+}
+
+function employerCard(overview, follow) {
+  if (!overview?.employers?.length) return null;
+  return card("Employers worth following",
+    muted("Counted from jobs already read. Adding one is your choice; check the site's terms first."),
+    table(["Employer", "Openings", "Matching", "Their careers page"], overview.employers.map((e) => [
+      [e.company, el("div", { class: "muted wrap", text: e.titles.slice(0, 3).join(" · ") })], String(e.openings), String(e.matching),
+      e.careers ? el("button", { type: "button", text: "Add as source", "aria-label": "Add " + e.company + " as a source",
+        onclick: () => follow({ kind: e.careers.kind, board: e.careers.board, company: e.company }) }) : "address not known"])));
+}
+
 /* The daily search: Windows asks you to confirm, in its own box. */
 function scheduleCard(data) {
   if (!data) return null;
-  // The server does not say which time is set, so none is suggested for an existing schedule.
-  const time = input({ type: "time", value: data.installed ? "" : "08:00", required: true });
+  const time = input({ type: "time", value: data.installed ? data.time || "" : "08:00", required: true });
+  const notifyBox = el("input", { type: "checkbox", onchange: async (e) => {
+    try { await api("/api/notify", { on: e.target.checked }); } catch (error) { fail(error); }
+  } });
+  notifyBox.checked = data.notify;
   const waiting = el("p", { role: "alert", class: "banner" });
   waiting.hidden = true;
   const install = actionButton(data.installed ? "Change the time" : "Search every day", async () => {
@@ -1606,13 +1832,21 @@ function scheduleCard(data) {
       " Once a day Windows reads your sources and writes a report, also when this window is closed. It cannot apply or send anything."),
     data.supported ? el("div", { class: "row end" }, field("Time of day", time), install, remove)
       : [muted("Setting this up is not available for this copy of Rolekeel. It needs the installed version on Windows."), el("div", { class: "row" }, remove)],
+    data.installed && data.time ? muted("Runs every day at " + data.time + ", when this computer is on and you are signed in.") : null,
+    data.can_notify ? el("div", { class: "row" },
+      el("label", { class: "check" }, notifyBox, " Notify me when it finds new jobs or a source stops working"),
+      actionButton("Send a test notification", async () => {
+        await api("/api/notify/test", {});
+        message("Sent. It appears in the corner of your screen and in the notification centre.");
+      }, { class: "quiet" }, "Sending")) : null,
     waiting,
     report ? el("details", null, el("summary", { text: "Last daily report" }), el("div", { class: "pre", tabindex: "0", text: plain(report) })) : null);
 }
 
 async function sourcesScreen({ overview, onDirty }) {
-  const [data, raw, schedule] = await Promise.all([
-    api("/api/sources/form"), api("/api/sources").catch(() => ({ text: "" })), api("/api/schedule").catch(() => null)]);
+  const [data, raw, schedule, health] = await Promise.all([
+    api("/api/sources/form"), api("/api/sources").catch(() => ({ text: "" })), api("/api/schedule").catch(() => null),
+    api("/api/sources/overview").catch(() => null)]);
   const sourceBox = el("div");
   const laneBox = el("div");
   const lanes = () => [...laneBox.children];
@@ -1676,12 +1910,18 @@ async function sourcesScreen({ overview, onDirty }) {
       el("div", { class: "row" }, el("span", { class: "muted", text: "Or choose a type:" }), kind,
         el("button", { type: "button", text: "Add", "aria-label": "Add a source of the chosen type", disabled: off, onclick: () => addRow({ kind: kind.value }).focusFirst() })),
       muted("Check a site's terms before you add it.")),
+    healthCard(health),
     card("Your sources", none, sourceBox),
     el("details", { class: "card", open: data.lanes.length > 0 }, el("summary", { text: "Search directions (optional)" }),
       muted("The kinds of job you want, most important first. A job belongs to the first direction that matches its title. Without any, every title is taken."),
       laneBox,
       el("div", { class: "row" }, el("button", { type: "button", text: "Add a direction", disabled: off, onclick: () => { laneBox.append(laneRow({}, syncLanes)); syncLanes(); } }))),
     el("div", { class: "row save-row" }, save),
+    areaCard(health?.area),
+    employerCard(health, (item) => {
+      addRow(item).scrollIntoView({ block: "nearest" });
+      message("Added to your sources. Press \"Save sources\" to keep it.");
+    }),
     scheduleCard(schedule),
     el("details", { class: "card", open: off }, el("summary", { text: "Advanced: edit the sources file as text" }),
       muted("Not needed for normal use. An invalid file is not saved."), text.area, el("div", { class: "row" }, saveText))];

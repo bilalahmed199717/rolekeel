@@ -25,7 +25,7 @@ TABLES = {
     "authorisation_hours": None,        # country codes -> weekly hour limit
     "languages": None,                  # language names
     "contact": None,
-    "screening": ("experience_tolerance_years", "experience_shortfall"),
+    "screening": ("policy", "experience_tolerance_years", "experience_shortfall"),
     "test_scores": None,                # test names
 }
 PROFILE_KEYS = ("name", "years_experience", "rules", "notes", *LIST_KEYS, *TABLES)
@@ -158,6 +158,7 @@ def check_profile(data):
     policy = data.get("screening", {})
     if "experience_tolerance_years" in policy:
         _number(policy["experience_tolerance_years"], "profile.toml: [screening] experience_tolerance_years")
+    _choice(policy.get("policy", "balanced"), ("flexible", "balanced", "strict"), "profile.toml: [screening] policy")
     _choice(policy.get("experience_shortfall", "review"), ("review", "block"), "profile.toml: [screening] experience_shortfall")
     for name, value in data.get("test_scores", {}).items():
         _number(value, f"profile.toml: [test_scores] {name}")

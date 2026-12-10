@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import (__version__, analytics, approvals, boards, cvgen, datafolder, demo, desktop, discovery, duplicates, facts, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
+from . import appstate, careers, notify
 from .ai import assessment, providers
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
 
@@ -122,6 +123,10 @@ def show_run(summaries, out=None):
         parts = [f"{item['listed']} listed", f"{item['matching']} matching", f"{len(item['added'])} added"]
         if item.get("elsewhere"):
             parts.append(f"{item['elsewhere']} outside your search countries")
+        if item.get("out_of_area"):
+            parts.append(f"{item['out_of_area']} too far from your places")
+        if item.get("expired"):
+            parts.append(f"{item['expired']} past their closing date")
         if item["waiting"]:
             parts.append(f"{item['waiting']} more waiting for the next run (limit)")
         if item["duplicate"]:
@@ -203,8 +208,9 @@ def command_daily(args):
     if not args.save:
         return _daily(args, ws, out)
     lines = [f"Rolekeel daily run, {datetime.now():%Y-%m-%d %H:%M}"]
+    found = []
     try:
-        return _daily(args, ws, lines.append)
+        return _daily(args, ws, lines.append, found)
     except Exception as error:  # an unattended run must leave a trace of why it stopped
         lines.append(f"STOPPED: {type(error).__name__}: {error}")
         raise
@@ -212,15 +218,20 @@ def command_daily(args):
         folder = ws.root / "reports"
         storage.write_text(folder / f"daily-{date.today().isoformat()}.txt",
                            "\n".join(_CONTROL.sub("", line) for line in lines) + "\n")
+        if getattr(sys, "frozen", False) and appstate.load(ws)["notify"]:  # the installed app has a name to show
+            notify.send(notify.summary(found))
 
 
-def _daily(args, ws, out):
+def _daily(args, ws, out, found=None):
     warn_demo_profile(ws)
     failed = 0
     if not args.offline:
         if (ws.root / "sources.toml").is_file():
             out("== Sources ==")
-            failed = show_run(discovery.run(ws, *discovery.configuration(ws)), out)
+            results = discovery.run(ws, *discovery.configuration(ws))
+            if found is not None:
+                found.extend(results)
+            failed = show_run(results, out)
         # confirm what is about to be recommended, and only that
         due = [item["id"] for item in shortlist.build(ws, lane=args.lane)[0][:args.limit]
                if item["verification"] != discovery.OPEN_NOW]
@@ -314,7 +325,8 @@ def command_data(args):
 def command_cv(args):
     ws = Workspace.open(args.workspace)
     write = cvgen.write_letter if args.letter else cvgen.write
-    result = write(ws, args.id, replace=args.replace, template=args.template, paper=args.paper)
+    result = write(ws, args.id, replace=args.replace, template=args.template, paper=args.paper,
+                   **({} if args.letter else {"language": args.language}))
     out(f"Draft saved: {result['file']}  (built only from your facts; open it, check it, edit it)")
     for line in result.get("report", []):
         out(line)
@@ -326,6 +338,11 @@ def command_cv(args):
         out("Left out as not claimable: " + ", ".join(result["excluded"]))
     for text in result["check"]["problems"]:
         out(f"  [problem] {text}")
+
+
+def command_careers(args):
+    for line in careers.report(careers.recommend(Workspace.open(args.workspace))):
+        out(line)
 
 
 def command_skills(args):
@@ -587,7 +604,9 @@ def parser():
         (("--use",), {"help": "use this folder: existing Rolekeel data, or a new empty folder"}))
     add("cv", command_cv, "draft a tailored CV or cover letter from your fact registry", vid,
         (("--replace",), {"action": "store_true"}), (("--letter",), {"action": "store_true"}),
-        (("--template",), {"choices": cvgen.TEMPLATES}), (("--paper",), {"choices": cvgen.PAPERS}))
+        (("--template",), {"choices": cvgen.TEMPLATES}), (("--paper",), {"choices": cvgen.PAPERS}),
+        (("--language",), {"choices": ("en", "de"), "help": "headings of the CV; from the posting if left out"}))
+    add("careers", command_careers, "which directions fit your facts, and what would open more postings")
     add("skills", command_skills, "which skills postings ask for that you do not list", lane)
     add("mail", command_mail, "suggest outcomes from e-mail (read-only, changes nothing)",
         (("path",), {"nargs": "?", "help": ".eml, a folder of them, or .mbox"}), (("--imap",), {"help": "mail server"}),

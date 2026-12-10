@@ -21,6 +21,12 @@
 - DOCX and optional PDF checks; optional fact registry
 - Fewer missed duplicates; much faster with a long history
 - Optional quoted-requirement checklist from a model
+- Guided setup in small steps; vacancy search, filters, order and saved searches
+- Screening policies Flexible, Balanced (default) and Strict. **Changed behaviour:** balanced never excludes on years
+  of experience alone; `experience_shortfall = "block"` is read as strict
+- Relevance to your field, shown and used for ordering only
+- Source health, freshness of postings, preferred places with a distance, employer suggestions, Himalayas
+- Windows notification after the daily run; tailored CV ordering and coverage; career directions (`careers`)
 - Measured limits: [docs/LIMITATIONS.md](docs/LIMITATIONS.md)
 
 ## 0.1.0 (2026-12-07)

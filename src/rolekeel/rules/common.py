@@ -4,7 +4,7 @@ import re
 RANK = {"none": 0, "a1": 1, "a2": 2, "b1": 3, "b2": 4, "c1": 5, "c2": 6, "native": 7}
 
 PREFERRED = re.compile(r"(von vorteil|\bplus\b|advantag\w*|preferred|wünschenswert|nice[- ]to[- ]have|bonus|welcome|"
-                       r"\basset\b|optional|ideally|idealerweise|gerne|desirable|beneficial)", re.I)
+                       r"\basset\b|optional|ideally|idealerweise|gerne|desirable|beneficial|vorzugsweise|\bbevorzugt\b|hilfreich)", re.I)
 NEGATED = re.compile(r"(\bkeine\b|\bno\b|not (required|necessary|needed)|nicht (erforderlich|notwendig|nötig)|"
                      r"\bohne\b|without)", re.I)
 LEVEL_WORD = re.compile(r"\b(a1|a2|b1|b2|c1|c2)\b", re.I)
@@ -23,7 +23,8 @@ NAMES = ("afrikaans", "albanian", "amharic", "arabic", "armenian", "azerbaijani"
 ALIASES = {"deutsch": "german", "englisch": "english", "filipino": "tagalog", "farsi": "persian",
            "mandarin": "chinese"}
 # A requirement is blocked on only when the sentence is plain. A "not", "or" or "without" makes it a matter for a person.
-DOUBT = re.compile(r"\bnot\b|n't\b|\bnor\b|\bor\b|\bwithout\b|\bif\b|\bunless\b", re.I)
+# ("C1 or above" names a minimum and offers no choice)
+DOUBT = re.compile(r"\bnot\b|n't\b|\bnor\b|\bor\b(?!\s+(?:above|higher|better)\b)|\bwithout\b|\bif\b|\bunless\b", re.I)
 STRONG = re.compile(r"\b(?:required|requirement|needed|necessary|mandatory|compulsory|essential|prerequisite|must|"
                     r"erforderlich|zwingend)\b", re.I)
 # Words that show a sentence is about using a language, not about a country.
@@ -46,7 +47,9 @@ def cefr_for(sentence, language):
     found = []
     for level in levels:
         def distance(name):
-            return level.start() - name.end() if name.end() <= level.start() else name.start() - level.end()
+            low, high = sorted([(name.start(), name.end()), (level.start(), level.end())])
+            # "Deutsch (C2) / Englisch": a level does not reach across a slash that parts two statements ("C1/C2" does not)
+            return high[0] - low[1] + (1000 if re.search(r"\)\s*/|\s/\s", sentence[low[1]:high[0]]) else 0)
         nearest = "english" if min(names, key=distance).group(0).lower().startswith("eng") else "german"
         if nearest == language or (len(levels) == 1 and len(spoken) == 2):
             found.append(RANK[level.group(1).lower()])
@@ -85,7 +88,7 @@ def clause(sentence, match):
 
 
 # a full stop after these does not end a sentence: "muttersprachlich bzw. mindestens C1"
-_ABBREVIATION = re.compile(r"\b(bzw|ca|inkl|ggf|min|max|vgl|sog|evtl|incl|approx)\.", re.I)
+_ABBREVIATION = re.compile(r"\b(bzw|ca|inkl|ggf|min|mind|max|vgl|sog|evtl|incl|approx)\.", re.I)
 
 
 def sentences(text):

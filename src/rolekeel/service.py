@@ -8,13 +8,14 @@ import json
 import os
 import re
 import shutil
+import sys
 import tempfile
 import tomllib
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, analytics, approvals, boards, cvgen, discovery, documents, duplicates, facts, forms, history,
-               mail, requirements, schedule, screening, shortlist, skills, storage, tracker)
+from . import (__version__, analytics, appstate, approvals, area, boards, careers, cvgen, discovery, documents, duplicates, employers, facts, forms, history,
+               mail, notify, requirements, schedule, screening, shortlist, skills, storage, tracker)
 from .schema import WorkspaceError, check_profile
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
 
@@ -90,6 +91,8 @@ def vacancy_detail(ws, vacancy_id):
     assessment = ws.assessments / f"{vacancy_id}.json"
     return {
         "vacancy": vacancy,
+        "relevance": screening.assess(vacancy, ws.profile(), titles=shortlist.target_titles(ws))["relevance"],
+        "freshness": discovery.freshness(state, date.today()),
         "decision": package["eligibility"]["decision"],
         "reasons": package["eligibility"]["reasons"],
         "meets": shortlist.satisfied(vacancy, ws.profile()),
@@ -174,6 +177,7 @@ def vacancies(ws):
     index = None if records is None else duplicates.Index(records)
     state, today = discovery.load(ws)["vacancies"], date.today()
     status = {r.get("id"): r.get("status") for r in records or []}
+    titles = shortlist.target_titles(ws)
     rows = []
     for vacancy_id in ws.vacancy_ids():
         try:
@@ -182,12 +186,17 @@ def vacancies(ws):
             rows.append({"id": vacancy_id, "error": str(error)})
             continue
         entry = state.get(vacancy_id, {})
+        age = discovery.freshness(entry, today)
+        result = screening.assess(vacancy, profile, titles=titles)
         rows.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"],
-                     "location": vacancy.get("location", ""), "decision": screening.assess(vacancy, profile)["decision"],
+                     "country": vacancy.get("country", ""), "arrangement": vacancy.get("arrangement", ""),
+                     "age_days": age["age_days"], "age_label": age["label"],
+                     "location": vacancy.get("location", ""), "decision": result["decision"],
+                     "relevance": result["relevance"]["level"], "score": result["relevance"]["score"],
                      "history": duplicates.check(vacancy, index)["decision"],
                      "verification": discovery.verification(entry, today), "status": status.get(vacancy_id, ""),
                      "dismissed": bool(entry.get("dismissed")), "lane": entry.get("lane", "")})
-    return {"items": rows}
+    return {"items": rows, "searches": appstate.load(ws)["searches"]}
 
 
 def applications(ws):
@@ -204,12 +213,34 @@ def skill_gaps(ws, lane=None):
     return skills.gaps(ws, lane=lane or None)
 
 
-def draft_cv(ws, vacancy_id, replace=False, template=None, paper=None):
-    return cvgen.write(ws, vacancy_id, replace=bool(replace), template=template or None, paper=paper or None)
+def draft_cv(ws, vacancy_id, replace=False, template=None, paper=None, language=None):
+    return cvgen.write(ws, vacancy_id, replace=bool(replace), template=template or None, paper=paper or None,
+                       language=language or None)
 
 
 def draft_letter(ws, vacancy_id, replace=False, template=None, paper=None):
     return cvgen.write_letter(ws, vacancy_id, replace=bool(replace), template=template or None, paper=paper or None)
+
+
+def source_overview(ws):
+    """How each source is doing, the places searched around, and employers worth following."""
+    return {**discovery.source_health(ws), "area": {**area.load(ws), "credit": list(area.CREDIT)},
+            "employers": employers.suggest(ws)}
+
+
+def save_area(ws, body):
+    places = body.get("places")
+    if not (isinstance(places, list) and all(isinstance(p, str) for p in places)):
+        raise WorkspaceError("places must be a list.")
+    try:
+        radius = int(body.get("radius_km") or 50)
+    except (TypeError, ValueError):
+        raise WorkspaceError("The distance must be a whole number of kilometres.")
+    return area.save(ws, places, radius)
+
+
+def career_advice(ws):
+    return careers.recommend(ws)
 
 
 def start_facts(ws):
@@ -231,6 +262,8 @@ def schedule_info(ws, at="08:00", run=None):
     lines = [line for line in schedule.describe(ws, at) if not line.startswith("Add it with:")]  # a command-line hint
     return {"lines": lines, "supported": os.name == "nt" and schedule.installed_package(),
             "installed": schedule.installed(ws, run) if run else False,
+            "time": schedule.time_of(ws, run) if run else "", "notify": appstate.load(ws)["notify"],
+            "can_notify": bool(getattr(sys, "frozen", False)) and notify.available(),
             "last_report": storage.read_user_text(reports[0]) if reports else ""}
 
 
@@ -344,6 +377,11 @@ def _toml_document(data):
 SETUP_LISTS = ("work_authorisation", "needs_sponsorship", "skills", "qualifications")
 
 
+def _policy(screening_):
+    """The chosen policy; the older experience_shortfall = "block" meant what strict means now."""
+    return screening_.get("policy") or ("strict" if screening_.get("experience_shortfall") == "block" else "balanced")
+
+
 def setup_values(ws):
     """The fields the guided setup edits, as they are now."""
     try:
@@ -354,10 +392,10 @@ def setup_values(ws):
     search, exclude = profile.get("search", {}), profile.get("exclude", {})
     return {"search_countries": search.get("countries", []), "arrangements": search.get("arrangements", []),
             "exclude_employers": exclude.get("employers", []), "exclude_titles": exclude.get("titles", []),
-            "experience_shortfall": profile.get("screening", {}).get("experience_shortfall", "review"),
+            "screening_policy": _policy(profile.get("screening", {})),
             "employment_types": profile.get("employment_types", []),
             "name": profile.get("name", "") if _filled(profile) else "",
-            "years_experience": profile.get("years_experience", 0),
+            "years_experience": profile.get("years_experience", ""),
             **{k: profile.get(k, []) for k in SETUP_LISTS},
             "country": home.get("country", ""), "city": home.get("city", ""), "relocate": home.get("relocate", ""),
             "languages": profile.get("languages", {}), "email": contact.get("email", ""),
@@ -372,10 +410,13 @@ def save_setup(ws, values):
     except (tomllib.TOMLDecodeError, OSError, ValueError):
         raise WorkspaceError("profile.toml cannot be read; correct it in the text editor first.")
     profile["name"] = _text(values.get("name", ""), "name", 200).strip()
-    try:
-        profile["years_experience"] = float(values.get("years_experience") or 0)
-    except (TypeError, ValueError):
-        raise WorkspaceError("Years of experience must be a number.")
+    if values.get("years_experience") in (None, ""):
+        profile.pop("years_experience", None)  # not said is not the same as none
+    else:
+        try:
+            profile["years_experience"] = float(values["years_experience"])
+        except (TypeError, ValueError):
+            raise WorkspaceError("Years of experience must be a number.")
     for field in SETUP_LISTS:
         items = values.get(field, [])
         if not (isinstance(items, list) and all(isinstance(i, str) for i in items)):
@@ -398,8 +439,10 @@ def save_setup(ws, values):
             raise WorkspaceError(f"{field} must be a list.")
         target = profile if table is None else profile.setdefault(table, {})
         target[entry] = [i.strip() for i in items if i.strip()]
-    if "experience_shortfall" in values:
-        profile.setdefault("screening", {})["experience_shortfall"] = str(values["experience_shortfall"])
+    if "screening_policy" in values:
+        table = profile.setdefault("screening", {})
+        table.pop("experience_shortfall", None)
+        table["policy"] = str(values["screening_policy"])
     save_profile_text(ws, _toml_document(profile))
     return {}
 

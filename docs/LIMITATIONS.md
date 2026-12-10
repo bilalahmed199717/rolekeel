@@ -13,10 +13,37 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 - Links (symlinks) inside the data folder are not moved or backed up.
 - Tested on one Windows 11 computer. Not tested: Windows 10, an account without WebView2, high contrast, screen readers.
 - No installer for macOS or Linux.
+- Distance filtering uses an offline town list; an unknown place never excludes a job.
+- Notifications are sent only by the installed Windows app, after the daily run.
+- The cover letter is drafted in English only; CV headings can be German.
 
 ## How screening was measured
 
-**The newest check (2026-12-10).** 102 postings from 92 employers not used before, 54 in German and 45 in English,
+**The newest check (2026-12-10, after the three screening policies): no gain in eligibility.** 120 postings from
+employers not used before, 64 in English and 56 in German, five fictional people, labelled by an AI labeller that had
+not read the code. Run once; no rule was changed afterwards.
+
+| 54 should be excluded, 40 need your look, 26 are suitable | Previous build | Flexible | Balanced (default) | Strict |
+|---|---|---|---|---|
+| Unsuitable jobs excluded | 0 | 0 | 0 | 6 |
+| Unsuitable jobs shown `ELIGIBLE` | 23 | 33 | 23 | 23 |
+| Suitable jobs wrongly excluded | 0 | 0 | 0 | 0 |
+| Suitable jobs shown `ELIGIBLE` | 23 | 23 | 23 | 23 |
+| "Needs your look" jobs shown `ELIGIBLE` | 25 | 29 | 25 | 25 |
+| Agrees with the label | 38 | 34 | 38 | 42 |
+
+**`ELIGIBLE` does not mean you qualify.** On this set almost half of the unsuitable jobs were shown as eligible. The
+misses are mostly demands no rule reads: "you are an enrolled student", a required field of study or degree, experience
+in a particular area stated without a number, and a stated city of residence abroad. The earlier gains below did not
+carry over to these profiles and postings.
+
+Relevance (your field, a related field, another field; new, orders the list only) agreed with the labeller on 67 of 120.
+It never called one of the 41 in-field postings "another field", but found only 13 of the 34 that were.
+
+Caveats: summaries of the author's own eligibility rules were in the labeller's context, one labeller, long postings
+were partly labelled from shortened text, one profile has a single suitable case.
+
+**The check before it (2026-12-10, previous build).** 102 postings from 92 employers not used before, 54 in German and 45 in English,
 labelled by an AI labeller that had read neither the code nor the rules, for four fictional people. Both versions were
 run once; no rule was written from these cases.
 

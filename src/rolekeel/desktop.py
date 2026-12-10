@@ -11,6 +11,8 @@ import io
 import os
 import sys
 import threading
+import traceback
+from datetime import datetime
 from pathlib import Path
 
 APP_ID = "Rolekeel.Desktop"
@@ -66,6 +68,24 @@ def data_folder_for_web_view():
     if os.environ.get("ROLEKEEL_CONFIG_DIR"):
         return settings.folder() / "webview"
     return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Rolekeel" / "webview"
+
+
+def log_file():
+    return data_folder_for_web_view().parent / "rolekeel.log" if not os.environ.get("ROLEKEEL_CONFIG_DIR") \
+        else data_folder_for_web_view().parent / "logs" / "rolekeel.log"
+
+
+def log(text):
+    """Errors of a program without a console. Kept on this computer, never inside the data folder; it may name files."""
+    try:
+        path = log_file()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_file() and path.stat().st_size > 1_000_000:
+            path.replace(path.with_suffix(".old.log"))
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {text}\n")
+    except OSError:
+        pass
 
 
 def run_command(argv):
@@ -173,7 +193,7 @@ def show(webview, ws):
     from . import server
     from . import window as shell
 
-    app = server.create(ws, report=lambda text: None)
+    app = server.create(ws, report=log)
     view = webview.create_window(TITLE, server.address(app), width=1240, height=860, min_size=(420, 560),
                                  text_select=True, zoomable=True)
 
@@ -206,8 +226,8 @@ def main(argv=None):
         import webview
     except ImportError:
         webview = None
-    if webview is None or not webview2_version():
-        return shell.main()
+    if webview is None or not webview2_version() or os.environ.get("ROLEKEEL_BROWSER_WINDOW"):
+        return shell.main()  # the variable lets the browser start be tried where WebView2 is installed
     if already_running():
         show_existing()
         return 0
@@ -216,7 +236,8 @@ def main(argv=None):
         if ws is not None:
             show(webview, ws)
     except Exception as error:  # no console: the person has to see why nothing opened
-        shell._tell(f"Rolekeel could not start.\n\n{error}")
+        log("start failed\n" + traceback.format_exc())
+        shell._tell(f"Rolekeel could not start.\n\n{error}\n\nDetails: {log_file()}")
         return 1
     return 0
 

@@ -22,7 +22,12 @@ GERMAN_REQUIRED = re.compile(
     r"german\b[^.;]{0,25}\bis a must\b|"
     r"in\s+deutscher\s+(sowie|und)\s+englischer\s+sprache|"
     # "Du sprichst und schreibst sehr gut Deutsch", "Sie beherrschen die deutsche Sprache"
-    r"\b(du|sie|ihr)\s+(sprichst|schreibst|beherrschst|sprechen|beherrschen|schreiben)\b[^.;]{0,45}\bdeutsch\w*|"
+    r"\b(du|sie|ihr)\s+(sprichst|schreibst|beherrschst|kommunizierst|sprechen|beherrschen|schreiben|kommunizieren)\b"
+    r"[^.;]{0,70}\bdeutsch\w*|"
+    # "Deutsch in Wort und Schrift (C2)", "sehr gute schriftliche Ausdrucksweise in Deutsch"
+    r"\bdeutsch\w*\s+in\s+wort\s+und\s+schrift\s*\(?(?:mind\.?\s*|mindestens\s+)?[bc][12]\b|"
+    r"(?:sehr\s+gute?\w*|gute\w*|sichere\w*|ausgezeichnete\w*)\s+(?:\w+\s+)?ausdrucks\w+\s+(?:in|auf)\s+deutsch\w*|"
+    r"\bdeutsch\w*\s+auf\s+(?:sehr\s+gutem|exzellentem|verhandlungssicherem|muttersprachlichem)\s+niveau|"
     r"\bsehr\s+gut(es)?\s+deutsch\b|"
     r"\b(full|professional|working|full working|full professional)\s+(working\s+)?proficiency\s+(in\s+)?(the\s+)?german\b|"
     r"\b(a1|a2|b1|b2|c1|c2)\b[^.;]{0,25}\bin\s+(both\s+)?(english\s+and\s+german|german(\s+and\s+english)?)\b|"
@@ -89,7 +94,7 @@ _COUNTRY_ADJECTIVE = re.compile(
 
 
 # "a German work permit" is never about the language, whatever else the sentence says.
-_NEVER_LANGUAGE = re.compile(r"\bgerman\s+(?:driving licen[cs]e|driver'?s licen[cs]e|work permit|residence permit|"
+_NEVER_LANGUAGE = re.compile(r"\bgerman[- ]based\b|\bgerman\s+(?:public holidays|healthcare system|driving licen[cs]e|driver'?s licen[cs]e|work permit|residence permit|"
                              r"labou?r law|employment law|tax law|passport|citizenship)\b", re.I)
 # Wording that turns a demand round or offers a choice: a person has to read it.
 _DOUBTFUL = re.compile(r"n't\b|\bnot\b(?!\s+(?:only|just|optional))|\bnor\b|\bkein muss\b", re.I)

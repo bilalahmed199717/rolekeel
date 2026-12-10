@@ -71,7 +71,24 @@ def inferred_country(vacancy):
     if not sections.split(vacancy.get("description", ""))[0]:
         return ""  # no requirements section found: too little of the posting was understood to say more
     found = places.named(line)
-    return next(iter(found)) if len(found) == 1 else ""
+    if found:
+        return next(iter(found)) if len(found) == 1 else ""
+    return _town_country(line, vacancy.get("description", ""))
+
+
+def _town_country(line, description):
+    """The country of a bare town name, from the offline place list. Used only to confirm, never to exclude: the name
+    must belong to one country only, or be a German-speaking town (its largest bearer) in a posting written in German."""
+    from . import area
+
+    found = area.lookup(line.strip())
+    if not found:
+        return ""
+    countries = {place[1] for place in found}
+    if len(countries) == 1:
+        return countries.pop()
+    german = len(re.findall(r"\b(?:und|oder|mit|für|wir|du|sie|deine|ihre)\b", description, re.I)) >= 8
+    return found[0][1] if german and found[0][1] in ("DE", "AT", "CH") else ""
 
 
 def reasons(vacancy, profile):

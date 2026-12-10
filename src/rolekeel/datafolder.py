@@ -280,17 +280,24 @@ def export_history(ws, destination):
     return target
 
 
-def copy_out(ws, vacancy_id, name, destination):
-    """A copy of one application document under the chosen name -> its path. Never overwrites."""
+def copy_out(ws, vacancy_id, name, destination, replace=False):
+    """A copy of one application document under the chosen name -> its path.
+
+    `replace`: the person has just agreed to replace an existing file (the operating system's save dialog asks). A file
+    inside the data folder is never replaced."""
     ws.vacancy(vacancy_id)
     source = ws.documents / vacancy_id / Path(str(name)).name
     if not source.is_file():
         raise WorkspaceError("That document is not there.")
-    target = Path(destination)
-    check_folder(target.parent)
-    if target.exists():
+    target = Path(destination).resolve()
+    if target.parent.parent != target.parent:  # the top of a drive is a fine place for a file
+        check_folder(target.parent)
+    if target.exists() and (not replace or _inside(target, ws.root.resolve())):
         raise WorkspaceError(f"{target.name} already exists there. Choose another name.")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with open(source, "rb") as handle, open(target, "xb") as sink:
-        shutil.copyfileobj(handle, sink)
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(source, "rb") as handle, open(target, "wb" if replace else "xb") as sink:
+            shutil.copyfileobj(handle, sink)
+    except OSError as error:
+        raise WorkspaceError(f"The copy could not be saved: {error}")
     return target

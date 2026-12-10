@@ -13,7 +13,7 @@ import copy
 import json
 import re
 
-from . import location, preferences, rules
+from . import location, preferences, relevance, rules
 from .rules import conditions, sections, stated
 from .rules import experience as experience_rules
 from .rules.common import PREFERRED, RANK, language_key, sentences
@@ -40,41 +40,67 @@ def requirement_lines(text):
     return sections.split(text)[0]
 
 
-SENIOR_TITLE = re.compile(r"\b(?:senior|sr\.?|lead|principal|head of|director)\b", re.I)
+POLICIES = ("flexible", "balanced", "strict")
 
 
-def experience(vacancy, profile):
-    """Your experience policy ([screening] in profile.toml): how many missing years are only a note, and whether a
-    larger, plainly mandatory shortfall blocks. Every shortfall is shown."""
-    policy = profile.get("screening", {})
-    tolerance = float(policy.get("experience_tolerance_years", 1))
-    have = float(profile.get("years_experience", 0))
-    found = []
+def policy_of(profile):
+    """[screening] policy; "balanced" unless said. The older experience_shortfall = "block" means "strict"."""
+    table = profile.get("screening", {})
+    chosen = str(table.get("policy") or "").lower()
+    if chosen in POLICIES:
+        return chosen
+    return "strict" if str(table.get("experience_shortfall", "")).lower() == "block" else "balanced"
+
+
+def _experience(vacancy, profile):
+    """-> (findings, years short beyond your tolerance).
+
+    A confirmed, plainly mandatory, larger gap: flexible notes it, balanced asks you, strict blocks. Where the posting
+    is not plain about it, or your profile does not say how many years you have, no policy blocks. `flexible` turns
+    every experience question into a note. No other rule depends on the policy."""
+    policy = policy_of(profile)
+    question = "note" if policy == "flexible" else "review"
+    tolerance = float(profile.get("screening", {}).get("experience_tolerance_years", 1))
+    known = profile.get("years_experience") is not None
+    have = float(profile.get("years_experience") or 0)
+    yours = f"(your profile: {have:g})" if known else "(your profile does not say how many years you have)"
+    found, gap = [], 0.0
+    wished = sections.split(vacancy.get("description", ""))[1]
     for sentence, asked, mandatory in experience_rules.asked(vacancy, profile, have):
         if asked is None:
-            found.append(("review", f'Several years of experience are asked: "{sentence[:160]}" (your profile: {have:g})'))
+            found.append((question, f'Several years of experience are asked: "{sentence[:160]}" {yours}'))
             continue
-        text = f'Experience asked: "{sentence[:160]}" (your profile: {have:g})'
-        if experience_rules.only_wished(sentence):
-            if asked > have:
+        text = f'Experience asked: "{sentence[:160]}" {yours}'
+        if sentence in wished or experience_rules.only_wished(sentence):
+            if not known or asked > have:
                 found.append(("note", text))
+        elif not known:
+            found.append((question, text))
         elif asked <= have:
             if asked >= 2 and experience_rules.foreign_field(sentence, profile):
-                found.append(("review", f'Experience is asked in a field your profile does not show: "{sentence[:160]}"'))
+                found.append((question, f'Experience is asked in a field your profile does not show: "{sentence[:160]}"'))
         elif asked - have <= tolerance:
             found.append(("note", text))
         else:
-            blocks = policy.get("experience_shortfall") == "block" and mandatory
-            found.append(("block" if blocks else "review", text))
+            gap = max(gap, asked - have)
+            found.append(("block" if policy == "strict" and mandatory else question, text))
+    for sentence in experience_rules.other_field(vacancy, profile):
+        found.append((question, f'Experience is asked in a field your profile does not show: "{sentence[:160]}"'))
+    if not found and relevance.senior_title(vacancy.get("title")) and known and have < 3:
+        found = [(question, f"The title suggests a senior role; your profile has {have:g} year(s).")]
     if found:
-        return [min(found, key=lambda item: ("block", "review", "note").index(item[0]))]
-    if SENIOR_TITLE.search(str(vacancy.get("title") or "")) and have < 3:
-        return [("review", f"The title suggests a senior role; your profile has {have:g} year(s).")]
-    return []
+        found = [min(found, key=lambda item: ("block", "review", "note").index(item[0]))]
+    return found, gap
+
+
+def experience(vacancy, profile):
+    """The one experience finding shown for a vacancy, or none."""
+    return _experience(vacancy, profile)[0]
 
 
 def _background(vacancy, profile):
-    found = experience(vacancy, profile)
+    """-> (findings about your experience, degree, licence and skills; years of experience you are short)."""
+    found, gap = _experience(vacancy, profile)
 
     held = {str(q).casefold() for q in profile.get("qualifications", [])}
     missing = [q for q in vacancy.get("required_qualifications", []) if q.casefold() not in held]
@@ -91,34 +117,37 @@ def _background(vacancy, profile):
     if missing:
         severity = "review" if len(missing) * 2 > len(required) else "note"
         found.append((severity, "Required skills not in your profile: " + ", ".join(missing)))
-    return found
+    return found, gap
 
 
 _SEEN = {}
 
 
-def assess(vacancy, profile, extra=()):
+def assess(vacancy, profile, extra=(), titles=()):
     """The decision for one vacancy; the same input is only read once while the program runs (see `_assess`)."""
-    key = json.dumps([vacancy, profile, list(extra)], sort_keys=True, default=str)
+    key = json.dumps([vacancy, profile, list(extra), list(titles)], sort_keys=True, default=str)
     found = _SEEN.get(key)
     if found is None:
         if len(_SEEN) >= 4000:
             _SEEN.clear()
-        found = _SEEN[key] = _assess(vacancy, profile, extra)
+        found = _SEEN[key] = _assess(vacancy, profile, extra, titles)
     return copy.deepcopy(found)
 
 
-def _assess(vacancy, profile, extra):
-    """-> {"decision": ..., "reasons": [(severity, text)]}; severity: block | review | note.
+def _assess(vacancy, profile, extra, titles):
+    """-> {"decision": ..., "reasons": [(severity, text)], "relevance": ..., "experience_gap": years};
+    severity: block | review | note. "relevance" says how close the role is to your field (see `relevance`) and has no
+    part in the decision. `titles` are the job titles you are looking for.
 
     `extra` are further findings, for example requirements a model quoted from the posting (notes): whatever they say,
     they can never block."""
     text = f"{vacancy.get('title', '')}. {vacancy.get('description', '')}"
     levels = {language_key(k): str(v).lower() for k, v in profile.get("languages", {}).items()}
+    background, gap = _background(vacancy, profile)
     reasons = (preferences.exclusions(vacancy, profile)
                + rules.language_reasons(text, levels)
                + _listed_languages(vacancy, levels)
-               + _background(vacancy, profile)
+               + background
                + location.reasons(vacancy, profile)
                + preferences.wishes(vacancy, profile)
                + preferences.own_rules(vacancy, profile)
@@ -128,4 +157,5 @@ def _assess(vacancy, profile, extra):
     reasons.sort(key=lambda r: order[r[0]])
     severities = {severity for severity, _ in reasons}
     decision = BLOCKED if "block" in severities else REVIEW if "review" in severities else ELIGIBLE
-    return {"decision": decision, "reasons": reasons}
+    return {"decision": decision, "reasons": reasons, "relevance": relevance.relevance(vacancy, profile, titles),
+            "experience_gap": gap}

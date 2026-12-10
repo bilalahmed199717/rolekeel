@@ -15,13 +15,15 @@ import re
 import tomllib
 from datetime import date, timedelta
 
-from . import boards, duplicates, places, storage
+from . import area, boards, duplicates, places, storage
 from .schema import WorkspaceError
 
 OPEN, CLOSED, INACCESSIBLE, UNVERIFIED = "open", "closed", "inaccessible", "unverified"
 OPEN_NOW, OPEN_STALE = "verified open", "open when last checked"
 STALE_AFTER_DAYS = 3
 SHRUNK_DAYS = 3
+NEW_DAYS, RECENT_DAYS, OLD_AFTER_DAYS = 3, 14, 30
+WINDOWS = ("arbeitnow", "jobicy", "himalayas", "rss")  # only the newest entries are listed
 LANE_KEYS = ("name", "titles", "exclude_titles")
 SOURCE_KEYS = ("kind", "board", "match", "limit", "lane", "company", "anywhere")
 
@@ -143,6 +145,81 @@ def _mark(entry, status, today, how):
     entry["attempted_on"] = today.isoformat()
 
 
+def _day(value):
+    try:
+        return date.fromisoformat(value or "")
+    except (TypeError, ValueError):
+        return None
+
+
+def freshness(entry, today=None):
+    """How old a vacancy is and whether its listing is still there. `entry` is one of load(ws)["vacancies"], or {}.
+
+    -> {"published", "first_seen", "last_seen" (each YYYY-MM-DD or ""), "age_days" (int or None), "age_from"
+    ("published", "first_seen" or ""), "label" ("new", "recent", "ageing", "old", "unknown", "gone", "closed"),
+    "gone_since" (YYYY-MM-DD or ""), "note"}"""
+    today = today or date.today()
+    kind = str(entry.get("source") or "").partition(":")[0]
+    since = "published" if _day(entry.get("published")) else "first_seen" if _day(entry.get("first_seen")) else ""
+    age = max(0, (today - _day(entry[since])).days) if since else None
+    gone, note = entry.get("gone_since", ""), ""
+    if entry.get("status") == CLOSED:
+        label, note = "closed", entry.get("status_detail", "")
+    elif gone:
+        label = "gone"
+        note = ("no longer in the newest listing, which does not prove it is closed" if kind in WINDOWS
+                else "no longer listed by the source")
+    elif age is None:
+        label = "unknown"
+    else:
+        label = ("new" if age <= NEW_DAYS else "recent" if age <= RECENT_DAYS else
+                 "ageing" if age <= OLD_AFTER_DAYS else "old")
+    return {"published": entry.get("published") or "", "first_seen": entry.get("first_seen") or "",
+            "last_seen": entry.get("last_seen") or "", "age_days": age, "age_from": since, "label": label,
+            "gone_since": gone, "note": note}
+
+
+def source_health(ws, today=None):
+    """Every configured source and how its last reading went. A mistake in sources.toml is returned, not raised.
+
+    -> {"sources": [{"source", "kind", "board", "company", "lane", "credit" ({"name", "url"} or None), "status"
+    ("never run", "resting", "failing", "empty", "ok"), "last_run", "last_success", "found", "matching", "new",
+    "elsewhere", "out_of_area", "error", "failures" (days in a row), "empty_runs", "resting_until", "shrunk"}],
+    "problem": text}"""
+    today = today or date.today()
+    try:
+        sources, lanes = configuration(ws)
+    except WorkspaceError as error:
+        return {"sources": [], "problem": str(error) if (ws.root / "sources.toml").is_file() else ""}
+    state, rows = load(ws), []
+    for source in sources:
+        key = source_key(source)
+        health = state["sources"].get(key, {})
+        until = resting_until(health, _signature(source, lanes))
+        until = until if until > today.isoformat() else ""
+        if not health.get("last_run"):
+            status = "never run"
+        elif until:
+            status = "resting"
+        elif health.get("last_error"):
+            status = "failing"
+        elif health.get("listed") == 0 or health.get("matching") == 0:
+            status = "empty"
+        else:
+            status = "ok"
+        name, url = boards.CREDIT.get(source["kind"], ("", ""))
+        rows.append({"source": key, "kind": source["kind"], "board": source["board"],
+                     "company": source.get("company", ""), "lane": source.get("lane", ""),
+                     "credit": {"name": name, "url": url} if name else None, "status": status,
+                     "last_run": health.get("last_run", ""), "last_success": health.get("last_success", ""),
+                     "found": health.get("listed", 0), "matching": health.get("matching", 0),
+                     "new": health.get("added", 0), "elsewhere": health.get("elsewhere", 0),
+                     "out_of_area": health.get("out_of_area", 0), "error": health.get("last_error", ""),
+                     "failures": health.get("failures", 0), "empty_runs": health.get("empty_runs", 0),
+                     "resting_until": until, "shrunk": bool(health.get("shrunk"))})
+    return {"sources": rows, "problem": ""}
+
+
 # ------------------------------------------------------------------------------------------------------------- running
 def _stored(ws):
     found = {}
@@ -165,11 +242,12 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
     """Read one source, import what is new, and update what is known. -> summary dict (never raises for the network)."""
     key, signature = source_key(source), _signature(source, lanes)
     countries = set() if source.get("anywhere") else _wanted_countries(ws)
+    near = {} if source.get("anywhere") else area.load(ws)
     health = state["sources"].setdefault(key, {})
     if health.get("signature") != signature:
         health.update({"signature": signature, "empty_runs": 0, "failures": 0})
     summary = {"source": key, "error": "", "listed": 0, "matching": 0, "added": [], "duplicate": 0, "waiting": 0,
-               "closed": 0, "elsewhere": 0, "skipped": []}
+               "closed": 0, "elsewhere": 0, "out_of_area": 0, "expired": 0, "skipped": []}
     repeated_today = health.get("last_run") == today.isoformat()
     health["last_run"] = today.isoformat()
     verifiable, complete = source["kind"] in boards.LIVE, source["kind"] in boards.COMPLETE
@@ -180,6 +258,7 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
         summary["error"] = health["last_error"] = str(error)
         if not repeated_today:
             health["failures"] = health.get("failures", 0) + 1
+        health["added"] = 0
         for entry in mine.values():
             if entry.get("status") != CLOSED:
                 _mark(entry, INACCESSIBLE, today, str(error))
@@ -198,13 +277,29 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
     if not shrunk:  # the earlier size stays the yardstick while the drop is in doubt
         health.update({"listed": count, "shrunk_days": 0})
     summary["listed"] = len(jobs)
+    from . import employers  # it uses this module
 
+    if source["kind"] in employers.AGGREGATORS and jobs and not shrunk:
+        state.setdefault("employers", {})[key] = {
+            "seen_on": today.isoformat(), "employers": employers.tally(ws, jobs, source, lanes, countries)}
+
+    expiry = {str(j.get("requisition_id")): j.get("expires") for j in jobs}
     for vacancy_id, entry in mine.items():
         if not verifiable:
             continue
-        if entry.get("requisition_id") in listed:
+        if entry.get("requisition_id") and jobs and not shrunk:
+            if entry["requisition_id"] in listed:
+                entry.pop("gone_since", None)
+            else:
+                entry.setdefault("gone_since", today.isoformat())  # a note only: it never changes the status
+        if entry.get("requisition_id") in listed:  # being listed outweighs any expiry date stored earlier
             _mark(entry, OPEN, today, "listed on the employer's board")
             entry["last_seen"] = today.isoformat()
+            if expiry.get(entry["requisition_id"]):
+                entry["expires"] = expiry[entry["requisition_id"]]
+        elif entry.get("expires") and entry["expires"] < today.isoformat():
+            summary["closed"] += entry.get("status") != CLOSED
+            _mark(entry, CLOSED, today, "the source's expiry date has passed")
         elif complete and jobs and not shrunk and entry.get("requisition_id"):
             if entry.get("status") != CLOSED:
                 summary["closed"] += 1
@@ -221,9 +316,13 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
         if lane is None or wanted not in title.lower():
             continue
         vacancy_id = boards.slug(job)
-        if vacancy_id not in stored and places.outside(job, countries):
-            summary["elsewhere"] += 1  # counted and reported, so a wrong country list is visible
-            continue
+        if vacancy_id not in stored:  # each is counted and reported, so a wrong setting is visible
+            reason = ("expired" if job.get("expires") and job["expires"] < today.isoformat() else
+                      "elsewhere" if places.outside(job, countries) else
+                      "out_of_area" if area.outside(job, near) else "")
+            if reason:
+                summary[reason] += 1
+                continue
         summary["matching"] += 1
         number = str(job.get("requisition_id") or "")
         taken = stored.get(vacancy_id, planned.get(vacancy_id))
@@ -261,13 +360,15 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
         health["empty_runs"] = 0
     elif not repeated_today:
         health["empty_runs"] = health.get("empty_runs", 0) + 1
-    health["added"] = len(summary["added"])
+    health.update({"added": len(summary["added"]), "matching": summary["matching"], "elsewhere": summary["elsewhere"],
+                   "out_of_area": summary["out_of_area"]})
     return summary
 
 
 def _entry(source, job, lane, today, verifiable):
     return {"source": source_key(source), "lane": lane or "", "requisition_id": str(job.get("requisition_id") or ""),
             "published": job.get("published") or "", "updated": job.get("updated") or "",
+            **({"expires": job["expires"]} if job.get("expires") else {}),
             "first_seen": today.isoformat(), "last_seen": today.isoformat(),
             "status": OPEN if verifiable else UNVERIFIED, "checked_on": today.isoformat() if verifiable else "",
             "status_detail": "listed on the employer's board" if verifiable else "from a file; not checked"}
@@ -309,6 +410,8 @@ def verify(ws, vacancy_ids, today=None, check=boards.check_one):
             status, detail = check(kind, board, entry["requisition_id"])
             if status == CLOSED and kind in ("ashby", "personio") and state["sources"].get(entry["source"], {}).get("shrunk"):
                 status, detail = UNVERIFIED, "the board lists far fewer openings than before; open the posting"
+            if status == OPEN:
+                entry.pop("gone_since", None)
             if status != OPEN and entry.get("status") == CLOSED:  # only evidence of being open reopens it
                 results.append((vacancy_id, CLOSED, "still recorded as closed; " + detail))
                 continue

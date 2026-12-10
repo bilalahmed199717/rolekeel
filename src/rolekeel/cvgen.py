@@ -1,9 +1,11 @@
 """A tailored CV and a cover letter skeleton built only from your fact registry.
 
 No claim is written for you. Every line comes from facts.toml (or your contact details), so nothing can be claimed
-that you did not record. Tailoring means: skills the posting names come first, and projects and lines that match the
-posting come before others. Every job and education entry stays. What was chosen and why, and what the posting asks
-for that your records do not show, is returned to you and never written into the documents.
+that you did not record. Tailoring means: sections, skills, projects and lines that match the posting come first, and
+jobs and education stay complete and newest first. Without a summary fact, a summary line is put together from your
+latest job, your latest education and the skills of yours that the posting names. Headings are German when the posting
+is written in German; your own words are never translated. What was chosen and why, and what the posting asks for that
+your records do not show, is returned to you and never written into the documents.
 """
 import re
 from datetime import date
@@ -14,6 +16,21 @@ from .schema import WorkspaceError
 SECTIONS = (("summary", "Profile"), ("skill", "Skills"), ("employment", "Experience"), ("project", "Projects"),
             ("education", "Education"), ("qualification", "Qualifications"), ("language", "Languages"),
             ("other", "Additional"))
+HEADINGS = {"en": dict(SECTIONS),
+            "de": {"summary": "Profil", "skill": "Kenntnisse", "employment": "Berufserfahrung", "project": "Projekte",
+                   "education": "Ausbildung", "qualification": "Zertifikate und Qualifikationen",
+                   "language": "Sprachen", "other": "Weiteres"}}
+_PRESENT = {"en": "present", "de": "heute"}
+_AT = {"en": " at ", "de": " bei "}
+_SKILL_LABEL = {"en": "Skills", "de": "Kenntnisse"}
+_PROOFING = {"en": "", "de": "de-DE"}
+SUMMARY_SKILLS = 5
+_DATED = ("employment", "education", "project")  # a bold heading with lines under it
+_EARLY_CAREER = re.compile(r"\b(werkstudent\w*|working student|studentische\w*|intern|internship|praktik\w*|trainee|"
+                           r"graduate|thesis|abschlussarbeit)\b", re.I)
+_GERMAN = frozenset("""und der das mit für wir du ist bei ein eine einen zu von im den dem auf auch oder deine ihre
+    dein sowie werden zur zum nicht sind""".split())
+_ENGLISH = frozenset("the and with for you we are is of to our your or will be on".split())
 TEMPLATES = tuple(docxwriter.TEMPLATES)  # the first is the default
 PAPERS = tuple(docxwriter.PAPERS)
 PROJECTS_SHOWN = 4  # more are kept when they are the ones that show a skill the posting names
@@ -21,7 +38,9 @@ LETTER_BLANK = "[Your own words: why this position and this employer]"
 _LETTER_PAPER_COUNTRIES = ("US", "CA", "MX", "PH")
 _COMMON = frozenset("""about also been being from have into just more most other over such than that their them then
     there these they this those through under very were what when where which while will with within work working would
-    your yours experience team role join looking skills knowledge strong good ability company position""".split())
+    your yours experience team role join looking skills knowledge strong good ability company position
+    oder sowie eine einen einer unser unsere deine dein ihre sind werden nicht auch über einem erfahrung
+    kenntnisse aufgaben profil bieten arbeiten""".split())
 _MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
            "November", "December")
 
@@ -30,11 +49,22 @@ def _words(text):
     return {w for w in re.findall(r"[^\W\d_]{4,}", str(text).casefold())} - _COMMON
 
 
-def _period(item):
+def _period(item, language="en"):
     start, end = str(item.get("start") or ""), str(item.get("end") or "")
     if not start:
         return end
-    return f"{start} – {end or 'present'}"
+    return f"{start} – {end or _PRESENT[language]}"
+
+
+def language_of(text):
+    """"de" when a text is written in German, else "en". Counts ordinary words only."""
+    words = re.findall(r"[^\W\d_]+", str(text).casefold())
+    german = sum(w in _GERMAN for w in words)
+    return "de" if german >= 3 and german > sum(w in _ENGLISH for w in words) else "en"
+
+
+def _newest(items):
+    return sorted(items, key=lambda f: str(f.get("end") or "9999") + str(f.get("start") or ""), reverse=True)
 
 
 def _heading(item):
@@ -58,7 +88,10 @@ class _Posting:
         required = self.vacancy.get("required_skills", [])
         self.vocabulary = skills.add_names(skills.vocabulary(ws, self.profile), required)
         text = "\n".join([self.vacancy["title"], self.vacancy["description"], *(f"{s}." for s in required)])
-        self.asked = set(skills.mentioned(text, self.vocabulary))
+        strong, self.preferred = skills.asked_in(self.vacancy, self.vocabulary)
+        self.asked = strong | self.preferred
+        self.language = language_of(self.vacancy["description"])
+        self.early = bool(_EARLY_CAREER.search(f"{self.vacancy['title']} {self.vacancy.get('employment_type', '')}"))
         self.words = _words(text)
 
     def hits(self, text):
@@ -81,14 +114,17 @@ class _Posting:
         """-> [{"requirement", "kind", "status", "facts"}] with status "in_cv", "profile_only" or "no_evidence"."""
         rows = []
 
-        def add(name, kind, found, listed):
+        def add(name, kind, found, listed, preferred=False):
             status = "in_cv" if found else "profile_only" if listed else "no_evidence"
-            rows.append({"requirement": name, "kind": kind, "status": status, "facts": [f["name"] for f in found]})
+            worked = any(f["kind"] in ("employment", "project", "education", "qualification") for f in found)
+            rows.append({"requirement": name, "kind": kind, "status": status, "facts": [f["name"] for f in found],
+                         "preferred": preferred, "where": "work" if worked else "listed" if found else ""})
 
         held = {str(s).casefold() for s in self.profile.get("skills", [])}
         for skill in sorted(self.asked, key=str.casefold):
             found = [f for f in shown if skill in skills.mentioned(_text_of(f), self.vocabulary)]
-            add(skill, "skill", found, any(n.casefold() in held for n in self.vocabulary[skill]))
+            add(skill, "skill", found, any(n.casefold() in held for n in self.vocabulary[skill]),
+                skill in self.preferred)
         listed = {str(q).casefold() for q in self.profile.get("qualifications", [])}
         for wanted in self.vacancy.get("required_qualifications", []):
             found = [f for f in shown if f["kind"] in ("qualification", "education")
@@ -108,28 +144,130 @@ class _Posting:
         return [x for x in (contact.get("email", ""), contact.get("phone", ""), place) if x]
 
 
-def build(ws, vacancy_id):
-    """-> {"vacancy", "name", "contact": [...], "sections": [(title, [entry])], "missing": [skill], "excluded": [fact],
+def _assembled(posting, language):
+    """A summary line put together from recorded facts only, or None when there is no job or education to name."""
+    parts = []
+    for kind in ("education", "employment") if posting.early else ("employment", "education"):
+        mine = _newest([f for f in posting.usable if _kind(f) == kind])
+        if not mine:
+            continue
+        item = mine[0]
+        join = _AT[language] if kind == "employment" else ", "
+        period = _period(item, language)
+        parts.append(item["name"] + (join + item["organisation"] if item.get("organisation") else "")
+                     + (f" ({period})" if period else ""))
+    if not parts:
+        return None
+    named = [f for f in posting.usable if f["kind"] == "skill" and posting.hits(_text_of(f))]
+    named.sort(key=lambda f: -posting.score(_text_of(f)))
+    if named:
+        parts.append(f"{_SKILL_LABEL[language]}: " + ", ".join(f["name"] for f in named[:SUMMARY_SKILLS]))
+    return " ".join(p.rstrip(".") + "." for p in parts)
+
+
+def _kind(item):
+    """A degree recorded as a qualification belongs under education."""
+    return "education" if item["kind"] == "qualification" and facts.is_degree(item["name"]) else item["kind"]
+
+
+def _order(posting, chosen):
+    """-> (section kinds in the order shown, why). Profile and skills lead, languages close."""
+    def named(kind):
+        return {s for f in chosen.get(kind, []) for s in posting.hits(_text_of(f))}
+
+    middle, why = ["employment", "project", "education", "qualification"], []
+    if len(named("project")) > len(named("employment")):
+        middle[:2] = ["project", "employment"]
+        if chosen.get("project") and chosen.get("employment"):
+            why.append("projects come before jobs: they show more of the skills the posting names")
+    if posting.early and chosen.get("education"):
+        middle.remove("education")
+        middle.insert(0, "education")
+        why.append("education comes first: the posting is for students or early careers")
+    wanted = [q.casefold() for q in posting.vacancy.get("required_qualifications", [])]
+    if any(q in _text_of(f).casefold() for q in wanted for f in chosen.get("qualification", [])):
+        middle.remove("qualification")
+        middle.insert(0, "qualification")
+        why.append("qualifications come first: the posting requires one you hold")
+    return ["summary", "skill", *middle, "language", "other"], why
+
+
+def _notes(posting, chosen, rows, assembled, language):
+    """What would make the next draft better. About your records only; nothing here goes into the document."""
+    out = []
+    if language == "de":
+        out.append("Headings are in German; your own lines are used as you wrote them, so check their language.")
+    if assembled:
+        out.append("The summary line was put together from your facts. Record a 'summary' fact to use your own words.")
+    if not posting.asked:
+        out.append("No skill was recognised in this posting, so the order rests on shared words only.")
+    for kind, what in (("employment", "jobs"), ("education", "education"), ("project", "projects")):
+        if not chosen.get(kind):
+            out.append(f"No {what} recorded in your facts, so the CV has no section for it. "
+                       "Add only what you really have.")
+    bare = [f["name"] for kind in ("employment", "project") for f in chosen.get(kind, []) if not f.get("details")]
+    if bare:
+        out.append("No lines under: " + ", ".join(bare) + ". Add what you did there, in your own words.")
+    listed = [r["requirement"] for r in rows if r["kind"] == "skill" and r["where"] == "listed"]
+    if listed:
+        out.append("Only in your skills list, with no job, project or study line showing it: " + ", ".join(listed)
+                   + ". If you used it somewhere, add that line there.")
+    return out
+
+
+def _coverage(rows):
+    return {"asked": len(rows), **{k: sum(r["status"] == k for r in rows)
+                                   for k in ("in_cv", "profile_only", "no_evidence")},
+            "shown_in_work": [r["requirement"] for r in rows if r["where"] == "work"],
+            "listed_only": [r["requirement"] for r in rows if r["where"] == "listed" and r["kind"] == "skill"]}
+
+
+def build(ws, vacancy_id, language=None):
+    """-> {"vacancy", "name", "contact": [...], "language": "en"|"de", "sections": [(title, [entry])],
+    "kinds": [kind of each section], "order_why": [text], "missing": [skill], "excluded": [fact],
     "why": [{"section", "item", "why"}], "left_out": [the same shape],
-    "requirements": [{"requirement", "kind", "status", "facts"}]}"""
+    "requirements": [{"requirement", "kind", "status", "facts", "preferred", "where": "work"|"listed"|""}],
+    "coverage": {"asked", "in_cv", "profile_only", "no_evidence", "shown_in_work", "listed_only"}, "notes": [text]}
+
+    `language` ("en" or "de") sets the headings; by default it follows the posting."""
     posting = _Posting(ws, vacancy_id)
-    sections, why, left_out, shown = [], [], [], []
+    language = str(language or posting.language).lower()
+    if language not in HEADINGS:
+        raise WorkspaceError(f"CV headings are available in: {', '.join(HEADINGS)}")
+    titles = HEADINGS[language]
+    why, left_out, chosen = [], [], {}
 
-    def note(rows, title, item, reason):
-        rows.append({"section": title, "item": _heading(item), "why": reason})
+    def note(rows, kind, item, reason):
+        rows.append({"section": titles[kind], "item": _heading(item), "why": reason})
 
-    for kind, title in SECTIONS:
-        mine = [f for f in posting.usable if f["kind"] == kind]
-        if kind in ("skill", "project"):
+    for kind, _ in SECTIONS:
+        mine = [f for f in posting.usable if _kind(f) == kind]
+        if kind in ("employment", "education"):
+            mine = _newest(mine)
+        elif kind != "language":
             mine.sort(key=lambda f: -posting.score(_text_of(f)))  # stable: your order decides between equals
-        elif kind in ("employment", "education"):
-            mine.sort(key=lambda f: str(f.get("end") or "9999") + str(f.get("start") or ""), reverse=True)
-        if kind == "project":
+        if kind == "summary":
+            for item in mine[1:]:
+                note(left_out, kind, item, "another of your summaries fits this posting at least as well")
+            mine = mine[:1]
+        elif kind == "project":
             kept = [f for n, f in enumerate(mine) if n < PROJECTS_SHOWN or posting.hits(_text_of(f))]
             for item in mine:
                 if item not in kept:
-                    note(left_out, title, item, "matches the posting less than the projects shown")
+                    note(left_out, kind, item, "matches the posting less than the projects shown")
             mine = kept
+        if mine:
+            chosen[kind] = mine
+
+    assembled = None if chosen.get("summary") else _assembled(posting, language)
+    order, order_why = _order(posting, chosen)
+    sections, kinds, shown = [], [], []
+    for kind in order:
+        mine = chosen.get(kind, [])
+        if kind == "summary" and assembled:
+            sections.append((titles[kind], [{"line": assembled}]))
+            kinds.append(kind)
+            why.append({"section": titles[kind], "item": assembled, "why": "put together from your recorded facts"})
         if not mine:
             continue
         shown += mine
@@ -140,25 +278,26 @@ def build(ws, vacancy_id):
                     "yours; not named in the posting"
             elif kind in ("employment", "education"):
                 reason = "all are listed, newest first" + (f"; {reason}" if reason else "")
-            note(why, title, item, reason or "recorded by you; nothing in it matches the posting")
+            note(why, kind, item, reason or "recorded by you; nothing in it matches the posting")
+        kinds.append(kind)
         if kind == "skill":
-            sections.append((title, [{"line": ", ".join(f["name"] for f in mine)}]))
+            sections.append((titles[kind], [{"line": ", ".join(f["name"] for f in mine)}]))
             continue
         entries = []
         for item in mine:
             details = sorted(item.get("details", []), key=lambda d: -posting.score(d))
-            entry = {"line": _heading(item), "period": _period(item)}
-            if kind in ("employment", "education", "project"):  # these have a bold heading with lines under it
-                entry["details"] = details
-            else:
-                entry["details_plain"] = details
+            entry = {"line": _heading(item), "period": _period(item, language)}
+            entry["details" if kind in _DATED else "details_plain"] = details
             entries.append(entry)
-        sections.append((title, entries))
+        sections.append((titles[kind], entries))
     held = skills.held(ws, posting.profile, posting.vocabulary)
+    requirements = posting.requirements(shown)
     return {"vacancy": posting.vacancy, "name": str(posting.profile.get("name") or ""), "contact": posting.contact(),
-            "sections": sections, "missing": sorted(posting.asked - held, key=str.casefold),
+            "language": language, "sections": sections, "kinds": kinds, "order_why": order_why,
+            "missing": sorted(posting.asked - held, key=str.casefold),
             "excluded": [f["name"] for f in posting.items if f["status"] not in facts.CLAIMABLE],
-            "why": why, "left_out": left_out, "requirements": posting.requirements(shown)}
+            "why": why, "left_out": left_out, "requirements": requirements, "coverage": _coverage(requirements),
+            "notes": _notes(posting, chosen, requirements, assembled, language)}
 
 
 def markdown(draft):
@@ -167,7 +306,7 @@ def markdown(draft):
         lines += [f"## {title}", ""]
         for entry in entries:
             period = f" ({entry['period']})" if entry.get("period") else ""
-            lines.append(f"**{entry['line']}**{period}" if "details" in entry else entry["line"])
+            lines.append(f"**{entry['line']}**{period}" if "details" in entry else entry["line"] + period)
             lines += [f"- {d}" for d in entry.get("details", entry.get("details_plain", []))]
             lines.append("")
     return "\n".join(lines).rstrip() + "\n"
@@ -175,16 +314,23 @@ def markdown(draft):
 
 def report(draft):
     """The tailoring explanation as lines of text. For you only: it is never saved with your documents."""
-    lines = ["Chosen and why:"]
+    cover = draft["coverage"]
+    lines = [f"Coverage: {cover['in_cv']} of {cover['asked']} recognised requirement(s) are in this CV, "
+             f"{len(cover['shown_in_work'])} of them in a job, project or study entry.", "Chosen and why:"]
     lines += [f"  {row['section']}: {row['item']} - {row['why']}" for row in draft["why"]]
     lines += [f"  left out of {row['section']}: {row['item']} - {row['why']}" for row in draft["left_out"]]
+    lines += [f"  order: {reason}" for reason in draft["order_why"]]
     gaps = [r for r in draft["requirements"] if r["status"] != "in_cv"]
     lines.append("Asked for and not shown in this CV:")
     for row in gaps:
         reason = "listed in your profile, but no fact shows it" if row["status"] == "profile_only" else "no evidence"
-        lines.append(f"  {row['requirement']} - {reason}")
+        nice = " (nice to have)" if row["preferred"] else ""
+        lines.append(f"  {row['requirement']}{nice} - {reason}")
     if not gaps:
         lines.append("  nothing that could be recognised")
+    if draft["notes"]:
+        lines.append("To improve the next draft:")
+        lines += [f"  {text}" for text in draft["notes"]]
     return lines
 
 
@@ -215,7 +361,8 @@ def docx(draft, template="classic", paper="a4"):
                 period = f"  ({entry['period']})" if entry.get("period") else ""
                 blocks.append(("text", entry["line"] + period))
             blocks += [("bullet", d) for d in entry.get("details", entry.get("details_plain", []))]
-    return docxwriter.document(blocks, template, paper, title=f"{draft['name']} - CV")
+    return docxwriter.document(blocks, template, paper, title=f"{draft['name']} - CV",
+                               language=_PROOFING[draft["language"]])
 
 
 def letter(ws, vacancy_id, today=None):
@@ -268,13 +415,14 @@ def _save(ws, vacancy_id, filename, data, replace):
     return ws.relative(target)
 
 
-def write(ws, vacancy_id, replace=False, template=None, paper=None):
+def write(ws, vacancy_id, replace=False, template=None, paper=None, language=None):
     """Save the CV draft to documents/<id>/ and check it like any other document. Never overwrites unless asked."""
-    draft = build(ws, vacancy_id)
+    draft = build(ws, vacancy_id, language=language)
     template, paper = _choose(template, paper, ws.profile())
     saved = _save(ws, vacancy_id, "cv-draft.docx", docx(draft, template, paper), replace)
     return {"file": saved, "preview": markdown(draft), "template": template, "paper": paper,
-            **{k: draft[k] for k in ("missing", "excluded", "why", "left_out", "requirements")},
+            **{k: draft[k] for k in ("language", "order_why", "missing", "excluded", "why", "left_out",
+                                     "requirements", "coverage", "notes")},
             "report": report(draft), "check": documents.check(ws, vacancy_id, ws.profile())}
 
 

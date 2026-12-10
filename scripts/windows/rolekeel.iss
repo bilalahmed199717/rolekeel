@@ -61,6 +61,11 @@ Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs cre
 Name: "{userprograms}\{#AppName}"; Filename: "{app}\Rolekeel.exe"; AppUserModelID: "Rolekeel.Desktop"; Comment: "Rolekeel career manager"
 Name: "{userdesktop}\{#AppName}"; Filename: "{app}\Rolekeel.exe"; AppUserModelID: "Rolekeel.Desktop"; Comment: "Rolekeel career manager"; Tasks: desktopicon
 
+[Registry]
+; the name and icon Windows shows on Rolekeel's notifications
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Rolekeel.Desktop"; ValueType: string; ValueName: "DisplayName"; ValueData: "Rolekeel"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Rolekeel.Desktop"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\rolekeel.ico"
+
 [Run]
 Filename: "{app}\Rolekeel.exe"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
 

@@ -89,6 +89,16 @@ class Folders(WorkspaceCase):
             with self.assertRaises(WorkspaceError):
                 datafolder.preview(self.ws, str(self.away))
 
+    def test_saving_a_copy_replaces_only_when_asked_and_never_inside_the_data(self):
+        (self.ws.documents / self.CHOSEN / "cv.md").write_text("new", encoding="utf-8")
+        target = self.ws.root.parent / "copy.md"
+        target.write_text("old", encoding="utf-8")
+        with self.assertRaises(WorkspaceError):
+            datafolder.copy_out(self.ws, self.CHOSEN, "cv.md", target)
+        self.assertEqual(datafolder.copy_out(self.ws, self.CHOSEN, "cv.md", target, replace=True).read_text(encoding="utf-8"), "new")
+        with self.assertRaises(WorkspaceError):
+            datafolder.copy_out(self.ws, self.CHOSEN, "cv.md", self.ws.profile_path, replace=True)
+
     def test_history_export_cannot_run_formulas(self):
         records = json.loads(self.ws.tracker_path.read_text(encoding="utf-8"))
         records.append({"id": "x", "company": "=cmd()", "title": "t", "status": "applied", "history": []})

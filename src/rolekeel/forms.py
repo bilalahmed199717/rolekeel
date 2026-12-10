@@ -87,7 +87,8 @@ SOURCE_KINDS = (
     ("greenhouse", "Greenhouse careers page"), ("lever", "Lever careers page"), ("lever-eu", "Lever careers page (EU)"),
     ("ashby", "Ashby careers page"), ("personio", "Personio careers page"), ("recruitee", "Recruitee careers page (experimental)"),
     ("workable", "Workable careers page (experimental)"), ("arbeitnow", "Arbeitnow job board (Germany)"),
-    ("jobicy", "Jobicy remote jobs"), ("rss", "RSS or Atom feed"), ("file", "A file on this computer"),
+    ("jobicy", "Jobicy remote jobs"), ("himalayas", "Himalayas remote jobs"),
+    ("rss", "RSS or Atom feed"), ("file", "A file on this computer"),
 )
 _HOSTS = (
     (r"(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io", "greenhouse"), (r"jobs\.lever\.co", "lever"),
@@ -118,8 +119,11 @@ def detect_source(address):
         return {"kind": "rss", "board": text}
     if host.endswith("arbeitnow.com"):
         return {"kind": "arbeitnow", "board": "germany"}
+    words = " ".join(urllib.parse.parse_qs(parts.query).get("q", [])).strip()
+    if host in ("himalayas.app", "www.himalayas.app") and 0 < len(words) <= 80:
+        return {"kind": "himalayas", "board": words}
     raise WorkspaceError("This address is not a careers page Rolekeel can read. Supported: Greenhouse, Lever, Ashby, "
-                         "Personio, Recruitee, Workable, Teamtailor, or an RSS feed. You can still add single "
+                         "Personio, Recruitee, Workable, Teamtailor, a Himalayas search, or an RSS feed. You can still add single "
                          "vacancies by hand.")
 
 

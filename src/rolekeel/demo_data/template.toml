@@ -3,7 +3,7 @@
 # Entries above the first [section] must stay above it.
 
 name = "Your Name"
-years_experience = 0
+# years_experience = 0     # leave out until you know; 0 means no experience
 skills = []
 qualifications = []
 never_claim = []           # tools you have not used; a document naming one cannot be approved

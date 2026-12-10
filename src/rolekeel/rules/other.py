@@ -9,6 +9,13 @@ from collections import Counter
 
 from .common import ALIASES, LANGUAGE_CUE, NAMES, STRONG, clause, sentences, soft
 
+# Language names as German postings write them. Only the bare form ("Französisch", "Französischkenntnisse"):
+# "französische Küche" is not a language demand.
+_IN_GERMAN = {"französisch": "french", "spanisch": "spanish", "italienisch": "italian", "niederländisch": "dutch",
+              "polnisch": "polish", "russisch": "russian", "türkisch": "turkish", "chinesisch": "chinese",
+              "arabisch": "arabic", "portugiesisch": "portuguese", "japanisch": "japanese", "schwedisch": "swedish",
+              "tschechisch": "czech", "dänisch": "danish"}
+_GERMAN_NAME = re.compile(rf"\b({'|'.join(_IN_GERMAN)})(?:-?(?:sprach)?kenntnisse\w*|\b)", re.I)
 _WORD = re.compile(rf"\b(?:{'|'.join(NAMES)})\b", re.I)
 # A requirement written in another Latin-script language: a language name there next to "required" or "fluent".
 _FOREIGN_NAME = re.compile(r"\b(?:anglais|français|inglés|inglês|inglese|francés|francês|francese|alemán|alemão|allemand|"
@@ -47,7 +54,7 @@ def _plain_demand(language, sentence, part):
                           rf"\b{language}\b[^,;.]{{0,12}}\b(?:native|c1|c2)\b", part, re.I))
 
 
-_PEOPLE = re.compile(r"\s+(?:engineers|colleagues|team|teams|office|entity|subsidiary|market|headquarters|government|law)\b",
+_PEOPLE = re.compile(r"\s+(?:republic|engineers|colleagues|team|teams|office|entity|subsidiary|market|headquarters|government|law)\b",
                      re.I)
 
 
@@ -63,9 +70,11 @@ def _alternatives(sentence):
 def reasons(text, levels, covered):
     """A sentence that names a language and talks about using or requiring it is shown to the person."""
     found = []
-    for sentence in sentences(text):
+    for written in sentences(text):
+        # read with the English name, shown as written
+        sentence = _GERMAN_NAME.sub(lambda m: _IN_GERMAN[m.group(1).lower()].title() + " language", written)
         if _FOREIGN_NAME.search(sentence) and _FOREIGN_DEMAND.search(sentence):
-            found.append(("review", f'A language requirement written in another language: "{sentence[:160]}"'))
+            found.append(("review", f'A language requirement written in another language: "{written[:160]}"'))
             continue
         # "our French engineers" are people, not a language demand
         matches = [m for m in _WORD.finditer(sentence) if not _PEOPLE.match(sentence, m.end())]
@@ -82,17 +91,17 @@ def reasons(text, levels, covered):
                 known = any(language in c and any(levels.get(o, "none") != "none" for o in c - {language}) for c in choices)
                 if not known:
                     have = f"your profile says {mine.upper()}" if mine != "none" else "your profile does not list it"
-                    found.append(("block", f'{language.title()} is required and {have}: "{sentence[:160]}"'))
+                    found.append(("block", f'{language.title()} is required and {have}: "{written[:160]}"'))
                     continue
             if language in covered or mine in ("c2", "native"):
                 continue
             known_alternative = any(language in c and any(levels.get(o, "none") != "none" for o in c - {language})
                                     for c in choices)
             if soft(sentence, clause(sentence, match)) or known_alternative:
-                found.append(("note", f'{language.title()} is mentioned but does not look required: "{sentence[:160]}"'))
+                found.append(("note", f'{language.title()} is mentioned but does not look required: "{written[:160]}"'))
             else:
                 have = f"your profile says {mine.upper()}" if mine != "none" else "your profile does not list it"
-                found.append(("review", f'{language.title()} appears to be required and {have}: "{sentence[:160]}"'))
+                found.append(("review", f'{language.title()} appears to be required and {have}: "{written[:160]}"'))
     found.sort(key=lambda item: ("block", "review", "note").index(item[0]))
     return found[:4]
 

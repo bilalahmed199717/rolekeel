@@ -6,12 +6,17 @@ A mention is counted, not a verified requirement. The vocabulary is a short list
 import re
 
 from . import discovery, facts, screening, tracker
+from .rules import sections
 from .rules.common import PREFERRED, sentences
 from .schema import WorkspaceError
 from .workspace import demo_resource
 
 NO_LANE = "(no lane)"
 MINIMUM = 5  # fewer postings than this are not compared
+# names that are also ordinary words ("excel at", "the rest of the team") count only when written as the product is
+_AS_WRITTEN = frozenset(("excel", "rest", "react", "spark", "spring"))
+_NOT_ASKED = re.compile(r"\b(?:no|keine?)\b[^,]{0,40}\b(?:required|necessary|needed|erforderlich|notwendig|n(?:ö|oe)tig)\b|"
+                        r"\b(?:not|nicht)\s+(?:required|necessary|needed|erforderlich|notwendig|n(?:ö|oe)tig)\b", re.I)
 
 
 def vocabulary(ws=None, profile=None):
@@ -45,10 +50,19 @@ def add_names(words, names):
     return words
 
 
-def _pattern(names):
+def _spelling(name):
     # one-letter names such as "R" count only in capitals, so that ordinary words are not read as skills
-    parts = [re.escape(n) if len(n) <= 2 else f"(?i:{re.escape(n)})" for n in sorted(names, key=len, reverse=True)]
-    return re.compile(rf"(?<![\w+#.-])(?:{'|'.join(parts)})(?![\w+#-])")
+    if len(name) <= 2:
+        return re.escape(name)
+    if name.casefold() in _AS_WRITTEN:
+        written = name.upper() if name.casefold() == "rest" else name.capitalize()
+        return f"(?:{re.escape(written)}|{re.escape(name.upper())})(?! (?:at|in) (?:a|an)\\b)"
+    return f"(?i:{re.escape(name)})"
+
+
+def _pattern(names):
+    parts = [_spelling(n) for n in sorted(names, key=len, reverse=True)]
+    return re.compile(rf"(?<![\w+#.&-])(?:{'|'.join(parts)})(?![\w+#&-])")
 
 
 def mentioned(text, words):
@@ -63,6 +77,17 @@ def held(ws, profile, words):
         if fact["status"] in facts.CLAIMABLE:
             mine |= {n.casefold() for n in [fact["name"], *fact.get("also", [])]}
     return {key for key, names in words.items() if mine & {n.casefold() for n in names}}
+
+
+def asked_in(vacancy, words):
+    """-> (skills a posting asks for, skills it only calls nice to have). A sentence saying something is not needed
+    counts as neither."""
+    required = [f"{s}." for s in vacancy.get("required_skills", [])]
+    parts = [p for p in sentences(f"{vacancy['title']}. {vacancy['description']}") if not _NOT_ASKED.search(p)]
+    nice = sections.split(vacancy["description"])[1]
+    soft = [p for p in parts if p in nice or PREFERRED.search(p)]
+    strong = set(mentioned(" . ".join([p for p in parts if p not in soft] + required), words))
+    return strong, set(mentioned(" . ".join(soft), words)) - strong
 
 
 def _lane_names(ws):
@@ -80,7 +105,7 @@ def _lane_names(ws):
     return lane_of
 
 
-def _postings(ws, lane=None):
+def _postings(ws, lane=None, blocked=None):
     """-> (words, yours, [posting]) over vacancies you could still consider (not blocked, not dismissed)."""
     profile = ws.profile()
     words = vocabulary(ws, profile)
@@ -96,20 +121,20 @@ def _postings(ws, lane=None):
         except (WorkspaceError, ValueError):
             continue
         name = lane_of(entry, vacancy)
-        if lane and name != lane or screening.assess(vacancy, profile)["decision"] == screening.BLOCKED:
+        if lane and name != lane:
+            continue
+        if screening.assess(vacancy, profile)["decision"] == screening.BLOCKED:
+            if blocked is not None:
+                blocked.append(vacancy_id)
             continue
         found.append((vacancy_id, name, vacancy))
         add_names(words, vacancy.get("required_skills", []))
     mine = held(ws, profile, words)
     postings = []
     for vacancy_id, name, vacancy in found:
-        required = [f"{s}." for s in vacancy.get("required_skills", [])]
-        parts = sentences(f"{vacancy['title']}. {vacancy['description']}")
-        plain = " . ".join([p for p in parts if not PREFERRED.search(p)] + required)
-        soft = " . ".join(p for p in parts if PREFERRED.search(p))
-        strong = set(mentioned(plain, words))
+        strong, soft = asked_in(vacancy, words)
         postings.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"], "lane": name,
-                         "asked": strong, "preferred": set(mentioned(soft, words)) - strong})
+                         "asked": strong, "preferred": soft})
     return words, mine, postings
 
 

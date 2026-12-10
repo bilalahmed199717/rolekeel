@@ -75,10 +75,14 @@ def licences(folder):
         found = distribution(name)
         texts = [f for f in found.files or () if f.name.upper().startswith(("LICENSE", "COPYING", "NOTICE"))]
         body = "\n\n".join(found.locate_file(f).read_text(encoding="utf-8", errors="replace") for f in texts)
+        if not body.strip() and name != "proxy-tools":  # proxy-tools states MIT in its metadata and ships no text
+            raise SystemExit(f"No licence text found for {name}; do not distribute without it.")
         meta = found.metadata
         head = (f"{name} {found.version}\nLicence: {meta.get('License-Expression') or meta.get('License') or 'see below'}"
                 f"\n{meta.get('Home-page') or ''}\n\n")
         (folder / f"{name}.txt").write_text(head + body, encoding="utf-8")
+    for text in sorted((REPO / "scripts" / "windows" / "licences").glob("*.txt")):  # parts that come with no package
+        shutil.copy(text, folder / text.name)
 
 
 def build(output=REPO / "dist"):

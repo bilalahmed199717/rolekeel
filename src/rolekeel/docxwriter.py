@@ -58,13 +58,14 @@ def _style(key, name, paragraph="", run="", based="Normal"):
             f'<w:pPr>{paragraph}</w:pPr><w:rPr>{run}</w:rPr></w:style>')
 
 
-def _styles(look, width):
+def _styles(look, width, language=""):
     font, accent = look["font"], look["accent"]
     fonts = f'<w:rFonts w:ascii="{font}" w:hAnsi="{font}" w:eastAsia="{font}" w:cs="{font}"/>'
     centred = f'<w:jc w:val="{look["name_align"]}"/>'
     rule = f'<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="{look["rule"]}"/></w:pBdr>'
     return (f'{_HEAD}<w:styles xmlns:w="{_W}"><w:docDefaults><w:rPrDefault><w:rPr>{fonts}<w:sz w:val="21"/>'
-            '<w:szCs w:val="21"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>'
+            '<w:szCs w:val="21"/>' + (f'<w:lang w:val="{language}"/>' if language else "")
+            + '</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>'
             '<w:spacing w:after="60" w:line="247" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
             + _style("Normal", "Normal", based="")
             + _style("Title", "Title", f'<w:spacing w:after="40"/>{centred}',
@@ -90,8 +91,9 @@ _NUMBERING = (f'{_HEAD}<w:numbering xmlns:w="{_W}"><w:abstractNum w:abstractNumI
               '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>')
 
 
-def document(blocks, template="classic", paper="a4", title=""):
-    """-> the bytes of the .docx. `template` and `paper` are keys of TEMPLATES and PAPERS."""
+def document(blocks, template="classic", paper="a4", title="", language=""):
+    """-> the bytes of the .docx. `template` and `paper` are keys of TEMPLATES and PAPERS; `language`
+    (such as "de-DE") sets the proofing language."""
     look, (width, height) = TEMPLATES[template], PAPERS[paper]
     overrides = {"/word/document.xml": f"{_TYPE}.document.main+xml", "/word/styles.xml": f"{_TYPE}.styles+xml",
                  "/word/numbering.xml": f"{_TYPE}.numbering+xml",
@@ -114,7 +116,7 @@ def document(blocks, template="classic", paper="a4", title=""):
             f'{_HEAD}<Relationships xmlns="{_PACKAGE}/relationships">'
             f'<Relationship Id="rId1" Type="{_OFFICE}/styles" Target="styles.xml"/>'
             f'<Relationship Id="rId2" Type="{_OFFICE}/numbering" Target="numbering.xml"/></Relationships>',
-        "word/styles.xml": _styles(look, width - 2 * MARGIN),
+        "word/styles.xml": _styles(look, width - 2 * MARGIN, language),
         "word/numbering.xml": _NUMBERING,
         "word/document.xml":
             f'{_HEAD}<w:document xmlns:w="{_W}"><w:body>{"".join(map(_paragraph, blocks))}'

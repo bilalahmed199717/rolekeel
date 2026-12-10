@@ -18,7 +18,8 @@ _NOT_REQUIREMENTS = re.compile(
     r"^\W*(?:what we offer|we offer|benefits|perks|why |"
     r"about (?:us|the company|the team|the role)|what you(?:'|’)?ll (?:do|get)|your (?:tasks|responsibilities)|"
     r"responsibilities|(?:deine|ihre) aufgaben|aufgaben|wir bieten|das bieten wir|unser angebot|(?:ü|ue)ber uns|"
-    r"how to apply|our (?:offer|benefits))", re.I)
+    r"how to apply|our (?:offer|benefits)|was wir (?:dir |ihnen |euch )?bieten|was dich erwartet|was sie erwartet|"
+    r"was du bekommst|darauf kannst du dich freuen)", re.I)
 
 
 def split(text):

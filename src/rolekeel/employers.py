@@ -1,0 +1,125 @@
+"""Employers worth a look, taken only from listings your sources already returned. Nothing is requested or crawled.
+
+Job boards and feeds name many employers. For each, the openings that fit your lanes and the skills those name are
+counted. A careers page is offered only when an address inside the fetched listing is one Rolekeel can read and names
+that employer; no address is ever guessed or tried.
+"""
+import re
+
+from . import discovery, places, skills
+from .duplicates import canonical_company, employer_match
+from .schema import WorkspaceError
+
+AGGREGATORS = ("arbeitnow", "jobicy", "himalayas", "rss", "file")  # other kinds are one employer's own page
+_ADDRESS = re.compile(r"https://[^\s\"'<>()\[\]]+")
+_MOST = 500
+
+
+def _plain(text):
+    return re.sub(r"[^a-z0-9]", "", str(text).lower())
+
+
+def _careers(job, company):
+    """An employer-board address found in the listing whose board name belongs to this employer, or None."""
+    from .forms import detect_source
+
+    name = _plain(canonical_company(company))
+    for address in _ADDRESS.findall(f"{job.get('url', '')}\n{job.get('links', '')}\n{job.get('description', '')}"):
+        address = address.rstrip(".,;:!?")
+        try:
+            found = detect_source(address)
+        except (WorkspaceError, ValueError):
+            continue
+        if found["kind"] in AGGREGATORS:
+            continue
+        board = _plain(found["board"])
+        if min(len(board), len(name)) >= 3 and (board.startswith(name) or name.startswith(board)):
+            return {**found, "address": address}
+    return None
+
+
+def tally(ws, jobs, source, lanes, countries):
+    """What one source's listing says per employer. -> {employer key: record}, kept in discovery.json."""
+    try:
+        words = skills.vocabulary(ws, ws.profile())
+    except (WorkspaceError, ValueError, OSError):
+        words = skills.vocabulary()
+    found = {}
+    for job in jobs:
+        company = str(job.get("company") or "").strip()
+        key = canonical_company(company)
+        if not key:
+            continue
+        entry = found.get(key)
+        if entry is None:
+            if len(found) >= _MOST:
+                continue
+            entry = found[key] = {"company": company, "openings": 0, "matching": 0, "titles": [], "lanes": [],
+                                  "skills": [], "careers": None}
+        entry["openings"] += 1
+        entry["careers"] = entry["careers"] or _careers(job, company)
+        title = str(job.get("title") or "")
+        lane = discovery.lane_of(title, source, lanes)
+        if lane is None or places.outside(job, countries):
+            continue
+        entry["matching"] += 1
+        if len(entry["titles"]) < 3:
+            entry["titles"].append(title[:120])
+        if lane and lane not in entry["lanes"]:
+            entry["lanes"].append(lane)
+        named = skills.mentioned(f"{title}. {job.get('description', '')}", words)
+        entry["skills"] = sorted({*entry["skills"], *named}, key=str.casefold)
+    return {key: entry for key, entry in found.items() if entry["matching"]}
+
+
+def suggest(ws, limit=15):
+    """Employers seen in job-board listings that fit your lanes, best first.
+
+    -> [{"company", "openings", "matching", "titles", "lanes", "your_skills", "seen_in": [source key], "last_seen",
+    "careers": {"kind", "board", "address"} or None}]"""
+    state = discovery.load(ws)
+    try:
+        profile = ws.profile()
+    except WorkspaceError:
+        profile = {}
+    try:
+        mine = skills.held(ws, profile, skills.vocabulary(ws, profile))
+    except (WorkspaceError, ValueError, OSError):
+        mine = set()
+    try:
+        configured = discovery.configuration(ws)[0]
+    except WorkspaceError:
+        configured = []
+    used = {(s["kind"], s["board"].lower()) for s in configured}
+    known = [name for s in configured
+             for name in (s.get("company"), "" if s["kind"] in AGGREGATORS else s["board"]) if name]
+    skip = [*profile.get("exclude", {}).get("employers", []), *known]
+    keys = {discovery.source_key(s) for s in configured}
+    merged = {}
+    for source, record in state.get("employers", {}).items():
+        if source not in keys:
+            continue  # a source you removed says nothing any more
+        for key, entry in record.get("employers", {}).items():
+            item = merged.setdefault(key, {"company": entry["company"], "openings": 0, "matching": 0, "titles": [],
+                                           "lanes": [], "skills": set(), "seen_in": [], "last_seen": "",
+                                           "careers": None})
+            # the same openings may be listed by two boards: the larger count, not the sum
+            item["openings"] = max(item["openings"], entry["openings"])
+            item["matching"] = max(item["matching"], entry["matching"])
+            item["titles"] = list(dict.fromkeys(item["titles"] + entry["titles"]))[:3]
+            item["lanes"] = list(dict.fromkeys(item["lanes"] + entry["lanes"]))
+            item["skills"] |= set(entry["skills"])
+            item["seen_in"].append(source)
+            item["last_seen"] = max(item["last_seen"], record.get("seen_on", ""))
+            item["careers"] = item["careers"] or entry["careers"]
+    result = []
+    for item in merged.values():
+        careers = item["careers"]
+        if any(employer_match(name, item["company"]) for name in skip):
+            continue
+        if careers and (careers["kind"], careers["board"].lower()) in used:
+            continue
+        item["your_skills"] = sorted(item.pop("skills") & mine, key=str.casefold)
+        result.append(item)
+    result.sort(key=lambda r: (-len(r["your_skills"]), -r["matching"], r["careers"] is None, r["company"].casefold()))
+    return result[:limit]
