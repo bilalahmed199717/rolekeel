@@ -3,7 +3,7 @@ import functools
 import re
 
 from . import document
-from .common import PREFERRED
+from .common import PREFERRED, wished
 
 NUMBER_WORDS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 GERMAN_WORDS = ("zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn")
@@ -77,7 +77,7 @@ def years_asked(sentence):
 def only_wished(sentence):
     """"5 years, ideally in retail" asks for five years; only the field is a wish."""
     before = _QUALIFIER.sub("", sentence)
-    return bool(PREFERRED.search(before if years_asked(before) is not None else sentence))
+    return wished(before if years_asked(before) is not None else sentence)
 
 
 @functools.lru_cache(maxsize=4000)

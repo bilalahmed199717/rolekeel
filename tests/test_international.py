@@ -295,9 +295,15 @@ class FoundBySecondReview(unittest.TestCase):
 
     def test_country_words_neither_block_nor_flag(self):
         for text in ("A good German work ethic is expected.", "Good German engineering standards guide our work.",
-                     "Must have knowledge of Nigerian national tax rules.", "You do not need to be a citizen."):
+                     "You do not need to be a citizen."):
             with self.subTest(text=text):
                 self.assertEqual(self.decide(text, {"english": "c2"}), "ELIGIBLE")
+        # knowledge your profile does not list is a question about the knowledge, never about a citizenship
+        result = screening.assess({"title": "Analyst", "description": "Must have knowledge of Nigerian national tax "
+                                   "rules.", "arrangement": "remote", "remote_countries": ["worldwide"]},
+                                  {"location": {"country": "NG"}, "work_authorisation": ["NG"],
+                                   "languages": {"english": "c2"}})
+        self.assertEqual([r["type"] for r in result["requirements"]], ["skill"])
         # required experience your profile does not show is a question about the experience, never about a language
         for text in ("Experience with German GAAP is required.", "Strong German automotive experience is required.",
                      "You must have experience working with national banks."):

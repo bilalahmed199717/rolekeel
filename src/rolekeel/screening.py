@@ -17,6 +17,7 @@ import copy
 import hashlib
 import json
 import re
+import threading
 
 from . import boards, cache, competitiveness, location, preferences, relevance, rules
 from .rules import compare, sections, stated
@@ -75,7 +76,7 @@ def _experience(typed, profile):
 
 def experience(vacancy, profile):
     """The one experience finding shown for a vacancy, or none."""
-    return _experience(compare.requirements(vacancy, profile)[0], profile)[0]
+    return _experience(compare.requirements(vacancy, profile), profile)[0]
 
 
 def _listed(vacancy, profile):
@@ -103,12 +104,11 @@ def _listed(vacancy, profile):
         else:
             found.append({**_item("skill", True, "unknown", name, f"required skill not in your profile: {name}"),
                           "fact": "background.experience"})
-    lacked = [name for name in required if name.casefold() not in skills]
     policy = policy_of(profile)
     reasons = []
     for kind, label in (("certification", "Required qualifications"), ("skill", "Required skills")):
         open_items = [r for r in found if r["type"] == kind and r["status"] != "met"]
-        levels = [compare.severity(r, policy, len(lacked) * 2 > len(required)) for r in open_items]
+        levels = [compare.severity(r, policy) for r in open_items]
         if open_items:
             level = min(levels, key=("block", "review", "note").index)
             reasons.append((level, f"{label} not in your profile: " + ", ".join(r["quote"] for r in open_items)))
@@ -157,10 +157,10 @@ def _as_requirements(findings, profile, kind=""):
 
 def _background(vacancy, profile):
     """-> (findings, requirements, years of experience you are short)."""
-    typed, skills = compare.requirements(vacancy, profile)
+    typed = compare.requirements(vacancy, profile)
     listed, asked = _listed(vacancy, profile)
     experienced, gap = _experience(typed, profile)
-    return experienced + listed + compare.findings(typed, profile, skills), typed + asked, gap
+    return experienced + listed + compare.findings(typed, profile), typed + asked, gap
 
 
 _UNPAID = re.compile(r"\bvolunteer\b|\behrenamt\w*", re.I)
@@ -199,7 +199,15 @@ def _pay(vacancy, profile):
     return found
 
 
+# What screening, relevance and competitiveness read of a profile. Nothing else reaches them or the cache key, so saving
+# your name or your contact details does not make every stored posting be read again. A test checks the list.
+PROFILE_READ = ("authorisation_conditions", "authorisation_hours", "background", "citizenships", "contract_types",
+                "employment_types", "exclude", "languages", "location", "needs_sponsorship", "qualifications", "regions",
+                "rules", "salary", "screening", "search", "skills", "test_scores", "work_authorisation",
+                "years_experience")
 _SEEN = {}
+# one posting is read at a time: a list asked for while the background reader works waits for its answer, not repeats it
+_READING = threading.RLock()
 _relevance = relevance.relevance
 _relevance_version = "fields-1"
 
@@ -217,6 +225,8 @@ def assess(vacancy, profile, extra=(), titles=(), store=None):
 
     `store` (see `cache.opened`) additionally keeps answers on disk, for lists. Without it nothing is read from disk,
     which is what an approval review relies on."""
+    if _relevance is relevance.relevance:  # a plugged-in judge may read anything, so it gets the whole profile
+        profile = {name: profile[name] for name in PROFILE_READ if name in profile}
     key = hashlib.sha256(json.dumps([cache.rules_version(), _relevance_version, vacancy, profile, list(extra),
                                      list(titles)], sort_keys=True, default=str).encode()).hexdigest()
     found = _SEEN.get(key)
@@ -224,14 +234,16 @@ def assess(vacancy, profile, extra=(), titles=(), store=None):
         stored = store.get(key)
         if stored is not None:
             return stored  # never into the memory of this run: an approval must not see what came from disk
+    fresh = False
     if found is None:
-        if len(_SEEN) >= 4000:
-            _SEEN.clear()
-        found = _SEEN[key] = _assess(vacancy, profile, extra, titles)
-        if store is not None:
-            store.replace(key, found)
-    elif store is not None:
-        store.put(key, found)
+        with _READING:
+            found = _SEEN.get(key)
+            if found is None:
+                if len(_SEEN) >= 4000:
+                    _SEEN.clear()
+                found, fresh = _SEEN.setdefault(key, _assess(vacancy, profile, extra, titles)), True
+    if store is not None:
+        (store.replace if fresh else store.put)(key, found)
     return copy.deepcopy(found)
 
 

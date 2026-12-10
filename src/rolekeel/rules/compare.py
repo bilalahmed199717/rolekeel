@@ -4,11 +4,12 @@ A fact is stated, stated as absent ("no", "none", 0, a complete list without it)
 settle anything: what is not said is "unknown", never "unmet". Where a fact you have not given would settle a
 requirement, the item names it in "fact" (a profile.toml key).
 
-What a screening policy then does with a requirement is one table, `severity` (docs/CONFIGURATION.md).
+What a screening policy then does with a requirement is one table, `policy.TABLE` (docs/CONFIGURATION.md).
 """
 import re
 
-from .. import places, relevance
+from .. import occupations, places, relevance
+from ..policy import POLICIES, severity
 from . import needs
 from .stated import COUNTRIES, highest_degree
 
@@ -60,8 +61,9 @@ class Facts:
         self.shown = [needs.stems(s) for s in self.skills]
         self.held_stems = set().union(*self.areas, *self.shown) if self.areas or self.shown else set()
         self.held_text = " ".join([*areas, *self.skills, *self.qualifications]).casefold()
-        self.fields = relevance.own_fields(profile) | relevance.fields_of(" . ".join(areas + stated_fields))
-        self.near_fields = relevance.related(self.fields)
+        # the occupation families of your qualifications, studies, skills and areas, the same the shortlist reads
+        self.work = set().union(*relevance.profile_families(profile))
+        self.near_work = occupations.neighbours(self.work)
 
 
 def _enrolment(need, facts):
@@ -120,13 +122,14 @@ def _one_area(phrase, facts):
     # experience with a named tool: a complete list without it shows that you have none
     if needs.is_tool(phrase) and _has_skill(needs.is_tool(phrase), facts):
         return MET
-    theirs = relevance.fields_of(phrase)
+    theirs = occupations.families(phrase)
     # without a list of your areas, working years in the same field are the best evidence there is
-    if theirs & facts.fields and not facts.experience and facts.years:
+    if theirs & facts.work and not facts.experience and facts.years:
         return MET
-    if theirs & (facts.fields | facts.near_fields):
+    if theirs & (facts.work | facts.near_work):
         return TRANSFERABLE
-    return UNMET if theirs and facts.fields and facts.complete else UNKNOWN
+    # a word no family knows stays unknown, never unmet
+    return UNMET if theirs and facts.work and facts.complete and occupations.wholly(phrase, needs.stems) else UNKNOWN
 
 
 def _area_status(need, facts):
@@ -236,6 +239,11 @@ def _has_skill(spellings, facts):
 
 
 def _skill(need, facts):
+    if need.get("free"):  # a name from the posting's own words: matched by its words, never taken as proof of absence
+        name = need["names"][0]
+        if _one_area(name, facts) == MET:
+            return MET, f"your profile covers {name[:80]}"
+        return UNKNOWN, f"{name[:80]} is asked; your profile does not list it"
     missing, absent = [], True
     for name, spellings in zip(need["names"], need["spellings"]):
         if not _has_skill(spellings, facts):
@@ -247,11 +255,6 @@ def _skill(need, facts):
     if absent:
         return UNMET, f"not in your profile: {names}"
     return UNKNOWN, f"your profile does not list {names}", "background.experience"
-
-
-def _count_skills(need, facts, held, missing):
-    for name, spellings in zip(need["names"], need["spellings"]):
-        (held if _has_skill(spellings, facts) else missing).add(name)
 
 
 def _licence(need, facts):
@@ -320,11 +323,10 @@ _COMPARE = {"enrolment": _enrolment, "degree_level": _degree, "study_field": _st
 
 
 def requirements(vacancy, profile):
-    """-> ([{"type", "mandatory", "status", "quote", "why"}], (skills held, skills missing)), in the order read.
-    Experience years also carry "years" and "plain" (the posting states them as a demand), and an item waiting on a
-    fact of yours carries "fact"."""
+    """-> [{"type", "mandatory", "status", "quote", "why"}], in the order read. Experience years also carry "years",
+    and an item waiting on a fact of yours carries "fact"."""
     facts = Facts(profile)
-    found, held, missing = [], set(), set()
+    found = []
     read = needs.read(vacancy)
     # "3 years in X" is one demand: judged with the years, not a second time as "experience in X"
     counted = {n["quote"] for n in read if n["type"] == "experience_years" and n.get("areas") and n["mandatory"]}
@@ -334,50 +336,20 @@ def requirements(vacancy, profile):
         if need["type"] == "experience_area" and need["quote"] in counted:
             continue
         outcome = _hours(need, facts, vacancy) if need["type"] == "hours" else _COMPARE[need["type"]](need, facts)
-        if need["type"] == "skill" and need["mandatory"] and not need.get("light"):
-            _count_skills(need, facts, held, missing)
         if outcome is None:
             continue
-        if need["type"] == "experience_area" and need["mandatory"] and isinstance(outcome, dict):
-            missing.update(need["areas"])  # a tool counts among the skills asked
         item = {"type": need["type"], "mandatory": need["mandatory"], "status": "", "quote": need["quote"], "why": ""}
-        if need.get("light"):
-            item["light"] = True
         if need["type"] == "experience_years":
-            item["years"], item["plain"] = need["years"], need.get("plain", False)
+            item["years"] = need["years"]
         if isinstance(outcome, dict):  # the number turned out to be a question of the area itself
             item.update(outcome)
-            item.pop("years", None), item.pop("plain", None)
+            item.pop("years", None)
         else:
             item["status"], item["why"] = outcome[:2]
             if len(outcome) > 2:
                 item["fact"] = outcome[2]
         found.append(item)
-    return found, (len(held), len(missing - held))
-
-
-def severity(item, policy, most_skills_missing=False):
-    """-> "block", "review", "note" or None: what a policy does with one requirement. The table is in
-    docs/CONFIGURATION.md. A wished-for requirement never counts."""
-    status, kind = item["status"], item["type"]
-    if not item["mandatory"] or status == MET:
-        return None
-    if status == UNKNOWN or kind == "skill" and most_skills_missing and not item.get("light"):
-        return "review"
-    if kind in ("skill", "other"):
-        return "review" if policy == "strict" else "note"
-    if status == TRANSFERABLE:
-        return "note" if policy == "flexible" else "review"
-    if kind == "experience_years":
-        if policy == "strict":
-            return "block" if item.get("plain", True) else "review"
-        return "note" if policy == "flexible" else "review"
-    if kind in ("degree_level", "study_field", "experience_area"):
-        return "review" if policy == "flexible" else "block"
-    return "block"
-
-
-POLICIES = ("flexible", "balanced", "strict")
+    return found
 
 
 def policy_of(profile):
@@ -389,17 +361,16 @@ def policy_of(profile):
     return "strict" if str(table.get("experience_shortfall", "")).lower() == "block" else "balanced"
 
 
-def findings(found, profile, skills):
+def findings(found, profile):
     """-> [(severity, text)]: one line per severity and type for what is asked and not met.
 
     Years of experience are worded by `screening`; every severity comes from `severity`."""
-    held, missing = skills
     policy = policy_of(profile)
     grouped = {}
     for item in found:
         if item["type"] == "experience_years":
             continue
-        level = severity(item, policy, missing > held)
+        level = severity(item, policy)
         if level:
             grouped.setdefault((level, item["type"]), []).append(item)
     out = []

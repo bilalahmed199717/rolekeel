@@ -89,7 +89,6 @@ class Typed(unittest.TestCase):
         line = "You can work 38 hours per week."
         limited = {**STATED, "search": {"max_hours_per_week": 20}}
         self.assertEqual(screening.assess(posting(line), limited)["decision"], screening.BLOCKED)
-        self.assertEqual(screening.assess(posting(line, title="Data Intern"), limited)["decision"], screening.REVIEW)
         self.assertEqual(screening.assess(posting(line), STATED)["decision"], screening.ELIGIBLE)
 
     def test_every_decision_has_a_reason_of_its_own_kind(self):

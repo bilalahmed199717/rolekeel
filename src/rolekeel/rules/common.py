@@ -6,6 +6,18 @@ RANK = {"none": 0, "a1": 1, "a2": 2, "b1": 3, "b2": 4, "c1": 5, "c2": 6, "native
 
 PREFERRED = re.compile(r"(von vorteil|\bplus\b|advantag\w*|preferred|wünschenswert|nice[- ]to[- ]have|bonus|welcome|"
                        r"\basset\b|optional|ideally|idealerweise|gerne|desirable|beneficial|vorzugsweise|\bbevorzugt\b|hilfreich)", re.I)
+# every requirement, years included, is "only wished for" by the same words
+_WISHED = re.compile(
+    PREFERRED.pattern[:-1] + r"|bestenfalls|optimalerweise|im idealfall|would be (?:an? )?(?:great|nice|good|helpful|big)|"
+    r"\ba bonus\b|\bnot (?:a )?(?:requirement|required|necessary)\b|kein muss|\bgern(?:e)? gesehen\b|pluspunkt)", re.I)
+# "gerne" and "welcome" describe attitude as often as a wish ("du gehst gerne"): only these make a wish of a sentence
+_SOFT_ONLY = re.compile(r"\bgerne?\b(?!\s+gesehen)", re.I)
+
+
+def wished(text):
+    return bool(_WISHED.search(_SOFT_ONLY.sub(" ", text)))
+
+
 NEGATED = re.compile(r"(\bkeine\b|\bno\b|not (required|necessary|needed)|nicht (erforderlich|notwendig|nötig)|"
                      r"\bohne\b|without)", re.I)
 LEVEL_WORD = re.compile(r"\b(a1|a2|b1|b2|c1|c2)\b", re.I)

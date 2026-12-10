@@ -374,9 +374,9 @@ class StatedRequirements(unittest.TestCase):
         # degrees are typed requirements now, so the whole decision is read; notes and unrelated questions are left out
         vacancy = {"title": "Analyst", "description": text}
         found = stated.reasons(vacancy, profile or self.PROFILE)
-        typed, skills = compare.requirements(vacancy, profile or self.PROFILE)
+        typed = compare.requirements(vacancy, profile or self.PROFILE)
         degrees = [r for r in typed if r["type"] == "degree_level"]
-        found += compare.findings(degrees, profile or self.PROFILE, skills)
+        found += compare.findings(degrees, profile or self.PROFILE)
         return sorted({severity for severity, _ in found})
 
     def test_plain_requirements_block_and_softer_wording_does_not(self):
