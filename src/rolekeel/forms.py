@@ -183,7 +183,8 @@ def save_sources(ws, values):
              for lane in _entries(values.get("lanes", []))]
     path = ws.root / "sources.toml"
     if "target" in values:
-        target = _clean(values["target"] or {}, lists=discovery.TARGET_LISTS, numbers=("radius_km",))
+        target = _clean(values["target"] or {}, lists=discovery.TARGET_LISTS, numbers=("radius_km",),
+                        flags=discovery.TARGET_FLAGS)
     else:  # a form that does not show targeting must not delete it
         target = discovery.targeting(ws)
     if not found:

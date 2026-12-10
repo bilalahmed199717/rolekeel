@@ -9,6 +9,7 @@ Four verification states, and they are never mixed up:
 
 State is kept in discovery.json beside your vacancies; vacancy files themselves are not rewritten.
 """
+import copy
 import hashlib
 import json
 import re
@@ -32,7 +33,8 @@ WINDOWS = ("arbeitnow", "jobicy", "himalayas", "rss", "jobtech", "teaching-vacan
 LANE_KEYS = ("name", "titles", "exclude_titles")
 SOURCE_KEYS = ("kind", "board", "match", "limit", "lane", "company", "anywhere")
 TARGET_LISTS = ("titles", "exclude_titles", "countries", "cities", "arrangements", "employment_types")
-TARGET_KEYS = (*TARGET_LISTS, "radius_km")
+TARGET_FLAGS = ("only_my_titles",)
+TARGET_KEYS = (*TARGET_LISTS, "radius_km", *TARGET_FLAGS)
 TARGET_ARRANGEMENTS = ("remote", "hybrid", "onsite")
 TARGET_TYPES = ("full-time", "part-time", "internship", "working-student", "temporary")
 # Different names for the same job, German and English. Only true equivalents belong here.
@@ -131,6 +133,11 @@ def _check_target(target):
         if isinstance(radius, bool) or not isinstance(radius, int) or not 1 <= radius <= 2000:
             raise WorkspaceError("[target] radius_km is a whole number from 1 to 2000.")
         clean["radius_km"] = radius
+    for key in TARGET_FLAGS:
+        if not isinstance(target.get(key, False), bool):
+            raise WorkspaceError(f"[target] {key} is true or false.")
+        if target.get(key):
+            clean[key] = True
     return clean
 
 
@@ -264,11 +271,13 @@ def lane_of(title, source, lanes):
 # ------------------------------------------------------------------------------------------------------- beyond titles
 # Job titles name one wording each, and many suitable postings use another. So a title you did not type is still taken
 # when it reads as your field and the field of your titles. Titles you skip stay skipped, and why a job was taken is kept and shown.
+# `only_my_titles` in [target] turns this off.
 def by_field(job, profile, target, source, lanes):
     """-> (why a posting that names none of your titles is taken after all, its lane), or ("", None)."""
     title = str(job.get("title") or "")
     open_to = [lane for lane in lanes if not source.get("lane") or lane["name"] == source["lane"]]
-    if (profile is None or not title or _skipped(title, target) or (lanes and not open_to)
+    if (target.get("only_my_titles")  # your choice: nothing beyond the titles themselves
+            or profile is None or not title or _skipped(title, target) or (lanes and not open_to)
             or any(x.strip() and _names(x, title) for lane in open_to for x in lane.get("exclude_titles", []))
             or any(severity == "block" for severity, _ in preferences.exclusions(job, profile))  # you excluded it
             or occupations.seniority_gap(title, profile.get("years_experience"))):  # too senior for you: not widened
@@ -426,9 +435,12 @@ def source_health(ws, today=None):
 
 
 # ------------------------------------------------------------------------------------------------------------- running
-def _stored(ws):
-    found = {}
+def _stored(ws, found=None):
+    """Every readable vacancy by id. `found`, from an earlier call, only has what is new read into it."""
+    found = {} if found is None else found
     for vacancy_id in ws.vacancy_ids():
+        if vacancy_id in found:
+            continue
         try:
             found[vacancy_id] = ws.vacancy(vacancy_id)
         except (WorkspaceError, ValueError):
@@ -455,23 +467,66 @@ def _where(ws, source, target):
 
 
 def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, fetch=boards.fetch):
-    """Read one source, import what is new, and update what is known. -> summary dict (never raises for the network)."""
-    target = targeting(ws)
-    key, signature = source_key(source), _signature(source, lanes, target)
+    """Read one source, import what is new, and update what is known. -> summary dict (never raises for the network).
+
+    `run` calls the three steps itself, so that no lock is held while the source is read."""
+    answer = _not_now(source, state)
+    if answer:
+        return answer
+    jobs, error = _listing(ws, source, fetch)
+    return _take_in(ws, source, lanes, state, stored, today, jobs, error, limit, match)
+
+
+# Why a source with a shortest time between readings (boards.LEAST_SECONDS) was not read again
+_TOO_SOON = {
+    "jobicy": "the source asks to be read at most once an hour",
+    "arbeitnow": "Arbeitnow was asked less than 15 minutes ago, and asking for its whole list again that soon risks "
+                 "being refused; nothing known about its jobs has changed, and changed settings apply at the next reading",
+}
+
+
+def _not_now(source, state):
+    """-> the summary of a source that is not to be requested now, else None and the time of this reading is noted."""
+    key = source_key(source)
     if source["kind"] in boards.RETIRED:  # nothing is requested, and nothing known about its jobs changes
         return {"source": key, "error": boards.RETIRED[source["kind"]], "listed": 0, "matching": 0, "added": [],
                 "duplicate": 0, "waiting": 0, "closed": 0, "elsewhere": 0, "out_of_area": 0, "expired": 0,
                 "skipped": [], "off_target": 0, "off_target_why": {}, "left_out": 0, "left_out_titles": [],
                 "by_field": 0, "shrunk": False}
-    countries, near = _where(ws, source, target)
-    health = state["sources"].setdefault(key, {})
     least = boards.LEAST_SECONDS.get(source["kind"], 0)
-    if least:  # the source's own limit: not even --all reads it sooner
+    if least:  # not even --all reads it sooner
+        health = state["sources"].setdefault(key, {})
         again = health.get("read_at", 0) + least
         if time.time() < again <= time.time() + least:
             return {"source": key, "resting_until": time.strftime("%H:%M", time.localtime(again)),
-                    "why": "the source asks to be read at most once an hour"}
+                    "why": _TOO_SOON[source["kind"]]}
         health["read_at"] = time.time()
+    return None
+
+
+def _listing(ws, source, fetch):
+    """Ask the source. -> (its jobs, None) or (None, why it could not be read). Nothing is written."""
+    countries = _where(ws, source, targeting(ws))[0]
+    narrow = ({"countries": sorted(countries)}
+              if countries and source["kind"] in ("himalayas", *boards.HOME) else {})
+    try:
+        return fetch(source["kind"], source["board"], company=source.get("company", ""), **narrow), None
+    except WorkspaceError as error:
+        return None, error
+
+
+def _checked(entry):
+    """What a check or your own observation sets on an entry."""
+    return tuple((entry or {}).get(k) for k in ("status", "status_detail", "checked_on", "attempted_on"))
+
+
+def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, match=None, meanwhile=()):
+    """Merge one reading into `state` and import what is new. `meanwhile`: vacancies whose state you (or a check) set
+    while the source was being read; that is newer than the reading and stays."""
+    target = targeting(ws)
+    key, signature = source_key(source), _signature(source, lanes, target)
+    countries, near = _where(ws, source, target)
+    health = state["sources"].setdefault(key, {})
     if health.get("signature") != signature:
         health.update({"signature": signature, "empty_runs": 0, "failures": 0})
     summary = {"source": key, "error": "", "listed": 0, "matching": 0, "added": [], "duplicate": 0, "waiting": 0,
@@ -481,12 +536,10 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
     repeated_today = health.get("last_run") == today.isoformat()
     health["last_run"] = today.isoformat()
     verifiable, complete = source["kind"] in boards.LIVE, source["kind"] in boards.COMPLETE
-    mine = {i: e for i, e in state["vacancies"].items() if e.get("source") == key}
-    try:
-        narrow = ({"countries": sorted(countries)}
-                  if countries and source["kind"] in ("himalayas", *boards.HOME) else {})
-        jobs = fetch(source["kind"], source["board"], company=source.get("company", ""), **narrow)
-    except WorkspaceError as error:
+    mine = {i: e for i, e in state["vacancies"].items() if e.get("source") == key and i not in meanwhile}
+    if error:
+        if source["kind"] == "arbeitnow" and getattr(error, "kind", "") != "refused":
+            health.pop("read_at", None)  # nothing was read and nothing refused: you may try again at once
         summary["error"] = health["last_error"] = str(error)
         if not repeated_today:
             health["failures"] = health.get("failures", 0) + 1
@@ -590,16 +643,22 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
     # beyond your titles, the closest to your field first
     fresh.sort(key=lambda f: _before_limit(f[3], f[4], profile, searched))
     quota = limit or source.get("limit") or 10
+    known = duplicates.Index(stored.values())
     for _, vacancy_id, lane, job, found_by in fresh:
         record = {k: v for k, v in job.items() if k not in boards.META}
-        same = next((other for other, data in stored.items()
-                     if duplicates.compare(record, data)[0] == "definitive"), None)
-        if same:
+        if known.has(record):
             summary["duplicate"] += 1
             continue
         if len(summary["added"]) >= quota:
             summary["waiting"] += 1
             left.append(("limit", vacancy_id, lane, job))  # a partial listing may not show it next time
+            continue
+        had = set(stored)
+        _stored(ws, stored)  # you may have added some since this reading began
+        for other in stored.keys() - had:
+            known.add(stored[other])
+        if vacancy_id in stored or known.has(record):
+            summary["duplicate"] += 1
             continue
         try:
             ws.add_vacancy(vacancy_id, record)
@@ -607,6 +666,7 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
             summary["skipped"].append(str(error))
             continue
         stored[vacancy_id] = record
+        known.add(record)
         state["vacancies"][vacancy_id] = _entry(source, job, lane, today, verifiable, found_by)
         summary["added"].append(vacancy_id)
         summary["by_field"] += bool(found_by)
@@ -669,9 +729,10 @@ def _remember_left_out(ws, key, source, left, searched, today, verifiable, summa
     rows.sort(key=lambda r: not r["close"])  # when there are too many to keep, the closest stay
     summary["left_out"] = len(rows)
     summary["left_out_titles"] = _by_title([{**r, "source": key} for r in rows])[:25]
-    data = _read_left_out(ws)
-    data[key] = {"seen_on": today.isoformat(), "total": len(rows), "jobs": rows[:KEPT_LEFT_OUT]}
-    storage.write_json(_left_out_file(ws), data)
+    with storage.locked(_left_out_file(ws)):
+        data = _read_left_out(ws)
+        data[key] = {"seen_on": today.isoformat(), "total": len(rows), "jobs": rows[:KEPT_LEFT_OUT]}
+        storage.write_json(_left_out_file(ws), data)
 
 
 def _by_title(rows):
@@ -716,16 +777,17 @@ def keep(ws, ids, today=None):
     with storage.locked(ws.root / "discovery.json"):
         state, stored = load(ws, strict=True), _stored(ws)
         held = {r["id"]: r for record in _read_left_out(ws).values() for r in record.get("jobs", [])}
+        known = duplicates.Index(stored.values())
         for vacancy_id in dict.fromkeys(ids):
             row = held.get(vacancy_id)
-            if vacancy_id in stored or (row and any(duplicates.compare(row["record"], other)[0] == "definitive"
-                                                    for other in stored.values())):
+            if vacancy_id in stored or (row and known.has(row["record"])):
                 result["duplicate"].append(vacancy_id)
             elif row is None:
                 result["missing"].append(vacancy_id)
             else:
                 ws.add_vacancy(vacancy_id, row["record"])
                 stored[vacancy_id] = row["record"]
+                known.add(row["record"])
                 # the listing it was seen in may be days old by now
                 state["vacancies"][vacancy_id] = {**row["entry"], "kept_on": today.isoformat()}
                 result["added"].append(vacancy_id)
@@ -733,21 +795,66 @@ def keep(ws, ids, today=None):
     return result
 
 
+def _merge(current, reading, before, key):
+    """Put into `current` what one reading changed (`before` -> `reading`), keeping what you changed in the meantime."""
+    for part in ("sources", "employers"):
+        if key in reading.get(part, {}):
+            current.setdefault(part, {})[key] = reading[part][key]
+    for vacancy_id, new in reading["vacancies"].items():
+        old, now = before.get(vacancy_id), current["vacancies"].get(vacancy_id)
+        if new == old:
+            continue
+        if now is None:
+            current["vacancies"][vacancy_id] = new
+        elif old is None:  # you dismissed or recorded it just as it was imported
+            current["vacancies"][vacancy_id] = {**new, **now} if now.get("status_detail") else {**now, **new}
+        elif _checked(now) == _checked(old):
+            for field in {*old, *new}:
+                if old.get(field) != new.get(field):
+                    if field in new:
+                        now[field] = new[field]
+                    else:
+                        now.pop(field, None)
+
+
 def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None, fetch=boards.fetch,
         progress=lambda done, total, key: None):
-    """Run every due source. -> list of summaries; resting sources are reported, not read."""
+    """Run every due source. -> list of summaries; resting sources are reported, not read.
+
+    Reading a source and judging its postings can take minutes, so neither holds the lock: each reading works on a
+    copy of the state, and only what it changed is then written into the state as it is by then."""
     today = today or date.today()
-    with storage.locked(ws.root / "discovery.json"):
-        state, stored, summaries = load(ws, strict=True), _stored(ws), []
-        for number, source in enumerate(sources):
-            progress(number, len(sources), source_key(source))
-            until = resting_until(state["sources"].get(source_key(source)), _signature(source, lanes, targeting(ws)))
+    path = ws.root / "discovery.json"
+    with storage.locked(path):
+        _store(ws, load(ws, strict=True))  # a damaged file is refused before anything is asked
+    stored, summaries = _stored(ws), []
+    for number, source in enumerate(sources):
+        key = source_key(source)
+        progress(number, len(sources), key)
+        with storage.locked(path):
+            state = load(ws, strict=True)
+            until = resting_until(state["sources"].get(key), _signature(source, lanes, targeting(ws)))
             if until > today.isoformat() and not everything:
-                summaries.append({"source": source_key(source), "resting_until": until})
+                summaries.append({"source": key, "resting_until": until})
                 continue
-            summaries.append(run_source(ws, source, lanes, state, stored, today, limit, match, fetch))
-            _store(ws, state)
-        _store(ws, state)
+            answer = _not_now(source, state)
+            if answer:
+                summaries.append(answer)
+                continue
+            if source["kind"] in boards.LEAST_SECONDS:
+                _store(ws, state)  # so that a second search started now does not read it too
+            asked = {i: _checked(e) for i, e in state["vacancies"].items()}
+        jobs, error = _listing(ws, source, fetch)
+        with storage.locked(path):
+            state = load(ws, strict=True)
+        before = copy.deepcopy(state["vacancies"])
+        meanwhile = {i for i, e in before.items() if _checked(e) != asked.get(i)}
+        _stored(ws, stored)
+        summaries.append(_take_in(ws, source, lanes, state, stored, today, jobs, error, limit, match, meanwhile))
+        with storage.locked(path, timeout=60):  # what was read is not thrown away over a short wait
+            current = load(ws, strict=True)
+            _merge(current, state, before, key)
+            _store(ws, current)
     return summaries
 
 
@@ -758,30 +865,42 @@ def checkable(entry):
 
 
 def verify(ws, vacancy_ids, today=None, check=boards.check_one):
-    """Re-check chosen vacancies at their source. -> [(id, status, detail)]."""
+    """Re-check chosen vacancies at their source. -> [(id, status, detail)].
+
+    The source is asked without holding the lock; what you record meanwhile stays."""
     today = today or date.today()
-    results = []
-    with storage.locked(ws.root / "discovery.json"):
-        state = load(ws, strict=True)
-        for vacancy_id in vacancy_ids:
-            ws.vacancy(vacancy_id)
+    path = ws.root / "discovery.json"
+    vacancy_ids, results = list(vacancy_ids), []
+    for vacancy_id in vacancy_ids:
+        ws.vacancy(vacancy_id)  # an unknown id is refused before anything is asked or written
+    for vacancy_id in vacancy_ids:
+        with storage.locked(path):
+            asked = load(ws, strict=True)["vacancies"].get(vacancy_id, {})
+        kind, _, board = str(asked.get("source") or "").partition(":")
+        answer = check(kind, board, asked["requisition_id"]) if checkable(asked) else None
+        with storage.locked(path):
+            state = load(ws, strict=True)
             entry = state["vacancies"].setdefault(vacancy_id, {"status": UNVERIFIED})
-            kind, _, board = str(entry.get("source") or "").partition(":")
-            if kind not in boards.LIVE or not entry.get("requisition_id"):
+            if answer is None:
                 results.append((vacancy_id, entry.get("status", UNVERIFIED),
                                 "no source can be asked; open the posting yourself and use --seen open|closed"))
+            elif asked and _checked(entry) != _checked(asked):
+                results.append((vacancy_id, entry.get("status", UNVERIFIED),
+                                "it was updated while being checked, and that stays"))
                 continue
-            status, detail = check(kind, board, entry["requisition_id"])
-            if status == CLOSED and kind in ("ashby", "personio") and state["sources"].get(entry["source"], {}).get("shrunk"):
-                status, detail = UNVERIFIED, "the board lists far fewer openings than before; open the posting"
-            if status == OPEN:
-                entry.pop("gone_since", None)
-            if status != OPEN and entry.get("status") == CLOSED:  # only evidence of being open reopens it
-                results.append((vacancy_id, CLOSED, "still recorded as closed; " + detail))
-                continue
-            _mark(entry, status, today, detail)
-            results.append((vacancy_id, status, detail))
-        _store(ws, state)
+            else:
+                status, detail = answer
+                if (status == CLOSED and kind in ("ashby", "personio")
+                        and state["sources"].get(entry["source"], {}).get("shrunk")):
+                    status, detail = UNVERIFIED, "the board lists far fewer openings than before; open the posting"
+                if status == OPEN:
+                    entry.pop("gone_since", None)
+                if status != OPEN and entry.get("status") == CLOSED:  # only evidence of being open reopens it
+                    results.append((vacancy_id, CLOSED, "still recorded as closed; " + detail))
+                else:
+                    _mark(entry, status, today, detail)
+                    results.append((vacancy_id, status, detail))
+            _store(ws, state)
     return results
 
 

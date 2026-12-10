@@ -569,7 +569,7 @@ async function todayScreen(ctx) {
 
   const job = state.job;
   if (job && !job.running && !state.hideSearch && (job.sources.length || job.error)) {
-    const resting = job.sources.some((r) => r.resting_until !== undefined);
+    const resting = job.sources.some((r) => r.resting_until !== undefined && !r.why); // one with a "why" stays unread
     out.push(card("Last search",
       job.error ? el("p", { text: plain(job.error) }) : null,
       job.sources.length ? list(job.sources.map(sourceResult)) : null,
@@ -1843,7 +1843,7 @@ async function welcomeScreen({ onDirty }) {
     ["Your background", [background, studies]],
     ["What you are looking for", [wishes, workPlace, employment, leaveOut, strictness]],
     ["Where to find jobs", [
-      el("div", { class: "fields" }, field("Job titles you want", titles, "One per line. These come first. Other titles that read as your field are taken too, and marked. Leave empty to take every title.", "full"),
+      el("div", { class: "fields" }, field("Job titles you want", titles, "One per line. These come first. Other titles that read as your field are taken too, and marked (Sources can limit this to your titles). Leave empty to take every title.", "full"),
         field("An employer's careers page", address, "Optional. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds.", "full")),
       el("label", { class: "check" }, germany, " Also read Arbeitnow's public list of jobs in Germany. Its terms: link back to Arbeitnow (Rolekeel shows the link), and commercial use of its API needs its agreement."),
       muted(sources.sources.length ? "You already have " + plural(sources.sources.length, "source") + "; they stay." : "You can add and remove sources later. Check a site's terms before you add it.")]],
@@ -2175,6 +2175,8 @@ function targetCard(known) {
   const radius = input({ type: "number", min: "1", max: "2000", value: known.radius_km ? String(known.radius_km) : "" });
   const where = checks([["onsite", "On site"], ["hybrid", "Hybrid"], ["remote", "Remote"]], known.arrangements || []);
   const kinds = checks(EMPLOYMENT, known.employment_types || []);
+  const only = el("input", { type: "checkbox" });
+  only.checked = !!known.only_my_titles;
   const collect = () => {
     const out = {};
     for (const [key, box] of [["titles", titles], ["exclude_titles", exclude], ["countries", countries], ["cities", cities]]) {
@@ -2184,13 +2186,16 @@ function targetCard(known) {
     if (radius.value.trim()) out.radius_km = radius.value.trim();
     if (where.values().length) out.arrangements = where.values();
     if (kinds.values().length) out.employment_types = kinds.values();
+    if (only.checked) out.only_my_titles = true;
     return out;
   };
   const node = el("details", { class: "card", open: Object.keys(known).length > 0 },
     el("summary", { text: "Only import jobs like these (optional)" }),
-    muted("Applies to new jobs from every source. A job whose title, place or type is not stated is never left out for that reason. Other titles that read as your field are taken too and marked; titles you skip never are."),
+    muted("Applies to new jobs from every source. A job whose title, place or type is not stated is never left out for that reason. Unless you tick \"Only my job titles\", other titles that read as your field are taken too and marked; titles you skip never are."),
     el("div", { class: "fields" },
-      field("Job titles to take", titles, "One per line. These come first. German and English forms of common titles both match."),
+      el("div", null,
+        field("Job titles to take", titles, "One per line. These come first. German and English forms of common titles both match."),
+        el("label", { class: "check" }, only, " Only my job titles (the ones here and in your search directions)")),
       field("Titles to skip", exclude, "One per line."),
       field("Countries", countries, "One per line. Empty uses the countries in your profile."),
       field("Cities", cities, "One per line."),

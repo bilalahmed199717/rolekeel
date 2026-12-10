@@ -4,6 +4,10 @@
 
 Fixes after testing:
 
+- Dismiss, "I saw it", adding a left-out job and "Check now" no longer answer "busy" while sources are being read; what
+  you do meanwhile is kept. Large readings are merged faster.
+- A new choice, "Only my job titles" (`only_my_titles` in `[target]`, off by default), imports nothing beyond your titles.
+- Arbeitnow is read at most every 15 minutes; a search in between says why it was not read again.
 - Arbeitnow and Teaching Vacancies are read much further (Arbeitnow 5 s apart), and a list that was cut off says so,
   with how many were left unread where the source tells. A mistyped careers page is named instead of "404".
 - Adding the same job by hand again asks first. Country names such as "Germany" are accepted in the forms.
