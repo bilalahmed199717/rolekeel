@@ -121,8 +121,11 @@ def _full_words(text):
 
 
 def _same_words(phrase, held):
-    """Stems cut words short, so "Pflegedienstleitung" and "Pflege" share one. Words that share a stem count as the same
-    only when they differ by an ending."""
+    """Stems cut words short, so "Pflegedienstleitung" and "Pflege" share one. Where a phrase asks for leading something,
+    words that share a stem count as the same only when they differ by an ending. Elsewhere a longer compound is the same
+    area ("Patientenbetreuung" and "patient care")."""
+    if not _LEADING.search(phrase):
+        return True
     for word in _full_words(phrase):
         others = [o for o in _full_words(held) if o[:6] == word[:6] and needs.stems(o)]
         if others and needs.stems(word) and not any(
