@@ -1,11 +1,14 @@
 """Optional vacancy sources. Read-only, no key, no login.
 
+docs/SOURCES.md records, per source, what its provider's pages said and when they were read. UNCLEAR kinds are read only
+when the user adds them: Rolekeel never offers them as a source.
+
 Employer boards (the whole list of openings, so absence means "no longer listed"): greenhouse, lever, lever-eu,
 ashby, personio. Partial listings (presence confirms, absence proves nothing): workable, recruitee (its own documents say
 that from 10 February 2027 it answers only with an employer's token, which Rolekeel does not use), nhs-jobs (the NHS
 Jobs search feed for the UK, meant for others to use; it gives only the opening lines of each advert), rss (any RSS or
 Atom feed you give, including Teamtailor career sites), arbeitnow (Germany-focused board, newest pages only; link
-back to it, personal use), jobicy (remote work; credit Jobicy and use its links) and himalayas (remote work; the same,
+back to it; commercial use of its API needs its agreement), jobicy (remote work; credit Jobicy and use its links) and himalayas (remote work; the same,
 see its API terms), jobtech (the Swedish Public Employment Service's own search API, CC0, no key), teaching-vacancies
 (school jobs in England from the Department for Education's API, Open Government Licence, no key). "file" reads a list you already have. Only add sources whose terms allow this use. To add one, write a parser and register it here.
 """
@@ -15,10 +18,11 @@ import html
 import http.client
 import json
 import re
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import urllib.robotparser
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -32,6 +36,9 @@ META = ("published", "updated", "expires", "links")  # kept in discovery state, 
 SUMMARY_ONLY = "[Only the opening lines are published here. Open the posting for the requirements.]"
 OPEN, CLOSED, INACCESSIBLE, UNVERIFIED = "open", "closed", "inaccessible", "unverified"
 _LARGEST = 25_000_000
+# api.lever.co's robots.txt asks for one second between requests, and Himalayas allows 60 a minute without a key
+SECONDS_BETWEEN = 1.0
+_asked, _turn = {}, threading.Lock()
 
 
 class SourceError(WorkspaceError):
@@ -327,9 +334,21 @@ def _check_name(board):
     return urllib.parse.quote(board)
 
 
+def _wait_turn(url):
+    """Leave SECONDS_BETWEEN between two requests to one host, within this program."""
+    host = urllib.parse.urlsplit(url).netloc.lower()
+    with _turn:
+        now = time.monotonic()
+        at = max(now, _asked.get(host, -SECONDS_BETWEEN) + SECONDS_BETWEEN)
+        _asked[host] = at
+    if at > now:
+        time.sleep(at - now)
+
+
 def download(url, timeout=30):
     if not url.startswith("https://"):
         raise WorkspaceError("Sources are read over https only.")
+    _wait_turn(url)
     request = urllib.request.Request(url, headers={"User-Agent": AGENT})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -347,16 +366,43 @@ def download(url, timeout=30):
     return data
 
 
+def _rules(text):
+    """-> [(allowed, path pattern)] of the group for Rolekeel, else the group for everyone."""
+    groups, names, open_ = {}, [], False
+    for line in text.splitlines():
+        key, colon, value = line.split("#", 1)[0].partition(":")
+        key, value = key.strip().lower(), value.strip()
+        if not colon:
+            continue
+        if key == "user-agent":
+            if open_:
+                names, open_ = [], False
+            names.append(value.lower())
+            groups.setdefault(names[-1], [])
+        elif key in ("allow", "disallow"):
+            open_ = True
+            if value:
+                for name in names:
+                    groups[name].append((key == "allow", value))
+    return groups.get(AGENT, groups.get("*", []))
+
+
 def robots_allow(url, timeout=30, fetch=None):
-    """RFC 9309: no robots file (4xx) allows; a server error or no answer does not."""
+    """RFC 9309: no robots file (4xx) allows; a server error or no answer does not. "*" and "$" are honoured and the
+    longest matching rule wins (urllib.robotparser does neither before Python 3.14)."""
     parts = urllib.parse.urlsplit(url)
     try:
-        text = (fetch or download)(f"https://{parts.netloc}/robots.txt", timeout).decode("utf-8", "replace")
+        text = (fetch or download)(f"https://{parts.netloc}/robots.txt", timeout).decode("utf-8-sig", "replace")
     except SourceError as error:
         return error.kind in ("gone", "refused") and "429" not in str(error)
-    rules = urllib.robotparser.RobotFileParser()
-    rules.parse(text.splitlines())
-    return rules.can_fetch(AGENT, url)
+    path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+    best = (0, True)
+    for allowed, rule in _rules(text):
+        body = rule[:-1] if rule.endswith("$") else rule
+        pattern = ".*?".join(map(re.escape, body.split("*"))) + ("$" if rule.endswith("$") else "")
+        if re.match(pattern, path):
+            best = max(best, (len(rule), allowed))
+    return best[1]
 
 
 def _json(data):
@@ -393,10 +439,15 @@ COMPLETE = ("greenhouse", "lever", "lever-eu", "ashby", "personio")
 # recruitee and workable boards were read live, but nothing says their lists are whole, so absence there closes nothing
 LIVE = COMPLETE + ("rss", "jobicy", "arbeitnow", "himalayas", "recruitee", "workable", "jobtech",
                    "teaching-vacancies")  # presence confirms the vacancy is open
-# Aggregators whose terms ask for a link back: shown next to their vacancies.
+# Documented for the employer's own careers site, or not clearly for third-party programs (docs/SOURCES.md): read when
+# the user adds one, never offered as a source. "rss" stands for the Teamtailor feeds found in listings.
+UNCLEAR = ("greenhouse", "lever", "lever-eu", "ashby", "personio", "recruitee", "workable", "rss")
+# Jobicy's API notes ask to start a synchronization no more than once an hour: seconds between two readings of a source
+LEAST_SECONDS = {"jobicy": 3600}
+# Sources that ask to be named and linked: shown next to their vacancies.
 CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("Jobicy", "https://jobicy.com"),
           "himalayas": ("Himalayas", "https://himalayas.app"),
-          "teaching-vacancies": ("Teaching Vacancies, Open Government Licence", "https://teaching-vacancies.service.gov.uk"),
+          "teaching-vacancies": ("Teaching Vacancies, Open Government Licence v3.0", "https://teaching-vacancies.service.gov.uk"),
           "nhs-jobs": ("NHS Jobs", "https://www.jobs.nhs.uk")}
 ARBEITNOW_PAGES = 5  # newest first; older entries are simply not read (the same for teaching-vacancies)
 

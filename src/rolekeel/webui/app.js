@@ -484,9 +484,14 @@ async function startSearch(everything) {
 
 const searching = () => !!(state.job && state.job.running);
 
+/* Some sources ask to be named and linked wherever their vacancies are shown. */
+function creditLine(credit) {
+  return credit ? el("div", { class: "muted" }, "Vacancy listed by ", safeLink(credit.url, credit.name)) : null;
+}
+
 function sourceResult(r) {
   const name = el("strong", { text: sourceName(r.source) });
-  if (r.resting_until !== undefined) return [name, ": resting until " + r.resting_until + ", not read."];
+  if (r.resting_until !== undefined) return [name, ": resting until " + r.resting_until + ", not read." + (r.why ? " (" + r.why + ")" : "")];
   if (r.error) return [name, " ", badge("error", "error", "bad"), " " + plain(r.error)];
   const parts = [plural(r.listed, "listing"), r.matching + " matching", r.added.length + " new"];
   if (r.duplicate) parts.push(plural(r.duplicate, "duplicate") + " skipped");
@@ -591,7 +596,7 @@ async function todayScreen(ctx) {
   for (const item of data.items) {
     out.push(el("article", { class: "card" },
       el("div", { class: "row spread" },
-        el("div", null, el("h2", null, vacancyLink(item.id, item.title)), el("div", { class: "muted wrap", text: item.company })),
+        el("div", null, el("h2", null, vacancyLink(item.id, item.title)), el("div", { class: "muted wrap", text: item.company }), creditLine(item.credit)),
         el("div", { class: "row" }, el("span", { class: "muted", text: RELEVANCE[item.relevance?.level] || "" }), badge(item.decision), badge(item.verification))),
       facts([
         ["Why", item.why.length ? item.why.join("; ").replace(/\blane '/g, "direction '") : "nothing in the records speaks for it yet"],
@@ -710,7 +715,7 @@ async function vacanciesScreen({ onDirty }) {
       v.error
         ? [v.id, "Unreadable file: " + v.error, "", "", "", "", "", ""]
         : [[vacancyLink(v.id, v.title), el("div", { class: "muted", text: [RELEVANCE[v.relevance], v.lane ? "direction " + v.lane : ""].filter(Boolean).join(" · ") })],
-          v.company, v.location, badge(v.decision), v.age_label || "", badge(v.verification), badge(v.history),
+          [v.company, creditLine(v.credit)], v.location, badge(v.decision), v.age_label || "", badge(v.verification), badge(v.history),
           [badge(v.status), v.dismissed ? [" ", badge("dismissed")] : null]])),
     shown.length > state.rows ? el("button", { type: "button", text: "Show more (" + (shown.length - state.rows) + " not shown)",
       onclick: () => { state.rows += 200; draw(); } }) : "");
@@ -796,7 +801,7 @@ async function vacancyScreen(ctx) {
     heading(v.title, badge(d.decision), badge(d.verification), badge(d.status)),
     el("div", { class: "muted wrap", text: [v.company, v.location, v.country, v.arrangement, v.employment_type].filter(Boolean).join(" · ") })];
   if (v.url) out.push(el("div", null, safeLink(v.url)));
-  if (d.credit) out.push(el("div", { class: "muted" }, "Vacancy listed by ", safeLink(d.credit.url, d.credit.name)));
+  if (d.credit) out.push(creditLine(d.credit));
   if (d.dismissed) {
     out.push(el("section", { class: "card caution" },
       el("p", { class: "wrap", text: "Dismissed (" + d.dismissed + "). It is kept but not shortlisted." }),
@@ -1806,7 +1811,7 @@ async function welcomeScreen({ onDirty }) {
     ["Where to find jobs", [
       el("div", { class: "fields" }, field("Job titles you want", titles, "One per line. Leave empty to take every title.", "full"),
         field("An employer's careers page", address, "Optional. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds.", "full")),
-      el("label", { class: "check" }, germany, " Also read Arbeitnow's public list of jobs in Germany"),
+      el("label", { class: "check" }, germany, " Also read Arbeitnow's public list of jobs in Germany. Its terms: link back to Arbeitnow (Rolekeel shows the link), and commercial use of its API needs its agreement."),
       muted(sources.sources.length ? "You already have " + plural(sources.sources.length, "source") + "; they stay." : "You can add and remove sources later. Check a site's terms before you add it.")]],
   ];
 
@@ -2037,7 +2042,7 @@ function employerCard(overview, follow) {
     table(["Employer", "Openings", "Matching", "Their careers page"], overview.employers.map((e) => [
       [e.company, el("div", { class: "muted wrap", text: e.titles.slice(0, 3).join(" · ") })], String(e.openings), String(e.matching),
       e.careers ? el("button", { type: "button", text: "Add as source", "aria-label": "Add " + e.company + " as a source",
-        onclick: () => follow({ kind: e.careers.kind, board: e.careers.board, company: e.company }) }) : "address not known"])));
+        onclick: () => follow({ kind: e.careers.kind, board: e.careers.board, company: e.company }) }) : e.website ? safeLink(e.website, "Open careers page") : "address not known"])));
 }
 
 function suggestedCard(overview, follow, off) {
@@ -2055,7 +2060,7 @@ function suggestedCard(overview, follow, off) {
 /* The daily search: Windows asks you to confirm, in its own box. */
 function scheduleCard(ctx, data) {
   if (!data) return null;
-  const time = input({ type: "time", value: data.installed ? data.time || "" : "08:00", required: true });
+  const time = input({ type: "time", value: data.installed ? data.time || "" : "08:17", required: true });
   keepFields(ctx, "schedule", { time });
   const notifyBox = el("input", { type: "checkbox", onchange: async (e) => {
     try { await api("/api/notify", { on: e.target.checked }); } catch (error) { fail(error); }

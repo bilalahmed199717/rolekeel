@@ -52,7 +52,8 @@ def _time(value):
     return value
 
 
-def describe(ws, at="08:00"):
+# not on the hour: Jobicy asks scheduled readers to avoid minute 00
+def describe(ws, at="08:17"):
     _time(at)
     line = subprocess.list2cmdline(command(ws))
     if os.name == "nt":
@@ -72,7 +73,7 @@ def _schtasks(arguments, run):
     return result.stdout
 
 
-def install(ws, at="08:00", run=subprocess.run):
+def install(ws, at="08:17", run=subprocess.run):
     if not installed_package():
         raise WorkspaceError("Install Rolekeel first (python -m pip install .), so the scheduled run can find it.")
     line = subprocess.list2cmdline(command(ws))

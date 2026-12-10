@@ -1,14 +1,15 @@
 """Employers worth a look, taken only from listings your sources already returned. Nothing is requested or crawled.
 
 Job boards and feeds name many employers. For each, the openings that fit your lanes and the skills those name are
-counted. A careers page is offered only when an address inside the fetched listing is one Rolekeel can read and names
-that employer; no address is ever guessed or tried.
+counted. A careers page is shown only when an address inside the fetched listing is one Rolekeel can read and names
+that employer; no address is ever guessed or tried. For boards.UNCLEAR kinds it is a website link to open yourself,
+never a source to add.
 """
 import re
 import unicodedata
 import urllib.parse
 
-from . import discovery, places, skills
+from . import boards, discovery, places, skills
 from .duplicates import canonical_company, employer_match
 from .schema import WorkspaceError
 
@@ -89,7 +90,8 @@ def suggest(ws, limit=15):
     """Employers seen in job-board listings that fit your lanes, best first.
 
     -> [{"company", "openings", "matching", "titles", "lanes", "your_skills", "seen_in": [source key], "last_seen",
-    "careers": {"kind", "board", "address"} or None}]"""
+    "careers": {"kind", "board", "address"} or None, "website": address or ""}]. "careers" is a source that may be
+    suggested; "website" is a careers page of a boards.UNCLEAR kind, for the person to open."""
     state = discovery.load(ws)
     try:
         profile = ws.profile()
@@ -132,7 +134,10 @@ def suggest(ws, limit=15):
             continue
         if careers and (careers["kind"], careers["board"].lower()) in used:
             continue
+        unclear = bool(careers) and careers["kind"] in boards.UNCLEAR
+        item["careers"] = None if unclear else careers
+        item["website"] = careers["address"] if unclear else ""
         item["your_skills"] = sorted(item.pop("skills") & mine, key=str.casefold)
         result.append(item)
-    result.sort(key=lambda r: (-len(r["your_skills"]), -r["matching"], r["careers"] is None, r["company"].casefold()))
+    result.sort(key=lambda r: (-len(r["your_skills"]), -r["matching"], not (r["careers"] or r["website"]), r["company"].casefold()))
     return result[:limit]

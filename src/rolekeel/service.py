@@ -101,15 +101,17 @@ def overview(ws):
 
 def daily_list(ws, lane=None, limit=25):
     items, left_out = shortlist.build(ws, lane=lane or None)
+    state = discovery.load(ws)["vacancies"]
     for item in items:
         item.pop("order", None)
+        item["credit"] = _credit(state.get(item["id"], {}).get("source", ""))
     return {"items": items[:limit], "total": len(items), "left_out": left_out,
             "lanes": [lane_["name"] for lane_ in lanes_of(ws)]}
 
 
 def _credit(source):
     """Some sources ask to be named and linked wherever their vacancies are shown."""
-    name, url = boards.CREDIT.get(source.split(":", 1)[0], ("", ""))
+    name, url = boards.CREDIT.get(str(source).split(":", 1)[0], ("", ""))
     return {"name": name, "url": url} if name else None
 
 
@@ -241,7 +243,8 @@ def vacancies(ws):
                          "relevance": result["relevance"]["level"], "score": result["relevance"]["score"],
                          "history": duplicates.check(vacancy, index)["decision"],
                          "verification": discovery.verification(entry, today), "status": status.get(vacancy_id, ""),
-                         "dismissed": bool(entry.get("dismissed")), "lane": entry.get("lane", "")})
+                         "dismissed": bool(entry.get("dismissed")), "lane": entry.get("lane", ""),
+                         "credit": _credit(entry.get("source", ""))})
     return {"items": rows, "searches": appstate.load(ws)["searches"],
             "waiting": sorted(waiting.items(), key=lambda item: (-item[1], item[0]))}
 
@@ -310,7 +313,7 @@ def save_facts_text(ws, text):
     return {}
 
 
-def schedule_info(ws, at="08:00", run=None):
+def schedule_info(ws, at="08:17", run=None):
     """How to run discovery automatically, and whether the task exists."""
     reports = sorted((ws.root / "reports").glob("daily-*.txt"), reverse=True) if (ws.root / "reports").is_dir() else []
     lines = [line for line in schedule.describe(ws, at) if not line.startswith("Add it with:")]  # a command-line hint

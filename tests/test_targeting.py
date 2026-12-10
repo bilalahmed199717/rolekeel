@@ -163,11 +163,10 @@ class Running(WorkspaceCase):
                            links="https://fjordlykta.teamtailor.com/jobs/1"),
                        job(2, "Analyst", company="Brightmoor",
                            links="https://boards.greenhouse.io/embed/job_app?for=brightmoorcareers&token=1")])
-        found = {e["company"]: e["careers"] for e in employers.suggest(self.ws)}
-        self.assertEqual((found["Fjordlykta AB"]["kind"], found["Fjordlykta AB"]["board"]),
-                         ("rss", "https://fjordlykta.teamtailor.com/jobs.rss"))
-        self.assertEqual((found["Brightmoor"]["kind"], found["Brightmoor"]["board"]),
-                         ("greenhouse", "brightmoorcareers"))
+        found = {e["company"]: e for e in employers.suggest(self.ws)}  # a link to open, never a source to add
+        self.assertEqual([found[n]["careers"] for n in ("Fjordlykta AB", "Brightmoor")], [None, None])
+        self.assertEqual(found["Fjordlykta AB"]["website"], "https://fjordlykta.teamtailor.com/jobs/1")
+        self.assertIn("for=brightmoorcareers", found["Brightmoor"]["website"])
 
     def test_addresses(self):
         for address, expected in (
