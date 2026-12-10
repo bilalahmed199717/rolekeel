@@ -25,7 +25,30 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 
 ## How screening was measured
 
-**The newest check (2026-12-10, second round).** 130 postings from employers not used before, 66 in German and 64 in
+**The newest check (2026-12-10, third round, one policy table).** 220 new postings, five fictional people, three of them
+in occupations not used before (accounting, nursing, HR). Two AI labellers agreed on 194: 50 suitable, 26 borderline,
+118 unsuitable. Run once, after the code was committed.
+
+| Balanced | Previous build | Now |
+|---|---|---|
+| Suitable jobs shown `ELIGIBLE` | 31 of 50 | 32 of 50 |
+| Share of `ELIGIBLE` jobs that are suitable | 31 of 50 | 32 of 51 |
+| Suitable jobs wrongly excluded | 3 | 3 |
+| Unsuitable jobs shown `ELIGIBLE` | 11 of 118 | 11 of 118 |
+| Unsuitable jobs excluded | 40 | 36 |
+| Jobs of another occupation recognised | 30 of 60 | 37 of 60 |
+| Shortlist order, nDCG (first ten) | 0.785 (0.666) | 0.786 (0.679) |
+
+Flexible, which now asks instead of passing related experience or a missing skill: suitable shown `ELIGIBLE` fell from
+38 to 32, unsuitable shown `ELIGIBLE` from 14 to 11. Strict: 31 to 32 suitable, 53 to 50 unsuitable excluded.
+
+Read it as: screening decisions did not improve on unseen postings, although they did on development data. Fewer jobs
+are excluded than before (they are left as `REVIEW`). The engine reads under half of the mandatory requirements the
+labellers listed (435 of 1021 for one, 402 of 982 for the other), and hours, residence, certificates and free-form
+requirements almost not at all. With three typed search titles, the title filter still drops 20 of the 50 suitable
+jobs. The higher shares than in earlier rounds come from different people and postings and are not a trend.
+
+**The check before it (2026-12-10, second round).** 130 postings from employers not used before, 66 in German and 64 in
 English, five fictional people with fuller `[background]` facts, chosen so that more of them are attainable. Two AI
 labellers worked separately without the code, judging each posting `suitable`, `borderline` or `unsuitable`; they
 agreed on 116, used below. Development used a separate set split by employer. Run once, after the code was committed.
