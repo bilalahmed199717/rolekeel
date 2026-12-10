@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import (__version__, analytics, approvals, boards, cvgen, datafolder, demo, desktop, discovery, duplicates, facts, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
-from . import appstate, careers, followups, notify
+from . import appstate, careers, followups, notify, recovery
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
 
 
@@ -597,8 +597,19 @@ def command_approve(args):
 
 
 def command_submitted(args):
-    approvals.record_submitted(Workspace.open(args.workspace), args.id, args.note, args.cv)
+    approvals.record_submitted(Workspace.open(args.workspace), args.id, args.note, args.cv, on=args.date)
     out("Recorded as applied.")
+
+
+def command_recover(args):
+    ws = Workspace.open(args.workspace)
+    broken = recovery.problems(ws)
+    if not args.file:
+        for item in broken:
+            out(item["message"])
+        out(f"To recover one: {again(args, 'recover <file name>')}" if broken else "No damaged records.")
+        return 0
+    out(recovery.recover(ws, args.file)["message"])
 
 
 def command_status(args):
@@ -606,7 +617,7 @@ def command_status(args):
     if args.status == "applied":
         raise WorkspaceError("'applied' is recorded with: rolekeel submitted <id> (it needs your approval).")
     record = next((r for r in tracker.records(ws) or [] if r.get("id") == args.id), None)
-    tracker.save(ws, record or ws.vacancy(args.id), args.status, args.note, on=args.date)
+    tracker.save(ws, record or ws.vacancy(args.id), args.status, args.note, on=args.date, reopened=args.reopened)
     out(f"{args.id}: {args.status}")
 
 
@@ -686,10 +697,14 @@ def parser():
     add("review", command_review, "show the application package and its checks", vid)
     add("approve", command_approve, "approve a reviewed package (a person, at a terminal)", vid)
     add("submitted", command_submitted, "record that YOU submitted an approved application", vid, note,
-        (("--cv",), {"default": "", "help": "name of the CV variant, for stats"}))
+        (("--cv",), {"default": "", "help": "name of the CV variant, for stats"}),
+        (("--date",), {"default": "", "help": "the day you sent it, if earlier than today (YYYY-MM-DD)"}))
+    add("recover", command_recover, "list damaged records, or recover one from its last good copy",
+        (("file",), {"nargs": "?", "default": ""}))
     add("status", command_status, "record a later outcome", vid,
         (("status",), {"choices": [s for s in tracker.STATUSES if s != "applied"]}), note,
-        (("--date",), {"default": "", "help": "YYYY-MM-DD when it happened (default today)"}))
+        (("--date",), {"default": "", "help": "YYYY-MM-DD when it happened (default today)"}),
+        (("--reopened",), {"action": "store_true", "help": "a recorded rejection or withdrawal no longer holds"}))
     add("tracker", command_tracker, "show the application tracker")
     add("import-history", command_import_history, "import past applications from CSV or JSON",
         (("file",), {"nargs": "?"}), (("--dry-run",), {"action": "store_true", "help": "preview only"}),

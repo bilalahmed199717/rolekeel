@@ -1,14 +1,19 @@
 """Damaged records and their recovery, rolling copies, earlier application dates and the order of a status history.
 Fictional data in temporary folders only."""
+import contextlib
+import io
+import tempfile
 import unittest
 import zipfile
 from datetime import date, timedelta
+from pathlib import Path
 
 from helpers import WorkspaceCase
 from test_app import Served
 
-from rolekeel import analytics, approvals, appstate, datafolder, discovery, history, recovery, service, settings, storage, tracker
+from rolekeel import analytics, approvals, appstate, cli, datafolder, discovery, history, recovery, service, settings, storage, tracker
 from rolekeel.schema import WorkspaceError
+from rolekeel.workspace import Workspace
 
 
 def ago(days):
@@ -384,6 +389,18 @@ class RecordsInTheWindow(Served):
         self.assertEqual(post("/api/vacancy/status", status="rejected", date=ago(3)), 200)
         self.assertEqual(post("/api/vacancy/status", status="interview", date=ago(1)), 400)
         self.assertEqual(post("/api/vacancy/status", status="interview", date=ago(1), reopened=True), 200)
+
+
+class CommandLine(unittest.TestCase):
+    def test_a_damaged_record_is_listed_and_recovered(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as shown:
+            root = Path(folder) / "ws"
+            cli.main(["init", "--workspace", str(root)])
+            (root / "tracker.json").write_text("[", encoding="utf-8")
+            cli.main(["recover", "--workspace", str(root)])
+            cli.main(["recover", "tracker.json", "--workspace", str(root)])
+            self.assertIn("tracker.json recovered", shown.getvalue())
+            self.assertEqual(recovery.problems(Workspace.open(str(root))), [])
 
 
 if __name__ == "__main__":

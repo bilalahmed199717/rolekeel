@@ -46,6 +46,13 @@
 - German cover letters
 - Title matching covers translations, word forms and German compounds; jobs held back by filters are listed and can be
   added
+- Damaged records are reported and can be recovered (window, or `rolekeel recover`); the damaged file is moved aside,
+  never deleted, and rolling copies are kept. A damaged approvals ledger means nothing is approved
+- An application sent earlier can be recorded with its real date and corrected later; contradictory new status entries
+  are refused, stored history is never rewritten
+- CV drafts show which recorded fact backs each requirement; follow-ups can be stopped or marked done
+  (`rolekeel follow-up`); Insights states sample sizes and uncertainty
+- NHS Jobs added (personal, non-commercial use); the Sources screen suggests sources and more job titles are matched
 - Stored postings are read in the background at start and after changes
 - Alternatives such as "or ongoing studies" are read; founders' and company descriptions are not read as requirements;
   a country or town named in the location counts; volunteer, commission-only and unled team-lead roles are questioned
