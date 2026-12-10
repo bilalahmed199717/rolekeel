@@ -47,6 +47,11 @@
 - Title matching covers translations, word forms and German compounds; jobs held back by filters are listed and can be
   added
 - Stored postings are read in the background at start and after changes
+- Alternatives such as "or ongoing studies" are read; founders' and company descriptions are not read as requirements;
+  a country or town named in the location counts; volunteer, commission-only and unled team-lead roles are questioned
+- Jobs of another occupation and senior roles are recognised better and ordered lower
+- The Vacancies screen says which missing profile facts keep jobs open; documents can be removed (moved aside)
+- Fixed: typed input lost on redraw, filter discarded without sources, double question when closing during a search
 - Measured limits: [docs/LIMITATIONS.md](docs/LIMITATIONS.md)
 
 ## 0.1.0 (2026-12-07)

@@ -8,8 +8,8 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 - The installer and program are not code signed, so Windows SmartScreen warns before first use.
 - The window needs the Microsoft Edge WebView2 runtime (part of Windows 11); without it Rolekeel opens in a browser.
 - Closing the window does not warn about a form you have typed into and not saved.
-- The first view of vacancies not yet read takes about 8 seconds for 400; a search reads them before it finishes, and
-  later views take under a second, also after a restart.
+- Reading 400 new vacancies takes several seconds. The window does it in the background at start, after a change and
+  at the end of a search; a list opened before that has finished waits for it.
 - Moving the data folder waits for the window's own changes, but not for a daily run or a command started elsewhere.
 - Links (symlinks) inside the data folder are not moved or backed up.
 - Tested on one Windows 11 computer. Not tested: Windows 10, an account without WebView2, high contrast, screen readers.
@@ -20,7 +20,33 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 
 ## How screening was measured
 
-**The newest check (2026-12-10, screening from typed requirements and candidate facts).** 110 postings from employers
+**The newest check (2026-12-10, second round).** 130 postings from employers not used before, 66 in German and 64 in
+English, five fictional people with fuller `[background]` facts, chosen so that more of them are attainable. Two AI
+labellers worked separately without the code, judging each posting `suitable`, `borderline` or `unsuitable`; they
+agreed on 116, used below. Development used a separate set split by employer. Run once, after the code was committed.
+
+| 20 suitable, 14 borderline, 82 unsuitable (Balanced) | Previous build | Now |
+|---|---|---|
+| Suitable jobs shown `ELIGIBLE` (recall) | 2 | 6 |
+| Share of `ELIGIBLE` jobs that are suitable (precision) | 2 of 9 | 6 of 13 |
+| Suitable jobs wrongly excluded | 0 | 0 |
+| Suitable jobs left in `REVIEW` | 18 | 14 |
+| Unsuitable jobs excluded | 23 | 31 |
+| Unsuitable jobs shown `ELIGIBLE` | 6 | 6 |
+| Share of excluded jobs that are unsuitable | 23 of 25 | 31 of 35 |
+| Jobs of another occupation recognised | 6 of 32 | 11 of 32 |
+| Related jobs wrongly marked another field | 7 of 57 | 0 of 57 |
+| Shortlist order, nDCG (first ten) | 0.610 (0.512) | 0.691 (0.620) |
+
+Flexible: suitable shown `ELIGIBLE` 2 before, 9 now, but unsuitable shown `ELIGIBLE` 6 before, 11 now. Strict: suitable
+shown `ELIGIBLE` 2 before, 6 now; unsuitable excluded 34 before, 41 now.
+
+Read it as: better, and still a first sort. Most suitable jobs still say `REVIEW`, 45 of 82 unsuitable jobs are not
+excluded, and two in three jobs of another occupation are not recognised. The labellers are AI, the people fictional.
+On the development set the same changes looked far larger (suitable `ELIGIBLE` 5 to 13 of 17): treat development
+figures as optimistic.
+
+**The check before it (2026-12-10, screening from typed requirements and candidate facts).** 110 postings from employers
 not used before, 58 in German and 52 in English, five fictional people whose profiles state the new `[background]`
 facts. Two AI labellers worked separately without seeing the code and agreed on the eligibility answer for 99 of 110
 (101 for Strict); the figures are for those they agreed on. The code was committed after the run without rule changes.

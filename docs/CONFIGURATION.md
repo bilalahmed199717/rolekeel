@@ -190,6 +190,12 @@ How the statuses are reached:
 - When you will not relocate, an on-site job more than 100 km from your city is unmet only if the posting asks you to be
   there; if it says nothing about it, or also mentions remote work or other sites, it is a question.
 
+- "A degree or ongoing studies" is met by either. "First" or "basic knowledge" of a tool is only noted when your
+  experience list is marked complete.
+- Company and founder descriptions are not read as requirements.
+- Questions are also raised for a volunteer role, commission-only pay, and a team-lead title when your profile states no
+  leadership experience.
+
 Unmet needs a stated fact: `student = "no"`, a `degree_level`, `study_fields`, `licences`, a `0` in
 `[background.experience]`, or `experience_complete = true`. A plainly required PhD with none in `qualifications` also
 blocks. Each open item that a fact of yours would settle names that `profile.toml` key.
