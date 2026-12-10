@@ -8,18 +8,48 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 - The installer and program are not code signed, so Windows SmartScreen warns before first use.
 - The window needs the Microsoft Edge WebView2 runtime (part of Windows 11); without it Rolekeel opens in a browser.
 - Closing the window does not warn about a form you have typed into and not saved.
-- The first view of a long vacancy list reads every posting (about a twentieth of a second each); later views are quick.
+- The first view of vacancies not yet read takes about 8 seconds for 400; a search reads them before it finishes, and
+  later views take under a second, also after a restart.
 - Moving the data folder waits for the window's own changes, but not for a daily run or a command started elsewhere.
 - Links (symlinks) inside the data folder are not moved or backed up.
 - Tested on one Windows 11 computer. Not tested: Windows 10, an account without WebView2, high contrast, screen readers.
 - No installer for macOS or Linux.
 - Distance filtering uses an offline town list; an unknown place never excludes a job.
 - Notifications are sent only by the installed Windows app, after the daily run.
-- The cover letter is drafted in English only; CV headings can be German.
+- CV and cover letter drafts use English or German framing; your own facts are not translated.
 
 ## How screening was measured
 
-**The newest check (2026-12-10, after the three screening policies): no gain in eligibility.** 120 postings from
+**The newest check (2026-12-10, screening from typed requirements and candidate facts).** 110 postings from employers
+not used before, 58 in German and 52 in English, five fictional people whose profiles state the new `[background]`
+facts. Two AI labellers worked separately without seeing the code and agreed on the eligibility answer for 99 of 110
+(101 for Strict); the figures are for those they agreed on. The code was committed after the run without rule changes.
+
+| Balanced and Flexible (same result): 56 should be excluded, 38 need your look, 5 are suitable | Previous build | Now |
+|---|---|---|
+| Unsuitable jobs excluded | 0 | 17 |
+| Unsuitable jobs shown `ELIGIBLE` | 12 (Flexible 15) | 1 |
+| "Needs your look" jobs wrongly excluded | 0 | 2 |
+| "Needs your look" jobs shown `ELIGIBLE` | 20 | 7 |
+| Suitable jobs wrongly excluded | 0 | 0 |
+| Suitable jobs shown `ELIGIBLE` | 2 | 1 |
+| Agrees with the label | 20 of 99 | 47 of 99 |
+
+Strict: unsuitable excluded 11 before, 28 of 61 now; shown `ELIGIBLE` 12 before, 1 now; agreement 28 before, 55 of 101
+now.
+
+Read it as: far fewer unsuitable jobs look clean, but most answers are still `REVIEW` (80 of 110 in Balanced, 74
+before) and `ELIGIBLE` became rare (9 of 110, 36 before). The program found 318 of the 568 mandatory requirements one
+labeller listed (360 of 650 for the other), and about three in four of the requirements it reported matched a listed
+one. **Exclusions depend on your facts:** with no `[background]` section the same set gives 2 exclusions of 56, and 53
+become `REVIEW`. Only 5 postings were clearly suitable, so this set says little about how well good jobs are
+recognised.
+
+Relevance did not improve: it found 9 of the 31 postings in another occupation. A BM25 text ranking and role-level
+corrections gained on development data but not on this set, so they were removed. ESCO, spaCy, Snowball, RapidFuzz and
+others were tried on development data and gave no change to any eligibility answer.
+
+**The check before it (after the three screening policies): no gain in eligibility.** 120 postings from
 employers not used before, 64 in English and 56 in German, five fictional people, labelled by an AI labeller that had
 not read the code. Run once; no rule was changed afterwards.
 

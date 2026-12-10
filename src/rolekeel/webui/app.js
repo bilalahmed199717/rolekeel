@@ -755,6 +755,21 @@ async function vacancyScreen({ arg: id, onDirty }) {
     await changed("Recorded that you saw it " + what + ".");
   });
 
+  const STATES = { met: ["you have it", "good"], unmet: ["not met", "bad"], unknown: ["not known", "warn"], transferable: ["close to yours", "warn"] };
+  const asked = (d.requirements || []).length ? card("What the posting asks",
+    muted("Read from the posting by fixed rules, which can miss or misread a line. Check the posting itself."),
+    table(["Asked", "Needed?", "You", "Why"], d.requirements.map((r) => {
+      const [text, kind] = STATES[r.status] || [r.status, ""];
+      return [el("div", { class: "wrap", text: r.quote ? plain(r.quote) : r.type.replaceAll("_", " ") }),
+        r.mandatory ? "required" : "preferred", badge(text, text, kind), el("div", { class: "wrap muted", text: plain(r.why) })];
+    }))) : null;
+  const strength = d.competitiveness;
+  const standing = strength && strength.level !== "unknown" ? card("How strong an application would be",
+    el("p", null, badge(strength.level, strength.level, { strong: "good", fair: "warn", weak: "bad" }[strength.level] || ""),
+      " ", el("span", { class: "muted", text: "Separate from whether you may apply; it never excludes a job." })),
+    [["In your favour", strength.strengths], ["Gaps", strength.gaps], ["Not known", strength.unknown]].map(([title_, items]) =>
+      items.length ? [el("h3", { text: title_ }), list(plainAll(items))] : null)) : null;
+
   out.push(el("div", { class: "grid" },
     card("Decision", el("p", null, badge(d.decision), " ", el("span", { class: "muted", text: RELEVANCE[d.relevance.level] || "" })),
       d.reasons.length ? list(d.reasons.map(reason)) : muted("No rule raised anything."),
@@ -772,7 +787,7 @@ async function vacancyScreen({ arg: id, onDirty }) {
           ? list(d.history.map((h) => [h.date || "date unknown", h.status, h.note].filter(Boolean).join(" - ")))
           : muted("Nothing recorded.")),
       card("Is it still open?", el("p", null, badge(d.verification), d.checked_on ? " last checked " + d.checked_on : ""),
-        el("div", { class: "row" }, verify, seen("open"), seen("closed"))))));
+        el("div", { class: "row" }, verify, seen("open"), seen("closed"))))), standing, asked);
 
   out.push(card("Description",
     el("div", { class: "pre", tabindex: "0", text: v.description || "" }),

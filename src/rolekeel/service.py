@@ -89,9 +89,11 @@ def vacancy_detail(ws, vacancy_id):
     record = next((r for r in tracker.records(ws) or [] if r.get("id") == vacancy_id), None)
     ledger = [r for r in storage.read_jsonl(ws.approvals_path) if r.get("vacancy") == vacancy_id]
     assessment = ws.assessments / f"{vacancy_id}.json"
+    result = screening.assess(vacancy, ws.profile(), titles=shortlist.target_titles(ws))
     return {
         "vacancy": vacancy,
-        "relevance": screening.assess(vacancy, ws.profile(), titles=shortlist.target_titles(ws))["relevance"],
+        "relevance": result["relevance"], "requirements": result["requirements"],
+        "competitiveness": result["competitiveness"],
         "freshness": discovery.freshness(state, date.today()),
         "decision": package["eligibility"]["decision"],
         "reasons": package["eligibility"]["reasons"],

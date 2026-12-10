@@ -161,7 +161,7 @@ def _skill(need, facts):
             missing.append(name)
             absent = absent and (_is_zero(spellings, facts) or facts.complete)
     if not missing or need.get("choice") and len(missing) < len(need["names"]):
-        return MET, "you list it"
+        return MET, "you list " + ", ".join(n for n in need["names"] if n not in missing)
     names = ", ".join(missing[:5])
     if absent:
         return UNMET, f"not in your profile: {names}"

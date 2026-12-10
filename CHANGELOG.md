@@ -27,6 +27,14 @@
 - Relevance to your field, shown and used for ordering only
 - Source health, freshness of postings, preferred places with a distance, employer suggestions, Himalayas
 - Windows notification after the daily run; tailored CV ordering and coverage; career directions (`careers`)
+- Screening reads typed requirements and compares them with new `[background]` facts (student status, degree, field,
+  experience by area, licences). **Changed behaviour:** enrolment, degree, field, licence or stated-experience
+  requirements you do not meet now exclude, and some approvals have to be repeated
+- Competitiveness (strong, fair, weak) shown apart from eligibility, with the evidence for each requirement
+- Assessments are kept on disk, so long lists open quickly after a restart
+- Targeting of imported jobs by title, country, city, place of work and kind of job; sources JobTech (Sweden) and
+  Teaching Vacancies (England)
+- German cover letters
 - Measured limits: [docs/LIMITATIONS.md](docs/LIMITATIONS.md)
 
 ## 0.1.0 (2026-12-07)
