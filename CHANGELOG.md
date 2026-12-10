@@ -57,6 +57,8 @@
   are refused, stored history is never rewritten
 - CV drafts show which recorded fact backs each requirement; follow-ups can be stopped or marked done
   (`rolekeel follow-up`); Insights states sample sizes and uncertainty
+- Your job titles now come first instead of being the only way in: close matches are also taken and marked, and the
+  shortlist ranks postings of your field higher
 - NHS Jobs is not read automatically (its terms do not clearly allow it): a website link is given instead. The Sources screen suggests sources and more job titles are matched
 - Stored postings are read in the background at start and after changes
 - Alternatives such as "or ongoing studies" are read; founders' and company descriptions are not read as requirements;

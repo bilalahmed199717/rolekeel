@@ -6,9 +6,10 @@ orders the shortlist: "on", "adjacent" (a neighbouring family, or one you have u
 "unknown" when either side says too little. A word that is not listed makes the answer "unknown", not "unrelated".
 How senior the title is, is a separate answer ("seniority", "seniority_gap") and does not change the level.
 """
+import functools
 import re
 
-from . import occupations
+from . import boards, occupations
 
 ON, ADJACENT, UNRELATED, UNKNOWN = "on", "adjacent", "unrelated", "unknown"
 
@@ -22,6 +23,15 @@ _GENERIC_SKILLS = frozenset(("excel", "ms excel", "microsoft excel", "ms office"
 # tools used in many occupations: they say nothing about yours
 _TOOLS = _GENERIC_SKILLS | frozenset(("sap", "crm", "salesforce", "google analytics", "jira", "confluence", "canva",
                                       "linkedin", "scrum", "documentation", "training"))
+SHARE_POINTS = 60       # times the share of the posting's field words that are of your fields
+OTHER_KIND_POINTS = 30  # a student job or internship you did not ask for, or the reverse
+
+
+def fit_points(fit):
+    """One number for how close an answer of `relevance` is to you. It orders; it never excludes."""
+    return fit["score"] + SHARE_POINTS * fit.get("share", 0) - OTHER_KIND_POINTS * bool(fit.get("other_kind"))
+
+
 SENIOR = re.compile(r"\b(?:senior|sr\.?|staff|lead|principal|head of|director|manager(?:in)? of)\b|"
                     r"(?<!beg)(?<!halb)leiter(?:in)?\b|\bleitung\b|teamlead", re.I)
 _JUNIOR = re.compile(r"junior|trainee|werkstudent|working student|praktik|\bintern(?:ship)?\b|assist|studentische|"
@@ -62,9 +72,47 @@ def _target(titles, title):
                                                      _words(t) and _words(t) <= have)), None)
 
 
+_PLACED = frozenset(("working-student", "internship"))
+
+
+_SHARE_OF = 6000  # characters of a posting read for the share: what the job is stands at the top
+
+
+@functools.lru_cache(maxsize=2048)  # one search asks about the same posting several times
+def _field_words(text):
+    """-> {family: (how often its words occur, how many different ones)}."""
+    found = {name: [m.group(0).casefold() for m in pattern.finditer(text)]
+             for name, pattern in occupations.FAMILIES.items()}
+    return {name: (len(words), len(set(words))) for name, words in found.items()}
+
+
+def field_share(text, mine):
+    """Of the field words the posting uses, the share that belongs to your fields (0 when there are none either way)."""
+    hits = _field_words(text[:_SHARE_OF])
+    total = sum(count for count, _ in hits.values())
+    return round(sum(hits[name][0] for name in mine) / total, 3) if total else 0.0
+
+
+def kind_mismatch(vacancy, profile):
+    """-> why the posting looks like another kind of job than your profile asks for, or "": a student job or internship
+    you did not ask for, or no student job, internship or part-time named while you ask only for those."""
+    wished = {str(x).casefold() for x in profile.get("employment_types", [])}
+    if not wished:
+        return ""
+    kinds = (boards.employment_kinds(vacancy.get("title")) or boards.employment_kinds(vacancy.get("employment_type")))
+    if kinds & _PLACED and not kinds & wished:
+        return "a student job or internship, which your profile does not ask for"
+    if wished & _PLACED and "full-time" not in wished and not kinds & (_PLACED | {"part-time"}):
+        return "it names no student job, internship or part-time, which your profile asks for"
+    return ""
+
+
 def relevance(vacancy, profile, titles=()):
     """-> {"level": on|adjacent|unrelated|unknown, "score": 0-100, "reasons": [short strings],
-    "seniority": entry|mid|senior|executive, "seniority_gap": years}."""
+    "seniority": entry|mid|senior|executive, "seniority_gap": years, "fields": [the posting's families], "share": 0-1,
+    "other_kind": text or ""}.
+
+    "share" and "other_kind" only order the shortlist (shortlist.priority); they do not change the level."""
     title = str(vacancy.get("title") or "")
     text = f"{title}\n{vacancy.get('description') or ''}"
     mine, some = profile_families(profile, titles)
@@ -77,8 +125,7 @@ def relevance(vacancy, profile, titles=()):
     if not theirs:
         # a title without a field word: the text decides, and only when a field comes up in several ways (two are
         # enough for a title that only names a kind of role)
-        counts = {name: len({m.group(0).casefold() for m in pattern.finditer(text)})
-                  for name, pattern in occupations.FAMILIES.items()}
+        counts = {name: different for name, (_, different) in _field_words(text).items()}
         best = max(counts.values(), default=0)
         needed = 2 if role else 3
         theirs, source = {name for name, n in counts.items() if n == best and n >= needed}, "posting"
@@ -108,6 +155,7 @@ def relevance(vacancy, profile, titles=()):
         else:
             level = UNRELATED
             reasons.append(f"{source} is in another field: {', '.join(sorted(theirs)[:2])}")
+    other_kind = kind_mismatch(vacancy, profile)
     if mentioned:
         reasons.append("mentions " + ", ".join(mentioned[:5]))
 
@@ -116,5 +164,7 @@ def relevance(vacancy, profile, titles=()):
     rank = occupations.seniority(title)
     if gap:
         reasons.append(f"{rank} title")
+    if other_kind:
+        reasons.append(other_kind)
     return {"level": level, "score": max(0, min(100, score)), "reasons": reasons, "seniority": rank,
-            "seniority_gap": gap}
+            "seniority_gap": gap, "fields": sorted(theirs), "share": field_share(text, mine), "other_kind": other_kind}

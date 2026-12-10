@@ -3,7 +3,7 @@ import unittest
 
 import helpers  # noqa: F401  (puts src on the path)
 from helpers import WorkspaceCase
-from rolekeel import discovery, titles
+from rolekeel import discovery, shortlist, titles
 from test_targeting import DAY, job
 
 
@@ -49,9 +49,9 @@ class Suggestions(unittest.TestCase):
 
 
 class LeftOut(WorkspaceCase):
-    def read(self, jobs, **source):
+    def read(self, jobs, skip=(), **source):
         (self.ws.root / "sources.toml").write_text(
-            '[target]\ntitles = ["data analyst"]\n\n[[source]]\nkind = "greenhouse"\nboard = "q"\n', encoding="utf-8")
+            f'[target]\ntitles = ["data analyst"]\nexclude_titles = {list(skip)}\n\n[[source]]\nkind = "greenhouse"\nboard = "q"\n', encoding="utf-8")
         sources, lanes = discovery.configuration(self.ws)
         (summary,) = discovery.run(self.ws, [{**sources[0], **source}], lanes, DAY,
                                    fetch=lambda *a, **k: [dict(j) for j in jobs])
@@ -59,7 +59,7 @@ class LeftOut(WorkspaceCase):
 
     def test_reported_and_recoverable(self):
         summary = self.read([job(1, "Data Analyst"), job(2, "BI Developer"), job(3, "Baker"), job(4, "Baker"),
-                             job(5, "Reporting Analyst", country="US", location="Austin")])
+                             job(5, "Reporting Analyst", country="US", location="Austin")], skip=("developer", "reporting"))
         self.assertEqual((len(summary["added"]), summary["left_out"]), (1, 4))
         self.assertEqual([(t["title"], t["count"], t["close"], t["why"]) for t in summary["left_out_titles"]][:1],
                          [("BI Developer", 1, True, "title")])
@@ -71,6 +71,45 @@ class LeftOut(WorkspaceCase):
         self.assertEqual(discovery.load(self.ws)["vacancies"][wanted]["source"], "greenhouse:q")
         self.assertEqual(discovery.left_out(self.ws)["total"], report["total"] - 1)
         self.assertEqual(discovery.keep(self.ws, [wanted], DAY)["duplicate"], [wanted])
+
+    def test_a_title_of_your_field_is_taken_and_marked(self):
+        summary = self.read([job(1, "BI Developer"), job(2, "Baker"), job(3, "Data Analyst")])
+        self.assertEqual((len(summary["added"]), summary["by_field"], summary["off_target"]), (2, 1, 1))
+        found = discovery.load(self.ws)["vacancies"]
+        marked = [self.ws.vacancy(i)["title"] for i, e in found.items() if e.get("found_by")]
+        self.assertEqual(marked, ["BI Developer"])
+        why = {i["title"]: i["why"] for i in shortlist.build(self.ws, today=DAY)[0]}
+        self.assertTrue(why["BI Developer"][0].startswith("not one of your job titles"), why)
+        self.assertFalse(any("not one of your job titles" in x for x in why["Data Analyst"]))
+
+    def test_your_titles_come_before_the_limit(self):
+        summary = self.read([job(1, "BI Developer", published="2030-01-09"),
+                             job(2, "Data Analyst", published="2030-01-01")], limit=1)
+        self.assertEqual([self.ws.vacancy(i)["title"] for i in summary["added"]], ["Data Analyst"])
+
+    def test_skipped_titles_are_never_widened(self):
+        lanes = [{"name": "data", "titles": ["data analyst"], "exclude_titles": ["developer"]}]
+        posting = {"title": "BI Developer"}
+        self.assertEqual(discovery.by_field(posting, {}, {}, {}, lanes), ("", None))
+        self.assertEqual(discovery.by_field(posting, {}, {"titles": ["data analyst"], "exclude_titles": ["developer"]}, {}, []),
+                         ("", None))
+        self.assertTrue(discovery.by_field(posting, {}, {"titles": ["data analyst"]}, {}, [])[0])
+        self.assertEqual(discovery.by_field(posting, None, {"titles": ["data analyst"]}, {}, []), ("", None))
+
+    def test_an_employer_you_excluded_is_not_widened(self):
+        posting = {"title": "BI Developer", "company": "Quillfeather"}
+        profile = {"exclude": {"employers": ["Quillfeather"]}}
+        self.assertEqual(discovery.by_field(posting, profile, {"titles": ["data analyst"]}, {}, []), ("", None))
+
+    def test_a_source_bound_to_a_lane_is_widened_from_that_lane_only(self):
+        (self.ws.root / "sources.toml").write_text(
+            '[[lane]]\nname = "data"\ntitles = ["data analyst"]\n\n[[lane]]\nname = "hr"\ntitles = ["recruiter"]\n\n'
+            '[[source]]\nkind = "greenhouse"\nboard = "q"\nlane = "hr"\n', encoding="utf-8")
+        sources, lanes = discovery.configuration(self.ws)
+        jobs = [job(1, "BI Developer"), job(2, "Talent Acquisition Partner")]
+        (summary,) = discovery.run(self.ws, sources, lanes, DAY, fetch=lambda *a, **k: [dict(j) for j in jobs])
+        self.assertEqual([(self.ws.vacancy(i)["title"], discovery.load(self.ws)["vacancies"][i]["lane"])
+                          for i in summary["added"]], [("Talent Acquisition Partner", "hr")])
 
     def test_what_a_limit_holds_back_is_kept_too(self):
         summary = self.read([job(1, "Data Analyst"), job(2, "Data Analyst II")], limit=1)

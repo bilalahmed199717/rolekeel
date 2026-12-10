@@ -17,7 +17,7 @@ import tomllib
 from datetime import date, timedelta
 from functools import lru_cache
 
-from . import area, boards, duplicates, occupations, places, storage, titles
+from . import area, boards, duplicates, occupations, places, preferences, relevance as fitness, storage, titles
 from .rules.stated import COUNTRIES
 from .schema import WorkspaceError, code, is_country_code
 
@@ -176,10 +176,20 @@ def off_target(job, target):
 
     Something the posting does not say never excludes it. Countries and cities are judged separately."""
     title = str(job.get("title") or "")
-    # "(Senior) Analyst" is open to others too
-    if title and (any(_names(x, _OPTIONAL.sub(" ", title)) for x in target.get("exclude_titles", [])) or
+    if title and (_skipped(title, target) or
                   (target.get("titles") and not any(_wanted(x, title) for x in target["titles"]))):
         return "title"
+    return _off_kind(job, target)
+
+
+def _skipped(title, target):
+    """A title you asked to skip. "(Senior) Analyst" is open to others too."""
+    return any(_names(x, _OPTIONAL.sub(" ", title)) for x in target.get("exclude_titles", []))
+
+
+def _off_kind(job, target):
+    """The part of `off_target` that has nothing to do with the title."""
+    title = str(job.get("title") or "")
     arrangement = str(job.get("arrangement") or "").lower()
     if target.get("arrangements") and arrangement and arrangement not in target["arrangements"]:
         return "arrangement"
@@ -249,6 +259,39 @@ def lane_of(title, source, lanes):
             if not lane.get("titles") or any(x.strip() and matches(x, title) for x in lane["titles"]):
                 return lane["name"]
     return None
+
+
+# ------------------------------------------------------------------------------------------------------- beyond titles
+# Job titles name one wording each, and many suitable postings use another. So a title you did not type is still taken
+# when it reads as your field and the field of your titles. Titles you skip stay skipped, and why a job was taken is kept and shown.
+def by_field(job, profile, target, source, lanes):
+    """-> (why a posting that names none of your titles is taken after all, its lane), or ("", None)."""
+    title = str(job.get("title") or "")
+    open_to = [lane for lane in lanes if not source.get("lane") or lane["name"] == source["lane"]]
+    if (profile is None or not title or _skipped(title, target) or (lanes and not open_to)
+            or any(x.strip() and _names(x, title) for lane in open_to for x in lane.get("exclude_titles", []))
+            or any(severity == "block" for severity, _ in preferences.exclusions(job, profile))  # you excluded it
+            or occupations.seniority_gap(title, profile.get("years_experience"))):  # too senior for you: not widened
+        return "", None
+    # a source bound to a lane is widened from that lane's titles, never from another lane's
+    searched = [*target.get("titles", []), *(t for lane in open_to for t in lane.get("titles", []))]
+    fit = fitness.relevance(job, profile, searched)
+    near = titles.close(title, searched)
+    # the field of the titles you search for, where they name one: a skill alone (Python) does not open its field
+    wanted = set().union(*map(occupations.families, searched))
+    if fit["level"] == fitness.ON and (near or not wanted or wanted & set(fit["fields"])):
+        why = fit["reasons"][0]
+    elif near and fit["level"] in (fitness.ON, fitness.ADJACENT):
+        why = "its title is close to one you search for"
+    else:
+        return "", None
+    def field_of(lane):
+        return set().union(*map(occupations.families, lane.get("titles", [])))
+
+    lane = next((x["name"] for test in (lambda x: titles.close(title, x.get("titles", [])),
+                                        lambda x: field_of(x) & set(fit["fields"]))
+                 for x in open_to if test(x)), open_to[0]["name"] if open_to else "")
+    return why, lane
 
 
 # --------------------------------------------------------------------------------------------------------------- state
@@ -419,7 +462,7 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
         return {"source": key, "error": boards.RETIRED[source["kind"]], "listed": 0, "matching": 0, "added": [],
                 "duplicate": 0, "waiting": 0, "closed": 0, "elsewhere": 0, "out_of_area": 0, "expired": 0,
                 "skipped": [], "off_target": 0, "off_target_why": {}, "left_out": 0, "left_out_titles": [],
-                "shrunk": False}
+                "by_field": 0, "shrunk": False}
     countries, near = _where(ws, source, target)
     health = state["sources"].setdefault(key, {})
     least = boards.LEAST_SECONDS.get(source["kind"], 0)
@@ -433,7 +476,7 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
         health.update({"signature": signature, "empty_runs": 0, "failures": 0})
     summary = {"source": key, "error": "", "listed": 0, "matching": 0, "added": [], "duplicate": 0, "waiting": 0,
                "closed": 0, "elsewhere": 0, "out_of_area": 0, "expired": 0, "skipped": [],
-               "off_target": 0, "off_target_why": {}, "left_out": 0, "left_out_titles": []}
+               "off_target": 0, "off_target_why": {}, "left_out": 0, "left_out_titles": [], "by_field": 0}
     left, searched = [], search_titles(ws, lanes=lanes)
     repeated_today = health.get("last_run") == today.isoformat()
     health["last_run"] = today.isoformat()
@@ -497,11 +540,19 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
         # a partial listing that no longer shows it says nothing
 
     wanted = (match or source.get("match") or "").lower()
+    try:
+        profile = ws.profile()
+    except (WorkspaceError, OSError, ValueError):
+        profile = None  # without it only your titles decide
     fresh, planned = [], {}
     for job in jobs:
         title = str(job.get("title") or "")
         lane = lane_of(title, source, lanes)
         vacancy_id = boards.slug(job)
+        found_by = ""
+        if wanted in title.lower() and (lane is None or off_target(job, target) == "title"):
+            found_by, other = by_field(job, profile, target, source, lanes)
+            lane = other if found_by and lane is None else lane
         if lane is None or wanted not in title.lower():
             gone = job.get("expires") and job["expires"] < today.isoformat()
             if vacancy_id not in stored and not (gone or places.outside(job, countries) or area.outside(job, near)):
@@ -514,7 +565,7 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
             if reason:
                 summary[reason] += 1
                 continue
-            why = off_target(job, target)
+            why = _off_kind(job, target) if found_by else off_target(job, target)
             if why:
                 summary["off_target"] += 1
                 summary["off_target_why"][why] = summary["off_target_why"].get(why, 0) + 1
@@ -530,11 +581,14 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
             if vacancy_id not in state["vacancies"]:  # imported before state was kept
                 state["vacancies"][vacancy_id] = _entry(source, job, lane, today, verifiable)
             continue
-        fresh.append((str(job.get("published") or ""), vacancy_id, lane, job))
+        fresh.append((str(job.get("published") or ""), vacancy_id, lane, job, found_by))
 
     fresh.sort(key=lambda f: f[0], reverse=True)  # newest first, so a limit never hides today's openings behind old ones
+    # before the limit: your titles first (newest first), other fields and levels beyond you last; of what is taken
+    # beyond your titles, the closest to your field first
+    fresh.sort(key=lambda f: _before_limit(f[3], f[4], profile, searched))
     quota = limit or source.get("limit") or 10
-    for _, vacancy_id, lane, job in fresh:
+    for _, vacancy_id, lane, job, found_by in fresh:
         record = {k: v for k, v in job.items() if k not in boards.META}
         same = next((other for other, data in stored.items()
                      if duplicates.compare(record, data)[0] == "definitive"), None)
@@ -551,22 +605,32 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
             summary["skipped"].append(str(error))
             continue
         stored[vacancy_id] = record
-        state["vacancies"][vacancy_id] = _entry(source, job, lane, today, verifiable)
+        state["vacancies"][vacancy_id] = _entry(source, job, lane, today, verifiable, found_by)
         summary["added"].append(vacancy_id)
+        summary["by_field"] += bool(found_by)
 
     if summary["added"] or summary["waiting"]:
         health["empty_runs"] = 0
     elif not repeated_today:
         health["empty_runs"] = health.get("empty_runs", 0) + 1
-    _remember_left_out(ws, key, source, left, searched, today, verifiable, summary)
+    _remember_left_out(ws, key, source, left, searched, today, verifiable, summary, profile)
     health.update({"left_out": summary["left_out"]})
     health.update({"added": len(summary["added"]), "matching": summary["matching"], "elsewhere": summary["elsewhere"],
                    "out_of_area": summary["out_of_area"], "off_target": summary["off_target"]})
     return summary
 
 
-def _entry(source, job, lane, today, verifiable):
-    return {"source": source_key(source), "lane": lane or "", "requisition_id": str(job.get("requisition_id") or ""),
+def _before_limit(job, found_by, profile, searched):
+    if profile is None:
+        return (bool(found_by), False, False, 0)
+    fit = fitness.relevance(job, profile, searched)
+    return (bool(found_by), fit["level"] == fitness.UNRELATED,
+            bool(occupations.seniority_gap(job.get("title"), profile.get("years_experience"))),
+            -fitness.fit_points(fit) if found_by else 0)
+
+
+def _entry(source, job, lane, today, verifiable, found_by=""):
+    return {**({"found_by": found_by} if found_by else {}), "source": source_key(source), "lane": lane or "", "requisition_id": str(job.get("requisition_id") or ""),
             "published": job.get("published") or "", "updated": job.get("updated") or "",
             **({"expires": job["expires"]} if job.get("expires") else {}),
             "first_seen": today.isoformat(), "last_seen": today.isoformat(),
@@ -587,12 +651,14 @@ def _read_left_out(ws):
     return data if isinstance(data, dict) else {}
 
 
-def _remember_left_out(ws, key, source, left, searched, today, verifiable, summary):
+def _remember_left_out(ws, key, source, left, searched, today, verifiable, summary, profile=None):
     """Keep what the filters (or the limit) left out of this reading, so nothing disappears without a word."""
     rows = []
     for why, vacancy_id, lane, job in left:
         title = str(job.get("title") or "")
-        near = why in ("limit", "arrangement", "employment_type") or titles.close(title, searched)
+        near = (why in ("limit", "arrangement", "employment_type") or titles.close(title, searched)
+                or bool(searched and profile is not None
+                        and fitness.relevance(job, profile, searched)["level"] == fitness.ON))
         rows.append({"id": vacancy_id, "title": title, "company": str(job.get("company") or ""),
                      "location": str(job.get("location") or ""), "url": str(job.get("url") or ""), "why": why,
                      "close": near, "record": {k: v for k, v in job.items() if k not in boards.META},
