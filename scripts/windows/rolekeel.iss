@@ -12,6 +12,10 @@
   #define AppGuid "{{9B7B2B52-3C1E-4E4B-9C55-2F3E0C6B7D41}"
 #endif
 
+#ifndef MutexName
+  #define MutexName "Rolekeel.Desktop"
+#endif
+
 [Setup]
 AppId={#AppGuid}
 AppName={#AppName}
@@ -30,7 +34,7 @@ LicenseFile={#Source}\licences\Rolekeel.txt
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\Rolekeel.exe
 SetupIconFile={#Source}\rolekeel.ico
-AppMutex=Rolekeel.Desktop
+AppMutex={#MutexName}
 OutputDir={#Output}
 OutputBaseFilename=Rolekeel-Setup-{#AppVersion}
 Compression=lzma2

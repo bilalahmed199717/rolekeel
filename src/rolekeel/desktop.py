@@ -77,14 +77,81 @@ def run_command(argv):
     return cli.main(argv)
 
 
-def _open_workspace():
-    from .workspace import Workspace, WorkspaceError, default_path
+def unusable_data_folder():
+    """The folder Rolekeel would use, when it must not be used or created without asking; else None."""
+    from . import datafolder, settings
+    from .workspace import default_path
+    path = default_path()
+    if datafolder.is_workspace(path):
+        return None
+    chosen = settings.load().get("workspace") or os.environ.get("ROLEKEEL_HOME")
     try:
-        return Workspace.open()
-    except WorkspaceError:
-        if default_path().joinpath("workspace.json").exists():
-            raise
-        return Workspace.create()  # first start: the window then guides the setup
+        occupied = path.exists() and (not path.is_dir() or any(path.iterdir()))
+    except OSError:
+        return path
+    return path if chosen or occupied else None  # a chosen folder that is gone must not become an empty one
+
+
+def _choose_folder(title):
+    """Windows' folder dialog, usable before any window exists -> the path, or ""."""
+    import ctypes
+    from ctypes import wintypes
+
+    class BrowseInfo(ctypes.Structure):
+        _fields_ = [("owner", wintypes.HWND), ("root", ctypes.c_void_p), ("name", wintypes.LPWSTR),
+                    ("title", wintypes.LPCWSTR), ("flags", wintypes.UINT), ("callback", ctypes.c_void_p),
+                    ("param", wintypes.LPARAM), ("image", ctypes.c_int)]
+
+    shell, ole = ctypes.windll.shell32, ctypes.windll.ole32
+    shell.SHBrowseForFolderW.restype = ctypes.c_void_p
+    shell.SHGetPathFromIDListW.argtypes = [ctypes.c_void_p, wintypes.LPWSTR]
+    ole.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+    ole.OleInitialize(None)
+    name = ctypes.create_unicode_buffer(260)
+    info = BrowseInfo(None, None, ctypes.cast(name, wintypes.LPWSTR), title, 0x1 | 0x40, None, 0, 0)
+    found = shell.SHBrowseForFolderW(ctypes.byref(info))
+    if not found:
+        return ""
+    path = ctypes.create_unicode_buffer(32768)
+    ok = shell.SHGetPathFromIDListW(found, path)
+    ole.CoTaskMemFree(found)
+    return path.value if ok else ""
+
+
+def _ask_recovery(path):
+    """-> a folder the person chose, or "" to close without changing anything."""
+    import ctypes
+    ok_cancel, warning, foreground = 0x1, 0x30, 0x10000
+    text = (f"Rolekeel cannot use your data folder:\n{path}\n\nIt may have been moved, or its drive is not connected. "
+            "Nothing has been changed.\n\nPress OK to choose the folder that holds your data (or a new, empty folder "
+            "to start afresh). Press Cancel to close.")
+    if ctypes.windll.user32.MessageBoxW(None, text[:1000], TITLE, ok_cancel | warning | foreground) != 1:
+        return ""
+    return _choose_folder("Choose your Rolekeel data folder, or a new empty folder")
+
+
+def _open_workspace(ask=_ask_recovery, tell=None):
+    """-> the workspace to show, or None when the person chose to close."""
+    from . import datafolder, settings
+    from . import window as shell
+    from .schema import WorkspaceError
+    from .workspace import Workspace, default_path
+    bad = unusable_data_folder()
+    if bad is None:
+        return Workspace.open() if datafolder.is_workspace(default_path()) else Workspace.create()
+    while True:
+        chosen = ask(bad)
+        if not chosen:
+            return None
+        try:
+            ws = datafolder.start_at(chosen)
+        except (WorkspaceError, OSError) as error:
+            (tell or shell._tell)(str(error))
+            continue
+        if os.environ.get("ROLEKEEL_HOME"):
+            os.environ["ROLEKEEL_HOME"] = str(ws.root)  # for this run; the variable itself is the person's to change
+        settings.save(workspace=ws.root)
+        return ws
 
 
 def _picker(webview, window):
@@ -145,7 +212,9 @@ def main(argv=None):
         show_existing()
         return 0
     try:
-        show(webview, _open_workspace())
+        ws = _open_workspace()
+        if ws is not None:
+            show(webview, ws)
     except Exception as error:  # no console: the person has to see why nothing opened
         shell._tell(f"Rolekeel could not start.\n\n{error}")
         return 1

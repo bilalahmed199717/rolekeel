@@ -7,7 +7,7 @@ from unittest import mock
 
 from helpers import WorkspaceCase
 
-from rolekeel import desktop, schedule
+from rolekeel import desktop, schedule, settings
 
 
 class Desktop(WorkspaceCase):
@@ -20,6 +20,19 @@ class Desktop(WorkspaceCase):
     def test_a_command_runs_without_a_console(self):
         with mock.patch.object(sys, "stdout", None), mock.patch.object(sys, "stderr", None):
             self.assertEqual(desktop.main(["--workspace", str(self.ws.root), "list"]), 0)
+
+    def test_a_chosen_folder_that_is_gone_is_asked_about_not_recreated(self):
+        gone = self.ws.root.parent / "gone"
+        settings.save(workspace=gone)
+        self.addCleanup(settings.save, workspace="")
+        with mock.patch.dict(os.environ):
+            os.environ.pop("ROLEKEEL_HOME", None)
+            self.assertIsNone(desktop._open_workspace(ask=lambda path: ""))
+            self.assertFalse(gone.exists())
+            answers = [str(Path(__file__).parent), str(self.ws.root)]  # a refused folder, then the right one
+            told = []
+            ws = desktop._open_workspace(ask=lambda path: answers.pop(0), tell=told.append)
+        self.assertEqual((ws.root, len(told), settings.load()["workspace"]), (self.ws.root, 1, str(self.ws.root)))
 
     def test_the_installed_app_schedules_its_own_program(self):
         with mock.patch.object(sys, "frozen", True, create=True), \

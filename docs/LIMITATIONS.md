@@ -25,12 +25,16 @@ run once; no rule was written from these cases.
 | Suitable jobs wrongly excluded | 0 | 0 | 0 |
 | Suitable jobs shown `ELIGIBLE` | 3 | 12 | 12 |
 | "Needs your look" jobs shown `ELIGIBLE` | 1 | 5 | 5 |
-| All answers `REVIEW` | 91 | 72 | 61 |
+| All answers `REVIEW` | 91 | 72 | 62 |
 | Agrees with the label | 48 of 102 | 59 of 102 | 69 of 102 |
 
 Read it as: better, and still a first sort. Most answers are still `REVIEW`, two in three unsuitable jobs are not
-excluded unless you choose to exclude experience gaps, and 5 jobs that deserved a question were shown as clean. One
-profile had no suitable case and the set leans to German postings. Skills are recognised mostly in technical fields.
+excluded unless you choose to exclude experience gaps, and 5 jobs that deserved a question were shown as clean.
+
+Caveats of this set: the labeller was told to ignore the author's own eligibility rules, but summaries of them were in
+its context, so it was not fully blind to them. For one profile 8 postings were added after other postings for it had
+been read, 2 of them from employers already seen. Two of the four profiles have no suitable case, all 23 suitable cases
+are German-language postings, and skills are recognised mostly in technical fields.
 
 **An earlier check.** 83 postings collected on 2026-12-08, mostly German working-student and early-career
 roles, 45 in German, labelled by an AI labeller that had not read the rules, for four fictional people. Run without any
