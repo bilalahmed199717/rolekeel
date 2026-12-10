@@ -13,8 +13,11 @@ def _path(ws):
 
 
 def load(ws):
+    path = _path(ws)
+    if storage.damaged(path):  # show the last good copy; nothing is written until it is recovered
+        path = next(iter(storage.copies(path)), path)
     try:
-        data = storage.read_json(_path(ws)) if _path(ws).is_file() else {}
+        data = storage.read_json(path) if path.is_file() else {}
     except (OSError, ValueError):
         data = {}  # only convenience choices: a damaged file must not stop the window
     data = data if isinstance(data, dict) else {}
@@ -23,6 +26,8 @@ def load(ws):
 
 
 def _store(ws, data):
+    if storage.damaged(_path(ws)):
+        raise WorkspaceError("app.json is damaged, so nothing was changed. Open Rolekeel and choose Recover.")
     storage.write_json(_path(ws), data)
 
 

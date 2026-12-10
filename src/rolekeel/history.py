@@ -159,7 +159,7 @@ def _back_up(ws, label):
 
 
 def _untouched(entry):
-    return all(step.get("note") == "imported" for step in entry.get("history", []))
+    return not entry.get("corrections") and all(step.get("note") == "imported" for step in entry.get("history", []))
 
 
 def undo(ws):

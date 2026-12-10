@@ -43,6 +43,15 @@ def approval_line(vacancy_id, package_digest):
     return f"APPROVE {vacancy_id} {package_digest[:12]}"
 
 
+def ledger(ws):
+    """The approval ledger. While it cannot be trusted this raises, so nothing counts as approved."""
+    records = storage.read_jsonl(ws.approvals_path)
+    wrong = storage.damaged(ws.approvals_path)
+    if wrong:
+        raise WorkspaceError(f"approvals.jsonl {wrong}, so nothing counts as approved. Open Rolekeel and choose Recover.")
+    return records
+
+
 def review(ws, vacancy_id):
     """Everything a person needs to see before approving. `blockers` non-empty means approval is refused;
     `conditions` must each be answered."""
@@ -61,6 +70,13 @@ def review(ws, vacancy_id):
         blockers.append(f"Duplicate check: {duplicate['decision']}.")
     if tracker.records(ws) is None:
         blockers.append("tracker.json is unreadable, so duplicates cannot be ruled out.")
+    try:
+        ledger(ws)
+    except (WorkspaceError, OSError, ValueError) as error:
+        blockers.append(str(error))
+    if storage.damaged(ws.root / "discovery.json"):
+        blockers.append("discovery.json is damaged, so it cannot be known whether this vacancy is recorded as closed. "
+                        "Recover it first.")
     conditions = [text for severity, text in eligibility["reasons"] if severity == "review"]
     if duplicate["decision"] == duplicates.NEEDS_REVIEW:
         seen = ", ".join(f"{e[0]} ({e[2]})" for e in duplicate["evidence"]) or duplicate.get("note", "")
@@ -96,18 +112,19 @@ def approve(ws, vacancy_id, typed_line, *, answers=None, simulated=False, via="t
         record["answers"] = [{"question": text, "answer": str(answers[key]).strip()}
                              for key, text in package["conditions"]]
     with storage.locked(ws.approvals_path):
+        ledger(ws)
         storage.append_jsonl(ws.approvals_path, record)
     return record
 
 
-def record_submitted(ws, vacancy_id, note="", cv_variant=""):
-    """After YOU submitted the application: consume the approval and update the tracker."""
+def record_submitted(ws, vacancy_id, note="", cv_variant="", on=""):
+    """After YOU submitted the application: consume the approval and update the tracker. `on` is the day you sent it,
+    when that was earlier than today; the ledger keeps the moment of recording."""
     package = review(ws, vacancy_id)
     vacancy, current = package["vacancy"], package["digest"]
-    found = discovery.load(ws)["vacancies"].get(vacancy_id, {})
+    found = discovery.load(ws, strict=True)["vacancies"].get(vacancy_id, {})
     with storage.locked(ws.approvals_path):
-        ledger = storage.read_jsonl(ws.approvals_path)
-        mine = [r for r in ledger if r.get("vacancy") == vacancy_id]
+        mine = [r for r in ledger(ws) if r.get("vacancy") == vacancy_id]
         if any(r.get("kind") == "submitted" for r in mine):
             raise WorkspaceError("A submission is already recorded for this vacancy.")
         valid = [r for r in mine if r.get("kind") == "approval" and r.get("digest") == current
@@ -115,7 +132,7 @@ def record_submitted(ws, vacancy_id, note="", cv_variant=""):
         if not valid:
             reason = "the package changed after approval" if mine else "there is no approval"
             raise WorkspaceError(f"Refused: {reason}. Review and approve again.")
-        tracker.save(ws, vacancy, "applied", note,
+        tracker.save(ws, vacancy, "applied", note, on=on,
                      extra={"source": found.get("source", ""), "category": found.get("lane", ""), "cv_variant": cv_variant})
         storage.append_jsonl(ws.approvals_path, {"kind": "submitted", "vacancy": vacancy_id, "digest": current,
                              "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})

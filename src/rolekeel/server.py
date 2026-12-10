@@ -159,7 +159,7 @@ def _dismiss(ws, body):
 
 def _submitted(ws, body):
     approvals.record_submitted(ws, str(body.get("id", "")), str(body.get("note", ""))[:2000],
-                               str(body.get("cv", ""))[:200])
+                               str(body.get("cv", ""))[:200], on=str(body.get("date") or "")[:10])
     return {}
 
 
@@ -177,7 +177,9 @@ POST = {
     "/api/vacancy/seen": _seen,
     "/api/vacancy/dismiss": _dismiss,
     "/api/vacancy/status": lambda ws, b: service.set_status(ws, str(b.get("id", "")), b.get("status"),
-                                                            b.get("note", ""), b.get("date", "")),
+                                                            b.get("note", ""), b.get("date", ""),
+                                                            b.get("reopened")),
+    "/api/vacancy/applied-date": lambda ws, b: service.correct_applied_date(ws, str(b.get("id", "")), b.get("date")),
     "/api/vacancy/document": lambda ws, b: service.add_document(ws, str(b.get("id", "")), b.get("name"),
                                                                 b.get("content")),
     "/api/vacancy/submitted": _submitted,

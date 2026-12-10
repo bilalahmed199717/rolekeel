@@ -5,7 +5,7 @@ from a request. Changes are confirmed on screen.
 """
 from pathlib import Path
 
-from . import datafolder, schedule, settings
+from . import datafolder, recovery, schedule, settings
 from .schema import WorkspaceError
 
 PURPOSES = {"data": "folder", "backup": "folder", "export": "folder", "restore-folder": "folder",
@@ -146,6 +146,18 @@ def save_as(server, body):
     return {"saved": str(datafolder.copy_out(server.workspace, vacancy_id, name, target, replace=True))}
 
 
-ROUTES = {"/api/storage/choose": choose, "/api/storage/move": move, "/api/storage/backup": backup,
+def recover(server, body):
+    _idle(server)
+    name = str(body.get("name", ""))
+    item = next((p for p in recovery.problems(server.workspace) if p["name"] == name), None)
+    if item is None or not item["can_recover"]:
+        raise WorkspaceError("There is nothing to recover for that file.")
+    _confirm(server, f"{item['message']}\n\nThe damaged file is kept in the damaged folder. Recover now?")
+    with server.writing:
+        _idle(server)
+        return recovery.recover(server.workspace, name)
+
+
+ROUTES = {"/api/storage/recover": recover, "/api/storage/choose": choose, "/api/storage/move": move, "/api/storage/backup": backup,
           "/api/storage/restore": restore, "/api/storage/export-folder": set_export_folder,
           "/api/storage/export": export_history, "/api/storage/open": open_folder, "/api/vacancy/save-as": save_as}

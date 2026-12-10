@@ -47,8 +47,9 @@ class DamagedFiles(WorkspaceCase):
     def test_search_records(self):
         self.damage("discovery.json", "{bad")
         self.named_in_overview("discovery.json")
+        self.assertEqual(discovery.load(self.ws)["vacancies"], {})  # screens still open
         with self.assertRaisesRegex(WorkspaceError, "discovery.json is damaged"):
-            discovery.load(self.ws)
+            discovery.load(self.ws, strict=True)  # nothing writes over it
 
     def test_sources_stop_only_the_search(self):
         self.damage("sources.toml", "[[source]\n")
@@ -66,7 +67,10 @@ class DamagedFiles(WorkspaceCase):
         self.damage("approvals.jsonl", "{bad\n")
         self.named_in_overview("approvals.jsonl")
         with self.assertRaisesRegex(ValueError, "approvals.jsonl is damaged at line 1"):
-            approvals.review(self.ws, self.CHOSEN) and service.vacancy_detail(self.ws, self.CHOSEN)
+            approvals.ledger(self.ws)
+        detail = service.vacancy_detail(self.ws, self.CHOSEN)
+        self.assertTrue(any("approvals.jsonl is damaged at line 1" in b for b in detail["blockers"]))
+        self.assertFalse(detail["approved"])
 
 
 class TypedValues(WorkspaceCase):

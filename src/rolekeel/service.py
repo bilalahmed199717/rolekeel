@@ -15,7 +15,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from . import (__version__, analytics, appstate, approvals, area, boards, cache, careers, cvgen, discovery, documents, duplicates, employers, facts, forms, history,
-               mail, notify, requirements, schedule, screening, shortlist, skills, storage, tracker)
+               mail, notify, recovery, requirements, schedule, screening, shortlist, skills, storage, tracker)
 from .schema import WorkspaceError, check_profile
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
 
@@ -72,14 +72,21 @@ def overview(ws):
     except (WorkspaceError, ValueError, OSError) as error:
         problems.append(str(error))
     try:
-        storage.read_jsonl(ws.approvals_path)
-    except (ValueError, OSError) as error:
+        approvals.ledger(ws)
+    except (WorkspaceError, ValueError, OSError) as error:
         problems.append(str(error))
+    broken = recovery.problems(ws)
+    names = tuple(item["name"] for item in broken)
+    problems = [p for p in problems if not p.startswith(names)] + [item["message"] for item in broken]
+    try:
+        demo = ws.is_demo
+    except (OSError, ValueError, AttributeError):
+        demo = False
     last = max((h.get("last_success", "") for h in state["sources"].values()), default="")
     stats = analytics.summary(records or [])
     return {
-        "version": __version__, "demo": ws.is_demo, "name": str(profile.get("name") or ""),
-        "profile_filled": _filled(profile), "fictional": not ws.is_demo and profile.get("name") in FICTIONAL_NAMES,
+        "version": __version__, "demo": demo, "name": str(profile.get("name") or ""), "damaged": broken,
+        "profile_filled": _filled(profile), "fictional": not demo and profile.get("name") in FICTIONAL_NAMES,
         "has_sources": discovery.has_sources(ws), "last_discovery": last,
         "vacancies": len(ws.vacancy_ids()), "applications": stats["overall"]["applications"],
         "waiting": len(stats["pending"]), "follow_up": len(stats["follow_up"]), "problems": problems,
@@ -100,12 +107,20 @@ def _credit(source):
     return {"name": name, "url": url} if name else None
 
 
+def _ledger(ws, vacancy_id):
+    """This vacancy's approval records; none while the ledger cannot be trusted (the review names that as a blocker)."""
+    try:
+        return [r for r in approvals.ledger(ws) if r.get("vacancy") == vacancy_id]
+    except (WorkspaceError, OSError, ValueError):
+        return []
+
+
 def vacancy_detail(ws, vacancy_id):
     vacancy = ws.vacancy(vacancy_id)
     package = approvals.review(ws, vacancy_id)
     state = discovery.load(ws)["vacancies"].get(vacancy_id, {})
     record = next((r for r in tracker.records(ws) or [] if r.get("id") == vacancy_id), None)
-    ledger = [r for r in storage.read_jsonl(ws.approvals_path) if r.get("vacancy") == vacancy_id]
+    ledger = _ledger(ws, vacancy_id)
     assessment = ws.assessments / f"{vacancy_id}.json"
     result = screening.assess(vacancy, ws.profile(), titles=shortlist.target_titles(ws))
     return {
@@ -129,6 +144,7 @@ def vacancy_detail(ws, vacancy_id):
                         and (ws.is_demo or not r.get("simulated")) for r in ledger),
         "submitted": any(r.get("kind") == "submitted" for r in ledger),
         "status": (record or {}).get("status", ""), "history": (record or {}).get("history", []),
+        "applied_on": tracker.applied_date(record or {}), "corrections": (record or {}).get("corrections", []),
         "advice": storage.read_json(assessment) if assessment.is_file() else None,
         "model_notes": [text for _, text in requirements.stored(ws, vacancy_id, vacancy)],
     }
@@ -149,7 +165,7 @@ def approval_review(ws, vacancy_id):
         except (documents.Unreadable, documents.NotChecked) as error:
             text, note = "", str(error) or "This file cannot be shown here. Open it to read it."
         previews.append({"name": path.name, "text": text[:_PREVIEW], "cut": len(text) > _PREVIEW, "note": note})
-    ledger = [r for r in storage.read_jsonl(ws.approvals_path) if r.get("vacancy") == vacancy_id]
+    ledger = _ledger(ws, vacancy_id)
     vacancy = package["vacancy"]
     return {"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"], "url": vacancy.get("url", ""),
             "decision": package["eligibility"]["decision"], "blockers": package["blockers"],
@@ -339,11 +355,17 @@ def add_vacancy(ws, data):
     return {"id": vacancy_id}
 
 
-def set_status(ws, vacancy_id, status, note="", on=""):
+def set_status(ws, vacancy_id, status, note="", on="", reopened=False):
     if status == "applied":
         raise WorkspaceError("'applied' is recorded after your approval, with 'I submitted it'.")
     record = next((r for r in tracker.records(ws) or [] if r.get("id") == vacancy_id), None)
-    tracker.save(ws, record or ws.vacancy(vacancy_id), status, _text(note, "note", 2000), on=_text(on, "date", 10))
+    tracker.save(ws, record or ws.vacancy(vacancy_id), status, _text(note, "note", 2000), on=_text(on, "date", 10),
+                 reopened=reopened is True)
+    return {}
+
+
+def correct_applied_date(ws, vacancy_id, on):
+    tracker.correct_applied_date(ws, vacancy_id, _text(on, "date", 10))
     return {}
 
 
@@ -375,8 +397,7 @@ def remove_document(ws, vacancy_id, name):
                   if p.relative_to(ws.documents / vacancy_id).as_posix() == name), None)
     if found is None:
         raise WorkspaceError("That document is not there.")
-    if any(r.get("kind") == "submitted" and r.get("vacancy") == vacancy_id
-           for r in storage.read_jsonl(ws.approvals_path)):
+    if any(r.get("kind") == "submitted" and r.get("vacancy") == vacancy_id for r in approvals.ledger(ws)):
         raise WorkspaceError("A submission is recorded for this vacancy: its documents are the record of what you sent.")
     folder = ws.root / "removed" / vacancy_id
     folder.mkdir(parents=True, exist_ok=True)

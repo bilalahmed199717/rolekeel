@@ -8,6 +8,8 @@ import json
 import os
 import tempfile
 import time
+import tomllib
+from datetime import date, datetime
 from pathlib import Path
 from xml.etree import ElementTree
 from xml.parsers import expat
@@ -72,6 +74,12 @@ def locked(path, timeout=10.0):
 def write_text(path, text):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    _before_write(path)
+    _replace(path, text)
+    _after_write(path)
+
+
+def _replace(path, text):
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
@@ -111,10 +119,13 @@ def append_jsonl(path, record):
     """Append one record. Callers hold `locked(path)` when the append depends on what they just read."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    _before_write(path)
+    unfinished = path.is_file() and path.read_bytes()[-1:] not in (b"", b"\n")  # never glue two records together
     with open(path, "a", encoding="utf-8", newline="\n") as handle:
-        handle.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
+        handle.write(("\n" if unfinished else "") + json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
         handle.flush()
         os.fsync(handle.fileno())
+    _after_write(path)
 
 
 def read_jsonl(path):
@@ -127,6 +138,157 @@ def read_jsonl(path):
             continue
         try:
             records.append(json.loads(line))
+            if not isinstance(records[-1], dict):
+                raise json.JSONDecodeError("not a record", line, 0)
         except json.JSONDecodeError:
             raise ValueError(f"{path.name} is damaged at line {number}. Nothing was changed. Restore it from a backup.")
     return records
+
+
+# ------------------------------------------------------------------------------------------ important records
+# The records of a data folder that cannot be rebuilt. Each write keeps a copy of what was written
+# (last-good/<name>) and, once a day, of what was there before (last-good/<name>.<day>, the newest KEPT).
+# A damaged file is moved to damaged/ and never deleted.
+COPIES, DAMAGED, KEPT = "last-good", "damaged", 5
+
+
+def _tracker_shape(text):
+    data = json.loads(text)
+    return isinstance(data, list) and all(isinstance(r, dict) and isinstance(r.get("history", []), list) for r in data)
+
+
+def _discovery_shape(text):
+    data = json.loads(text)
+    return isinstance(data, dict) and all(
+        isinstance(data.get(k), dict) and all(isinstance(v, dict) for v in data[k].values())
+        for k in ("vacancies", "sources"))
+
+
+def _ledger_shape(text):
+    return all(isinstance(json.loads(line), dict) for line in text.splitlines() if line.strip())
+
+
+def _toml_shape(text):
+    tomllib.loads(text)
+    return True
+
+
+def _object_shape(text, key=None):
+    data = json.loads(text)
+    return isinstance(data, dict) and (key is None or key in data)
+
+
+IMPORTANT = {
+    "tracker.json": _tracker_shape,
+    "approvals.jsonl": _ledger_shape,
+    "discovery.json": _discovery_shape,
+    "app.json": _object_shape,
+    "workspace.json": lambda text: _object_shape(text, "schema"),
+    "profile.toml": lambda text: bool(text.strip()) and _toml_shape(text),
+    "facts.toml": _toml_shape,
+    "sources.toml": _toml_shape,
+}
+
+
+def healthy(name, data):
+    """Are these bytes a readable record of the kind `name`? Meaning (a wrong setting) is not judged here."""
+    try:
+        return bool(IMPORTANT[name](data.decode("utf-8-sig")))
+    except (ValueError, TypeError, RecursionError):
+        return False
+
+
+def _read(path):
+    try:
+        return path.read_bytes()
+    except OSError:
+        return None
+
+
+def damaged(path):
+    """-> "" when the important record at `path` is fine, else what is wrong with it, in words."""
+    path = Path(path)
+    mirror = _read(path.parent / COPIES / path.name)
+    if not path.exists():
+        # the history is made with the folder; a ledger that was there before must not just vanish
+        lost = path.name == "tracker.json" or path.name == "approvals.jsonl" and mirror
+        return "is missing" if lost else ""
+    data = _read(path)
+    if data is None:
+        return "cannot be read"
+    if not data and mirror:
+        return "is empty (0 bytes)"
+    if healthy(path.name, data):
+        # the ledger only grows, so one that no longer starts with what was last written has lost entries
+        cut = path.name == "approvals.jsonl" and mirror and not data.startswith(mirror.rstrip(b"\n"))
+        return "has lost or changed entries" if cut else ""
+    return "is damaged" if data else "is empty (0 bytes)"
+
+
+def copies(path):
+    """The readable earlier copies of an important record, the one to put back first."""
+    path = Path(path)
+    folder = path.parent / COPIES
+    found = [folder / path.name, *sorted(folder.glob(path.name + ".2*"), reverse=True),
+             path.with_name(path.name + ".bak")]
+    if path.name == "tracker.json":  # written before an import or its undo
+        found += sorted(path.parent.glob("tracker.before-*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    return [p for p in found if p.is_file() and (data := _read(p)) and healthy(path.name, data)]
+
+
+def _aside_name(path):
+    folder = path.parent / DAMAGED
+    folder.mkdir(exist_ok=True)
+    stem = f"{path.name}.{datetime.now():%Y%m%d-%H%M%S}"
+    target, number = folder / stem, 1
+    while target.exists():
+        number += 1
+        target = folder / f"{stem}-{number}"
+    return target
+
+
+def set_aside(path):
+    """Move a file to damaged/ under a new name -> where it is now."""
+    target = _aside_name(Path(path))
+    Path(path).rename(target)
+    return target
+
+
+def _protected(path):
+    return path.name in IMPORTANT and (path.parent / "workspace.json").is_file()
+
+
+def _copy_bytes(target, data):
+    target.parent.mkdir(exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(target.parent), prefix=target.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, target)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def _before_write(path):
+    """Keep the day's starting state, and never write over a damaged file without keeping it."""
+    data = _read(path) if _protected(path) else None
+    if not data:
+        return
+    with contextlib.suppress(OSError):  # a copy that cannot be made must not stop your change
+        if not healthy(path.name, data):
+            _copy_bytes(_aside_name(path), data)
+            return
+        folder = path.parent / COPIES
+        today = folder / f"{path.name}.{date.today().isoformat()}"
+        if not today.exists():
+            _copy_bytes(today, data)
+            for old in sorted(folder.glob(path.name + ".2*"), reverse=True)[KEPT:]:
+                old.unlink()  # only rolling copies this program made
+
+
+def _after_write(path):
+    data = _read(path) if _protected(path) else None
+    if data is not None and (not data or healthy(path.name, data)):
+        with contextlib.suppress(OSError):
+            _copy_bytes(path.parent / COPIES / path.name, data)
