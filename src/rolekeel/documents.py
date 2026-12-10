@@ -14,6 +14,19 @@ from .schema import WorkspaceError
 TEXT_TYPES = (".md", ".txt")
 # International format only (+.. or 00..), on one line; a bracket holds at most three digits, so years are not swallowed.
 PHONE = re.compile(r"(?<![\d.,])(?:\+|00)\d(?:[ \t/.-]{0,3}(?:\(\d{1,3}\)|\d)){7,}")
+# Dates, which the national-number library takes for telephone numbers ("05/2017 – 02/2021"). A month is 1-12 and a
+# four-digit year starts with 19 or 20; two-digit years count only inside a range.
+_DAY, _MONTH, _YEAR = r"(?:3[01]|[12]\d|0?[1-9])", r"(?:1[0-2]|0?[1-9])", r"(?:19|20)\d\d"
+_TO = r"\s*(?:-|–|—|\bbis\b|\bto\b)\s*"
+_DATE = re.compile(
+    rf"(?<!\d)(?:"
+    rf"{_DAY} ?[./-] ?{_MONTH} ?[./-] ?{_YEAR}|{_MONTH}/{_DAY}/{_YEAR}|{_YEAR} ?[./-] ?{_MONTH}(?:[./-]{_DAY})?|"
+    rf"{_DAY}\.{_MONTH}\.\d\d(?={_TO}\d)|(?<=- ){_DAY}\.{_MONTH}\.\d\d|(?<=– ){_DAY}\.{_MONTH}\.\d\d|"
+    rf"{_DAY}\.{_MONTH}\.?(?={_TO}{_DAY}\.{_MONTH}\.{_YEAR})|"
+    rf"{_MONTH}(?={_TO}{_MONTH} ?[./] ?{_YEAR})|"
+    rf"(?:0[1-9]|1[0-2])[./]\d\d{_TO}(?:0[1-9]|1[0-2])[./]\d\d|"
+    rf"{_MONTH} ?[./-] ?{_YEAR}|{_YEAR}(?:/\d\d)?"
+    rf")(?!\d)")
 IGNORED_FILES = ("desktop.ini", "thumbs.db")  # also hidden files and Word lock files
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]*\w")
 PLACEHOLDER = re.compile(r"\b(TODO|TBD|XXX|lorem ipsum)\b|\[(?:your|insert|company|name|date)[^\]]*\]|\{\{[^}]*\}\}", re.I)
@@ -111,10 +124,18 @@ def _wrong_phones(text, phone, region):
         import phonenumbers
     except ImportError:
         return sorted(found)
-    for match in phonenumbers.PhoneNumberMatcher(text, region or None):
-        digits = f"{match.number.country_code}{match.number.national_number}"
-        if digits != phone and not any(_digits(match.raw_string) == _digits(other) for other in found):
-            found.add(match.raw_string.strip())
+    dates = {i for date in _DATE.finditer(text) for i in range(*date.span())}
+    # read twice: as written, and with the dates blanked out, so a number that follows a date is not read as one with it
+    blanked = "".join("|" if i in dates else c for i, c in enumerate(text))
+    for source in (text, blanked):
+        for match in phonenumbers.PhoneNumberMatcher(source, region or None):
+            # nothing but dates: every digit belongs to one (a number written with + or 00 is never a date)
+            if not match.raw_string.lstrip("( ").startswith(("+", "00")) and all(
+                    i in dates for i in range(match.start, match.end) if source[i].isdigit()):
+                continue
+            digits = f"{match.number.country_code}{match.number.national_number}"
+            if digits != phone and not any(_digits(match.raw_string) == _digits(other) for other in found):
+                found.add(match.raw_string.strip())
     return sorted(found)
 
 

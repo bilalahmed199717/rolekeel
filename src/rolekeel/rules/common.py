@@ -30,7 +30,7 @@ NAMES = ("afrikaans", "albanian", "amharic", "arabic", "armenian", "azerbaijani"
          "korean", "kurdish", "latvian", "lithuanian", "malay", "malayalam", "mandarin", "marathi", "mongolian",
          "nepali", "norwegian", "pashto", "persian", "polish", "portuguese", "punjabi", "romanian", "russian",
          "serbian", "sindhi", "sinhala", "slovak", "slovenian", "somali", "spanish", "swahili", "swedish", "tagalog",
-         "tamil", "telugu", "thai", "turkish", "ukrainian", "urdu", "uzbek", "vietnamese", "yoruba", "zulu")
+         "tamil", "telugu", "thai", "turkish", "ukrainian", "urdu", "uzbek", "vietnamese", "yoruba", "zulu", "welsh", "gaelic")
 
 # People write a language under several names; levels are compared under one.
 ALIASES = {"deutsch": "german", "englisch": "english", "filipino": "tagalog", "farsi": "persian",
@@ -90,6 +90,10 @@ def soft(sentence, part):
                  part, re.I):
         return True
     return bool(PREFERRED.search(part))
+
+
+# a job board's own link under an advert: "Find more English Speaking Jobs in United Kingdom on Arbeitnow"
+BOARD_FOOTER = re.compile(r"\bfind\s+(?:more\s+)?[a-z]+[- ]speaking\s+jobs\b[^.\n<]*", re.I)
 
 
 def language_key(name):

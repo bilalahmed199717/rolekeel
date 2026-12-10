@@ -59,8 +59,11 @@ def _experience(typed, profile):
             continue
         asked, quote = item["years"], item["quote"][:160]
         level = compare.severity(item, policy)
-        text = (f'Several years of experience are asked: "{quote}" {yours}' if asked is None
-                else f'Experience asked: "{quote}" {yours}')
+        stated = yours
+        if years is not None and "years altogether, but" in item["why"]:
+            stated = f"(your profile: {float(years):g} years altogether, not how many of them are in this)"
+        text = (f'Several years of experience are asked: "{quote}" {stated}' if asked is None
+                else f'Experience asked: "{quote}" {stated}')
         # a shortfall within your tolerance, and a wished-for number you do not reach, are worth a word
         if level is None and asked is not None and (asked > float(years) if years is not None
                                                     else not item["mandatory"]):

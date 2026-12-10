@@ -236,6 +236,8 @@ def summary(records, today=None, follow_up_days=14, mature_days=30, category_of=
     missing["applied_on"] = sum(not tracker.applied_date(r) for r in rows)
     sources = _grouped(rows, "source")
     category = category_of and (lambda r: category_of(str(r.get("title") or "")))
+    if category:  # a category read from the title is not missing: the groups below show it
+        missing["category"] = sum(not str(r.get("category") or category(r) or "").strip() for r in rows)
     fields = (("source", "source", None), ("lane", "category", category), ("CV", "cv_variant", None))
     dated = [d for d in map(response_days, rows) if d is not None]
     months = {}

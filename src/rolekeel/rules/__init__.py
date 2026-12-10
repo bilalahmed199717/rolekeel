@@ -5,12 +5,14 @@ A language module provides LANGUAGE, STOPWORDS (to recognise a posting written i
 (places, permits, preferences) is handled outside this package and is the same for every market.
 """
 from . import english, german, other
+from .common import BOARD_FOOTER
 
 LANGUAGE_RULES = {module.LANGUAGE: module for module in (german, english)}
 
 
 def language_reasons(text, levels):
     """`levels` is the [languages] table, lower-cased. An empty table means "not said", so nothing is blocked."""
+    text = BOARD_FOOTER.sub(" ", text)
     reasons = []
     for name, module in LANGUAGE_RULES.items():
         found = module.reasons(text, levels.get(name, "none"))

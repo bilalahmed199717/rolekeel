@@ -6,6 +6,7 @@ requirement, the item names it in "fact" (a profile.toml key).
 
 What a screening policy then does with a requirement is one table, `policy.TABLE` (docs/CONFIGURATION.md).
 """
+import os
 import re
 
 from .. import occupations, places, relevance
@@ -59,6 +60,8 @@ class Facts:
         self.zero = [needs.stems(k) for k, v in self.experience.items() if v == 0]
         self.areas = [needs.stems(k) for k in areas]
         self.shown = [needs.stems(s) for s in self.skills]
+        self.named = [(k, needs.stems(k)) for k, v in self.experience.items() if v > 0] \
+            + [(s, needs.stems(s)) for s in self.skills]
         self.held_stems = set().union(*self.areas, *self.shown) if self.areas or self.shown else set()
         self.held_text = " ".join([*areas, *self.skills, *self.qualifications]).casefold()
         # the occupation families of your qualifications, studies, skills and areas, the same the shortlist reads
@@ -110,11 +113,31 @@ def _study_field(need, facts):
     return UNKNOWN, f"the study field asked ({asked}) is not one your qualifications show", "background.study_fields"
 
 
+_LEADING = re.compile(r"leitung|leiter|führung|\blead|\bhead\b|director|supervis|manag(?:ing|er)\b|\bchef", re.I)
+
+
+def _full_words(text):
+    return re.findall(r"[a-zäöüß0-9+#&]{2,}", occupations.same_words(str(text).lower()))
+
+
+def _same_words(phrase, held):
+    """Stems cut words short, so "Pflegedienstleitung" and "Pflege" share one. Words that share a stem count as the same
+    only when they differ by an ending."""
+    for word in _full_words(phrase):
+        others = [o for o in _full_words(held) if o[:6] == word[:6] and needs.stems(o)]
+        if others and needs.stems(word) and not any(
+                len(common) >= min(len(word), len(o)) - 3 and max(len(word), len(o)) - len(common) <= 5
+                for o in others for common in [os.path.commonprefix([word, o])]):
+            return False
+    return True
+
+
 def _one_area(phrase, facts):
     wanted = needs.stems(phrase)
     if any(key and key <= wanted for key in facts.zero):
         return UNMET
-    if any(held and (wanted <= held or held <= wanted and wanted <= facts.held_stems) for held in facts.areas + facts.shown):
+    if any(held and (wanted <= held or held <= wanted and wanted <= facts.held_stems) and _same_words(phrase, name)
+           for name, held in facts.named):
         return MET
     if any(len(stem) >= 4 and stem in facts.held_stems for stem in wanted) or any(
             len(word) >= 6 and word in facts.held_text for word in wanted):
@@ -124,8 +147,9 @@ def _one_area(phrase, facts):
         return MET
     theirs = occupations.families(phrase)
     # without a list of your areas, working years in the same field are the best evidence there is
+    # ... but years in a field are not years of leading it
     if theirs & facts.work and not facts.experience and facts.years:
-        return MET
+        return TRANSFERABLE if _LEADING.search(phrase) else MET
     if theirs & (facts.work | facts.near_work):
         return TRANSFERABLE
     # a word no family knows stays unknown, never unmet
@@ -177,7 +201,8 @@ def _area_years(phrase, facts):
     found = []
     for name, years in facts.experience.items():
         held = needs.stems(name)
-        if years > 0 and held and (wanted <= held or held <= wanted and wanted <= facts.held_stems):
+        if years > 0 and held and (wanted <= held or held <= wanted and wanted <= facts.held_stems) \
+                and _same_words(phrase, name):
             found.append(years)
     return max(found, default=None)
 
@@ -217,8 +242,9 @@ def _experience_years(need, facts):
         # you give years per area, but none for this one: your years altogether say nothing about it. (Without that
         # table, years in your own field are the best evidence there is.)
         if status == UNKNOWN or have is None or facts.experience and enough > 0:
-            return UNKNOWN, f"{asked} year(s) in {name} asked; your profile does not say how many you have", \
-                "background.experience"
+            told = "your profile does not say how many you have" if have is None else \
+                f"you have {have:g} years altogether, but your profile does not say how many of them are in this"
+            return UNKNOWN, f"{asked} year(s) in {name} asked; {told}", "background.experience"
     if have is None:
         if facts.floor and facts.floor >= enough:
             return MET, f"{asked} year(s) asked, you have at least {facts.floor:g}"
@@ -268,17 +294,65 @@ def _licence(need, facts):
     return UNKNOWN, f"a {need['name']} is asked and your profile lists none", "background.licences"
 
 
+# an examined nurse; an assistant or a trainee is not one
+_NURSE = re.compile(r"pflegefach(?:frau|mann|kraft|person)|krankenschwester|(?:kranken|alten|kinder)(?:[\w-]*)pfleger(?:in)?\b|"
+                    r"\bpfleger(?:in)?\b|(?:examen|ausbildung|examiniert\w*)\b[^,;]{0,40}pflege\b|"
+                    r"(?:examen|ausbildung|examiniert\w*)\b[^,;]{0,40}(?:kranken|alten)pflege|\bnurse\b|"
+                    r"\bregistered nursing\b", re.I)
+_NOT_QUALIFIED = re.compile(r"helfer|assisten|\bassistant\b|\btrainee\b|\bapprentice", re.I)
+_QUALIFICATION_FILLER = frozenset("""in of the and a an or for zur zum als der die das und für weiterbildung fortbildung
+    qualification qualified certificate certification certified diploma zertifikat zertifizierung zertifiziert""".split())
+
+
+def _words(text):
+    """Whole words of a qualification, a woman's job title counted as the title."""
+    return {re.sub(r"(?<=\w{5}(?:er|or))(?:[:*_/-]?in)$", "", w)
+            for w in re.findall(r"[^\W\d_]{2,}", str(text).casefold())} - _QUALIFICATION_FILLER
+
+
+def _levels(text):
+    return [int(n) for n in re.findall(r"\blevel\s*(\d)", str(text), re.I)]
+
+
+def _finished(facts):
+    return [q for q in facts.qualifications if not _ONGOING.search(q) and not re.search(r"\blaufend|in ausbildung", q, re.I)]
+
+
+def _holds(training, facts):
+    """One qualification of yours has every word of the name and, where a level is asked, that level or a higher one."""
+    # "ACCA or CIMA qualified": either; a level with no name ("Level 3 qualification") says too little to be shown
+    names = re.split(r"[/,]|\s(?:or|oder)\s", training["words"])
+    return any(wanted and wanted <= _words(q)
+               and (training["level"] is None or max(_levels(q), default=0) >= training["level"])
+               for q in _finished(facts) for wanted in map(_words, names))
+
+
+def _profession(name, facts):
+    if name == "pflege":
+        return any(_NURSE.search(q) and not _NOT_QUALIFIED.search(q) for q in _finished(facts))
+    return any(re.search(rf"\b{re.escape(name)}\b", q, re.I) and not _NOT_QUALIFIED.search(q) for q in _finished(facts))
+
+
 def _certification(need, facts):
-    held = " . ".join(facts.qualifications).casefold()
+    missing = [t["label"] for t in need.get("training", []) if not _holds(t, facts)]
+    named = ", ".join(missing)[:120]
     if need["field"]:
-        if need["name"] in held:
+        if _profession(need["name"], facts):
+            if missing:
+                return UNKNOWN, f"{named} is also asked; your qualifications do not show it", "qualifications"
             return MET, "your qualifications show it"
         if facts.fields_said and need["field"] not in facts.families:
             return UNMET, f"a professional qualification is asked ({need['name']}) in a field you did not study"
         return UNKNOWN, f"a professional qualification is asked ({need['name']}); your qualifications do not show it", \
             "qualifications"
-    asked = needs.stems(need["name"])
-    if any(needs.stems(q) and needs.stems(q) <= asked for q in facts.qualifications):
+    if need.get("training"):
+        if not missing:
+            return MET, "your qualifications show it"
+        return UNKNOWN, f"{named} is asked; your qualifications do not show it", "qualifications"
+    # whole words only: "Pflegefachfrau" is not shown by sharing a beginning with "Pflegedienstleitung"
+    asked = _words(need["name"])
+    if any(_words(q) and _words(q) <= asked and max(_levels(q), default=0) >= max(_levels(need["name"]), default=0)
+           for q in _finished(facts)):
         return MET, "your qualifications show it"
     return UNKNOWN, "a certificate is asked that your qualifications do not show", "qualifications"
 
@@ -294,7 +368,7 @@ def _residence(need, facts):
     relocate = str(home.get("relocate", "")).lower()
     if not mine:
         return UNKNOWN, f"applicants are expected to live in {need['place']}; your profile names no city", "location.city"
-    if mine in theirs or theirs in mine:
+    if f"{theirs} ".startswith(f"{mine} ") or f"{mine} ".startswith(f"{theirs} "):
         return MET, "you live there"
     if relocate == "no" and not places.names_region(need["place"]):
         return UNMET, f"applicants must live in or near {need['place']} and you will not move"

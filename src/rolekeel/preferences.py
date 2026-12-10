@@ -46,6 +46,16 @@ def own_rules(vacancy, profile):
     return found
 
 
+# only wording about how the work is done: "hybrid cloud" says nothing about it
+_HYBRID = re.compile(r"\(\s*hybrid\b|\bhybrid[- ](?:work\w*|role|position|job|arbeit\w*|arbeitsmodell)\b|\bhybrides? arbeit\w*|"
+                     r"\bhybrid\b\W{0,3}\d\s*(?:days?|tage)|\b(?:role|position|job) is hybrid\b", re.I)
+
+
+def _says_hybrid(vacancy):
+    text = f"{vacancy.get('title', '')}\n{vacancy.get('description', '')}"
+    return bool(_HYBRID.search(text) or re.search(r"\bhybrid\b", str(vacancy.get("location") or ""), re.I))
+
+
 def wishes(vacancy, profile):
     search = profile.get("search", {})
     found = []
@@ -60,6 +70,9 @@ def wishes(vacancy, profile):
     elif wanted and arrangement:
         if arrangement not in wanted:
             found.append(("review", f"This is {arrangement} work, which you did not list."))
+    elif wanted and _says_hybrid(vacancy):
+        if "hybrid" not in wanted:
+            found.append(("review", "This is hybrid work, which you did not list."))
     elif wanted:
         severity = "note" if wanted & {"onsite", "hybrid"} else "review"
         found.append((severity, "The vacancy does not say whether it is remote, hybrid or on-site."))
