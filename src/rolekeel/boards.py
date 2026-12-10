@@ -459,7 +459,7 @@ CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("J
           "teaching-vacancies": ("Teaching Vacancies, Open Government Licence v3.0", "https://teaching-vacancies.service.gov.uk"),
           "nhs-jobs": ("NHS Jobs", "https://www.jobs.nhs.uk")}
 # The most pages read of a paged list, newest first: Arbeitnow sends 50 to 300 entries a page, Teaching Vacancies 100.
-PAGES = {"arbeitnow": 40, "teaching-vacancies": 60}
+PAGES = {"arbeitnow": 14, "teaching-vacancies": 60}
 # The country such a list is about. A search that leaves that country out reads only the first AWAY_PAGES.
 HOME = {"arbeitnow": "DE", "teaching-vacancies": "GB"}
 AWAY_PAGES = 5
