@@ -2,7 +2,7 @@ import unittest
 
 import helpers  # noqa: F401  (puts src on the path)
 from helpers import WorkspaceCase
-from rolekeel import appstate, location, notify
+from rolekeel import appstate, cvgen, documents, location, notify
 from rolekeel.schema import WorkspaceError
 
 
@@ -43,6 +43,12 @@ class TownNames(unittest.TestCase):
         self.assertEqual(location._town_country("Hamburg", german), "DE")
         self.assertEqual(location._town_country("Nowhereville Zzz", german), "")
         self.assertEqual(location._town_country("Birmingham", "We are looking for you."), "")
+
+
+class CoverLetterBlank(unittest.TestCase):
+    def test_both_languages_hold_back_approval(self):
+        for blank in (cvgen.LETTER_BLANK, cvgen.LETTER_BLANK_DE):
+            self.assertTrue(documents.PLACEHOLDER.search(blank))
 
 
 if __name__ == "__main__":

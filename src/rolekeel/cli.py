@@ -123,6 +123,8 @@ def show_run(summaries, out=None):
         parts = [f"{item['listed']} listed", f"{item['matching']} matching", f"{len(item['added'])} added"]
         if item.get("elsewhere"):
             parts.append(f"{item['elsewhere']} outside your search countries")
+        if item.get("off_target"):
+            parts.append(f"{item['off_target']} not the kind of job you asked for")
         if item.get("out_of_area"):
             parts.append(f"{item['out_of_area']} too far from your places")
         if item.get("expired"):
@@ -326,7 +328,7 @@ def command_cv(args):
     ws = Workspace.open(args.workspace)
     write = cvgen.write_letter if args.letter else cvgen.write
     result = write(ws, args.id, replace=args.replace, template=args.template, paper=args.paper,
-                   **({} if args.letter else {"language": args.language}))
+                   language=args.language)
     out(f"Draft saved: {result['file']}  (built only from your facts; open it, check it, edit it)")
     for line in result.get("report", []):
         out(line)
@@ -605,7 +607,7 @@ def parser():
     add("cv", command_cv, "draft a tailored CV or cover letter from your fact registry", vid,
         (("--replace",), {"action": "store_true"}), (("--letter",), {"action": "store_true"}),
         (("--template",), {"choices": cvgen.TEMPLATES}), (("--paper",), {"choices": cvgen.PAPERS}),
-        (("--language",), {"choices": ("en", "de"), "help": "headings of the CV; from the posting if left out"}))
+        (("--language",), {"choices": ("en", "de"), "help": "language of the draft; from the posting if left out"}))
     add("careers", command_careers, "which directions fit your facts, and what would open more postings")
     add("skills", command_skills, "which skills postings ask for that you do not list", lane)
     add("mail", command_mail, "suggest outcomes from e-mail (read-only, changes nothing)",

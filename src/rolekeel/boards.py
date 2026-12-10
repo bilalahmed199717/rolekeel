@@ -5,7 +5,8 @@ ashby, personio. Partial listings (presence confirms, absence proves nothing): r
 against a live board), rss (any RSS or
 Atom feed you give, including Teamtailor career sites), arbeitnow (Germany-focused board, newest pages only; link
 back to it, personal use), jobicy (remote work; credit Jobicy and use its links) and himalayas (remote work; the same,
-see its API terms). "file" reads a list you already have. Only add sources whose terms allow this use. To add one, write a parser and register it here.
+see its API terms), jobtech (the Swedish Public Employment Service's own search API, CC0, no key), teaching-vacancies
+(school jobs in England from the Department for Education's API, Open Government Licence, no key). "file" reads a list you already have. Only add sources whose terms allow this use. To add one, write a parser and register it here.
 """
 import email.utils
 import hashlib
@@ -76,6 +77,29 @@ def _arrangement(value):
     return {"remote": "remote", "fullyremote": "remote", "hybrid": "hybrid", "onsite": "onsite"}.get(word, "")
 
 
+_KINDS_STATED = (
+    ("working-student", r"working[ _-]?student|werkstudent|studentische"),
+    ("internship", r"\bintern(?:ship)?\b|praktik(?:um|ant)"),
+    ("temporary", r"\btemporary\b|(?<!un)\bbefristet"),
+    ("part-time", r"part[ _-]?time|teilzeit|\bdeltid\b|minijob"),
+    ("full-time", r"full[ _-]?time|vollzeit|\bheltid\b"),
+)
+
+
+def employment_kinds(text):
+    """-> the employment types a wording names (full-time, part-time, internship, working-student, temporary)."""
+    return {kind for kind, pattern in _KINDS_STATED if re.search(pattern, str(text or ""), re.I)}
+
+
+def _employment(*values):
+    """The one type the source states, or "" when it states none or several. A student or intern wording wins."""
+    found = employment_kinds(" ; ".join(str(v) for v in values if v))
+    for kind in ("working-student", "internship", "temporary"):
+        if kind in found:
+            return kind
+    return found.pop() if len(found) == 1 else ""
+
+
 # --------------------------------------------------------------------------------------------------------------- parse
 def _greenhouse(board, data):
     for item in data.get("jobs", []):
@@ -95,7 +119,8 @@ def _lever(board, data):
                "url": item.get("hostedUrl"), "company": board, "country": _country(item.get("country")),
                "description": "\n".join(filter(None, [item.get("descriptionPlain"), lists, item.get("additionalPlain")])),
                "arrangement": _arrangement(item.get("workplaceType")), "requisition_id": str(item.get("id", "")),
-               "published": _day(item.get("createdAt"))}
+               "published": _day(item.get("createdAt")),
+               "employment_type": _employment((item.get("categories") or {}).get("commitment"))}
         pay = item.get("salaryRange") or {}
         if pay.get("currency") and pay.get("interval") in _PERIODS:
             job["salary"] = {"min": pay.get("min"), "max": pay.get("max"), "currency": pay["currency"],
@@ -114,6 +139,7 @@ def _ashby(board, data):
                "description": item.get("descriptionPlain") or plain_text(item.get("descriptionHtml")),
                "arrangement": _arrangement(item.get("workplaceType")) or ("remote" if item.get("isRemote") else ""),
                "requisition_id": str(item.get("id") or url.rstrip("/").rsplit("/", 1)[-1]),
+               "employment_type": _employment(item.get("employmentType")),
                "published": _day(item.get("publishedAt"))}
 
 
@@ -123,7 +149,8 @@ def _personio(board, root):
         parts = [f"{p.findtext('name') or ''}\n{plain_text(p.findtext('value'))}" for p in item.iter("jobDescription")]
         yield {"title": item.findtext("name"), "location": item.findtext("office") or "", "company": board,
                "description": "\n".join(parts), "requisition_id": number,
-               "url": f"https://{board}.jobs.personio.de/job/{number}", "published": _day(item.findtext("createdAt"))}
+               "url": f"https://{board}.jobs.personio.de/job/{number}", "published": _day(item.findtext("createdAt")),
+               "employment_type": _employment(item.findtext("employmentType"), item.findtext("schedule"))}
 
 
 def _recruitee(board, data):
@@ -148,7 +175,8 @@ def _workable(board, data):
                "description": plain_text(item.get("description")),
                "arrangement": _arrangement(item.get("workplace_type")) or
                ("remote" if item.get("telecommuting") else ""),
-               "requisition_id": str(item.get("shortcode") or ""), "published": _day(item.get("published_on"))}
+               "requisition_id": str(item.get("shortcode") or ""), "published": _day(item.get("published_on")),
+               "employment_type": _employment(item.get("employment_type"))}
 
 
 def _arbeitnow(board, data):
@@ -157,7 +185,8 @@ def _arbeitnow(board, data):
                "location": item.get("location") or "", "description": plain_text(item.get("description")),
                "arrangement": "remote" if item.get("remote") else "",
                "requisition_id": str(item.get("slug") or ""), "published": _day(item.get("created_at")),
-               "links": _links(item.get("description"))}
+               "links": _links(item.get("description")),
+               "employment_type": _employment(*(item.get("job_types") or []))}
 
 
 def _local(element):
@@ -190,7 +219,9 @@ def _jobicy(board, data):
                "company": html.unescape(str(item.get("companyName") or "")), "location": item.get("jobGeo") or "",
                "description": plain_text(item.get("jobDescription") or item.get("jobExcerpt")), "arrangement": "remote",
                "requisition_id": str(item.get("id", "")), "published": _day(item.get("pubDate")),
-               "links": _links(item.get("jobDescription"))}
+               "links": _links(item.get("jobDescription")),
+               "employment_type": _employment(*(item.get("jobType") if isinstance(item.get("jobType"), list)
+                                                else [item.get("jobType")]))}
 
 
 _HIMALAYAS_TIME = {"Full Time": "full-time", "Part Time": "part-time", "Intern": "internship", "Temporary": "temporary"}
@@ -221,6 +252,37 @@ def _himalayas(board, data):
         yield job
 
 
+def _jobtech(board, data):
+    for item in data.get("hits", []):
+        if item.get("removed"):
+            continue
+        address = item.get("workplace_address") or {}
+        sweden = address.get("country") == "Sverige"
+        town = address.get("municipality") or address.get("region")
+        employer = item.get("employer") or {}
+        apply = (item.get("application_details") or {}).get("url")
+        yield {"title": item.get("headline"), "url": item.get("webpage_url"),
+               "company": employer.get("name") or employer.get("workplace"),
+               "location": ", ".join(filter(None, (town, "Sweden" if sweden else address.get("country")))),
+               "country": "SE" if sweden else "", "description": plain_text((item.get("description") or {}).get("text")),
+               "requisition_id": str(item.get("id") or ""), "published": _day(item.get("publication_date")),
+               "expires": _day(item.get("application_deadline")),
+               "employment_type": _employment((item.get("working_hours_type") or {}).get("label")),
+               "links": " ".join(u for u in (apply, employer.get("url")) if str(u or "").startswith("https://"))}
+
+
+def _teaching(board, data):
+    for item in data.get("data", []):
+        place = (item.get("jobLocation") or {}).get("address") or {}
+        url = str(item.get("url") or "")
+        yield {"title": html.unescape(str(item.get("title") or "")), "url": url,
+               "company": html.unescape(str((item.get("hiringOrganization") or {}).get("name") or "")),
+               "location": ", ".join(filter(None, (place.get("addressLocality"), "United Kingdom"))), "country": "GB",
+               "description": plain_text(item.get("description")), "requisition_id": url.rstrip("/").rsplit("/", 1)[-1],
+               "published": _day(item.get("datePosted")), "expires": _day(item.get("validThrough")),
+               "employment_type": _employment(*(item.get("employmentType") or []))}
+
+
 class Listing(list):
     """The usable vacancies, plus `ids`: every number the source listed, including entries too incomplete to import."""
 
@@ -235,7 +297,8 @@ def parse(kind, board, payload, company=""):
     """Source data -> vacancy dicts. Entries without a title or a description are left out."""
     parsers = {"greenhouse": _greenhouse, "lever": _lever, "lever-eu": _lever, "ashby": _ashby,
                "personio": _personio, "jobicy": _jobicy, "recruitee": _recruitee, "workable": _workable,
-               "arbeitnow": _arbeitnow, "himalayas": _himalayas}
+               "arbeitnow": _arbeitnow, "himalayas": _himalayas,
+               "jobtech": _jobtech, "teaching-vacancies": _teaching}
     try:
         jobs = list(_feed(board, payload, company) if kind == "rss" else parsers[kind](board, payload))
         found = Listing({k: v for k, v in job.items() if v not in ("", None)} for job in jobs
@@ -308,18 +371,21 @@ _URLS = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs?conte
          "workable": "https://www.workable.com/api/accounts/{}?details=true",
          "arbeitnow": "https://www.arbeitnow.com/api/job-board-api",
          "jobicy": "https://jobicy.com/api/jobs?count=50&tag={}",
-         "himalayas": "https://himalayas.app/jobs/api/search?q={}&sort=recent"}
+         "himalayas": "https://himalayas.app/jobs/api/search?q={}&sort=recent",
+         "jobtech": "https://jobsearch.api.jobtechdev.se/search?q={}&limit=100&sort=pubdate-desc",
+         "teaching-vacancies": "https://teaching-vacancies.service.gov.uk/api/v1/jobs.json"}
 _SINGLE = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs/{}",
            "lever": "https://api.lever.co/v0/postings/{}/{}",
            "lever-eu": "https://api.eu.lever.co/v0/postings/{}/{}"}
 # absence from the list means removed
 COMPLETE = ("greenhouse", "lever", "lever-eu", "ashby", "personio")
 # recruitee and workable are not yet confirmed against a live board, so absence there closes nothing
-LIVE = COMPLETE + ("rss", "jobicy", "arbeitnow", "himalayas", "recruitee", "workable")  # presence confirms the vacancy is open
+LIVE = COMPLETE + ("rss", "jobicy", "arbeitnow", "himalayas", "recruitee", "workable", "jobtech",
+                   "teaching-vacancies")  # presence confirms the vacancy is open
 # Aggregators whose terms ask for a link back: shown next to their vacancies.
 CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("Jobicy", "https://jobicy.com"),
           "himalayas": ("Himalayas", "https://himalayas.app")}
-ARBEITNOW_PAGES = 5  # newest first; older entries are simply not read
+ARBEITNOW_PAGES = 5  # newest first; older entries are simply not read (the same for teaching-vacancies)
 
 
 def from_file(path):
@@ -338,8 +404,8 @@ def from_file(path):
 KINDS = (*_URLS, "rss", "file")
 
 
-def fetch(kind, board, timeout=30, company="", get=None):
-    """All vacancies a source lists now."""
+def fetch(kind, board, timeout=30, company="", get=None, countries=()):
+    """All vacancies a source lists now. `countries` narrows a himalayas search and is ignored by every other kind."""
     get = get or download
     if kind not in KINDS:
         raise WorkspaceError(f"Source kind must be one of: {', '.join(sorted(KINDS))}.")
@@ -354,7 +420,15 @@ def fetch(kind, board, timeout=30, company="", get=None):
     if kind == "arbeitnow":
         return _pages(kind, board, _URLS[kind], timeout, get)
     if kind == "himalayas":
-        return _search(board, timeout, company, get)
+        return _search(board, timeout, company, get, countries)
+    if kind == "teaching-vacancies":
+        return _pages(kind, board, _URLS[kind], timeout, get)
+    if kind == "jobtech":
+        words = _words(board, kind)
+        data = _json(get(_URLS[kind].format(urllib.parse.quote_plus(words)), timeout))
+        if not (isinstance(data, dict) and isinstance(data.get("hits"), list)):
+            raise SourceError("The source did not answer with the expected data.")
+        return parse(kind, words, data, company)
     url = _URLS[kind].format(_check_name(board))
     if kind in ("personio", "recruitee") and not robots_allow(url, timeout, get):  # each employer has its own host
         raise SourceError("This employer's site does not allow automated reading (robots.txt).", "refused")
@@ -376,16 +450,31 @@ def _pages(kind, board, url, timeout, get):
     return parse(kind, board, {"data": entries})
 
 
-def _search(words, timeout, company, get):
-    """Himalayas: `words` is what to search for, for example "data analyst". Only the newest 20 are read: its
-    robots.txt shuts out addresses with a page number."""
+def _words(words, kind):
     words = str(words or "").strip()
     if not 0 < len(words) <= 80:
-        raise WorkspaceError("For himalayas, give the words to search for (at most 80 characters).")
-    data = _json(get(_URLS["himalayas"].format(urllib.parse.quote_plus(words)), timeout))
-    if not (isinstance(data, dict) and isinstance(data.get("jobs"), list)):
-        raise SourceError("The source did not answer with the expected data.")
-    return parse("himalayas", words, data, company)
+        raise WorkspaceError(f"For {kind}, give the words to search for (at most 80 characters).")
+    return words
+
+
+HIMALAYAS_COUNTRIES = 3  # one request each; with more countries than this, one unfiltered search is made
+
+
+def _search(words, timeout, company, get, countries=()):
+    """Himalayas: `words` is what to search for, for example "data analyst". Only the newest 20 are read: its
+    robots.txt shuts out addresses with a page number."""
+    words = _words(words, "himalayas")
+    url = _URLS["himalayas"].format(urllib.parse.quote_plus(words))
+    wanted = sorted(countries)
+    asked = [f"{url}&country={c}" for c in wanted] if 0 < len(wanted) <= HIMALAYAS_COUNTRIES else [url]
+    entries = {}
+    for address in asked:
+        data = _json(get(address, timeout))
+        if not (isinstance(data, dict) and isinstance(data.get("jobs"), list)):
+            raise SourceError("The source did not answer with the expected data.")
+        for item in data["jobs"]:
+            entries.setdefault(str(item.get("guid") or item.get("applicationLink")), item)
+    return parse("himalayas", words, {"jobs": list(entries.values())}, company)
 
 
 def check_one(kind, board, requisition_id, timeout=30, get=None):
@@ -412,6 +501,17 @@ def check_one(kind, board, requisition_id, timeout=30, get=None):
             if word in ("closed", "expired", "inactive", "removed"):
                 return CLOSED, f"Jobicy reports it {word}"
             return UNVERIFIED, "Jobicy does not know its state"
+        if kind == "jobtech":
+            url = f"https://jobsearch.api.jobtechdev.se/ad/{urllib.parse.quote(str(requisition_id), safe='')}"
+            try:
+                found = _json(get(url, timeout))
+            except SourceError as error:
+                if error.kind != "gone":
+                    return INACCESSIBLE, str(error)
+                return UNVERIFIED, "the service no longer returns it; open the posting"
+            if not isinstance(found, dict) or str(found.get("id")) != str(requisition_id):
+                return UNVERIFIED, "the service's answer says nothing about it"
+            return (CLOSED, "the service reports it removed") if found.get("removed") else (OPEN, "still published")
         jobs = fetch(kind, board, timeout, get=get)
     except (WorkspaceError, ValueError) as error:
         return INACCESSIBLE, str(error)

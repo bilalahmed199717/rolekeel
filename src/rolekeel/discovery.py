@@ -14,18 +14,44 @@ import json
 import re
 import tomllib
 from datetime import date, timedelta
+from functools import lru_cache
 
 from . import area, boards, duplicates, places, storage
-from .schema import WorkspaceError
+from .rules.stated import COUNTRIES
+from .schema import WorkspaceError, code, is_country_code
 
 OPEN, CLOSED, INACCESSIBLE, UNVERIFIED = "open", "closed", "inaccessible", "unverified"
 OPEN_NOW, OPEN_STALE = "verified open", "open when last checked"
 STALE_AFTER_DAYS = 3
 SHRUNK_DAYS = 3
 NEW_DAYS, RECENT_DAYS, OLD_AFTER_DAYS = 3, 14, 30
-WINDOWS = ("arbeitnow", "jobicy", "himalayas", "rss")  # only the newest entries are listed
+WINDOWS = ("arbeitnow", "jobicy", "himalayas", "rss", "jobtech", "teaching-vacancies")  # only the newest entries are listed
 LANE_KEYS = ("name", "titles", "exclude_titles")
 SOURCE_KEYS = ("kind", "board", "match", "limit", "lane", "company", "anywhere")
+TARGET_LISTS = ("titles", "exclude_titles", "countries", "cities", "arrangements", "employment_types")
+TARGET_KEYS = (*TARGET_LISTS, "radius_km")
+TARGET_ARRANGEMENTS = ("remote", "hybrid", "onsite")
+TARGET_TYPES = ("full-time", "part-time", "internship", "working-student", "temporary")
+# Different names for the same job, German and English. Only true equivalents belong here.
+SYNONYMS = tuple(tuple(group.split("|")) for group in (
+    "data analyst|datenanalyst", "data scientist|datenwissenschaftler", "data engineer|dateningenieur",
+    "software developer|software engineer|softwareentwickler|software entwickler",
+    "web developer|webentwickler", "frontend developer|front end developer|frontend engineer|frontend entwickler",
+    "backend developer|back end developer|backend engineer|backend entwickler",
+    "system administrator|systemadministrator|sysadmin", "it support|helpdesk|help desk|service desk|servicedesk",
+    "customer service|customer support|kundenservice|kundenbetreuung|kundendienst|kundensupport",
+    "project manager|projektmanager|projektleiter", "product manager|produktmanager",
+    "accountant|buchhalter|finanzbuchhalter", "accounting|buchhaltung|finanzbuchhaltung",
+    "sales|vertrieb", "human resources|personalwesen", "office assistant|b\u00fcroassistenz|b\u00fcrokraft",
+    "nurse|pflegefachkraft|pflegefachfrau|pflegefachmann|krankenpfleger|krankenschwester",
+    "teacher|lehrer|lehrkraft", "mechanical engineer|maschinenbauingenieur", "civil engineer|bauingenieur",
+    "electrical engineer|elektroingenieur", "electrician|elektriker",
+    "warehouse worker|warehouse operative|lagerarbeiter|lagermitarbeiter|lagerhelfer", "driver|fahrer",
+    "sales assistant|retail assistant|verk\u00e4ufer", "working student|werkstudent",
+    "intern|internship|praktikum|praktikant", "apprentice|apprenticeship|auszubildende|ausbildung"))
+_OPTIONAL = re.compile(r"\((?:senior|sr\.?|lead|junior)\)", re.I)
+_GENDER = re.compile(r"\(\s*(?:[mwfdx]\s*[/|,*]\s*){1,3}[mwfdx]\s*\)|\(all genders\)|"
+                     r"(?<=\w)(?:\s?[:*_]|/-?)in(?:nen)?\b|(?<=\w)\(in\)", re.I)
 
 
 # ------------------------------------------------------------------------------------------------------- configuration
@@ -40,7 +66,8 @@ def configuration(ws):
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         raise WorkspaceError(f"sources.toml is not valid TOML: {error}")
     sources, lanes = data.get("source", []), data.get("lane", [])
-    if set(data) - {"source", "lane"} or not (isinstance(sources, list) and sources and isinstance(lanes, list)):
+    _check_target(data.get("target", {}))
+    if set(data) - {"source", "lane", "target"} or not (isinstance(sources, list) and sources and isinstance(lanes, list)):
         raise WorkspaceError("sources.toml holds [[source]] sections and optional [[lane]] sections.")
     if not all(isinstance(item, dict) for item in [*sources, *lanes]):
         raise WorkspaceError("sources.toml holds [[source]] sections and optional [[lane]] sections.")
@@ -70,6 +97,66 @@ def configuration(ws):
     return sources, lanes
 
 
+def _check_target(target):
+    """-> the [target] table with its values normalised; a mistake is raised, so no filter is silently off."""
+    if not isinstance(target, dict) or set(target) - set(TARGET_KEYS):
+        raise WorkspaceError("[target] in sources.toml knows only " + ", ".join(TARGET_KEYS) + ".")
+    clean = {}
+    for key in TARGET_LISTS:
+        value = target.get(key, [])
+        if not (isinstance(value, list) and all(isinstance(x, str) for x in value)):
+            raise WorkspaceError(f"[target] {key} is a list of texts.")
+        value = [x.strip() for x in value if x.strip()]
+        if value:
+            clean[key] = value
+    for key, allowed in (("arrangements", TARGET_ARRANGEMENTS), ("employment_types", TARGET_TYPES)):
+        if key in clean:
+            clean[key] = [x.lower() for x in clean[key]]
+            if set(clean[key]) - set(allowed):
+                raise WorkspaceError(f"[target] {key} may hold: {', '.join(allowed)}.")
+    if "countries" in clean:
+        found = [COUNTRIES.get(x.lower(), code(x)) for x in clean["countries"]]
+        if not all(map(is_country_code, found)):
+            raise WorkspaceError("[target] countries are two-letter codes or English names, for example DE or Sweden.")
+        clean["countries"] = found
+    radius = target.get("radius_km")
+    if radius is not None:
+        if isinstance(radius, bool) or not isinstance(radius, int) or not 1 <= radius <= 2000:
+            raise WorkspaceError("[target] radius_km is a whole number from 1 to 2000.")
+        clean["radius_km"] = radius
+    return clean
+
+
+def targeting(ws):
+    """The [target] table of sources.toml, or {} when there is none (or the file cannot be read)."""
+    try:
+        data = tomllib.loads((ws.root / "sources.toml").read_text(encoding="utf-8-sig"))
+        return _check_target(data.get("target", {}))
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError, WorkspaceError):
+        return {}
+
+
+def off_target(job, target):
+    """-> "title", "arrangement" or "employment_type" when the job clearly is not what you target, else "".
+
+    Something the posting does not say never excludes it. Countries and cities are judged separately."""
+    title = str(job.get("title") or "")
+    # "(Senior) Analyst" is open to others too
+    if title and (any(_names(x, _OPTIONAL.sub(" ", title)) for x in target.get("exclude_titles", [])) or
+                  (target.get("titles") and not any(_names(x, title) for x in target["titles"]))):
+        return "title"
+    arrangement = str(job.get("arrangement") or "").lower()
+    if target.get("arrangements") and arrangement and arrangement not in target["arrangements"]:
+        return "arrangement"
+    if target.get("employment_types"):
+        kinds = boards.employment_kinds(title) or boards.employment_kinds(job.get("employment_type"))
+        if "working-student" in kinds:  # student jobs are part-time jobs
+            kinds.add("part-time")
+        if kinds and not kinds & set(target["employment_types"]):
+            return "employment_type"
+    return ""
+
+
 def lane_order(ws):
     """Lane name -> priority (0 first), in the order the file lists them."""
     try:
@@ -78,8 +165,28 @@ def lane_order(ws):
         return {}
 
 
+def _plain_title(text):
+    """Without gender markers, and with hyphens read as spaces."""
+    return " ".join(_GENDER.sub(" ", str(text)).replace("-", " ").split())
+
+
+@lru_cache(maxsize=1024)
+def _wordings(phrase):
+    """The phrase, and the same with a job name in it replaced by its synonyms."""
+    phrase = _plain_title(phrase).casefold()
+    if not phrase:
+        return re.compile(r"(?!)")  # a gender marker alone names nothing
+    found = {phrase}
+    for group in SYNONYMS:
+        for name in group:
+            pattern = rf"(?<!\w){re.escape(name)}(?!\w)"
+            if re.search(pattern, phrase):
+                found |= {re.sub(pattern, lambda _: other, phrase) for other in group}
+    return re.compile("|".join(rf"(?<!\w){re.escape(x)}(?:s|in|innen)?(?!\w)" for x in sorted(found)), re.I)
+
+
 def _names(phrase, title):
-    return re.search(rf"(?<!\w){re.escape(phrase.strip())}s?(?!\w)", title, re.I)
+    return _wordings(phrase).search(_plain_title(title))
 
 
 def lane_of(title, source, lanes):
@@ -115,8 +222,9 @@ def source_key(source):
     return f"{source['kind']}:{source['board']}"
 
 
-def _signature(source, lanes):
-    return hashlib.sha256(json.dumps([source, lanes], sort_keys=True).encode()).hexdigest()[:12]
+def _signature(source, lanes, target=None):
+    return hashlib.sha256(json.dumps([source, lanes, *([target] if target else [])],
+                                     sort_keys=True).encode()).hexdigest()[:12]
 
 
 def resting_until(health, signature):
@@ -184,18 +292,18 @@ def source_health(ws, today=None):
 
     -> {"sources": [{"source", "kind", "board", "company", "lane", "credit" ({"name", "url"} or None), "status"
     ("never run", "resting", "failing", "empty", "ok"), "last_run", "last_success", "found", "matching", "new",
-    "elsewhere", "out_of_area", "error", "failures" (days in a row), "empty_runs", "resting_until", "shrunk"}],
+    "elsewhere", "out_of_area", "off_target", "error", "failures" (days in a row), "empty_runs", "resting_until", "shrunk"}],
     "problem": text}"""
     today = today or date.today()
     try:
         sources, lanes = configuration(ws)
     except WorkspaceError as error:
         return {"sources": [], "problem": str(error) if (ws.root / "sources.toml").is_file() else ""}
-    state, rows = load(ws), []
+    state, rows, target = load(ws), [], targeting(ws)
     for source in sources:
         key = source_key(source)
         health = state["sources"].get(key, {})
-        until = resting_until(health, _signature(source, lanes))
+        until = resting_until(health, _signature(source, lanes, target))
         until = until if until > today.isoformat() else ""
         if not health.get("last_run"):
             status = "never run"
@@ -214,7 +322,8 @@ def source_health(ws, today=None):
                      "last_run": health.get("last_run", ""), "last_success": health.get("last_success", ""),
                      "found": health.get("listed", 0), "matching": health.get("matching", 0),
                      "new": health.get("added", 0), "elsewhere": health.get("elsewhere", 0),
-                     "out_of_area": health.get("out_of_area", 0), "error": health.get("last_error", ""),
+                     "out_of_area": health.get("out_of_area", 0), "off_target": health.get("off_target", 0),
+                     "error": health.get("last_error", ""),
                      "failures": health.get("failures", 0), "empty_runs": health.get("empty_runs", 0),
                      "resting_until": until, "shrunk": bool(health.get("shrunk"))})
     return {"sources": rows, "problem": ""}
@@ -238,22 +347,35 @@ def _wanted_countries(ws):
         return set()
 
 
+def _where(ws, source, target):
+    """-> (the countries to keep, the preferred places) for one source; nothing for one marked anywhere."""
+    if source.get("anywhere"):
+        return set(), {}
+    countries = set(target.get("countries", [])) or _wanted_countries(ws)
+    near = area.load(ws)
+    if target.get("cities"):
+        near = area.around([*near["places"], *target["cities"]], target.get("radius_km", near["radius_km"]))
+    return countries, near
+
+
 def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, fetch=boards.fetch):
     """Read one source, import what is new, and update what is known. -> summary dict (never raises for the network)."""
-    key, signature = source_key(source), _signature(source, lanes)
-    countries = set() if source.get("anywhere") else _wanted_countries(ws)
-    near = {} if source.get("anywhere") else area.load(ws)
+    target = targeting(ws)
+    key, signature = source_key(source), _signature(source, lanes, target)
+    countries, near = _where(ws, source, target)
     health = state["sources"].setdefault(key, {})
     if health.get("signature") != signature:
         health.update({"signature": signature, "empty_runs": 0, "failures": 0})
     summary = {"source": key, "error": "", "listed": 0, "matching": 0, "added": [], "duplicate": 0, "waiting": 0,
-               "closed": 0, "elsewhere": 0, "out_of_area": 0, "expired": 0, "skipped": []}
+               "closed": 0, "elsewhere": 0, "out_of_area": 0, "expired": 0, "skipped": [],
+               "off_target": 0, "off_target_why": {}}
     repeated_today = health.get("last_run") == today.isoformat()
     health["last_run"] = today.isoformat()
     verifiable, complete = source["kind"] in boards.LIVE, source["kind"] in boards.COMPLETE
     mine = {i: e for i, e in state["vacancies"].items() if e.get("source") == key}
     try:
-        jobs = fetch(source["kind"], source["board"], company=source.get("company", ""))
+        narrow = {"countries": sorted(countries)} if source["kind"] == "himalayas" and countries else {}
+        jobs = fetch(source["kind"], source["board"], company=source.get("company", ""), **narrow)
     except WorkspaceError as error:
         summary["error"] = health["last_error"] = str(error)
         if not repeated_today:
@@ -281,7 +403,7 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
 
     if source["kind"] in employers.AGGREGATORS and jobs and not shrunk:
         state.setdefault("employers", {})[key] = {
-            "seen_on": today.isoformat(), "employers": employers.tally(ws, jobs, source, lanes, countries)}
+            "seen_on": today.isoformat(), "employers": employers.tally(ws, jobs, source, lanes, countries, target)}
 
     expiry = {str(j.get("requisition_id")): j.get("expires") for j in jobs}
     for vacancy_id, entry in mine.items():
@@ -323,6 +445,11 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
             if reason:
                 summary[reason] += 1
                 continue
+            why = off_target(job, target)
+            if why:
+                summary["off_target"] += 1
+                summary["off_target_why"][why] = summary["off_target_why"].get(why, 0) + 1
+                continue
         summary["matching"] += 1
         number = str(job.get("requisition_id") or "")
         taken = stored.get(vacancy_id, planned.get(vacancy_id))
@@ -361,7 +488,7 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
     elif not repeated_today:
         health["empty_runs"] = health.get("empty_runs", 0) + 1
     health.update({"added": len(summary["added"]), "matching": summary["matching"], "elsewhere": summary["elsewhere"],
-                   "out_of_area": summary["out_of_area"]})
+                   "out_of_area": summary["out_of_area"], "off_target": summary["off_target"]})
     return summary
 
 
@@ -382,7 +509,7 @@ def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None
         state, stored, summaries = load(ws), _stored(ws), []
         for number, source in enumerate(sources):
             progress(number, len(sources), source_key(source))
-            until = resting_until(state["sources"].get(source_key(source)), _signature(source, lanes))
+            until = resting_until(state["sources"].get(source_key(source)), _signature(source, lanes, targeting(ws)))
             if until > today.isoformat() and not everything:
                 summaries.append({"source": source_key(source), "resting_until": until})
                 continue
@@ -448,3 +575,48 @@ def dismiss(ws, vacancy_id, reason=""):
         entry = state["vacancies"].setdefault(vacancy_id, {"status": UNVERIFIED})
         entry["dismissed"] = reason or "dismissed"
         _store(ws, state)
+
+
+# ----------------------------------------------------------------------------------------------------------- relevance
+def source_relevance(ws, relevance=None):
+    """How many of the vacancies imported from each source are relevant to you.
+
+    relevance(vacancy) -> "on", "adjacent", "unrelated" or "unknown" (True and False mean "on" and "unrelated").
+    Without it, relevance.relevance() with your profile and the titles of your lanes and [target] is used.
+
+    -> [{"source", "imported", "on", "adjacent", "unrelated", "unknown", "share" (on / imported, None when nothing was
+    imported)}], configured sources first, in their order. Any other answer counts as "unknown"."""
+    try:
+        sources, lanes = configuration(ws)
+    except WorkspaceError:
+        sources, lanes = [], []
+    if relevance is None:
+        from .relevance import relevance as judge
+
+        profile = ws.profile()
+        titles = [*targeting(ws).get("titles", []), *(t for lane in lanes for t in lane.get("titles", []))]
+
+        def relevance(vacancy):
+            return judge(vacancy, profile, titles)["level"]
+
+    levels = ("on", "adjacent", "unrelated", "unknown")
+
+    def blank(key):
+        return {"source": key, "imported": 0, **dict.fromkeys(levels, 0), "share": None}
+
+    rows = {source_key(s): blank(source_key(s)) for s in sources}
+    stored = _stored(ws)
+    for vacancy_id, entry in load(ws)["vacancies"].items():
+        key = entry.get("source")
+        if not key or vacancy_id not in stored:
+            continue
+        level = relevance(stored[vacancy_id])
+        if isinstance(level, bool):
+            level = "on" if level else "unrelated"
+        row = rows.setdefault(key, blank(key))
+        row["imported"] += 1
+        row[level if level in levels else "unknown"] += 1
+    for row in rows.values():
+        if row["imported"]:
+            row["share"] = round(row["on"] / row["imported"], 3)
+    return list(rows.values())

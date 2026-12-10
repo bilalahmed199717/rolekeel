@@ -35,6 +35,18 @@ TEMPLATES = tuple(docxwriter.TEMPLATES)  # the first is the default
 PAPERS = tuple(docxwriter.PAPERS)
 PROJECTS_SHOWN = 4  # more are kept when they are the ones that show a skill the posting names
 LETTER_BLANK = "[Your own words: why this position and this employer]"
+LETTER_BLANK_DE = "[Your own words (in German): why this position and this employer]"
+# plain framing lines only; facts are inserted as you recorded them and never translated
+_LETTER = {
+    "en": {"subject": "Application: {title}", "hello": "Dear Hiring Team,",
+           "apply": "I am applying for the position of {title} at {company}.", "blank": LETTER_BLANK,
+           "skills": "Skills of mine that your posting names: ", "background": "From my background:",
+           "bye": "Kind regards,"},
+    "de": {"subject": "Bewerbung als {title}", "hello": "Sehr geehrte Damen und Herren,",
+           "apply": "hiermit bewerbe ich mich als {title} bei {company}.", "blank": LETTER_BLANK_DE,
+           "skills": "Von den genannten Kenntnissen bringe ich mit: ", "background": "Aus meinem Werdegang:",
+           "bye": "Mit freundlichen Grüßen"},
+}
 _LETTER_PAPER_COUNTRIES = ("US", "CA", "MX", "PH")
 _COMMON = frozenset("""about also been being from have into just more most other over such than that their them then
     there these they this those through under very were what when where which while will with within work working would
@@ -365,7 +377,7 @@ def docx(draft, template="classic", paper="a4"):
                                language=_PROOFING[draft["language"]])
 
 
-def letter(ws, vacancy_id, today=None):
+def letter(ws, vacancy_id, today=None, language=None):
     """-> {"blocks": [...], "used": [{"section", "item", "why"}], "requirements": [...]}
 
     A skeleton: the facts that match the posting, plain framing lines, and one marked blank for what only you can say.
@@ -373,6 +385,11 @@ def letter(ws, vacancy_id, today=None):
     posting = _Posting(ws, vacancy_id)
     today = today or date.today()
     name, vacancy = str(posting.profile.get("name") or ""), posting.vacancy
+    if language not in _LETTER:
+        language = language_of(vacancy.get("description", ""))
+    words = _LETTER[language]
+    written = f"{today.day:02d}.{today.month:02d}.{today.year}" if language == "de" \
+        else f"{today.day} {_MONTHS[today.month - 1]} {today.year}"
     used = []
 
     def use(item, section, reason):
@@ -385,24 +402,25 @@ def letter(ws, vacancy_id, today=None):
                   and posting.why(f)]
     background = sorted(background, key=lambda f: -posting.score(_text_of(f)))[:3]
     blocks = [("name", name), ("contact", " | ".join(posting.contact())),
-              ("body", f"{today.day} {_MONTHS[today.month - 1]} {today.year}"),
+              ("body", written),
               ("body", vacancy["company"]),
-              ("subject", f"Application: {vacancy['title']}"),
-              ("body", "Dear Hiring Team,"),
-              ("body", f"I am applying for the position of {vacancy['title']} at {vacancy['company']}."),
-              ("body", LETTER_BLANK)]
+              ("subject", words["subject"].format(title=vacancy["title"])),
+              ("body", words["hello"]),
+              ("body", words["apply"].format(title=vacancy["title"], company=vacancy["company"])),
+              ("body", words["blank"])]
     if skill_facts:
-        blocks.append(("body", "Skills of mine that your posting names: "
+        blocks.append(("body", words["skills"]
                        + ", ".join(f["name"] for f in skill_facts) + "."))
     if background:
-        blocks.append(("body", "From my background:"))
+        blocks.append(("body", words["background"]))
         for item in background:
             use(item, "Background", posting.why(item))
             period = f" ({_period(item)})" if _period(item) else ""
             best = sorted(item.get("details", []), key=lambda d: -posting.score(d))[:1]
             blocks.append(("bullet", _heading(item) + period + "".join(f": {d}" for d in best)))
-    blocks += [("body", "Kind regards,"), ("body", name)]
-    return {"blocks": blocks, "used": used, "requirements": posting.requirements(posting.usable)}
+    blocks += [("body", words["bye"]), ("body", name)]
+    return {"blocks": blocks, "used": used, "requirements": posting.requirements(posting.usable),
+            "language": language, "blank": words["blank"]}
 
 
 def _save(ws, vacancy_id, filename, data, replace):
@@ -426,13 +444,14 @@ def write(ws, vacancy_id, replace=False, template=None, paper=None, language=Non
             "report": report(draft), "check": documents.check(ws, vacancy_id, ws.profile())}
 
 
-def write_letter(ws, vacancy_id, replace=False, template=None, paper=None, today=None):
+def write_letter(ws, vacancy_id, replace=False, template=None, paper=None, today=None, language=None):
     """Save the cover letter skeleton to documents/<id>/. Never overwrites unless asked."""
-    draft = letter(ws, vacancy_id, today=today)
+    draft = letter(ws, vacancy_id, today=today, language=language)
     template, paper = _choose(template, paper, ws.profile())
     blocks = draft["blocks"]
     data = docxwriter.document(blocks, template, paper, title=f"{blocks[0][1]} - Cover letter")
     saved = _save(ws, vacancy_id, "cover-letter-draft.docx", data, replace)
     return {"file": saved, "preview": "\n\n".join(("- " if b[0] == "bullet" else "") + b[1] for b in blocks) + "\n",
             "template": template, "paper": paper, "used": draft["used"], "requirements": draft["requirements"],
-            "to_complete": [LETTER_BLANK], "check": documents.check(ws, vacancy_id, ws.profile())}
+            "language": draft["language"], "to_complete": [draft["blank"]],
+            "check": documents.check(ws, vacancy_id, ws.profile())}

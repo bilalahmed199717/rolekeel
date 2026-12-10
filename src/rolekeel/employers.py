@@ -5,14 +5,16 @@ counted. A careers page is offered only when an address inside the fetched listi
 that employer; no address is ever guessed or tried.
 """
 import re
+import urllib.parse
 
 from . import discovery, places, skills
 from .duplicates import canonical_company, employer_match
 from .schema import WorkspaceError
 
-AGGREGATORS = ("arbeitnow", "jobicy", "himalayas", "rss", "file")  # other kinds are one employer's own page
+AGGREGATORS = ("arbeitnow", "jobicy", "himalayas", "rss", "file", "jobtech", "teaching-vacancies")  # other kinds are one employer's own page
 _ADDRESS = re.compile(r"https://[^\s\"'<>()\[\]]+")
 _MOST = 500
+_BOARD_WORDS = re.compile(r"^(?:join|careers?|jobs?)(?=.{3})|(?<=.{3})(?:careers?|jobs?)$")
 
 
 def _plain(text):
@@ -30,15 +32,22 @@ def _careers(job, company):
             found = detect_source(address)
         except (WorkspaceError, ValueError):
             continue
-        if found["kind"] in AGGREGATORS:
+        board = found["board"]
+        if found["kind"] == "rss":  # only a feed that is one employer's own: Teamtailor, one host per employer
+            host = urllib.parse.urlsplit(board).hostname or ""
+            if not host.endswith(".teamtailor.com"):
+                continue
+            board = host.split(".")[0]
+        elif found["kind"] in AGGREGATORS:
             continue
-        board = _plain(found["board"])
-        if min(len(board), len(name)) >= 3 and (board.startswith(name) or name.startswith(board)):
-            return {**found, "address": address}
+        board = _plain(board)
+        for word in dict.fromkeys((board, _BOARD_WORDS.sub("", board))):
+            if min(len(word), len(name)) >= 3 and (word.startswith(name) or name.startswith(word)):
+                return {**found, "address": address}
     return None
 
 
-def tally(ws, jobs, source, lanes, countries):
+def tally(ws, jobs, source, lanes, countries, target=None):
     """What one source's listing says per employer. -> {employer key: record}, kept in discovery.json."""
     try:
         words = skills.vocabulary(ws, ws.profile())
@@ -60,7 +69,7 @@ def tally(ws, jobs, source, lanes, countries):
         entry["careers"] = entry["careers"] or _careers(job, company)
         title = str(job.get("title") or "")
         lane = discovery.lane_of(title, source, lanes)
-        if lane is None or places.outside(job, countries):
+        if lane is None or places.outside(job, countries) or discovery.off_target(job, target or {}):
             continue
         entry["matching"] += 1
         if len(entry["titles"]) < 3:

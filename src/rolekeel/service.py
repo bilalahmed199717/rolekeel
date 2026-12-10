@@ -218,8 +218,9 @@ def draft_cv(ws, vacancy_id, replace=False, template=None, paper=None, language=
                        language=language or None)
 
 
-def draft_letter(ws, vacancy_id, replace=False, template=None, paper=None):
-    return cvgen.write_letter(ws, vacancy_id, replace=bool(replace), template=template or None, paper=paper or None)
+def draft_letter(ws, vacancy_id, replace=False, template=None, paper=None, language=None):
+    return cvgen.write_letter(ws, vacancy_id, replace=bool(replace), template=template or None, paper=paper or None,
+                              language=language or None)
 
 
 def source_overview(ws):
@@ -368,7 +369,10 @@ def _toml_document(data):
     lines = [f"{key(k)} = {_toml(v)}" for k, v in data.items() if not isinstance(v, dict) and k != "rules"]
     for name, table in data.items():
         if isinstance(table, dict):
-            lines += ["", f"[{key(name)}]", *(f"{key(k)} = {_toml(v)}" for k, v in table.items())]
+            lines += ["", f"[{key(name)}]", *(f"{key(k)} = {_toml(v)}" for k, v in table.items() if not isinstance(v, dict))]
+            for inner, nested in table.items():
+                if isinstance(nested, dict):
+                    lines += ["", f"[{key(name)}.{key(inner)}]", *(f"{key(k)} = {_toml(v)}" for k, v in nested.items())]
     for rule in data.get("rules", []):
         lines += ["", "[[rules]]", *(f"{key(k)} = {_toml(v)}" for k, v in rule.items())]
     return "\n".join(lines) + "\n"
@@ -394,6 +398,7 @@ def setup_values(ws):
             "exclude_employers": exclude.get("employers", []), "exclude_titles": exclude.get("titles", []),
             "screening_policy": _policy(profile.get("screening", {})),
             "employment_types": profile.get("employment_types", []),
+            "background": profile.get("background", {}),
             "name": profile.get("name", "") if _filled(profile) else "",
             "years_experience": profile.get("years_experience", ""),
             **{k: profile.get(k, []) for k in SETUP_LISTS},
@@ -439,6 +444,14 @@ def save_setup(ws, values):
             raise WorkspaceError(f"{field} must be a list.")
         target = profile if table is None else profile.setdefault(table, {})
         target[entry] = [i.strip() for i in items if i.strip()]
+    if "background" in values:
+        given = values["background"]
+        if not isinstance(given, dict):
+            raise WorkspaceError("background must be a table of facts.")
+        if given:
+            profile["background"] = given
+        else:
+            profile.pop("background", None)
     if "screening_policy" in values:
         table = profile.setdefault("screening", {})
         table.pop("experience_shortfall", None)

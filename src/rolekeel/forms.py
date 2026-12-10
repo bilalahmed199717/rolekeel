@@ -88,6 +88,8 @@ SOURCE_KINDS = (
     ("ashby", "Ashby careers page"), ("personio", "Personio careers page"), ("recruitee", "Recruitee careers page (experimental)"),
     ("workable", "Workable careers page (experimental)"), ("arbeitnow", "Arbeitnow job board (Germany)"),
     ("jobicy", "Jobicy remote jobs"), ("himalayas", "Himalayas remote jobs"),
+    ("jobtech", "Platsbanken (Swedish Public Employment Service)"),
+    ("teaching-vacancies", "Teaching Vacancies (school jobs in England)"),
     ("rss", "RSS or Atom feed"), ("file", "A file on this computer"),
 )
 _HOSTS = (
@@ -104,6 +106,20 @@ def detect_source(address):
     parts = urllib.parse.urlsplit(text)
     host = (parts.hostname or "").lower()
     first = next((p for p in parts.path.split("/") if p), "")
+    query = urllib.parse.parse_qs(parts.query)
+    # the same boards as written in an embedded widget or an API address
+    segments = [p for p in parts.path.split("/") if p]
+    named, kind = "", ""
+    if re.fullmatch(r"(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io", host) and first == "embed":
+        named, kind = " ".join(query.get("for", [])), "greenhouse"
+    elif host == "boards-api.greenhouse.io" and segments[:2] == ["v1", "boards"]:
+        named, kind = "".join(segments[2:3]), "greenhouse"
+    elif host in ("api.lever.co", "api.eu.lever.co") and segments[:2] == ["v0", "postings"]:
+        named, kind = "".join(segments[2:3]), "lever-eu" if ".eu." in host else "lever"
+    elif host == "api.ashbyhq.com" and segments[:2] == ["posting-api", "job-board"]:
+        named, kind = "".join(segments[2:3]), "ashby"
+    if re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", named):
+        return {"kind": kind, "board": named}
     for pattern, kind in _HOSTS:
         if re.fullmatch(pattern, host) and first and first != "embed":
             return {"kind": kind, "board": first}
@@ -119,11 +135,16 @@ def detect_source(address):
         return {"kind": "rss", "board": text}
     if host.endswith("arbeitnow.com"):
         return {"kind": "arbeitnow", "board": "germany"}
-    words = " ".join(urllib.parse.parse_qs(parts.query).get("q", [])).strip()
+    words = " ".join(query.get("q", [])).strip()
     if host in ("himalayas.app", "www.himalayas.app") and 0 < len(words) <= 80:
         return {"kind": "himalayas", "board": words}
+    if host in ("arbetsformedlingen.se", "www.arbetsformedlingen.se") and "platsbanken" in parts.path and (
+            0 < len(words) <= 80):
+        return {"kind": "jobtech", "board": words}
+    if host == "teaching-vacancies.service.gov.uk":
+        return {"kind": "teaching-vacancies", "board": "england"}
     raise WorkspaceError("This address is not a careers page Rolekeel can read. Supported: Greenhouse, Lever, Ashby, "
-                         "Personio, Recruitee, Workable, Teamtailor, a Himalayas search, or an RSS feed. You can still add single "
+                         "Personio, Recruitee, Workable, Teamtailor, a Himalayas or Platsbanken search, Teaching Vacancies, or an RSS feed. You can still add single "
                          "vacancies by hand.")
 
 
@@ -137,7 +158,8 @@ def sources(ws):
             problem = f"sources.toml is not valid: {error}"
     health = {key: {k: v for k, v in value.items() if k != "signature"}
               for key, value in discovery.load(ws)["sources"].items()}
-    return {"sources": data.get("source", []), "lanes": data.get("lane", []), "health": health, "problem": problem,
+    return {"sources": data.get("source", []), "lanes": data.get("lane", []), "target": data.get("target", {}),
+            "health": health, "problem": problem,
             "kinds": [{"kind": k, "label": label} for k, label in SOURCE_KINDS if k in boards.KINDS]}
 
 
@@ -147,6 +169,10 @@ def save_sources(ws, values):
     lanes = [_clean(lane, texts=("name",), lists=("titles", "exclude_titles"))
              for lane in _entries(values.get("lanes", []))]
     path = ws.root / "sources.toml"
+    if "target" in values:
+        target = _clean(values["target"] or {}, lists=discovery.TARGET_LISTS, numbers=("radius_km",))
+    else:  # a form that does not show targeting must not delete it
+        target = discovery.targeting(ws)
     if not found:
         if lanes:
             raise WorkspaceError("Add at least one job source, or remove the search directions too.")
@@ -154,6 +180,8 @@ def save_sources(ws, values):
             path.replace(path.with_name(path.name + ".bak"))
         return {}
     text = table_list("lane", lanes) + ("\n" if lanes else "") + table_list("source", found)
+    if target:
+        text = "\n".join(["[target]", *(f"{k} = {toml_value(v)}" for k, v in target.items()), "", text])
     with tempfile.TemporaryDirectory() as folder:
         storage.write_text(pathlib.Path(folder) / "sources.toml", text)
         discovery.configuration(type(ws)(folder))

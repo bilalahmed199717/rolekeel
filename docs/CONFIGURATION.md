@@ -180,7 +180,9 @@ board = "example-company"
 | `arbeitnow` | any word, for example `germany`; reads the newest pages of arbeitnow.com. Its terms ask for a link back and permit personal use; commercial use needs their agreement | nothing |
 | `rss` | the https address of a feed (for example a Teamtailor careers site); `company` names the employer | nothing |
 | `jobicy` | a search tag such as `data`; credit Jobicy and apply through its link | nothing |
-| `himalayas` | the words to search for, such as `data analyst`; remote jobs, the newest 20 results. Its API terms ask you to name and link Himalayas, apply through its link and not pass jobs on to other boards | nothing, until the expiry date it gives |
+| `himalayas` | the words to search for, such as `data analyst`; remote jobs, the newest 20 results (per country, when you search at most three). Its API terms ask you to name and link Himalayas, apply through its link and not pass jobs on to other boards | nothing, until the expiry date it gives |
+| `jobtech` | the words to search for, such as `data analyst`: Platsbanken, the Swedish Public Employment Service's [JobSearch API](https://data.arbetsformedlingen.se/dataservice/jobsearch/) (CC0, no key), the newest 100 matches | nothing, until the application deadline passes |
+| `teaching-vacancies` | `england`: school jobs from the Department for Education's [API](https://teaching-vacancies.service.gov.uk/api/v1/jobs.json) (Open Government Licence, no key), the newest pages only. Its terms forbid charging applicants a fee | nothing, until the closing date passes |
 | `file` | the path of a JSON list of vacancies | nothing |
 
 Check a source's terms before you add it. Feeds are read only where the site's `robots.txt` allows. A source that
@@ -190,6 +192,37 @@ source or your lanes ends the rest.
 **Verification states:** `verified open` (listed in the last three days), `open when last checked`, `closed`,
 `inaccessible` (the source could not be read, which says nothing about the vacancy) and `unverified`.
 `rolekeel verify <id> --seen open|closed` records what you saw yourself.
+
+#### Targeting
+
+An optional `[target]` table says what to import. It applies to every source, on top of your lanes.
+
+```toml
+[target]
+titles = ["data analyst", "business intelligence"]   # the title must hold one of these
+exclude_titles = ["senior", "lead"]
+countries = ["DE", "Sweden"]          # replaces the countries taken from your profile
+cities = ["Berlin"]                   # added to the places in area.toml
+radius_km = 50                        # around those cities
+arrangements = ["remote", "hybrid"]   # remote, hybrid, onsite
+employment_types = ["working-student", "internship"]   # also full-time, part-time, temporary
+```
+
+Every key is optional. What a posting does not say never excludes it: an unstated arrangement or employment type, or an
+unclear location, is kept. The employment type is read from the title first (`Werkstudent`, `Praktikum`, `Teilzeit`),
+then from what the source states; a working student job also counts as part-time. Remote jobs are not filtered by city,
+and a source with `anywhere = true` ignores countries and cities. The run counts what was left out.
+
+Titles in lanes and in `[target]` ignore gender markers such as `(m/w/d)` or `:in`, read hyphens as spaces, and know
+common German and English names for the same job (`data analyst` finds `Datenanalyst`). The list is short and holds
+exact equivalents only, so list the other titles you want.
+
+#### Which sources earn their place
+
+`discovery.source_relevance(workspace)` counts, per source, how many imported vacancies are on your field.
+
+Not included, because they need a key or registration: USAJOBS and the Norwegian vacancy feed (its open token is
+rotated; a lasting one needs an e-mail registration).
 
 Not included, because automated reading is not clearly permitted: SmartRecruiters (its API host's `robots.txt` shuts
 out all but one named crawler), Remotive (`robots.txt` disallows `/api/`), Bundesagentur fuer Arbeit (no official
@@ -223,7 +256,8 @@ labelled `new` (up to 3 days), `recent` (14), `ageing` (30) or `old`; `gone` whe
 
 From the listings of job boards and feeds (never by crawling), Rolekeel counts which employers have openings that fit
 your lanes and which of your skills they name. It offers an employer's own careers page only when that address appears
-in a listing. Nothing is added unless you add it.
+in a listing (including a Greenhouse, Lever or Ashby widget or API address, and a Teamtailor site). Nothing is added
+unless you add it.
 
 Sources rarely say who may apply, so imported vacancies often start as `REVIEW`. Complete `country`,
 `remote_countries` or `sponsorship` in the vacancy file from the posting.

@@ -97,6 +97,11 @@ def _check(places, radius):
     return [p.strip()[:80] for p in places if p.strip()]
 
 
+def around(places, radius_km=DEFAULT_RADIUS_KM):
+    """The same shape as load(), for places given elsewhere (nothing is saved)."""
+    return _describe([p.strip() for p in places if p.strip()], radius_km)
+
+
 def load(ws):
     """-> {"places", "radius_km", "resolved": [{"place", "name", "country", "lat", "lon"}], "unknown", "active",
     "problem"}. A damaged file is reported in "problem" and filters nothing."""

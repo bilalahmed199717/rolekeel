@@ -452,6 +452,7 @@ function sourceResult(r) {
   if (r.duplicate) parts.push(plural(r.duplicate, "duplicate") + " skipped");
   if (r.elsewhere) parts.push(r.elsewhere + " outside the countries you search, skipped");
   if (r.out_of_area) parts.push(r.out_of_area + " too far from your places");
+  if (r.off_target) parts.push(r.off_target + " not the kind of job you asked for");
   if (r.expired) parts.push(r.expired + " past their closing date");
   if (r.waiting) parts.push(r.waiting + " waiting for a later search (limit)");
   if (r.closed) parts.push(r.closed + " now closed");
@@ -1053,7 +1054,7 @@ function draftCard(id, files) {
   return card("Tailored CV and cover letter",
     el("p", null, "Word files built from your recorded facts only, with what this posting names first. Edit your facts under ",
       link("cv", "CV"), "."),
-    el("div", { class: "fields" }, field("Design", template), field("Paper", paper), field("CV headings", language)),
+    el("div", { class: "fields" }, field("Design", template), field("Paper", paper), field("Language", language)),
     el("div", { class: "row" }, make("cv", "a CV", "cv-draft.docx", "/api/vacancy/cv"),
       make("letter", "a cover letter", "cover-letter-draft.docx", "/api/vacancy/letter"),
       has("cv-draft.docx") || has("cover-letter-draft.docx") ? folderButton(id) : null),
@@ -1452,6 +1453,53 @@ function languageRow(name, level) {
   return row;
 }
 
+/* Facts about study, experience and licences. Empty always means "not said", never "none". */
+const DEGREES = [["", "Not said"], ["none", "No completed degree or training"], ["school", "School certificate"],
+  ["vocational", "Vocational training"], ["bachelor", "Bachelor"], ["master", "Master"], ["doctorate", "Doctorate"]];
+
+function backgroundFields(known) {
+  const areas = Object.entries(known.experience || {}).map(([area, years]) => area + ": " + years).join("\n");
+  const f = {
+    student: select([["", "Not said"], ["no", "No, I am not a student"], ["yes", "Yes, I am a student"]], known.student || ""),
+    graduation: input({ type: "month", value: known.graduation || "" }),
+    degree_level: select(DEGREES, known.degree_level || ""),
+    study_fields: el("textarea", { rows: "3", value: joined(known.study_fields), placeholder: "business informatics" }),
+    experience: el("textarea", { rows: "6", value: areas, placeholder: "data analysis: 2\nSQL: 2\nSAP: 0" }),
+    experience_complete: el("input", { type: "checkbox" }),
+    licences: el("textarea", { rows: "2", value: known.licences ? known.licences.join("\n") || "none" : "", placeholder: "driving licence" }),
+  };
+  f.experience_complete.checked = known.experience_complete === true;
+  const collect = () => {
+    const out = {};
+    for (const key of ["student", "graduation", "degree_level"]) if (f[key].value) out[key] = f[key].value;
+    const fields = lines(f.study_fields.value);
+    if (fields.length) out.study_fields = fields;
+    const experience = {};
+    for (const line of lines(f.experience.value)) {
+      const found = line.match(/^(.*?)\s*[:=]\s*([0-9]+(?:[.,][0-9]+)?)\s*(?:years?|yrs?|jahre?)?$/i);
+      if (!found || !found[1]) throw new Error("Write each experience line as area: years, for example SQL: 2 (got \"" + line + "\").");
+      experience[found[1].toLowerCase()] = Number(found[2].replace(",", "."));
+    }
+    if (Object.keys(experience).length) out.experience = experience;
+    if (f.experience_complete.checked) out.experience_complete = true;
+    const licences = lines(f.licences.value);
+    if (licences.length) out.licences = licences.length === 1 && /^(none|keine?)$/i.test(licences[0]) ? [] : licences;
+    return out;
+  };
+  const nodes = [
+    muted("These decide whether a firm requirement is met. Leave empty what you do not want to say: it is then asked, never assumed."),
+    el("div", { class: "fields" },
+      field("Are you currently a student?", f.student),
+      field("Graduation (done or expected)", f.graduation),
+      field("Highest completed degree", f.degree_level),
+      field("Field of study or training", f.study_fields, "One per line."),
+      field("Years of experience by area or tool", f.experience, "One per line as area: years. Write 0 for something you have not done."),
+      field("Licences", f.licences, "One per line, or the word none.")),
+    el("label", { class: "check" }, f.experience_complete, " The experience list is complete: I have no professional experience in other areas"),
+  ];
+  return { nodes, collect };
+}
+
 /* A group of tick boxes. Values already in the profile that are not offered stay as their own box. */
 function checks(options, selected) {
   const chosen = (selected || []).map((x) => String(x).toLowerCase());
@@ -1487,6 +1535,7 @@ function guidedForm(values) {
     screening_policy: select([["flexible", "Flexible: show it to me"], ["balanced", "Balanced: show it lower down, with a note (recommended)"],
       ["strict", "Strict: leave it out when the years are a firm requirement"]], values.screening_policy || "balanced"),
   };
+  const background = backgroundFields(values.background || {});
   const arrangements = checks(ARRANGEMENTS, values.arrangements);
   const employment = checks(EMPLOYMENT, values.employment_types);
   const languages = el("div", null, Object.entries(values.languages).map(([name, level]) => languageRow(name, String(level).toLowerCase())));
@@ -1503,6 +1552,7 @@ function guidedForm(values) {
     arrangements: arrangements.values(), employment_types: employment.values(),
     exclude_employers: lines(f.exclude_employers.value), exclude_titles: lines(f.exclude_titles.value),
     screening_policy: f.screening_policy.value,
+    background: background.collect(),
   });
   const group = (title, ...body) => el("fieldset", null, el("legend", { text: title }), body);
   const content = [
@@ -1527,6 +1577,7 @@ function guidedForm(values) {
       field("Years of experience", f.years_experience, "Relevant work experience. 0 is fine; leave empty if unsure."),
       field("Skills", f.skills, "One per line. Only skills you really have."),
       field("Qualifications", f.qualifications, "One per line: degrees, licences, certificates."))),
+    group("Study, experience and licences", background.nodes),
     group("What you are looking for", muted("Tick or fill nothing where you have no preference. A job that does not fit these wishes is marked for review."),
       el("div", { class: "fields" },
         field("Countries you want to work in", f.search_countries, "Two-letter codes separated by commas. Searches skip postings that are clearly elsewhere. Empty means anywhere."))),
@@ -1555,7 +1606,7 @@ async function welcomeScreen({ onDirty }) {
   let saved = JSON.stringify(guided.collect());
   const dirty = () => JSON.stringify(guided.collect()) !== saved;
   onDirty(dirty);
-  const [aboutYou, whereYouAre, rightToWork, languages, background, wishes, workPlace, employment, leaveOut, strictness] = guided.content;
+  const [aboutYou, whereYouAre, rightToWork, languages, background, studies, wishes, workPlace, employment, leaveOut, strictness] = guided.content;
 
   const titles = el("textarea", { rows: "4", value: joined(sources.lanes[0]?.titles), placeholder: "data analyst\nbusiness analyst" });
   const address = input({ placeholder: "https://jobs.lever.co/companyname", spellcheck: "false" });
@@ -1573,7 +1624,7 @@ async function welcomeScreen({ onDirty }) {
       muted("Nothing is sent to anyone, and no AI service is needed.")]],
     ["About you", [aboutYou, whereYouAre]],
     ["Right to work and languages", [rightToWork, languages]],
-    ["Your background", [background]],
+    ["Your background", [background, studies]],
     ["What you are looking for", [wishes, workPlace, employment, leaveOut, strictness]],
     ["Where to find jobs", [
       el("div", { class: "fields" }, field("Job titles you want", titles, "One per line. Leave empty to take every title.", "full"),
@@ -1843,6 +1894,39 @@ function scheduleCard(data) {
     report ? el("details", null, el("summary", { text: "Last daily report" }), el("div", { class: "pre", tabindex: "0", text: plain(report) })) : null);
 }
 
+/* What a search imports at all. Everything left empty takes everything. */
+function targetCard(known) {
+  const titles = el("textarea", { rows: "4", value: joined(known.titles), placeholder: "data analyst\nbusiness analyst" });
+  const exclude = el("textarea", { rows: "4", value: joined(known.exclude_titles), placeholder: "senior" });
+  const countries = el("textarea", { rows: "2", value: joined(known.countries), placeholder: "Germany" });
+  const cities = el("textarea", { rows: "2", value: joined(known.cities), placeholder: "Hamburg" });
+  const radius = input({ type: "number", min: "1", max: "2000", value: known.radius_km ? String(known.radius_km) : "" });
+  const where = checks([["onsite", "On site"], ["hybrid", "Hybrid"], ["remote", "Remote"]], known.arrangements || []);
+  const kinds = checks(EMPLOYMENT, known.employment_types || []);
+  const collect = () => {
+    const out = {};
+    for (const [key, box] of [["titles", titles], ["exclude_titles", exclude], ["countries", countries], ["cities", cities]]) {
+      const found = lines(box.value);
+      if (found.length) out[key] = found;
+    }
+    if (radius.value.trim()) out.radius_km = radius.value.trim();
+    if (where.value().length) out.arrangements = where.value();
+    if (kinds.value().length) out.employment_types = kinds.value();
+    return out;
+  };
+  const node = el("details", { class: "card", open: Object.keys(known).length > 0 },
+    el("summary", { text: "Only import jobs like these (optional)" }),
+    muted("Applies to new jobs from every source. A job whose title, place or type is not stated is never left out for that reason. Strict titles can miss jobs, so list several."),
+    el("div", { class: "fields" },
+      field("Job titles to take", titles, "One per line. German and English forms of common titles both match."),
+      field("Titles to skip", exclude, "One per line."),
+      field("Countries", countries, "One per line. Empty uses the countries in your profile."),
+      field("Cities", cities, "One per line."),
+      field("Distance around the cities in km", radius)),
+    el("div", { class: "fields" }, field("Place of work", where.node), field("Kind of job", kinds.node)));
+  return { node, collect };
+}
+
 async function sourcesScreen({ overview, onDirty }) {
   const [data, raw, schedule, health] = await Promise.all([
     api("/api/sources/form"), api("/api/sources").catch(() => ({ text: "" })), api("/api/schedule").catch(() => null),
@@ -1854,7 +1938,8 @@ async function sourcesScreen({ overview, onDirty }) {
   for (const item of data.lanes) laneBox.append(laneRow(item, syncLanes));
   for (const item of data.sources) sourceBox.append(sourceRow(item, data, lanes));
   syncLanes();
-  const collect = () => ({ sources: [...sourceBox.children].map((row) => row.read()), lanes: lanes().map((row) => row.read()) });
+  const target = targetCard(data.target || {});
+  const collect = () => ({ sources: [...sourceBox.children].map((row) => row.read()), lanes: lanes().map((row) => row.read()), target: target.collect() });
   const before = JSON.stringify(collect());
   const formDirty = () => JSON.stringify(collect()) !== before;
   const text = editor("Sources file", raw.text, 18);
@@ -1912,6 +1997,7 @@ async function sourcesScreen({ overview, onDirty }) {
       muted("Check a site's terms before you add it.")),
     healthCard(health),
     card("Your sources", none, sourceBox),
+    target.node,
     el("details", { class: "card", open: data.lanes.length > 0 }, el("summary", { text: "Search directions (optional)" }),
       muted("The kinds of job you want, most important first. A job belongs to the first direction that matches its title. Without any, every title is taken."),
       laneBox,

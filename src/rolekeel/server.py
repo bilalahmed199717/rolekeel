@@ -142,7 +142,7 @@ POST = {
     "/api/vacancy/cv": lambda ws, b: service.draft_cv(ws, str(b.get("id", "")), b.get("replace"), b.get("template"),
                                                       b.get("paper"), b.get("language")),
     "/api/vacancy/letter": lambda ws, b: service.draft_letter(ws, str(b.get("id", "")), b.get("replace"),
-                                                              b.get("template"), b.get("paper")),
+                                                              b.get("template"), b.get("paper"), b.get("language")),
     "/api/facts": lambda ws, b: service.save_facts_text(ws, b.get("text")),
     "/api/searches/save": appstate.save_search,
     "/api/searches/remove": appstate.remove_search,
