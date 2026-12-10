@@ -26,7 +26,7 @@ def rules_version():
     sha = hashlib.sha256(f"{FORMAT}\0{__version__}".encode())
     package = Path(__file__).parent
     names = [*sorted((package / "rules").glob("*.py")), *(package / n for n in (
-        "screening.py", "competitiveness.py", "relevance.py", "location.py", "preferences.py", "places.py", "schema.py",
+        "screening.py", "competitiveness.py", "relevance.py", "occupations.py", "location.py", "preferences.py", "places.py", "schema.py",
         "demo_data/skills.txt", "demo_data/places.txt"))]
     for path in names:
         try:

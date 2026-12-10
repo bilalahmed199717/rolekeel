@@ -6,7 +6,7 @@ posting asks for would then be in your records. It is not a promise about eligib
 """
 import re
 
-from . import analytics, facts, skills, tracker
+from . import analytics, facts, occupations, skills, tracker
 
 MINIMUM = skills.MINIMUM
 NAMED = 2    # a posting naming fewer skills than this says too little to be "covered"
@@ -26,8 +26,20 @@ FAMILIES = tuple((name, re.compile(pattern, re.I)) for name, pattern in (
 _WORK = ("employment", "project", "education", "qualification")
 
 
+def _capital(name):
+    return name[:1].upper() + name[1:]
+
+
 def family(title):
-    return next((name for name, pattern in FAMILIES if pattern.search(str(title))), OTHER)
+    """The narrow families above first; any other title by its occupation family."""
+    found = next((name for name, pattern in FAMILIES if pattern.search(str(title))), None)
+    if found:
+        return found
+    return next((_capital(name) for name in sorted(occupations.families(title))), OTHER)
+
+
+def _pattern(name):
+    return {**{_capital(k): v for k, v in occupations.FAMILIES.items()}, **dict(FAMILIES)}.get(name)
 
 
 def _applied(records):
@@ -66,7 +78,7 @@ def _direction(name, source, members, mine, shown, applied, claimable, records):
     demand = _counts(members)
     asked = sum(demand.values())
     held = sum(n for k, n in demand.items() if k in mine)
-    pattern = dict(FAMILIES).get(name)
+    pattern = _pattern(name)
     sent = [r for r in analytics.applications(records)
             if (str(r.get("category") or "") == name if source == "your lane" else family(r.get("title")) == name)]
     return {"direction": name, "source": source, "postings": len(members), "enough": len(members) >= MINIMUM,

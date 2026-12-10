@@ -1,9 +1,10 @@
 """The daily shortlist: which stored vacancies deserve your time first, and why.
 
 The order is fixed and visible: roles in another field go last; then eligibility, a listing that names only other
-countries, doubt about having applied before, whether the vacancy was checked as open, your lane priority, how close the
-role is to your field (lowered by years of experience you are short), skills of yours the posting mentions, open
-questions, age. None of this is a probability of success, and a model's advice never changes the order.
+countries, doubt about having applied before, whether the vacancy was checked as open, your lane priority, and one fit
+number (see `priority`: how close the role is to your field, years you are short, the title's seniority,
+competitiveness), then skills of yours the posting mentions, open questions, age. None of this is a probability of
+success, and a model's advice never changes the order.
 """
 import re
 from datetime import date
@@ -91,9 +92,19 @@ def target_titles(ws):
         return []
 
 
+# fit points: relevance is 0-100, with 20 between "on", "adjacent" and "unknown"
+YEAR_POINTS = 8         # per year of experience the posting asks for and you lack, at most five
+TITLE_POINTS = 4        # per year you are short of what a senior or head title usually means, at most five
+COMPETITIVENESS_POINTS = {"strong": 6, "weak": -6}
+
+
 def priority(result):
-    """How far up a vacancy belongs: its relevance score, less 8 for each year (at most five) you are short."""
-    return result["relevance"]["score"] - 8 * min(result["experience_gap"], 5)
+    """How far up a vacancy belongs, from a `screening.assess` result. It orders; it never excludes."""
+    fit = result["relevance"]
+    return (fit["score"]
+            - YEAR_POINTS * min(result["experience_gap"], 5)
+            - TITLE_POINTS * min(fit.get("seniority_gap", 0), 5)
+            + COMPETITIVENESS_POINTS.get((result.get("competitiveness") or {}).get("level"), 0))
 
 
 def build(ws, today=None, lane=None):
@@ -163,6 +174,11 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
         if fit["level"] != relevance.UNKNOWN:
             why.append({relevance.ON: "in your field", relevance.ADJACENT: "next to your field",
                         relevance.UNRELATED: "in another field"}[fit["level"]])
+        if fit.get("seniority_gap"):
+            why.append(f"{fit['seniority']} title")
+        strength = (result.get("competitiveness") or {}).get("level")
+        if strength in COMPETITIVENESS_POINTS:
+            why.append(f"{strength} competitiveness")
         if gap:
             why.append(f"asks {gap:g} more year(s) of experience than you have")
         if verification in (discovery.OPEN_NOW, discovery.OPEN_STALE):
