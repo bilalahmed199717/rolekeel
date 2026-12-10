@@ -449,8 +449,10 @@ LIVE = COMPLETE + ("rss", "jobicy", "arbeitnow", "himalayas", "recruitee", "work
 # Documented for the employer's own careers site, or not clearly for third-party programs (docs/SOURCES.md): read when
 # the user adds one, never offered as a source. "rss" stands for the Teamtailor feeds found in listings.
 UNCLEAR = ("greenhouse", "lever", "lever-eu", "ashby", "personio", "recruitee", "workable", "rss")
-# Jobicy's API notes ask to start a synchronization no more than once an hour: seconds between two readings of a source
-LEAST_SECONDS = {"jobicy": 3600}
+# Seconds between two readings of a source. Jobicy's API notes ask to start a synchronization no more than once an hour.
+# Arbeitnow names no figure we know of: its whole list is dozens of requests and it answers 429 when asked too much, so
+# the quarter of an hour is our own caution.
+LEAST_SECONDS = {"jobicy": 3600, "arbeitnow": 900}
 # Sources that ask to be named and linked: shown next to their vacancies.
 CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("Jobicy", "https://jobicy.com"),
           "himalayas": ("Himalayas", "https://himalayas.app"),

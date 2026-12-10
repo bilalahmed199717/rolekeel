@@ -41,7 +41,8 @@ undocumented. C sources are read only when you add one; Rolekeel never offers th
 
 Neither provider's page (Arbeitnow's API post, Teaching Vacancies' API terms, read 2026-12-10) states a rate limit;
 Arbeitnow's answer asks not to abuse its API, and on 2026-12-10 it answered 429 at the 15th request made one second
-apart, so Rolekeel waits 5 s between requests to it. Pages are read newest first, one second apart elsewhere. When a list is
+apart, so Rolekeel waits 5 s between requests to it, and reads its whole list at most every 15 minutes (our own
+caution, not a figure from Arbeitnow). Pages are read newest first, one second apart elsewhere. When a list is
 longer than what was read, the window says so and, where the source gives a total, by how much (Jobicy and Arbeitnow give none).
 
 Job titles multiply requests only where each title is its own source (JobTech, Himalayas, Jobicy). The suggestions offer

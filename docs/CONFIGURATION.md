@@ -285,6 +285,9 @@ Check a source's terms before you add it. Feeds are read only where the site's `
 fails or brings nothing new several days running rests for a few days; `--all` reads it anyway, and changing the
 source or your lanes ends the rest.
 
+**How often:** Jobicy is read at most once an hour, as it asks. Arbeitnow is read at most every 15 minutes (our own
+caution: its list takes many requests); a search in between says so and leaves what is known as it is.
+
 **Verification states:** `verified open` (listed in the last three days), `open when last checked`, `closed`,
 `inaccessible` (the source could not be read, which says nothing about the vacancy) and `unverified`.
 `rolekeel verify <id> --seen open|closed` records what you saw yourself.
@@ -303,6 +306,7 @@ cities = ["Berlin"]                   # added to the places in area.toml
 radius_km = 50                        # around those cities
 arrangements = ["remote", "hybrid"]   # remote, hybrid, onsite
 employment_types = ["working-student", "internship"]   # also full-time, part-time, temporary
+only_my_titles = true                 # take nothing beyond your titles; off unless set
 ```
 
 Every key is optional. What a posting does not say never excludes it: an unstated arrangement or employment type, or an
@@ -326,6 +330,11 @@ titles" with the reason. This never happens for a title in `exclude_titles`, for
 `years_experience`, or past a source's `match`; the other filters above still apply. Under a source's `limit`, jobs that
 match your titles are imported first (a title of another field, or too senior for you, after the rest), then the others
 closest to your field first.
+
+With `only_my_titles = true` (the box "Only my job titles" under Sources) none of this widening happens: a posting is
+imported only when its title matches one in `[target]` or in a lane, in the sense above (German and English names, word
+forms and compounds included). The others are held back and listed as left out. It has no effect while you name no
+titles, and it does not remove anything already imported.
 
 #### What was left out
 

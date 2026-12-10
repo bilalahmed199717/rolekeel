@@ -175,11 +175,24 @@ class Index:
     fast. `compare` still decides."""
 
     def __init__(self, records):
-        self.records = list(records)
+        self.records = []
         self.keys = {}
-        for number, record in enumerate(self.records):
-            for key in _index_keys(record):
-                self.keys.setdefault(key, set()).add(number)
+        for record in records:
+            self.add(record)
+
+    def add(self, record):
+        for key in _index_keys(record):
+            self.keys.setdefault(key, set()).add(len(self.records))
+        self.records.append(record)
+
+    def has(self, vacancy):
+        """Whether a record is definitively this vacancy. That takes the same link or number, so records that only
+        share an employer are not compared."""
+        found = set()
+        for key in _index_keys(vacancy):
+            if key[0] != "word":
+                found |= self.keys.get(key, set())
+        return any(compare(vacancy, self.records[number])[0] == "definitive" for number in found)
 
     def candidates(self, vacancy):
         found = set()
