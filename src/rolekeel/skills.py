@@ -7,6 +7,7 @@ name elsewhere in the text (the tasks, say) is counted as a mention. The vocabul
 import functools
 import re
 
+from .rules.conditions import JOINED
 from . import cache, discovery, facts, screening, shortlist, tracker
 from .rules import sections
 from .rules.common import PREFERRED, sentences
@@ -65,7 +66,7 @@ def _spelling(name):
 @functools.lru_cache(maxsize=4000)
 def _pattern(names):
     parts = [_spelling(n) for n in sorted(names, key=len, reverse=True)]
-    return re.compile(rf"(?<![\w+#.&-])(?:{'|'.join(parts)})(?![\w+#&-])")
+    return re.compile(rf"(?<![\w+#.&-])(?:{'|'.join(parts)})(?![\w+#&])(?!{JOINED})")
 
 
 def mentioned(text, words):
