@@ -89,6 +89,10 @@ class Job:
             try:
                 found = discovery.run(ws, *configuration, everything=everything,
                                       progress=lambda done, total, key: self.update(done=done, current=key))
+                with contextlib.suppress(Exception):  # names for the new jobs; without them their ids are shown
+                    for summary in found:
+                        summary["titles"] = {i: f"{v['title']}, {v['company']}"
+                                             for i in summary.get("added", []) for v in [ws.vacancy(i)]}
                 self.update(sources=found, done=len(configuration[0]))
                 self.update(current="reading the new postings")
                 with contextlib.suppress(Exception):  # only a head start: the lists read whatever is missing
@@ -190,7 +194,9 @@ POST = {
     "/api/setup": service.save_setup,
     "/api/sources": lambda ws, b: service.save_sources_text(ws, b.get("text")),
     "/api/history/preview": lambda ws, b: service.import_history(ws, b.get("name"), b.get("content"), True),
-    "/api/history/import": lambda ws, b: service.import_history(ws, b.get("name"), b.get("content"), False),
+    "/api/history/import": lambda ws, b: service.import_history(
+        ws, b.get("name"), b.get("content"), False, b.get("skip_invalid") is True,
+        b.get("expected") if isinstance(b.get("expected"), dict) else None),
     "/api/history/undo": lambda ws, b: service.undo_import(ws),
     "/api/vacancy/cv": lambda ws, b: service.draft_cv(ws, str(b.get("id", "")), b.get("replace"), b.get("template"),
                                                       b.get("paper"), b.get("language")),

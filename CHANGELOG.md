@@ -2,6 +2,16 @@
 
 ## 0.2.0 (unreleased, development)
 
+Fixes after testing:
+
+- Arbeitnow and Teaching Vacancies are read much further (Arbeitnow 5 s apart), and a list that was cut off says so,
+  with how many were left unread where the source tells. A mistyped careers page is named instead of "404".
+- Adding the same job by hand again asks first. Country names such as "Germany" are accepted in the forms.
+- History import accepts common column headings and dotted dates, and can leave out bad rows you have seen listed.
+  Dates that can be read two ways are never guessed.
+- A submitted package stays viewable; "Check now" is offered only where a source can be asked; Sources has a second
+  Save button and no longer loses unsaved changes on "Find jobs now"; messages name applications, not internal ids.
+
 - Sources checked against their providers' pages (docs/SOURCES.md). **Changed behaviour:** employer careers pages found in
   listings are links to open, not sources to add; Jobicy is read at most once an hour; requests to one host are a second
   apart; the default daily time is 08:17; vacancy lists name the source that asks for credit

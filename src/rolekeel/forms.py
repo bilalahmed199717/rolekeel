@@ -12,7 +12,7 @@ import tempfile
 import tomllib
 import urllib.parse
 
-from . import boards, discovery, facts, storage
+from . import boards, discovery, facts, places, storage
 from .schema import WorkspaceError, check_vacancy
 
 
@@ -263,6 +263,8 @@ def edit_vacancy(ws, vacancy_id, values):
             raise WorkspaceError(f"'{key}' must be text.")
         else:
             value = value.strip()[:100_000]
+            if key == "country" and value:
+                value = places.country_code(value)
         if value:
             current[key] = value
         elif key in ("company", "title", "description"):
