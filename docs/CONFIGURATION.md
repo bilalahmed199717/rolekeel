@@ -54,8 +54,8 @@ titles = []                # words or phrases, for example "sales"
 
 [screening]
 # experience_tolerance_years = 1   # missing years that are only a note
-# policy = "balanced"             # "flexible", "balanced" or "strict": what a larger, mandatory experience gap does
-#                                   flexible: a note; balanced: REVIEW and lower in the list; strict: BLOCKED
+# policy = "balanced"             # "flexible", "balanced" or "strict": what an unmet or related-only requirement does
+#                                   (table under "How a decision is made")
 
 [test_scores]
 # ielts = 6.5              # also toefl, toeic, duolingo
@@ -159,18 +159,40 @@ experience area, skill, licence, certification, residence and hours. Each is com
 `unmet`, `unknown` or `transferable`, with the sentence it comes from. Wished-for ("ideally", "a plus", "von Vorteil")
 never affects the decision.
 
-| A requirement the posting asks for (not merely wishes) | Result |
-| --- | --- |
-| Met | nothing |
-| Years of experience short by more than your tolerance | `flexible` note, `balanced` review, `strict` block |
-| Years, and your profile does not say how many | `flexible` note, otherwise review |
-| A named skill you lack | review (without `experience_complete = true`: only when most named skills are missing) |
-| Unmet: enrolment, degree level, study field, experience area, licence, professional qualification, residence, hours | block |
-| Unknown or transferable | review |
+What `[screening] policy` does with a **mandatory** requirement. "block" is `BLOCKED`, "review" is `REVIEW`, "note"
+stays `ELIGIBLE` with a visible note. A wished-for requirement never changes eligibility, and missing information is
+never treated as confirmation.
+
+| Requirement and its status | `flexible` | `balanced` (default) | `strict` |
+| --- | --- | --- | --- |
+| Met | - | - | - |
+| Language, enrolment, authorisation, residence, licence, certification: unmet | block | block | block |
+| Degree level or study field: unmet | review | block | block |
+| Experience in a named area: unmet (0 years, or absent from a complete list) | review | block | block |
+| Total years of experience: short by more than your tolerance (1 year) | note | review | block |
+| Degree, study field or area experience: only related to yours | note | review | review |
+| A single missing skill or tool (not more than half of those asked) | note | note | review |
+| Most asked skills or tools missing | review | review | review |
+| Any requirement: unknown | review | review | review |
+
+How the statuses are reached:
+
+- One requirement is listed once. A tool asked as experience ("experience with Git") counts as a skill, unless your
+  profile states 0 years of it, which counts as that area unmet.
+- "N years in X" is compared with your years in X. If you give years per area but none for X, it is unknown (or unmet
+  when even your total is too small). Without `[background.experience]`, your total is used for your own field.
+  Without `years_experience`, your longest area is a lower bound; areas are never added up.
+- "A or B" needs one of them; "A, B and C" needs all of them.
+- A named language level (C1) above yours is unmet. Wording such as "fluent" or "very good" one step above your level
+  stays a question, because it names no level.
+- Weekly hours: more than your limit is unmet. Years that the posting does not plainly demand are a question under
+  `strict`, not an exclusion.
+- When you will not relocate, an on-site job more than 100 km from your city is unmet only if the posting asks you to be
+  there; if it says nothing about it, or also mentions remote work or other sites, it is a question.
 
 Unmet needs a stated fact: `student = "no"`, a `degree_level`, `study_fields`, `licences`, a `0` in
-`[background.experience]`, or `experience_complete = true` with a clearly different field. A plainly required PhD with
-none in `qualifications` also blocks.
+`[background.experience]`, or `experience_complete = true`. A plainly required PhD with none in `qualifications` also
+blocks. Each open item that a fact of yours would settle names that `profile.toml` key.
 
 The lists keep their answers in `cache/assessments.json` inside the workspace, so they open quickly after a restart.
 Deleting the file loses nothing. An approval review never reads it, and it is no part of what an approval covers.

@@ -7,6 +7,7 @@ Output: <output>/desktop/Rolekeel/ (Rolekeel.exe for the window, rolekeel-cli.ex
 <output>/Rolekeel-Setup-<version>.exe. Nothing is code signed, so Windows warns before first use.
 """
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
@@ -85,6 +86,16 @@ def licences(folder):
         shutil.copy(text, folder / text.name)
 
 
+def source_stamp():
+    """One value for everything that is built into the programs; both read it as the version of the rules."""
+    sha = hashlib.sha256(__version__.encode())
+    source = REPO / "src" / "rolekeel"
+    for path in sorted(source.rglob("*")):
+        if path.is_file() and "__pycache__" not in path.parts:
+            sha.update(path.relative_to(source).as_posix().encode() + b"\0" + path.read_bytes())
+    return sha.hexdigest()
+
+
 def build(output=REPO / "dist"):
     output = Path(output).resolve()
     work = output / "desktop-work"
@@ -111,6 +122,7 @@ def build(output=REPO / "dist"):
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--log-level", "WARN",
                     "--distpath", str(output / "desktop"), "--workpath", str(work / "pyinstaller"), str(spec)], check=True)
     shutil.copy(icon, app / "rolekeel.ico")
+    (app / "build.stamp").write_text(source_stamp(), encoding="utf-8")
     licences(app / "licences")
     return app
 

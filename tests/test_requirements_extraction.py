@@ -31,9 +31,9 @@ class Languages(unittest.TestCase):
                      "Verhandlungssichere Deutschkenntnisse sind zwingend."):
             self.assertEqual(decide(text, speaking(german="a2", english="c1")), "BLOCKED", text)
 
-    def test_a_nearer_gap_is_a_question(self):
+    def test_wording_one_step_short_is_a_question_and_a_named_level_is_not(self):
         self.assertEqual(decide("Fluent German is required.", speaking(german="b2", english="c1")), "REVIEW")
-        self.assertEqual(decide("German C2 is required.", speaking(german="c1", english="c1")), "REVIEW")
+        self.assertEqual(decide("German C2 is required.", speaking(german="c1", english="c1")), "BLOCKED")
 
     def test_each_level_belongs_to_its_language(self):
         mine = speaking(german="c1", english="b2")

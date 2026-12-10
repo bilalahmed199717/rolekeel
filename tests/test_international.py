@@ -82,7 +82,7 @@ CASES = {
         ("ELIGIBLE", "", job(country="IE", arrangement="remote", remote_countries=["EU"])),
         ("REVIEW", "French appears to be required",
          job(country="FR", description="You are fluent in French and you will work with our customers.")),
-        ("REVIEW", "A2", job(country="JP", sponsorship="offered", required_languages={"japanese": "b2"})),
+        ("BLOCKED", "A2", job(country="JP", sponsorship="offered", required_languages={"japanese": "b2"})),
         ("BLOCKED", "German C1 is required", job(country="DE", required_languages={"german": "c1"})),
         ("REVIEW", "appears to be in French",
          job(country="FR", description="Nous recherchons une personne pour rejoindre notre équipe et aider les clients "

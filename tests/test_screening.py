@@ -53,7 +53,7 @@ class Decisions(unittest.TestCase):
     def test_german_requirement_depends_on_the_profile(self):
         self.assertEqual(self.assess("Fluent German required."), "BLOCKED")
         self.assertEqual(self.assess("German B1 required.", {"languages": {"german": "b2"}}), "ELIGIBLE")
-        self.assertEqual(self.assess("German C1 required.", {"languages": {"german": "b1"}}), "REVIEW")
+        self.assertEqual(self.assess("German C1 required.", {"languages": {"german": "b1"}}), "BLOCKED")
 
     def test_english(self):
         self.assertEqual(self.assess("Native English speaker required."), "BLOCKED")

@@ -2,6 +2,10 @@
 
 ## 0.2.0 (unreleased, development)
 
+- Screening policies follow one table (docs/CONFIGURATION.md). **Changed behaviour:** a named language level above
+  yours now excludes; years in an area are compared with your years in that area; on-site jobs far from your city
+  exclude when you will not relocate and the posting asks you to be there
+- The window and the daily run of a built program share their stored assessments
 - A desktop window (`app`) with light and dark themes, and a one-file build (`scripts/build_app.py`)
 - Review and approval in the window; forms for setup, sources, facts and vacancies; background discovery with progress
 - A self-contained Windows build with installer and uninstaller (`scripts/build_windows.py`)

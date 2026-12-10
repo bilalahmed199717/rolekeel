@@ -142,7 +142,8 @@ ANY_FIELD = re.compile(r"\bany (?:field|discipline|subject|major|background)\b|\
 
 
 def _studies(text, part, student_role):
-    enrolled = _ENROLMENT.search(part)
+    # "a placement or a project during your studies is enough" asks for no current enrolment
+    enrolled = None if re.search(r"\b(?:reicht|genügt)\b", part, re.I) else _ENROLMENT.search(part)
     if enrolled:
         yield "enrolment", {"or_graduate": bool(_OR_GRADUATE.search(text))}
     cue = (_STUDY_WORD.search(part) or _BACKGROUND.search(part) or _PLAIN_BA.search(part)
@@ -224,6 +225,7 @@ professional relevant related similar field fields role roles position environme
 practical industry industrial full time preferably required minimum plus least more than years year strong solid prior
 previous first area areas bereich berufserfahrung praktische einschlägige vergleichbaren vergleichbarer expected desired
 needed der die das den dem und oder im bei mit von einer einem eines ein eine you'll have similar fast paced startup start up
+b2b b2c beruf berufs praxis praxi skills skill knowledge kenntnisse years jahre technical technischen technische technischer
 team teams company environments settings setting some any initial basic erste ersten erster mehrjährige mehrjährigen
 langjährige relevante gute fundierte entsprechende idealerweise ideally comparable equivalent level high deep demonstrated
 successful successfully extensive significant direct practical-based hands-on post graduate internships internship praktika
@@ -235,13 +237,25 @@ _OFFICE = frozenset(("excel", "ms excel", "microsoft excel", "ms office", "micro
 
 
 def stems(text):
-    return {w[:6] for w in re.findall(r"[a-zäöüß0-9+#&]{2,}", str(text).lower()) if w not in _GENERIC_AREA and not w.isdigit()}
+    return {w[:6] for w in re.findall(r"[a-zäöüß0-9+#&]{2,}", str(text).lower())
+            if w not in _GENERIC_AREA and not w.rstrip("+").isdigit()}
+
+
+def is_tool(phrase):
+    """The spellings of a tool or technology when the phrase is nothing but its name, else ()."""
+    name = phrase.strip().casefold()
+    return next((spellings for spellings, _, plain in _skill_patterns() if name in plain), ())
 
 
 _SETTING = re.compile(r"(?:environment|setting|company|companies|start[- ]?up|team|culture|umfeld|unternehmen|agentur)\s*$", re.I)
 
 
-_LEFTOVER = re.compile(r"^(?:years?|jahre\w*)\s+|\s+(?:in|within|at)\s*(?:a|an|remote|hybrid)?$", re.I)
+_LEFTOVER = re.compile(r"^(?:years?|jahre\w*)\s+|\s+(?:in|within|at|mit|with|and|und|of)\s*(?:a|an|remote|hybrid)?$", re.I)
+
+
+# "A or B", or a list of examples: one of them is enough
+_ANY_OF = re.compile(r"\bor\b|\boder\b|\bbzw\b|/|\bsuch as\b|\be\.g\b|\bz\.\s?b\b|\binsbesondere\b|\bespecially\b|"
+                     r"\bincluding\b|\bbeispielsweise\b|\blike\b", re.I)
 
 
 def _alternatives(area):
@@ -259,7 +273,9 @@ _NOT_AN_AREA = re.compile(r"\b(?:customer|user|candidate|employee|client|guest|p
                           r"learning|interview|inclusive|responsive|great|seamless|best)\s+experience\b", re.I)
 _NONE_ASKED = re.compile(r"\bno\s+(?:[\w-]+\s+){0,4}experience\b|\bkeine?\s+(?:\w+\s+){0,3}\w*erfahrung|"
                          r"\b(?:based on|depending on|talk (?:through|about)|discuss|assess|review)\s+your\s+[\w ]{0,20}experience|"
-                         r"experience (?:requirements?\s+)?(?:vary|varies)|experience (?:doesn't|does not|don't)", re.I)
+                         r"experience (?:requirements?\s+)?(?:vary|varies)|experience (?:doesn't|does not|don't)|"
+                         # experience you are offered, and the founders' own, are not asked of you
+                         r"erfahrung\w*\b[^.;]{0,60}\bzu sammeln\b|\bgain(?:ing)?\b[^.;]{0,30}\bexperience\b|\bfounded by\b", re.I)
 _ARTICLE = re.compile(r".*\b(?:the|a|an|your|our|their|this|to|of|and|with|have|has|bring)\b[- ]", re.I)
 
 
@@ -275,7 +291,8 @@ def _areas(text, part):
                               else match.group("area"))
         if not found or all(p.casefold() in _OFFICE for p in found):
             continue
-        yield "experience_area", {"areas": found, "similar": bool(SIMILAR.search(text))}
+        yield "experience_area", {"areas": found, "similar": bool(SIMILAR.search(text)),
+                                  "any_of": len(found) == 1 or bool(_ANY_OF.search(match.group("area")))}
         return
 
 
@@ -364,8 +381,38 @@ def _read(title, description):
                                            "internship": bool(_INTERNSHIP.search(title))})
     # a sentence about years is read wherever it stands, by the experience rules
     for sentence, years, mandatory in experience.asked(description):
-        add("experience_years", sentence, mandatory is not None, {"years": years})
-    return tuple(found)
+        data = {"years": years, "plain": mandatory is True}
+        if years is not None:
+            tail = _TAIL.search(sentence)
+            for _, area in _areas(sentence, sentence[:tail.start()] if tail else sentence):
+                data.update(areas=area["areas"], any_of=area["any_of"])
+        add("experience_years", sentence, mandatory is not None, data)
+    return tuple(_once(found))
+
+
+def _once(found):
+    """One item per quoted term: a tool inside an asked area is not asked again as a skill, and a term repeated in
+    another sentence is one requirement. What is required is kept over what is only wished for."""
+    areas = " . ".join(a for r in found for a in r.get("areas", ())).casefold()
+    covered = lambda spellings: any(
+        re.search(rf"(?<![\w+#]){re.escape(s.casefold())}(?![\w+#])", areas) for s in spellings)
+    keep, seen = {}, set()
+    for index in sorted(range(len(found)), key=lambda i: not found[i]["mandatory"]):
+        item = found[index]
+        if item["type"] == "skill":
+            pairs = [(name, spellings) for name, spellings in zip(item["names"], item["spellings"])
+                     if name not in seen and not covered(spellings)]
+            if not pairs:
+                continue
+            seen.update(name for name, _ in pairs)
+            item = {**item, "names": [p[0] for p in pairs], "spellings": [p[1] for p in pairs]}
+        elif item["type"] == "experience_area":
+            key = tuple(sorted(a.casefold() for a in item["areas"]))
+            if key in seen:
+                continue
+            seen.add(key)
+        keep[index] = item
+    return [keep[i] for i in sorted(keep)]
 
 
 def read(vacancy):

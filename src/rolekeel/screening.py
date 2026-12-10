@@ -20,6 +20,7 @@ import re
 
 from . import cache, competitiveness, location, preferences, relevance, rules
 from .rules import compare, sections, stated
+from .rules.compare import POLICIES, policy_of  # noqa: F401  (part of the public interface)
 from .rules import experience as experience_rules
 from .rules.common import PREFERRED, RANK, language_key, sentences
 from .rules.english import classify_english  # noqa: F401  (part of the public interface)
@@ -36,7 +37,7 @@ def _listed_languages(vacancy, levels):
             severity = "block" if levels else "review"
             found.append((severity, f"{name.title()} {needed.upper()} is required and your profile has none."))
         elif RANK[mine] < RANK[needed]:
-            found.append(("review", f"{name.title()} {needed.upper()} is required; your profile says {mine.upper()}."))
+            found.append(("block", f"{name.title()} {needed.upper()} is required; your profile says {mine.upper()}."))
     return found
 
 
@@ -45,79 +46,73 @@ def requirement_lines(text):
     return sections.split(text)[0]
 
 
-POLICIES = ("flexible", "balanced", "strict")
-
-
-def policy_of(profile):
-    """[screening] policy; "balanced" unless said. The older experience_shortfall = "block" means "strict"."""
-    table = profile.get("screening", {})
-    chosen = str(table.get("policy") or "").lower()
-    if chosen in POLICIES:
-        return chosen
-    return "strict" if str(table.get("experience_shortfall", "")).lower() == "block" else "balanced"
-
-
-def _experience(vacancy, profile):
-    """-> (findings, years short beyond your tolerance).
-
-    A confirmed, plainly mandatory, larger gap: flexible notes it, balanced asks you, strict blocks. Where the posting
-    is not plain about it, or your profile does not say how many years you have, no policy blocks. `flexible` turns
-    every experience question into a note. No other rule depends on the policy."""
+def _experience(typed, profile):
+    """-> (findings, years short beyond your tolerance): the one line about years of experience, worst first."""
     policy = policy_of(profile)
-    question = "note" if policy == "flexible" else "review"
-    tolerance = float(profile.get("screening", {}).get("experience_tolerance_years", 1))
-    known = profile.get("years_experience") is not None
-    have = float(profile.get("years_experience") or 0)
-    yours = f"(your profile: {have:g})" if known else "(your profile does not say how many years you have)"
+    years = profile.get("years_experience")
+    yours = f"(your profile: {float(years):g})" if years is not None else \
+        "(your profile does not say how many years you have)"
     found, gap = [], 0.0
-    for sentence, asked, mandatory in experience_rules.asked(str(vacancy.get("description") or "")):
-        if asked is None:
-            if not known or have < 3:
-                found.append((question, f'Several years of experience are asked: "{sentence[:160]}" {yours}'))
+    for item in typed:
+        if item["type"] != "experience_years":
             continue
-        text = f'Experience asked: "{sentence[:160]}" {yours}'
-        if mandatory is None:  # only wished
-            if not known or asked > have:
-                found.append(("note", text))
-        elif not known:
-            found.append((question, text))
-        elif asked <= have:
-            continue
-        elif asked - have <= tolerance:
-            found.append(("note", text))
-        else:
-            gap = max(gap, asked - have)
-            found.append(("block" if policy == "strict" and mandatory else question, text))
+        asked, quote = item["years"], item["quote"][:160]
+        level = compare.severity(item, policy)
+        text = (f'Several years of experience are asked: "{quote}" {yours}' if asked is None
+                else f'Experience asked: "{quote}" {yours}')
+        # a shortfall within your tolerance, and a wished-for number you do not reach, are worth a word
+        if level is None and asked is not None and (asked > float(years) if years is not None
+                                                    else not item["mandatory"]):
+            level = "note"
+        if level:
+            found.append((level, text))
+        if item["mandatory"] and item["status"] == compare.UNMET and asked is not None and years is not None:
+            gap = max(gap, asked - float(years))
     if found:
-        found = [min(found, key=lambda item: ("block", "review", "note").index(item[0]))]
+        found = [min(found, key=lambda entry: ("block", "review", "note").index(entry[0]))]
     return found, gap
 
 
 def experience(vacancy, profile):
     """The one experience finding shown for a vacancy, or none."""
-    return _experience(vacancy, profile)[0]
+    return _experience(compare.requirements(vacancy, profile)[0], profile)[0]
 
 
 def _listed(vacancy, profile):
-    """-> (findings, requirements) for the lists written into the vacancy file itself."""
-    found, needs = [], []
+    """-> (findings, requirements) for the lists written into the vacancy file itself.
+
+    A listed skill you lack is "unmet" when your lists are complete, and otherwise "unknown"."""
+    found = []
+    background = profile.get("background", {})
     held = {str(q).casefold() for q in profile.get("qualifications", [])}
-    asked = vacancy.get("required_qualifications", [])
-    missing = [q for q in asked if q.casefold() not in held]
-    if missing:
-        found.append(("review", "Required qualifications not in your profile: " + ", ".join(missing)))
-    needs += [_item("certification", True, "unknown" if q in missing else "met", q, "listed in the vacancy file")
-              for q in asked]
+    for q in vacancy.get("required_qualifications", []):
+        if q.casefold() in held:
+            found.append(_item("certification", True, "met", q, "your qualifications show it"))
+        else:
+            found.append({**_item("certification", True, "unknown", q,
+                                  f"a required qualification is not in your profile: {q}"), "fact": "qualifications"})
 
     skills = {str(s).casefold() for s in profile.get("skills", [])}
+    skills |= {str(k).casefold() for k, v in background.get("experience", {}).items() if v}
     required = [str(s) for s in vacancy.get("required_skills", [])]
-    missing = [s for s in required if s.casefold() not in skills]
-    if missing:
-        severity = "review" if len(missing) * 2 > len(required) else "note"
-        found.append((severity, "Required skills not in your profile: " + ", ".join(missing)))
-    needs += [_item("skill", True, "unknown" if s in missing else "met", s, "listed in the vacancy file")
-              for s in required]
-    return found, needs
+    for name in required:
+        if name.casefold() in skills:
+            found.append(_item("skill", True, "met", name, "listed in your profile"))
+        elif background.get("experience_complete"):
+            found.append(_item("skill", True, "unmet", name, f"required skill not in your profile: {name}"))
+        else:
+            found.append({**_item("skill", True, "unknown", name, f"required skill not in your profile: {name}"),
+                          "fact": "background.experience"})
+    lacked = [name for name in required if name.casefold() not in skills]
+    policy = policy_of(profile)
+    reasons = []
+    for kind, label in (("certification", "Required qualifications"), ("skill", "Required skills")):
+        open_items = [r for r in found if r["type"] == kind and r["status"] != "met"]
+        levels = [compare.severity(r, policy, len(lacked) * 2 > len(required)) for r in open_items]
+        if open_items:
+            level = min(levels, key=("block", "review", "note").index)
+            reasons.append((level, f"{label} not in your profile: " + ", ".join(r["quote"] for r in open_items)))
+    return reasons, found
 
 
 def _item(kind, mandatory, status, quote, why):
@@ -126,10 +121,23 @@ def _item(kind, mandatory, status, quote, why):
 
 _QUOTED = re.compile(r'"(.*)"', re.S)
 _AUTHORISATION = re.compile(r"authori[sz]|sponsor|visa|permit|citizen|right to work|clearance", re.I)
-_RESIDENCE = re.compile(r"\bliv|remote|resid|relocat|hires only|time zone|country", re.I)
+_RESIDENCE = re.compile(r"\bliv|remote|resid|relocat|hires only|time zone|country|on site", re.I)
 
 
-def _as_requirements(findings, kind=""):
+def _missing_fact(kind, text, profile):
+    """The profile.toml key whose absence leaves this open, or ""."""
+    if kind == "language":
+        return "" if profile.get("languages") else "languages"
+    if "[location] country" in text:
+        return "location.country"
+    if "test result" in text:
+        return "test_scores"
+    if kind == "authorisation" and not (profile.get("work_authorisation") or profile.get("needs_sponsorship")):
+        return "work_authorisation"
+    return ""
+
+
+def _as_requirements(findings, profile, kind=""):
     """What the language, place and permit rules found, in the same form as the typed requirements."""
     found = []
     for severity, text in findings:
@@ -138,17 +146,21 @@ def _as_requirements(findings, kind=""):
         quoted = _QUOTED.search(text)
         covered = severity == "note" and re.search(r"is covered by|is in your profile|your profile says", text)
         status = {"block": "unmet", "review": "unknown"}.get(severity, "met" if covered else "unknown")
-        found.append(_item(about, severity != "note" or bool(covered), status, quoted.group(1) if quoted else "",
-                           text[:quoted.start()].rstrip(": ") if quoted else text))
+        item = _item(about, severity != "note" or bool(covered), status, quoted.group(1) if quoted else "",
+                     text[:quoted.start()].rstrip(": ") if quoted else text)
+        fact = _missing_fact(about, text, profile) if status == "unknown" and item["mandatory"] else ""
+        if fact:
+            item["fact"] = fact
+        found.append(item)
     return found
 
 
 def _background(vacancy, profile):
     """-> (findings, requirements, years of experience you are short)."""
-    found, gap = _experience(vacancy, profile)
     typed, skills = compare.requirements(vacancy, profile)
-    listed, needs = _listed(vacancy, profile)
-    return found + listed + compare.findings(typed, profile, skills), typed + needs, gap
+    listed, asked = _listed(vacancy, profile)
+    experienced, gap = _experience(typed, profile)
+    return experienced + listed + compare.findings(typed, profile, skills), typed + asked, gap
 
 
 _SEEN = {}
@@ -189,7 +201,8 @@ def assess(vacancy, profile, extra=(), titles=(), store=None):
 
 def _assess(vacancy, profile, extra, titles):
     """-> {"decision", "reasons": [(severity, text)], "relevance", "experience_gap": years, "requirements",
-    "competitiveness"}; severity: block | review | note. "relevance" says how close the role is to your field and
+    "competitiveness", "waiting_on": [profile.toml keys you have not given that would settle an open requirement]};
+    severity: block | review | note. "relevance" says how close the role is to your field and
     "competitiveness" how strong an application would be; neither has a part in the decision. `titles` are the job
     titles you are looking for.
 
@@ -213,8 +226,9 @@ def _assess(vacancy, profile, extra, titles):
     reasons.sort(key=lambda r: order[r[0]])
     severities = {severity for severity, _ in reasons}
     decision = BLOCKED if "block" in severities else REVIEW if "review" in severities else ELIGIBLE
-    requirements = (_as_requirements(spoken, "language") + needs
-                    + _as_requirements([r for r in places + said if r[0] != "note"]))
-    return {"decision": decision, "reasons": reasons, "relevance": _relevance(vacancy, profile, titles),
+    requirements = (_as_requirements(spoken, profile, "language") + needs
+                    + _as_requirements([r for r in places + said if r[0] != "note"], profile))
+    waiting = sorted({r["fact"] for r in requirements if r.get("fact") and r["mandatory"] and r["status"] == "unknown"})
+    return {"waiting_on": waiting, "decision": decision, "reasons": reasons, "relevance": _relevance(vacancy, profile, titles),
             "experience_gap": gap, "requirements": requirements,
             "competitiveness": competitiveness.judge(vacancy, profile, requirements, gap)}

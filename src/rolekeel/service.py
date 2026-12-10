@@ -93,7 +93,7 @@ def vacancy_detail(ws, vacancy_id):
     return {
         "vacancy": vacancy,
         "relevance": result["relevance"], "requirements": result["requirements"],
-        "competitiveness": result["competitiveness"],
+        "competitiveness": result["competitiveness"], "waiting_on": result["waiting_on"],
         "freshness": discovery.freshness(state, date.today()),
         "decision": package["eligibility"]["decision"],
         "reasons": package["eligibility"]["reasons"],
@@ -180,7 +180,7 @@ def vacancies(ws):
     state, today = discovery.load(ws)["vacancies"], date.today()
     status = {r.get("id"): r.get("status") for r in records or []}
     titles = shortlist.target_titles(ws)
-    rows = []
+    rows, waiting = [], {}
     with cache.opened(ws) as store:
         for vacancy_id in ws.vacancy_ids():
             try:
@@ -191,6 +191,9 @@ def vacancies(ws):
             entry = state.get(vacancy_id, {})
             age = discovery.freshness(entry, today)
             result = screening.assess(vacancy, profile, titles=titles, store=store)
+            if result["decision"] == screening.REVIEW and not entry.get("dismissed") and not status.get(vacancy_id):
+                for fact in result["waiting_on"]:  # only jobs still to be decided
+                    waiting[fact] = waiting.get(fact, 0) + 1
             rows.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"],
                          "country": vacancy.get("country", ""), "arrangement": vacancy.get("arrangement", ""),
                          "age_days": age["age_days"], "age_label": age["label"],
@@ -199,7 +202,8 @@ def vacancies(ws):
                          "history": duplicates.check(vacancy, index)["decision"],
                          "verification": discovery.verification(entry, today), "status": status.get(vacancy_id, ""),
                          "dismissed": bool(entry.get("dismissed")), "lane": entry.get("lane", "")})
-    return {"items": rows, "searches": appstate.load(ws)["searches"]}
+    return {"items": rows, "searches": appstate.load(ws)["searches"],
+            "waiting": sorted(waiting.items(), key=lambda item: (-item[1], item[0]))}
 
 
 def applications(ws):

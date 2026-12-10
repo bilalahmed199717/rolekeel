@@ -36,6 +36,14 @@ LANGUAGE_CUE = re.compile(r"fluen|native|proficien|bilingu|multilingu|trilingu|s
 _LANGUAGE_NAMES = re.compile(r"\b(?:german|deutsch\w*|english|englisch\w*)", re.I)
 
 
+_OWN_QUALITY = re.compile(r"\b(?:sowie|und|and)\s+(?:sehr\s+)?(?:gute\w*|good|solide\w*|sichere\w*|basic|grundlegende)\s+"
+                          r"(?:german|deutsch|english|englisch)", re.I)
+
+
+_OWN_WORD = re.compile(r"\b(?:sowie|und|and)\s+(?:sehr\s+)?(?:gute\w*|good|solide\w*|sichere\w*|basic|grundlegende)\s*$",
+                       re.I)
+
+
 def cefr_for(sentence, language):
     """The CEFR level the sentence attaches to "german" or "english". Each level belongs to the nearest language name;
     one level for two names ("English and German at C1") counts for both; "C1/C2" asks for the lower one."""
@@ -50,9 +58,14 @@ def cefr_for(sentence, language):
         def distance(name):
             low, high = sorted([(name.start(), name.end()), (level.start(), level.end())])
             # "Deutsch (C2) / Englisch": a level does not reach across a slash that parts two statements ("C1/C2" does not)
-            return high[0] - low[1] + (1000 if re.search(r"\)\s*/|\s/\s", sentence[low[1]:high[0]]) else 0)
+            between = sentence[low[1]:high[0]]
+            # nor across "... (C2) sowie gute Englischkenntnisse", where the second language has its own word
+            parted = re.search(r"\)\s*/|\s/\s", between) or name.start() > level.start() and _OWN_WORD.search(between)
+            return high[0] - low[1] + (1000 if parted else 0)
         nearest = "english" if min(names, key=distance).group(0).lower().startswith("eng") else "german"
-        if nearest == language or (len(levels) == 1 and len(spoken) == 2):
+        # one level counts for both names unless the other language has its own word: "C2 Deutsch sowie gutes Englisch"
+        shared = len(levels) == 1 and len(spoken) == 2 and not _OWN_QUALITY.search(sentence)
+        if nearest == language or shared:
             found.append(RANK[level.group(1).lower()])
     return min(found) if found else None
 

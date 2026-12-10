@@ -16,7 +16,8 @@ from pathlib import Path
 from . import __version__, storage
 
 FOLDER, NAME = "cache", "assessments.json"
-FORMAT = 1
+FORMAT = 2
+STAMP = "build.stamp"  # written beside the programs by scripts/build_desktop.py
 _KEEP = 5000  # beyond this only the entries used this time are written back
 
 
@@ -33,10 +34,15 @@ def rules_version():
             sha.update(path.read_bytes())
         except OSError:
             pass
-    if getattr(sys, "frozen", False):  # a built program has no sources to read: the program file stands for them
-        with contextlib.suppress(OSError):
-            found = os.stat(sys.executable)
-            sha.update(f"{found.st_size}\0{found.st_mtime_ns}".encode())
+    if getattr(sys, "frozen", False):
+        # A built program has no sources to read. The build stamp stands for them, and every program of one build reads
+        # the same one, so the window and the daily run share their answers.
+        try:
+            sha.update(Path(sys.executable).with_name(STAMP).read_bytes())
+        except OSError:  # a build without a stamp: each program keeps to its own answers
+            with contextlib.suppress(OSError):
+                found = os.stat(sys.executable)
+                sha.update(f"{found.st_size}\0{found.st_mtime_ns}".encode())
     return sha.hexdigest()
 
 
@@ -51,7 +57,8 @@ def _usable(entry):
                 or not isinstance(entry["experience_gap"], (int, float))
                 or not all(isinstance(r, dict) and {"type", "mandatory", "status", "quote", "why"} <= set(r)
                            for r in entry["requirements"])
-                or not {"level", "strengths", "gaps", "unknown"} <= set(entry["competitiveness"])):
+                or not {"level", "strengths", "gaps", "unknown"} <= set(entry["competitiveness"])
+                or not isinstance(entry["waiting_on"], list)):
             return None
         return {**entry, "reasons": reasons}
     except (KeyError, TypeError, ValueError):
@@ -90,14 +97,20 @@ class Store:
         self._dirty = True
 
     def save(self):
-        if not self._dirty:
+        if not self._dirty or not self.path.parent.parent.is_dir():  # never bring back a workspace that has moved
             return
-        entries = self._entries
-        if len(entries) > _KEEP:
-            entries = {k: v for k, v in entries.items() if k in self._used}
+        mine = self._entries
         with contextlib.suppress(OSError, TypeError, ValueError):  # a list must never fail because of its shortcut
-            storage.write_text(self.path, json.dumps({"format": FORMAT, "entries": entries}, ensure_ascii=False,
-                                                     separators=(",", ":")))
+            # The window and a daily run may save at the same time: one at a time, keeping what the other wrote. The
+            # file itself is always replaced in one step (storage.write_text), so a reader never sees half of it.
+            with storage.locked(self.path, timeout=5):
+                self._entries = None
+                entries = {**self._load(), **mine}
+                if len(entries) > _KEEP:
+                    entries = {k: v for k, v in entries.items() if k in self._used}
+                storage.write_text(self.path, json.dumps({"format": FORMAT, "entries": entries}, ensure_ascii=False,
+                                                         separators=(",", ":")))
+        self._entries = mine
         self._dirty = False
 
 

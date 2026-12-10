@@ -58,8 +58,27 @@ def classify_english(text):
     return ("not_demanding", mention[:200]) if mention else ("not_mentioned", "")
 
 
+# "good English": a demand that someone with only the basics does not meet, whatever exact level is meant
+_SOLID = re.compile(
+    r"\b(?:sehr\s+gute\w*|gute\w*|good|very good|strong|excellent|sichere\w*|fließende\w*)\s+(?:[\w-]+\s+){0,5}?"
+    r"(?:(?:deutsch-?\s*(?:und|&|sowie)|german\s+and)\s+)?(?:english|englisch)", re.I)
+
+
+def _solid(text):
+    """The first sentence that plainly asks for solid English, or ""."""
+    for sentence in sentences(text):
+        match = _SOLID.search(sentence)
+        if match and not (PREFERRED.search(sentence) or DOUBT.search(sentence) or NEGATED.search(sentence)):
+            return sentence[:200]
+    return ""
+
+
 def reasons(text, level):
     status, evidence = classify_english(text)
+    if level == "a2" or level == "a1":
+        solid = _solid(text)
+        if solid and status != "native":
+            return [("block", f'Good English is required and your profile says {level.upper()}: "{solid}"')]
     if status == "native" and level != "native":
         return [("block", f'Native English is required: "{evidence}"')]
     if status == "unclear" and level not in ("c2", "native"):

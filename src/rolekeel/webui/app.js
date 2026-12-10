@@ -633,6 +633,23 @@ function sorted(items, how) {
   return [...items].sort(by);
 }
 
+/* Profile entries that would settle open requirements, in the words the Profile screen uses. */
+const FACTS = { "background.student": "whether you are a student", "background.degree_level": "your highest degree",
+  "background.study_fields": "your field of study", "background.experience": "your years of experience by area",
+  "background.licences": "your licences", qualifications: "your qualifications", years_experience: "your years of experience",
+  languages: "your languages", skills: "your skills", work_authorisation: "where you may work", location: "where you live",
+  "location.city": "the city you live in", "location.country": "the country you live in", "location.relocate": "whether you would relocate",
+  search: "your search wishes", graduation: "your graduation date" };
+const factName = (key) => FACTS[key] || key.replace(/^background\./, "").replaceAll("_", " ");
+
+function waitingCard(waiting) {
+  if (!waiting?.length) return null;
+  return el("section", { class: "card hint" }, el("h2", { text: "Facts that would settle open questions" }),
+    list(waiting.slice(0, 5).map(([key, count]) => plural(count, "job waits", "jobs wait") + " on " + factName(key))),
+    muted("Rolekeel never assumes what you have not said. Say \"none\" or 0 where that is the truth: it settles a question too."),
+    el("p", null, el("a", { href: "#/profile", text: "Complete your profile" })));
+}
+
 async function vacanciesScreen({ onDirty }) {
   const data = await api("/api/vacancies");
   const { items } = data;
@@ -690,7 +707,7 @@ async function vacanciesScreen({ onDirty }) {
   });
   drawSaved();
   draw();
-  return [heading("Vacancies"), adding.node,
+  return [heading("Vacancies"), adding.node, waitingCard(data.waiting),
     el("section", { class: "card" },
       el("div", { class: "fields" },
         field("Search", controls.text),
@@ -1503,7 +1520,7 @@ function backgroundFields(known) {
     return out;
   };
   const nodes = [
-    muted("These decide whether a firm requirement is met. Leave empty what you do not want to say: it is then asked, never assumed."),
+    muted("These decide the most: whether you are a student, your degree and field, and your experience by area change which jobs are excluded or left open. Leave empty what you do not want to say: it is then asked, never assumed."),
     el("div", { class: "fields" },
       field("Are you currently a student?", f.student),
       field("Graduation (done or expected)", f.graduation),
@@ -1604,7 +1621,7 @@ function guidedForm(values) {
       field("Words in job titles", f.exclude_titles, "One per line, for example: sales. Matching jobs are blocked."))),
     group("How strictly to screen", el("div", { class: "fields" },
       field("When a job asks for more experience than you have", f.screening_policy,
-        "A small gap is only noted, preferred experience never excludes a job, and unknown facts are never treated as a gap. Other firm requirements apply in every setting."))),
+        "Preferred requirements never exclude a job, and unknown facts are never treated as met or as a gap. Flexible asks about a missing degree, field or area of experience; Balanced excludes for those; Strict also excludes for too few years and asks about related experience. Language, enrolment, licence and permit requirements you do not meet exclude in every setting."))),
   ];
   return { content, collect };
 }

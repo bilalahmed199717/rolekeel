@@ -6,7 +6,7 @@ states where you may work, and anything the profile and the posting do not settl
 """
 import re
 
-from .rules import sections, wording
+from .rules import document, sections, wording
 from .schema import GROUP_CODES, code, is_country_code
 
 WORLDWIDE = ("worldwide", "anywhere", "global")
@@ -68,7 +68,8 @@ def inferred_country(vacancy):
     line = str(vacancy.get("location") or "")
     if _REMOTE_CUE.search(f"{line} {vacancy.get('title', '')}"):
         return ""
-    if not sections.split(vacancy.get("description", ""))[0]:
+    description = vacancy.get("description", "")
+    if not sections.split(description)[0] and not any(s.section == "requirements" for s in document.parse(description)):
         return ""  # no requirements section found: too little of the posting was understood to say more
     found = places.named(line)
     if found:
@@ -89,6 +90,44 @@ def _town_country(line, description):
         return countries.pop()
     german = len(re.findall(r"\b(?:und|oder|mit|für|wir|du|sie|deine|ihre)\b", description, re.I)) >= 8
     return found[0][1] if german and found[0][1] in ("DE", "AT", "CH") else ""
+
+
+FAR_KM = 100  # beyond a daily journey
+# wording that asks for you to be there; a town on the location line alone does not
+_ATTEND = re.compile(r"\bvor ort\b|\bon[- ]?site\b|\bin[- ]person\b|\boffice[- ]based\b|\bworking from (?:the )?office\b|"
+                     r"\bstandort\w*|\bim büro\b|\beinsatz(?:ort|gebiet)?\s+(?:in\s+)?(?-i:[A-ZÄÖÜ])|\bhybrid\b|"
+                     r"\bin (?:our|the) (?:[\w-]+ )?office\b|\d\s*(?:days?|tage)\s*(?:/|a|per|pro|die|in der)\s*(?:week|woche)", re.I)
+_SEVERAL_SITES = re.compile(r"standorten\b|\bmultiple locations\b|\bseveral (?:sites|locations)\b|bundesweit|nationwide", re.I)
+
+
+# a stated rhythm of attendance settles it, whatever else is said about working from home
+_REGULAR = re.compile(r"\b(?:\d|two|three|four|five|zwei|drei|vier|fünf)\s*(?:days?|tage[n]?)\s*(?:/|a|per|pro|die|in der)\s*"
+                      r"(?:week|woche)[^.;]{0,40}\b(?:office|on[- ]?site|büro|vor ort|hq)\b|"
+                      r"\b(?:office|on[- ]?site|büro|vor ort|hq)\b[^.;]{0,40}\b(?:\d|two|three|four|five|zwei|drei|vier|fünf)\s*"
+                      r"(?:days?|tage[n]?)\s*(?:/|a|per|pro|die|in der)\s*(?:week|woche)|"
+                      r"\b(?:\d|two|three|four|five)\s+days?\s*(?:/|a|per)\s*week from our\b|\bworking from (?:the )?office\b", re.I)
+
+
+def _out_of_reach(vacancy, home, residence, arrangement):
+    """You will not move and every place the posting names is far from your town. Where the posting asks you to be there
+    that excludes; where it also speaks of working from home or of several sites, or says nothing, it is your call."""
+    from . import area
+
+    here = area.lookup(str(home.get("city") or ""), residence)
+    if not here:
+        return []
+    far = area.distance_km(vacancy, {"resolved": [{"lat": here[0][2], "lon": here[0][3]}]})
+    if far is None or far <= FAR_KM:
+        return []
+    place = str(vacancy.get("location"))[:60]
+    text = f"{vacancy.get('title', '')}\n{vacancy.get('description', '')}"
+    away = _WORKS_AWAY.search(f"{text} {place}") or _SEVERAL_SITES.search(text)
+    presence = arrangement in ("onsite", "hybrid") or _PRESENCE.search(text) or _ATTEND.search(f"{text} {place}")
+    if arrangement != "onsite" and not _REGULAR.search(text) and (away or not presence):
+        why = "mentions remote work or other sites" if away else "does not say how often you would have to be there"
+        return [("review", f"The job is located in {place}, about {far} km from you, and you will not move. The posting "
+                           f"{why}: check it.")]
+    return [("block", f"The job is on site in {place}, about {far} km from where you live, and you will not move.")]
 
 
 def reasons(vacancy, profile):
@@ -207,4 +246,6 @@ def reasons(vacancy, profile):
             found.append((severity, f"The job is in {country}, you live in {residence} and will not relocate."))
         else:
             found.append(("note", f"The job is in {country}; you live in {residence}."))
+    if arrangement != "remote" and relocate == "no" and residence and (recorded or country) == residence:
+        found += _out_of_reach(vacancy, home, residence, arrangement)
     return found + wording.restrictions(vacancy.get("description", ""))

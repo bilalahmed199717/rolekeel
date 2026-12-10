@@ -1,7 +1,10 @@
 """Each requirement against your typed facts -> "met", "unmet", "unknown" or "transferable", with the reason why.
 
 A fact is stated, stated as absent ("no", "none", 0, a complete list without it) or not said. Only the first two can
-settle anything: what is not said is "unknown", never "unmet".
+settle anything: what is not said is "unknown", never "unmet". Where a fact you have not given would settle a
+requirement, the item names it in "fact" (a profile.toml key).
+
+What a screening policy then does with a requirement is one table, `severity` (docs/CONFIGURATION.md).
 """
 import re
 
@@ -48,6 +51,8 @@ class Facts:
         self.skills = [str(s) for s in profile.get("skills", [])]
         self.years = profile.get("years_experience")
         self.tolerance = float(profile.get("screening", {}).get("experience_tolerance_years", 1))
+        # with no overall number, your longest area shows at least that much; areas overlap, so they are never added up
+        self.floor = max(self.experience.values(), default=0.0)
 
         areas = [k for k, v in self.experience.items() if v > 0]
         self.zero = [needs.stems(k) for k, v in self.experience.items() if v == 0]
@@ -66,7 +71,8 @@ def _enrolment(need, facts):
         return MET, "a graduate is accepted too"
     if facts.student is False:
         return UNMET, "applicants must be enrolled students and you are not one"
-    return UNKNOWN, "applicants may need to be enrolled students; your profile does not say whether you are one"
+    return UNKNOWN, "applicants may need to be enrolled students; your profile does not say whether you are one", \
+        "background.student"
 
 
 def _degree(need, facts):
@@ -80,14 +86,14 @@ def _degree(need, facts):
         return TRANSFERABLE, f"a {label} or something comparable is asked; judge whether your background counts"
     if facts.level_said or (wanted == "doctorate" and need.get("plain") and facts.qualifications):
         return UNMET, f"a completed {label} is asked and your profile shows none"
-    return UNKNOWN, f"a {label} is asked; your profile does not show one"
+    return UNKNOWN, f"a {label} is asked; your profile does not show one", "background.degree_level"
 
 
 def _study_field(need, facts):
     wanted, mine = set(need["fields"]), facts.families
     asked = ", ".join(need["fields"])
     if not mine:
-        return UNKNOWN, f"a study field is asked ({asked}); your profile names none"
+        return UNKNOWN, f"a study field is asked ({asked}); your profile names none", "background.study_fields"
     if wanted & mine:
         branches = set(need["branches"])
         if wanted & mine == {"engineering"} and branches and facts.branches and not branches & facts.branches:
@@ -99,7 +105,7 @@ def _study_field(need, facts):
         return UNKNOWN, f"the study field asked ({asked}) or something equivalent; yours may not count"
     if facts.fields_said:
         return UNMET, f"the study field asked ({asked}) is not one of yours"
-    return UNKNOWN, f"the study field asked ({asked}) is not one your qualifications show"
+    return UNKNOWN, f"the study field asked ({asked}) is not one your qualifications show", "background.study_fields"
 
 
 def _one_area(phrase, facts):
@@ -111,6 +117,9 @@ def _one_area(phrase, facts):
     if any(len(stem) >= 4 and stem in facts.held_stems for stem in wanted) or any(
             len(word) >= 6 and word in facts.held_text for word in wanted):
         return TRANSFERABLE
+    # experience with a named tool: a complete list without it shows that you have none
+    if needs.is_tool(phrase) and _has_skill(needs.is_tool(phrase), facts):
+        return MET
     theirs = relevance.fields_of(phrase)
     # without a list of your areas, working years in the same field are the best evidence there is
     if theirs & facts.fields and not facts.experience and facts.years:
@@ -120,26 +129,98 @@ def _one_area(phrase, facts):
     return UNMET if theirs and facts.fields and facts.complete else UNKNOWN
 
 
+def _area_status(need, facts):
+    """One answer for a list: "A or B" needs one of them, "A, B and C" needs them all."""
+    found = [_one_area(phrase, facts) for phrase in need["areas"]]
+    if need.get("any_of", True):
+        for status in (MET, TRANSFERABLE, UNKNOWN):
+            if status in found:
+                return status
+        return UNMET
+    if set(found) in ({MET}, {UNMET}):
+        return found[0]
+    return TRANSFERABLE if {MET, TRANSFERABLE} & set(found) else UNKNOWN
+
+
 def _experience_area(need, facts):
-    found = {_one_area(phrase, facts) for phrase in need["areas"]}
+    tools = [needs.is_tool(phrase) for phrase in need["areas"]]
+    # "experience with Git": a named tool is a skill, unless your profile states 0 years of it
+    if all(tools) and not any(_is_zero(spellings, facts) for spellings in tools):
+        name = " / ".join(need["areas"])[:80]
+        held = [_has_skill(spellings, facts) for spellings in tools]
+        if any(held) if need.get("any_of", True) else all(held):
+            return MET, f"you list {name}"
+        if facts.complete:
+            return {"type": "skill", "status": UNMET, "why": f"not in your profile: {name}"}
+        return {"type": "skill", "status": UNKNOWN, "why": f"your profile does not list {name}",
+                "fact": "background.experience"}
+    status = _area_status(need, facts)
     name = " / ".join(need["areas"])[:80]
-    if MET in found:
+    if status == MET:
         return MET, f"your experience covers {name}"
-    if TRANSFERABLE in found:
+    if status == TRANSFERABLE:
         return TRANSFERABLE, f"experience in {name} is asked; yours is related"
-    if found == {UNMET}:
+    if status == UNMET:
         return UNMET, f"experience in {name} is asked and your profile shows none"
-    return UNKNOWN, f"experience in {name} is asked; your profile does not say whether you have it"
+    return UNKNOWN, f"experience in {name} is asked; your profile does not say whether you have it", \
+        "background.experience"
+
+
+def _area_years(phrase, facts):
+    """The years your profile states for this area (0 = none), or None when it states none for it."""
+    wanted = needs.stems(phrase)
+    if any(key and key <= wanted for key in facts.zero):
+        return 0.0
+    found = []
+    for name, years in facts.experience.items():
+        held = needs.stems(name)
+        if years > 0 and held and (wanted <= held or held <= wanted and wanted <= facts.held_stems):
+            found.append(years)
+    return max(found, default=None)
 
 
 def _experience_years(need, facts):
-    asked, have = need["years"], facts.years
-    if have is None:
-        return UNKNOWN, "your profile does not say how many years you have"
-    have = float(have)
+    asked, have = need["years"], None if facts.years is None else float(facts.years)
     if asked is None:
-        return (MET, f"you have {have:g} years") if have >= 3 else (UNKNOWN, "several years are asked")
-    if have >= asked - facts.tolerance:
+        have = have if have is not None else facts.floor
+        if have >= 3:
+            return MET, f"you have {have:g} years"
+        return (UNKNOWN, "several years are asked") + (("years_experience",) if facts.years is None else ())
+    enough = asked - facts.tolerance
+    areas = need.get("areas")
+    if areas:
+        name = " / ".join(areas)[:80]
+        none = {"type": "experience_area", "status": UNMET,
+                "why": f"experience in {name} is asked and your profile shows none"}
+        any_of = need.get("any_of", True)
+        stated = [_area_years(phrase, facts) for phrase in areas]
+        known = [y for y in stated if y is not None]
+        if known:
+            mine = max(known) if any_of else min(known)
+            complete = len(known) == len(stated)
+            if mine >= enough and (complete or any_of):
+                return MET, f"{asked} year(s) in {name} asked, you have {mine:g}"
+            if complete or not any_of and mine < enough:
+                return none if mine == 0 else (UNMET, f"{asked} years in {name} asked, you have {mine:g}")
+        status = _area_status(need, facts)
+        if status == UNMET:
+            return none
+        # years in one area can never exceed your years altogether
+        if have is not None and have < enough:
+            return UNMET, f"{asked} years in {name} asked, you have {have:g} altogether"
+        if status == TRANSFERABLE:
+            return {"type": "experience_area", "status": TRANSFERABLE,
+                    "why": f"{asked} year(s) in {name} asked; yours is related"}
+        # you give years per area, but none for this one: your years altogether say nothing about it. (Without that
+        # table, years in your own field are the best evidence there is.)
+        if status == UNKNOWN or have is None or facts.experience and enough > 0:
+            return UNKNOWN, f"{asked} year(s) in {name} asked; your profile does not say how many you have", \
+                "background.experience"
+    if have is None:
+        if facts.floor and facts.floor >= enough:
+            return MET, f"{asked} year(s) asked, you have at least {facts.floor:g}"
+        return UNKNOWN, "your profile does not say how many years you have", "years_experience"
+    if have >= enough:
         return MET, f"{asked} year(s) asked, you have {have:g}"
     return UNMET, f"{asked} years asked, you have {have:g}"
 
@@ -165,7 +246,7 @@ def _skill(need, facts):
     names = ", ".join(missing[:5])
     if absent:
         return UNMET, f"not in your profile: {names}"
-    return UNKNOWN, f"your profile does not list {names}"
+    return UNKNOWN, f"your profile does not list {names}", "background.experience"
 
 
 def _count_skills(need, facts, held, missing):
@@ -181,7 +262,7 @@ def _licence(need, facts):
         return UNMET, f"a {need['name']} is asked and you have none"
     if kind in " ".join(facts.qualifications).casefold():
         return MET, f"you list a {need['name']}"
-    return UNKNOWN, f"a {need['name']} is asked and your profile lists none"
+    return UNKNOWN, f"a {need['name']} is asked and your profile lists none", "background.licences"
 
 
 def _certification(need, facts):
@@ -191,11 +272,12 @@ def _certification(need, facts):
             return MET, "your qualifications show it"
         if facts.fields_said and need["field"] not in facts.families:
             return UNMET, f"a professional qualification is asked ({need['name']}) in a field you did not study"
-        return UNKNOWN, f"a professional qualification is asked ({need['name']}); your qualifications do not show it"
+        return UNKNOWN, f"a professional qualification is asked ({need['name']}); your qualifications do not show it", \
+            "qualifications"
     asked = needs.stems(need["name"])
     if any(needs.stems(q) and needs.stems(q) <= asked for q in facts.qualifications):
         return MET, "your qualifications show it"
-    return UNKNOWN, "a certificate is asked that your qualifications do not show"
+    return UNKNOWN, "a certificate is asked that your qualifications do not show", "qualifications"
 
 
 def _city(text):
@@ -208,7 +290,7 @@ def _residence(need, facts):
     mine, theirs = _city(home.get("city")), _city(need["place"])
     relocate = str(home.get("relocate", "")).lower()
     if not mine:
-        return UNKNOWN, f"applicants are expected to live in {need['place']}; your profile names no city"
+        return UNKNOWN, f"applicants are expected to live in {need['place']}; your profile names no city", "location.city"
     if mine in theirs or theirs in mine:
         return MET, "you live there"
     if relocate == "no" and not places.names_region(need["place"]):
@@ -238,48 +320,89 @@ _COMPARE = {"enrolment": _enrolment, "degree_level": _degree, "study_field": _st
 
 
 def requirements(vacancy, profile):
-    """-> [{"type", "mandatory", "status", "quote", "why"}] in the order read."""
+    """-> ([{"type", "mandatory", "status", "quote", "why"}], (skills held, skills missing)), in the order read.
+    Experience years also carry "years" and "plain" (the posting states them as a demand), and an item waiting on a
+    fact of yours carries "fact"."""
     facts = Facts(profile)
     found, held, missing = [], set(), set()
-    for need in needs.read(vacancy):
+    read = needs.read(vacancy)
+    # "3 years in X" is one demand: judged with the years, not a second time as "experience in X"
+    counted = {n["quote"] for n in read if n["type"] == "experience_years" and n.get("areas") and n["mandatory"]}
+    for need in read:
         if need["type"] == "residence" and _city(need["place"]) in COUNTRIES:
             continue  # a country is judged with the other statements about who may apply
+        if need["type"] == "experience_area" and need["quote"] in counted:
+            continue
         outcome = _hours(need, facts, vacancy) if need["type"] == "hours" else _COMPARE[need["type"]](need, facts)
         if need["type"] == "skill" and need["mandatory"]:
             _count_skills(need, facts, held, missing)
         if outcome is None:
             continue
-        status, why = outcome
-        item = {"type": need["type"], "mandatory": need["mandatory"], "status": status, "quote": need["quote"], "why": why}
+        if need["type"] == "experience_area" and need["mandatory"] and isinstance(outcome, dict):
+            missing.update(need["areas"])  # a tool counts among the skills asked
+        item = {"type": need["type"], "mandatory": need["mandatory"], "status": "", "quote": need["quote"], "why": ""}
         if need["type"] == "experience_years":
-            item["years"] = need["years"]
+            item["years"], item["plain"] = need["years"], need.get("plain", False)
+        if isinstance(outcome, dict):  # the number turned out to be a question of the area itself
+            item.update(outcome)
+            item.pop("years", None), item.pop("plain", None)
+        else:
+            item["status"], item["why"] = outcome[:2]
+            if len(outcome) > 2:
+                item["fact"] = outcome[2]
         found.append(item)
     return found, (len(held), len(missing - held))
 
 
-def findings(found, profile, skills):
-    """-> [(severity, text)]: one line per type and severity for what is asked and not met.
+def severity(item, policy, most_skills_missing=False):
+    """-> "block", "review", "note" or None: what a policy does with one requirement. The table is in
+    docs/CONFIGURATION.md. A wished-for requirement never counts."""
+    status, kind = item["status"], item["type"]
+    if not item["mandatory"] or status == MET:
+        return None
+    if status == UNKNOWN or kind == "skill" and most_skills_missing:
+        return "review"
+    if kind in ("skill", "other"):
+        return "review" if policy == "strict" else "note"
+    if status == TRANSFERABLE:
+        return "note" if policy == "flexible" else "review"
+    if kind == "experience_years":
+        if policy == "strict":
+            return "block" if item.get("plain", True) else "review"
+        return "note" if policy == "flexible" else "review"
+    if kind in ("degree_level", "study_field", "experience_area"):
+        return "review" if policy == "flexible" else "block"
+    return "block"
 
-    The years of experience are judged by the policy and not here. The one other difference between the policies:
-    "flexible" asks about missing experience in an area instead of excluding."""
-    complete = profile.get("background", {}).get("experience_complete")
-    flexible = str(profile.get("screening", {}).get("policy") or "").lower() == "flexible"
-    grouped = {}
+
+POLICIES = ("flexible", "balanced", "strict")
+
+
+def policy_of(profile):
+    """[screening] policy; "balanced" unless said. The older experience_shortfall = "block" means "strict"."""
+    table = profile.get("screening", {})
+    chosen = str(table.get("policy") or "").lower()
+    if chosen in POLICIES:
+        return chosen
+    return "strict" if str(table.get("experience_shortfall", "")).lower() == "block" else "balanced"
+
+
+def findings(found, profile, skills):
+    """-> [(severity, text)]: one line per severity and type for what is asked and not met.
+
+    Years of experience are worded by `screening`; every severity comes from `severity`."""
     held, missing = skills
+    policy = policy_of(profile)
+    grouped = {}
     for item in found:
-        if not item["mandatory"] or item["type"] == "experience_years":
+        if item["type"] == "experience_years":
             continue
-        if item["status"] == MET:
-            continue
-        hard = item["status"] == UNMET and item["type"] not in ("skill", "other") \
-            and not (flexible and item["type"] == "experience_area")
-        grouped.setdefault(("block" if hard else "review", item["type"]), []).append(item)
+        level = severity(item, policy, missing > held)
+        if level:
+            grouped.setdefault((level, item["type"]), []).append(item)
     out = []
-    for (severity, kind), items in grouped.items():
-        # without a complete list, one unlisted tool in a keyword list says too little
-        if kind == "skill" and not complete and not (missing >= 2 and missing > held):
-            continue
+    for (level, kind), items in grouped.items():
         why = items[0]["why"]
         more = f" (and {len(items) - 1} more)" if len(items) > 1 else ""
-        out.append((severity, f'{why[0].upper()}{why[1:]}: "{items[0]["quote"][:150]}"{more}'))
+        out.append((level, f'{why[0].upper()}{why[1:]}: "{items[0]["quote"][:150]}"{more}'))
     return out

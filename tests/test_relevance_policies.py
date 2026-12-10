@@ -125,8 +125,10 @@ class WordingTest(unittest.TestCase):
                              "BLOCKED", line)
 
     def test_a_level_does_not_reach_across_a_slash(self):
-        found = assess(vacancy("Data Analyst", "Deutsch in Wort und Schrift (C2) / Englisch mind. B2"))
-        self.assertEqual(found["decision"], "REVIEW")
+        found = assess(vacancy("Data Analyst", "Deutsch in Wort und Schrift (C2) / Englisch mind. B2"),
+                       languages={"german": "c2", "english": "b2"})
+        self.assertNotIn("block", [severity for severity, _ in found["reasons"]])
+        self.assertFalse([text for _, text in found["reasons"] if "more English" in text])
 
     def test_a_language_named_in_german(self):
         found = assess(vacancy("Data Analyst", "Du sprichst Französisch auf C2-Niveau."))

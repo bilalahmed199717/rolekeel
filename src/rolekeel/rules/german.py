@@ -38,7 +38,11 @@ GERMAN_REQUIRED = re.compile(
     # "gute Deutsch- und Englischkenntnisse", "sichere Kenntnisse in Deutsch"
     r"(?:fließend\w*|verhandlungssicher\w*|sicher\w*|gute\w*|exzellent\w*|ausgezeichnet\w*|hervorragend\w*)\s+(?:\w+\s+)?"
     r"(?:(?:sprach)?kenntnisse\s+(?:der|in)\s+(?:der\s+)?)?(?:englisch\w*-?\s*(?:und|&|sowie|\+|/)\s*)?deutsch|"
-    r"communicat\w+\s+(?:in\s+)?(?:both\s+)?(?:english\s+and\s+german|german\s+and\s+english))", re.I)
+    r"communicat\w+\s+(?:in\s+)?(?:both\s+)?(?:english\s+and\s+german|german\s+and\s+english)|"
+    r"fluency\s+in\s+both\s+(?:english\s+and\s+german|german\s+and\s+english)|"
+    r"\bdein\s+deutsch\s+ist\s+(?:sehr\s+gut|fließend|verhandlungssicher)|"
+    r"\bdeutsch\s+(?:verhandlungssicher|fließend)\b|"
+    r"(?:fließend\w*|verhandlungssicher\w*)\s*\([^)]{0,20}\)\s*deutsch)", re.I)
 _QUALITY_WORD = re.compile(
     r"(?P<high>\bfließend\w*|\bfluen\w*|\bverhandlungssicher\w*|\bbusiness[- ](?:fluen\w*|level)|\bvery good\b|\bsehr\s+gut\w*|"
     r"\bexcellent\b|\bexzellent\w*|\bausgezeichnet\w*|\bhervorragend\w*|\bproficien\w*|\badvanced\b)|"
@@ -88,14 +92,16 @@ GERMAN_OR_ENGLISH = re.compile(r"(deutsch\w*[-\s]+(oder|or|bzw\.?)\s+englisch\w*
 # "our German office", "German GAAP": the country, not the language. Only these known pairs are set aside, and only
 # in a sentence with nothing about using a language. Anything else stays in, so an unusual wording is never lost.
 _COUNTRY_ADJECTIVE = re.compile(
-    r"\b(?:our|the|a|an|their|its|of|with|to|for|include|includes|including|large|major|leading|strong|good)\s+german\s+"
+    r"\b(?:our|the|a|an|their|its|of|with|to|for|include|includes|including|large|major|leading|strong|good|licensed|"
+    r"certified|registered|established)\s+german\s+"
     r"(?:office|market|subsidiary|entity|company|companies|customers?|clients?|law|banks?|branch|site|headquarters|"
     r"government|tax|economy|operations|colleagues|region|locations?|authorities|regulations?|automotive|industry|"
+    r"manufacturer|provider|firm|startup|"
     r"stakeholders|gaap|work ethic|engineering standards|public holidays)\b", re.I)
 
 
 # "a German work permit" is never about the language, whatever else the sentence says.
-_NEVER_LANGUAGE = re.compile(r"\bgerman[- ]based\b|\bgerman\s+(?:public holidays|healthcare system|driving licen[cs]e|driver'?s licen[cs]e|work permit|residence permit|"
+_NEVER_LANGUAGE = re.compile(r"\bgerman\s+(?-i:[A-Z])\w+\s+(?:center|centre|institute|agency|association)\b|\bgerman[- ]based\b|\bgerman\s+(?:public holidays|healthcare system|driving licen[cs]e|driver'?s licen[cs]e|work permit|residence permit|"
                              r"labou?r law|employment law|tax law|passport|citizenship)\b", re.I)
 # Wording that turns a demand round or offers a choice: a person has to read it.
 _DOUBTFUL = re.compile(r"n't\b|\bnot\b(?!\s+(?:only|just|optional))|\bnor\b|\bkein muss\b", re.I)
@@ -151,6 +157,10 @@ def classify_german(text):
     return "not_mentioned", ""
 
 
+def _name(rank):
+    return next(name.upper() for name, value in RANK.items() if value == rank)
+
+
 def reasons(text, level):
     status, evidence = classify_german(text)
     if status == "mandatory":
@@ -158,7 +168,11 @@ def reasons(text, level):
         needed = explicit
         if needed is None:
             needed = _quality(evidence)
-        if level not in ("none", "native") and re.search(r"\bnative\b|muttersprach", evidence, re.I):
+        native = re.search(r"\bnative\b|muttersprach", evidence, re.I)
+        if native and RANK["none"] < RANK[level] <= RANK["c1"] and re.search(r"\b(?:muss|must|zwingend|mandatory)\b",
+                                                                           evidence, re.I):
+            return [("block", f'A native speaker is required and your profile says {level.upper()}: "{evidence}"')]
+        if level not in ("none", "native") and native:
             return [("review", f'A native speaker may be asked for; your profile says {level.upper()}: "{evidence}"')]
         if level == "none":
             return [("block", f'German is required and your profile has none: "{evidence}"')]
@@ -168,7 +182,8 @@ def reasons(text, level):
         if needed is not None and needed >= RANK["b1"] and RANK[level] <= RANK["a2"] and RANK[level] < needed:
             return [("block", f'German is required above your {level.upper()}: "{evidence}"')]
         if explicit is not None and RANK[level] < explicit:
-            return [("review", f'German is required above your {level.upper()}; check it: "{evidence}"')]
+            # a plainly required level above yours is unmet
+            return [("block", f'German {_name(explicit)} is required and your profile says {level.upper()}: "{evidence}"')]
         if RANK[level] >= RANK["c1"]:
             return [("note", f'German is required; your profile says {level.upper()}: "{evidence}"')]
         return [("review", f'German is required; check your {level.upper()} is enough: "{evidence}"')]
