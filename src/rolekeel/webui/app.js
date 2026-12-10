@@ -949,7 +949,7 @@ function draftCard(id, files) {
   const paper = select([["", "From your country"], ["a4", "A4"], ["letter", "US Letter"]], state.paper, {
     onchange: (e) => { state.paper = e.target.value; },
   });
-  const make = (kind, noun, name, route) => actionButton((has(name) ? "Replace the " : "Draft ") + noun, async () => {
+  const make = (kind, noun, name, route) => actionButton(has(name) ? "Replace the " + noun.replace(/^a /, "") : "Draft " + noun, async () => {
     if (has(name) && !await ask("Overwrite " + name + "? Any edits you made in that file are lost.")) return;
     const here = stayingHere();
     const r = await api(route, { id, replace: has(name), template: state.template, paper: state.paper });
@@ -1209,7 +1209,7 @@ async function skillsScreen() {
     data.recommendations?.length ? card("What to do about it", list(data.recommendations)) : null,
     data.fit?.closest?.length ? card("Postings closest to your skills",
       table(["Job", "Company", "You have", "Missing"], data.fit.closest.map((c) =>
-        [vacancyLink(c.id, c.title), c.company, c.held.join(", ") || "-", c.missing.join(", ") || "-"]))) : null,
+        [vacancyLink(c.id, c.title), c.company, c.held + " of " + c.asked, c.missing.join(", ") || "-"]))) : null,
     card("Yours that no posting names", data.unused.length ? list(data.unused) : muted("None."))];
 }
 

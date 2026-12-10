@@ -12,7 +12,7 @@ from . import documents, docxwriter, facts, skills
 from .schema import WorkspaceError
 
 SECTIONS = (("summary", "Profile"), ("skill", "Skills"), ("employment", "Experience"), ("project", "Projects"),
-            ("education", "Education"), ("qualification", "Certificates"), ("language", "Languages"),
+            ("education", "Education"), ("qualification", "Qualifications"), ("language", "Languages"),
             ("other", "Additional"))
 TEMPLATES = tuple(docxwriter.TEMPLATES)  # the first is the default
 PAPERS = tuple(docxwriter.PAPERS)
