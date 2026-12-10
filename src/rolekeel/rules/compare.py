@@ -322,11 +322,30 @@ _COMPARE = {"enrolment": _enrolment, "degree_level": _degree, "study_field": _st
             "licence": _licence, "certification": _certification, "residence": _residence}
 
 
+# what you answered to "do you meet this?" about one sentence -> the status it gives that requirement
+ANSWERS = {"yes": (MET, "you answered that you meet this"),
+           "partly": (TRANSFERABLE, "you answered that yours is only related"),
+           "no": (UNMET, "you answered that you have nothing like this")}
+
+
+def sentence_key(text):
+    """A sentence or a name as it is compared with the ones you answered: its words, whatever the punctuation."""
+    return " ".join(re.findall(r"\w+", str(text).casefold()))
+
+
+def answer_key(kind, sentence, company):
+    """One [[confirmed]] entry belongs to one sentence of one employer: "comparable experience" means something else
+    in another employer's advert."""
+    return str(kind), sentence_key(sentence), sentence_key(company)
+
+
 def requirements(vacancy, profile):
     """-> [{"type", "mandatory", "status", "quote", "why"}], in the order read. Experience years also carry "years",
     and an item waiting on a fact of yours carries "fact"."""
     facts = Facts(profile)
     found = []
+    answered = {answer_key(a.get("type"), a.get("sentence"), a.get("employer")): str(a.get("answer"))
+                for a in profile.get("confirmed", [])}
     read = needs.read(vacancy)
     # "3 years in X" is one demand: judged with the years, not a second time as "experience in X"
     counted = {n["quote"] for n in read if n["type"] == "experience_years" and n.get("areas") and n["mandatory"]}
@@ -348,6 +367,14 @@ def requirements(vacancy, profile):
             item["status"], item["why"] = outcome[:2]
             if len(outcome) > 2:
                 item["fact"] = outcome[2]
+        # your own answer settles what the facts left open; it never overrides what they already show
+        if item["status"] in (UNKNOWN, TRANSFERABLE):
+            item["answerable"] = True
+            given = answered.get(answer_key(item["type"], need["quote"], vacancy.get("company")))
+            if given in ANSWERS:
+                item["status"], item["why"] = ANSWERS[given]
+                item["answered"] = given
+                item.pop("fact", None)
         found.append(item)
     return found
 

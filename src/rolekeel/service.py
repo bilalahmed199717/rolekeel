@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import (__version__, analytics, appstate, approvals, area, boards, cache, careers, cvgen, discovery, documents, duplicates, employers, facts, followups, forms, history,
                mail, notify, recovery, requirements, schedule, screening, shortlist, skills, storage, tracker)
+from .rules import compare
 from .schema import WorkspaceError, check_profile
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
 
@@ -156,6 +157,45 @@ def vacancy_detail(ws, vacancy_id):
         "advice": storage.read_json(assessment) if assessment.is_file() else None,
         "model_notes": [text for _, text in requirements.stored(ws, vacancy_id, vacancy)],
     }
+
+
+def answer_requirement(ws, vacancy_id, kind, sentence, answer):
+    """Keep your "yes", "partly" or "no" to one open requirement as [[confirmed]] in profile.toml; "" takes it back. Only a line
+    the program read from this posting, and left open, can be answered."""
+    vacancy = ws.vacancy(vacancy_id)
+    profile = ws.profile()
+    key = compare.answer_key(kind, sentence, vacancy.get("company"))
+    if answer not in ("", *compare.ANSWERS):
+        raise WorkspaceError("Answer yes, partly or no.")
+    if answer and not any(item.get("answerable") and (item["type"], compare.sentence_key(item["quote"])) == key[:2]
+                          for item in screening.assess(vacancy, profile)["requirements"]):
+        raise WorkspaceError("That is not an open requirement of this vacancy.")
+    kept = [a for a in profile.get("confirmed", [])
+            if compare.answer_key(a["type"], a["sentence"], a["employer"]) != key]
+    if answer:
+        kept.append({"employer": str(vacancy.get("company", "")), "type": str(kind), "sentence": str(sentence),
+                     "answer": answer})
+    save_profile_text(ws, _with_answers(storage.read_user_text(ws.profile_path), kept))
+    return {}
+
+
+def _with_answers(text, answers):
+    """profile.toml with these [[confirmed]] entries and everything else, comments included, as you wrote it."""
+    lines, inside = [], False
+    for line in text.splitlines():
+        bare = line.strip()
+        if bare.startswith("["):
+            inside = bare.split("#")[0].strip() == "[[confirmed]]"
+        if not (inside and bare and not bare.startswith("#")):
+            lines.append(line)
+    for entry in answers:
+        lines += ["", "[[confirmed]]", *(f"{k} = {forms.toml_value(v)}" for k, v in entry.items())]
+    result = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).rstrip() + "\n"
+    old, new = tomllib.loads(text), tomllib.loads(result)
+    old.pop("confirmed", None)
+    if new.pop("confirmed", []) != answers or new != old:
+        raise WorkspaceError("The answer could not be added to profile.toml; write it there as [[confirmed]] yourself.")
+    return result
 
 
 CONFIRM_WORD = "APPROVE"
@@ -452,15 +492,16 @@ def save_profile_text(ws, text):
 
 def _toml_document(data):
     key, _toml = forms.toml_key, forms.toml_value
-    lines = [f"{key(k)} = {_toml(v)}" for k, v in data.items() if not isinstance(v, dict) and k != "rules"]
+    lines = [f"{key(k)} = {_toml(v)}" for k, v in data.items() if not isinstance(v, dict) and k not in ("rules", "confirmed")]
     for name, table in data.items():
         if isinstance(table, dict):
             lines += ["", f"[{key(name)}]", *(f"{key(k)} = {_toml(v)}" for k, v in table.items() if not isinstance(v, dict))]
             for inner, nested in table.items():
                 if isinstance(nested, dict):
                     lines += ["", f"[{key(name)}.{key(inner)}]", *(f"{key(k)} = {_toml(v)}" for k, v in nested.items())]
-    for rule in data.get("rules", []):
-        lines += ["", "[[rules]]", *(f"{key(k)} = {_toml(v)}" for k, v in rule.items())]
+    for name in ("rules", "confirmed"):
+        for entry in data.get(name, []):
+            lines += ["", f"[[{name}]]", *(f"{key(k)} = {_toml(v)}" for k, v in entry.items())]
     return "\n".join(lines) + "\n"
 
 

@@ -5,6 +5,8 @@
 - Sources checked against their providers' pages (docs/SOURCES.md). **Changed behaviour:** employer careers pages found in
   listings are links to open, not sources to add; Jobicy is read at most once an hour; requests to one host are a second
   apart; the default daily time is 08:17; vacancy lists name the source that asks for credit
+- An open requirement can be answered on the vacancy screen: "yes", "only related" or "no". "no" counts as not met;
+  "yes" settles the line but never makes a job ELIGIBLE by itself
 - Fixed: typed input survives a redraw of the same screen; e-mail suggestions stay after one is recorded; guided setup
   finishes with job titles and no source; an import filter is kept without sources; damaged files are named and no
   longer stop the whole window

@@ -201,7 +201,7 @@ def _pay(vacancy, profile):
 
 # What screening, relevance and competitiveness read of a profile. Nothing else reaches them or the cache key, so saving
 # your name or your contact details does not make every stored posting be read again. A test checks the list.
-PROFILE_READ = ("authorisation_conditions", "authorisation_hours", "background", "citizenships", "contract_types",
+PROFILE_READ = ("authorisation_conditions", "authorisation_hours", "background", "citizenships", "confirmed", "contract_types",
                 "employment_types", "exclude", "languages", "location", "needs_sponsorship", "qualifications", "regions",
                 "rules", "salary", "screening", "search", "skills", "test_scores", "work_authorisation",
                 "years_experience")
@@ -273,6 +273,10 @@ def _assess(vacancy, profile, extra, titles):
                + preferences.own_rules(vacancy, profile)
                + said
                + [("review" if severity == "block" else severity, text) for severity, text in extra])
+    # a "yes" settles that line only: what the rules did not read is still unchecked, so it never makes a job ELIGIBLE
+    if any(r.get("answered") == "yes" and r["mandatory"] for r in needs) and not any(s in ("block", "review") for s, _ in reasons):
+        reasons.append(("review", "You answered the open points that were read. Check the posting for anything else "
+                                  "it asks before you apply."))
     order = {"block": 0, "review": 1, "note": 2}
     reasons.sort(key=lambda r: order[r[0]])
     severities = {severity for severity, _ in reasons}

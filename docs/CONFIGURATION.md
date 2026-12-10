@@ -207,6 +207,21 @@ blocks. Each open item that a fact of yours would settle names that `profile.tom
 The lists keep their answers in `cache/assessments.json` inside the workspace, so they open quickly after a restart.
 Deleting the file loses nothing. An approval review never reads it, and it is no part of what an approval covers.
 
+**Answering an open line.** Where a requirement is "not known" or "close to yours", the vacancy screen lets you answer
+whether you meet it. The answer is kept in `profile.toml` and applies to that sentence in that employer's postings:
+
+```toml
+[[confirmed]]
+employer = "Example Ltd"
+type = "experience_area"
+sentence = "You have looked after a community garden."
+answer = "no"              # "yes" | "partly" (only related) | "no" (nothing like it)
+```
+
+"no" counts as not met and "partly" as only related, so the table above applies to them. "yes" settles that line, but a job never becomes ELIGIBLE
+through your answers alone: the program may not have read everything the posting asks. An answer never overrides what
+your profile already shows.
+
 Two more answers are given beside the decision and never change it: **relevance** (is it your occupation; senior titles
 and other fields count here) and **competitiveness** (strong, fair, weak or unknown, from experience, qualifications and
 wished-for requirements).

@@ -173,6 +173,8 @@ def _keep(ws, body):
 POST = {
     "/api/discovery/keep": _keep,
     "/api/vacancy/add": service.add_vacancy,
+    "/api/vacancy/answer": lambda ws, b: service.answer_requirement(
+        ws, str(b.get("id", "")), str(b.get("type", "")), str(b.get("sentence", "")), str(b.get("answer", ""))),
     "/api/vacancy/verify": _verify,
     "/api/vacancy/seen": _seen,
     "/api/vacancy/dismiss": _dismiss,
