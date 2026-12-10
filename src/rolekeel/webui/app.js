@@ -1925,8 +1925,8 @@ function targetCard(known) {
       if (found.length) out[key] = found;
     }
     if (radius.value.trim()) out.radius_km = radius.value.trim();
-    if (where.value().length) out.arrangements = where.value();
-    if (kinds.value().length) out.employment_types = kinds.value();
+    if (where.values().length) out.arrangements = where.values();
+    if (kinds.values().length) out.employment_types = kinds.values();
     return out;
   };
   const node = el("details", { class: "card", open: Object.keys(known).length > 0 },

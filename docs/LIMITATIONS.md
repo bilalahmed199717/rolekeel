@@ -35,6 +35,10 @@ facts. Two AI labellers worked separately without seeing the code and agreed on 
 | Suitable jobs shown `ELIGIBLE` | 2 | 1 |
 | Agrees with the label | 20 of 99 | 47 of 99 |
 
+Flexible was changed after this run so that missing experience in a named area is a question there, not an exclusion;
+after that change Flexible excludes 13 of 56 (not 17), wrongly excludes 1 of 38 and agrees on 44 of 99. These Flexible
+figures are not from a fresh test.
+
 Strict: unsuitable excluded 11 before, 28 of 61 now; shown `ELIGIBLE` 12 before, 1 now; agreement 28 before, 55 of 101
 now.
 
@@ -48,6 +52,9 @@ recognised.
 Relevance did not improve: it found 9 of the 31 postings in another occupation. A BM25 text ranking and role-level
 corrections gained on development data but not on this set, so they were removed. ESCO, spaCy, Snowball, RapidFuzz and
 others were tried on development data and gave no change to any eligibility answer.
+
+**Fewer suitable jobs are marked `ELIGIBLE` than before.** On the previous development set (120 postings), 23 of 26
+suitable jobs were `ELIGIBLE` before and 12 to 13 are now; the others moved to `REVIEW`, none was excluded.
 
 **The check before it (after the three screening policies): no gain in eligibility.** 120 postings from
 employers not used before, 64 in English and 56 in German, five fictional people, labelled by an AI labeller that had
@@ -155,7 +162,7 @@ requirements are now a checklist and change no decision.
 | Test scores not read | IELTS, TOEFL, TOEIC and Duolingo scores compared with `[test_scores]` | resolved | a plain higher demand blocks; "preferred" does not | `test_v02.StatedRequirements` | other tests; band scores per skill |
 | Always tolerates one missing year | your `[screening]` policy; every shortfall is shown | resolved | tolerance and review/block follow the setting | `test_v02.Policies` | years per technology are not separated |
 | Residency and time zone in the text not read | residency, right-to-work, citizenship and time-zone wording read | partly | plain wording blocks only against a stated fact; softer wording reviews | `test_v02.StatedRequirements` | many phrasings still missed |
-| Degrees not read | common degree names and abbreviations | partly | a missing PhD plainly required blocks; others review | `test_v02.StatedRequirements` | subject of the degree is not compared |
+| Degrees not read | common degree names and abbreviations | partly | a missing PhD plainly required blocks; others review | `test_v02.StatedRequirements` | the subject is compared only with `[background]`, by a coarse list of related fields |
 | Permit limits always `REVIEW` | `[authorisation_hours]` answers it when weekly hours are stated | partly | within the limit gives a note | `test_v02.Policies` | day-count limits; hours stated in other ways |
 | Wording rules are pattern matching | optional model checklist with verified quotes | open | a quote not in the posting is rejected; no decision changes | `test_v02.QuotedRequirements` | see the measurement above |
 | English and German rules only | unchanged | open | | `test_review_wording`, `test_international` | other languages give `REVIEW` |

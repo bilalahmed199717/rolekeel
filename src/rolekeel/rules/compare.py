@@ -260,8 +260,10 @@ def requirements(vacancy, profile):
 def findings(found, profile, skills):
     """-> [(severity, text)]: one line per type and severity for what is asked and not met.
 
-    The same mapping for every policy; the years of experience are judged by the policy and not here."""
+    The years of experience are judged by the policy and not here. The one other difference between the policies:
+    "flexible" asks about missing experience in an area instead of excluding."""
     complete = profile.get("background", {}).get("experience_complete")
+    flexible = str(profile.get("screening", {}).get("policy") or "").lower() == "flexible"
     grouped = {}
     held, missing = skills
     for item in found:
@@ -269,7 +271,8 @@ def findings(found, profile, skills):
             continue
         if item["status"] == MET:
             continue
-        hard = item["status"] == UNMET and item["type"] not in ("skill", "other")
+        hard = item["status"] == UNMET and item["type"] not in ("skill", "other") \
+            and not (flexible and item["type"] == "experience_area")
         grouped.setdefault(("block" if hard else "review", item["type"]), []).append(item)
     out = []
     for (severity, kind), items in grouped.items():

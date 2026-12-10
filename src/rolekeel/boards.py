@@ -384,7 +384,8 @@ LIVE = COMPLETE + ("rss", "jobicy", "arbeitnow", "himalayas", "recruitee", "work
                    "teaching-vacancies")  # presence confirms the vacancy is open
 # Aggregators whose terms ask for a link back: shown next to their vacancies.
 CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("Jobicy", "https://jobicy.com"),
-          "himalayas": ("Himalayas", "https://himalayas.app")}
+          "himalayas": ("Himalayas", "https://himalayas.app"),
+          "teaching-vacancies": ("Teaching Vacancies, Open Government Licence", "https://teaching-vacancies.service.gov.uk")}
 ARBEITNOW_PAGES = 5  # newest first; older entries are simply not read (the same for teaching-vacancies)
 
 

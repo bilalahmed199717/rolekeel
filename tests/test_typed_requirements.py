@@ -172,5 +172,14 @@ class Stored(WorkspaceCase):
         self.assertEqual(saved["background"], {"student": "no", "experience": {"data analysis": 2, "sap": 0}})
 
 
+class FlexibleExperience(unittest.TestCase):
+    def test_flexible_asks_where_the_others_exclude_on_an_area(self):
+        vacancy = {"title": "Analyst", "description": "Requirements:\n- SAP experience is required"}
+        profile = {"background": {"experience": {"sap": 0}, "experience_complete": True}, "languages": {"english": "c1"}}
+        got = {p: screening.assess(vacancy, {**profile, "screening": {"policy": p}})["decision"]
+               for p in ("flexible", "balanced", "strict")}
+        self.assertEqual(got, {"flexible": "REVIEW", "balanced": "BLOCKED", "strict": "BLOCKED"})
+
+
 if __name__ == "__main__":
     unittest.main()
