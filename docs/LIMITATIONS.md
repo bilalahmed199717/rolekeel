@@ -8,8 +8,8 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 - A reply or outcome dated before the application is refused; correct the application date first.
 - Recovery needs an earlier good copy to bring anything back. Data written only by an older build has none until the
   new one saves it once. Copies in `last-good/` keep removed data for some days, and `damaged/` is never emptied.
-- The Recruitee source needs a token from February 2027 and Rolekeel has none. NHS Jobs is for personal,
-  non-commercial use.
+- The Recruitee source needs a token from February 2027 and Rolekeel has none. NHS Jobs is not read
+  automatically.
 - Reason texts change with the rules, so an approval made before may have to be repeated.
 
 - The installer and program are not code signed, so Windows SmartScreen warns before first use.

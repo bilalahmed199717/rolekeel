@@ -89,7 +89,7 @@ def configuration(ws):
         raise WorkspaceError("Two lanes in sources.toml have the same name.")
     for source in sources:
         extra = set(source) - set(SOURCE_KEYS)
-        if extra or source.get("kind") not in boards.KINDS or not source.get("board"):
+        if extra or source.get("kind") not in (*boards.KINDS, *boards.RETIRED) or not source.get("board"):
             raise WorkspaceError("Each [[source]] needs kind (" + ", ".join(sorted(boards.KINDS)) + ") and board; "
                                  "match, limit, lane and company are optional.")
         limit = source.get("limit", 1)
@@ -414,6 +414,11 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
     """Read one source, import what is new, and update what is known. -> summary dict (never raises for the network)."""
     target = targeting(ws)
     key, signature = source_key(source), _signature(source, lanes, target)
+    if source["kind"] in boards.RETIRED:  # nothing is requested, and nothing known about its jobs changes
+        return {"source": key, "error": boards.RETIRED[source["kind"]], "listed": 0, "matching": 0, "added": [],
+                "duplicate": 0, "waiting": 0, "closed": 0, "elsewhere": 0, "out_of_area": 0, "expired": 0,
+                "skipped": [], "off_target": 0, "off_target_why": {}, "left_out": 0, "left_out_titles": [],
+                "shrunk": False}
     countries, near = _where(ws, source, target)
     health = state["sources"].setdefault(key, {})
     if health.get("signature") != signature:
@@ -754,8 +759,6 @@ def suggest_sources(ws, limit=8):
         found += [("jobtech", t, f"the Swedish employment service, searched for {t}") for t in wanted[:3]]
     if "GB" in countries and any(titles.words_match(w, t) for t in wanted for w in ("teacher", "teaching assistant")):
         found.append(("teaching-vacancies", "england", "school jobs in England"))
-    if "GB" in countries:
-        found += [("nhs-jobs", t, f"the National Health Service in the UK, searched for {t}") for t in wanted[:3]]
     asked = target.get("arrangements")
     if "remote" in (asked or ["remote"]):
         # unasked, remote boards are offered only for work that is commonly done remotely, not for a ward or a workshop

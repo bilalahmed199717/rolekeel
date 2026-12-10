@@ -52,7 +52,7 @@
   are refused, stored history is never rewritten
 - CV drafts show which recorded fact backs each requirement; follow-ups can be stopped or marked done
   (`rolekeel follow-up`); Insights states sample sizes and uncertainty
-- NHS Jobs added (personal, non-commercial use); the Sources screen suggests sources and more job titles are matched
+- NHS Jobs is not read automatically (its terms do not clearly allow it): a website link is given instead. The Sources screen suggests sources and more job titles are matched
 - Stored postings are read in the background at start and after changes
 - Alternatives such as "or ongoing studies" are read; founders' and company descriptions are not read as requirements;
   a country or town named in the location counts; volunteer, commission-only and unled team-lead roles are questioned

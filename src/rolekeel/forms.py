@@ -92,7 +92,6 @@ SOURCE_KINDS = (
     ("jobicy", "Jobicy remote jobs"), ("himalayas", "Himalayas remote jobs"),
     ("jobtech", "Platsbanken (Swedish Public Employment Service)"),
     ("teaching-vacancies", "Teaching Vacancies (school jobs in England)"),
-    ("nhs-jobs", "NHS Jobs (National Health Service, UK)"),
     ("rss", "RSS or Atom feed"), ("file", "A file on this computer"),
 )
 _HOSTS = (
@@ -154,9 +153,9 @@ def detect_source(address):
         return {"kind": "teaching-vacancies", "board": "england"}
     keyword = " ".join(query.get("keyword", [])).strip()
     if host in ("jobs.nhs.uk", "www.jobs.nhs.uk", "beta.jobs.nhs.uk") and 0 < len(keyword) <= 80:
-        return {"kind": "nhs-jobs", "board": keyword}
+        raise WorkspaceError(boards.RETIRED["nhs-jobs"].replace(", then remove this source", ""))
     raise WorkspaceError("This address is not a careers page Rolekeel can read. Supported: Greenhouse, Lever, Ashby, "
-                         "Personio, Recruitee, Workable, Teamtailor, a Himalayas, Platsbanken or NHS Jobs search, Teaching Vacancies, or an RSS feed. You can still add single "
+                         "Personio, Recruitee, Workable, Teamtailor, a Himalayas or Platsbanken search, Teaching Vacancies, or an RSS feed. You can still add single "
                          "vacancies by hand.")
 
 
@@ -172,7 +171,9 @@ def sources(ws):
               for key, value in discovery.load(ws)["sources"].items()}
     return {"sources": data.get("source", []), "lanes": data.get("lane", []), "target": data.get("target", {}),
             "health": health, "problem": problem,
-            "kinds": [{"kind": k, "label": label} for k, label in SOURCE_KINDS if k in boards.KINDS]}
+            "kinds": [{"kind": k, "label": label} for k, label in SOURCE_KINDS if k in boards.KINDS]
+            + [{"kind": k, "label": "No longer read: " + k} for k in
+               dict.fromkeys(str(s.get("kind")) for s in data.get("source", []) if isinstance(s, dict)) if k in boards.RETIRED]}
 
 
 def save_sources(ws, values):

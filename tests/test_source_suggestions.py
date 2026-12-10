@@ -1,44 +1,49 @@
-"""NHS Jobs, adverts given only in part, boards named by posting links, and what is suggested to whom."""
+"""A retired source, adverts given only in part, boards named by posting links, and what is suggested to whom."""
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 from rolekeel import boards, discovery, employers, forms, screening, titles
 from rolekeel.schema import WorkspaceError
 from rolekeel.workspace import Workspace
 
-NHS = b"""<?xml version='1.0' encoding='UTF-8'?><nhsJobs><vacancyDetails><id>1</id><reference>C1-26-1</reference>
-<title>Staff Nurse</title><description>We are looking for a nurse to join ...</description><employer>Example Trust</employer>
-<type>Fixed-Term</type><salary>30000</salary><closeDate>2027-01-05</closeDate><postDate>2026-12-08T15:10:49.9</postDate>
-<url>https://www.jobs.nhs.uk/candidate/jobadvert/C1-26-1</url><locations><location>Leeds, LS1 1AA</location>
-<location>York, YO1 1AA</location></locations></vacancyDetails></nhsJobs>"""
 NURSE = {"years_experience": 3, "skills": ["nursing"], "location": {"country": "GB"}, "work_authorisation": ["GB"]}
 
 
-class NhsJobs(unittest.TestCase):
-    def fetch(self):
-        asked = []
-        found = boards.fetch("nhs-jobs", "staff nurse", get=lambda url, timeout: asked.append(url) or NHS)
-        return asked, found
+class RetiredNhsJobs(unittest.TestCase):
+    """A source saved by an earlier build stays in the file, says why it is not read, and nothing is requested."""
 
-    def test_reading(self):
-        asked, (job,) = self.fetch()
-        self.assertIn("keyword=staff%20nurse", asked[0])
-        self.assertEqual((job["country"], job["requisition_id"], job["expires"], job["published"], job["employment_type"]),
-                         ("GB", "C1-26-1", "2027-01-05", "2026-12-08", "temporary"))
-        self.assertEqual(job["location"], "Leeds, LS1 1AA; York, YO1 1AA")
-        self.assertIn(boards.SUMMARY_ONLY, job["description"])
+    def workspace(self, folder):
+        Path(folder, "sources.toml").write_text('[[source]]\nkind = "nhs-jobs"\nboard = "staff nurse"\n',
+                                                encoding="utf-8")
+        return Workspace(folder)
 
-    def test_an_advert_given_in_part_is_never_eligible(self):
-        job = {k: v for k, v in self.fetch()[1][0].items() if k not in boards.META}
+    def test_the_saved_source_is_kept_and_never_requested(self):
+        def never(*args, **kwargs):
+            raise AssertionError("a retired source was requested")
+
+        with tempfile.TemporaryDirectory() as folder:
+            ws = self.workspace(folder)
+            (source,), lanes = discovery.configuration(ws)
+            state = {"schema": 1, "vacancies": {"x": {"source": "nhs-jobs:staff nurse", "status": "open"}}, "sources": {}}
+            summary = discovery.run_source(ws, source, lanes, state, {}, date(2026, 12, 11), fetch=never)
+            self.assertIn("no longer reads NHS Jobs", summary["error"])
+            self.assertEqual(state["vacancies"]["x"]["status"], "open")
+            self.assertIn({"kind": "nhs-jobs", "label": "No longer read: nhs-jobs"}, forms.sources(ws)["kinds"])
+        self.assertEqual(boards.check_one("nhs-jobs", "staff nurse", "C1", get=never)[0], boards.UNVERIFIED)
+        with self.assertRaisesRegex(boards.SourceError, "no longer reads"):
+            boards.fetch("nhs-jobs", "staff nurse", get=never)
+
+    def test_it_is_neither_offered_nor_added(self):
+        self.assertNotIn("nhs-jobs", boards.KINDS)
+        with self.assertRaisesRegex(WorkspaceError, "by hand"):
+            forms.detect_source("https://www.jobs.nhs.uk/candidate/search/results?keyword=nurse")
+
+    def test_an_advert_stored_in_part_is_still_never_eligible(self):
+        job = {"title": "Staff Nurse", "company": "Example Trust", "country": "GB",
+               "description": "We are looking for a nurse to join ...\n" + boards.SUMMARY_ONLY}
         self.assertEqual(screening.assess(job, NURSE)["decision"], screening.REVIEW)
-
-    def test_one_advert_is_asked_for_by_its_reference(self):
-        asked = []
-        get = lambda url, timeout: asked.append(url) or NHS
-        self.assertEqual(boards.check_one("nhs-jobs", "staff nurse", "C1-26-1", get=get)[0], boards.OPEN)
-        self.assertIn("jobReference=C1-26-1", asked[0])
-        self.assertEqual(boards.check_one("nhs-jobs", "staff nurse", "C9-26-9", get=get)[0], boards.UNVERIFIED)
 
 
 class Boards(unittest.TestCase):
@@ -59,10 +64,7 @@ class Boards(unittest.TestCase):
             boards.fetch("recruitee", "acme", get=get)
 
     def test_addresses(self):
-        for address, found in (("https://acme.workable.com/jobs/1", {"kind": "workable", "board": "acme"}),
-                               ("https://www.jobs.nhs.uk/candidate/search/results?keyword=staff%20nurse",
-                                {"kind": "nhs-jobs", "board": "staff nurse"})):
-            self.assertEqual(forms.detect_source(address), found)
+        self.assertEqual(forms.detect_source("https://acme.workable.com/jobs/1"), {"kind": "workable", "board": "acme"})
         with self.assertRaisesRegex(WorkspaceError, "does not name the employer"):
             forms.detect_source("https://apply.workable.com/j/F4ED9607F0")
 
@@ -79,8 +81,8 @@ class Suggestions(unittest.TestCase):
             return [s["kind"] for s in discovery.suggest_sources(Workspace(folder))]
 
     def test_remote_boards_are_not_suggested_for_work_on_the_spot(self):
-        self.assertEqual(self.suggest("nurse"), ["nhs-jobs"])
-        self.assertEqual(self.suggest("data analyst"), ["nhs-jobs", "himalayas"])
+        self.assertEqual(self.suggest("nurse"), [])
+        self.assertEqual(self.suggest("data analyst"), ["himalayas"])
 
     def test_students_are_also_offered_their_field(self):
         found = [s["title"] for s in titles.suggest({"skills": ["marketing"], "employment_types": ["internship"]})]
