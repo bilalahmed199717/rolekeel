@@ -14,7 +14,7 @@ from helpers import REPO, WorkspaceCase
 
 from rolekeel import (analytics, approvals, boards, cli, discovery, documents, duplicates, facts, history, location,
                       requirements, screening, shortlist, storage, tracker)
-from rolekeel.rules import stated
+from rolekeel.rules import compare, stated
 from rolekeel.schema import WorkspaceError, check_profile
 
 DAY = date(2030, 3, 4)
@@ -371,7 +371,12 @@ class StatedRequirements(unittest.TestCase):
                "test_scores": {"ielts": 6.0}, "needs_sponsorship": ["US"], "citizenships": ["PK"]}
 
     def severities(self, text, profile=None):
-        found = stated.reasons({"title": "Analyst", "description": text}, profile or self.PROFILE)
+        # degrees are typed requirements now, so the whole decision is read; notes and unrelated questions are left out
+        vacancy = {"title": "Analyst", "description": text}
+        found = stated.reasons(vacancy, profile or self.PROFILE)
+        typed, skills = compare.requirements(vacancy, profile or self.PROFILE)
+        degrees = [r for r in typed if r["type"] == "degree_level"]
+        found += compare.findings(degrees, profile or self.PROFILE, skills)
         return sorted({severity for severity, _ in found})
 
     def test_plain_requirements_block_and_softer_wording_does_not(self):

@@ -1,4 +1,5 @@
 """Which sentences of a posting stand under a "requirements" heading and which under a "nice to have" one."""
+import functools
 import re
 
 from .common import sentences
@@ -22,6 +23,7 @@ _NOT_REQUIREMENTS = re.compile(
     r"was du bekommst|darauf kannst du dich freuen)", re.I)
 
 
+@functools.lru_cache(maxsize=4000)
 def split(text):
     """-> (sentences under a requirements heading, sentences under a "nice to have" heading)."""
     inside, required, preferred = None, set(), set()
@@ -35,4 +37,4 @@ def split(text):
             inside = required
         elif inside is not None:
             inside.update(sentences(line))
-    return required, preferred
+    return frozenset(required), frozenset(preferred)

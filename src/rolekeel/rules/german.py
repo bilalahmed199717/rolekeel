@@ -1,4 +1,5 @@
 """German requirement wording, in English or German postings."""
+import functools
 import re
 
 from .common import LANGUAGE_CUE, NAMES, NEGATED, PREFERRED, RANK, cefr_for, clause, sentences
@@ -114,10 +115,14 @@ def _optional_elsewhere(sentence):
     return not any(GERMAN_MENTION.search(part) and PREFERRED.search(part) for part in _SEGMENT.split(sentence))
 
 
+@functools.lru_cache(maxsize=4000)
 def classify_german(text):
     """-> (status, evidence); status: mandatory | ambiguous | preferred | not_required | not_mentioned."""
     found = {"mandatory": [], "ambiguous": [], "preferred": [], "not_required": []}
     for original in sentences(text):
+        low = original.lower()
+        if "german" not in low and "deutsch" not in low:  # every pattern below needs one of the two
+            continue
         original = _NEVER_LANGUAGE.sub(" ", original)
         s = original if LANGUAGE_CUE.search(original) else _COUNTRY_ADJECTIVE.sub(" ", original)
         if not GERMAN_MENTION.search(s) and not GERMAN_REQUIRED.search(s):

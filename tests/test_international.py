@@ -212,10 +212,11 @@ class FoundByReview(unittest.TestCase):
         self.assertEqual(screening.assess(short, self.ME)["decision"], "REVIEW")
 
     def test_a_country_adjective_is_not_a_language(self):
-        for text in ("Occasional travel to our German office is required.",
-                     "Experience with the German market is essential.", "Our customers include German banks."):
+        for text in ("Occasional travel to our German office is required.", "Our customers include German banks."):
             with self.subTest(text=text):
                 self.assertEqual(self.decide(text), "ELIGIBLE")
+        # it is still experience your profile does not show: a question about that, none about the language
+        self.assertEqual(self.decide("Experience with the German market is essential."), "REVIEW")
 
     def test_offered_sponsorship_is_not_read_as_refused(self):
         profile = {"needs_sponsorship": ["JP"], "languages": {"english": "c1"}}
@@ -293,12 +294,15 @@ class FoundBySecondReview(unittest.TestCase):
                 self.assertEqual(self.decide(text, {"english": "c2"}), "REVIEW")
 
     def test_country_words_neither_block_nor_flag(self):
-        for text in ("Experience with German GAAP is required.", "Strong German automotive experience is required.",
-                     "A good German work ethic is expected.", "Good German engineering standards guide our work.",
-                     "Must have knowledge of Nigerian national tax rules.",
-                     "You must have experience working with national banks.", "You do not need to be a citizen."):
+        for text in ("A good German work ethic is expected.", "Good German engineering standards guide our work.",
+                     "Must have knowledge of Nigerian national tax rules.", "You do not need to be a citizen."):
             with self.subTest(text=text):
                 self.assertEqual(self.decide(text, {"english": "c2"}), "ELIGIBLE")
+        # required experience your profile does not show is a question about the experience, never about a language
+        for text in ("Experience with German GAAP is required.", "Strong German automotive experience is required.",
+                     "You must have experience working with national banks."):
+            with self.subTest(text=text):
+                self.assertEqual(self.decide(text, {"english": "c2"}), "REVIEW")
 
     def test_sponsorship_direction(self):
         profile = {"needs_sponsorship": ["CA"], "languages": {"english": "c1"}}

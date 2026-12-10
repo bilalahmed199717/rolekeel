@@ -38,6 +38,19 @@ titles = []
 
 [languages]                # none, a1, a2, b1, b2, c1, c2, native, for example: english = "c1"
 
+# Facts that requirements are compared with. Leave out what you do not want to state: "not said" never excludes.
+# [background]
+# student = "no"                     # "yes" or "no"
+# graduation = "2027-03"             # expected (student) or past completion month
+# degree_level = "bachelor"          # none, school, vocational, bachelor, master, doctorate: highest COMPLETED
+# study_fields = ["business informatics"]   # completed degrees or training, and current studies
+# experience_complete = false        # true: the list below holds all your professional areas
+# licences = []                      # [] = none, for example ["driving licence"]
+#
+# [background.experience]            # years per area, skill or technology; 0 = none
+# "data analysis" = 2
+# "sap" = 0
+
 [contact]                  # only used to check your documents; never sent to a model
 email = ""
 phone = ""

@@ -3,9 +3,10 @@
 A mention is counted, not a verified requirement. The vocabulary is a short list shipped with the program
 (demo_data/skills.txt, one skill per line with other spellings after "|"), your own skills, and your fact registry.
 """
+import functools
 import re
 
-from . import discovery, facts, screening, tracker
+from . import cache, discovery, facts, screening, shortlist, tracker
 from .rules import sections
 from .rules.common import PREFERRED, sentences
 from .schema import WorkspaceError
@@ -60,6 +61,7 @@ def _spelling(name):
     return f"(?i:{re.escape(name)})"
 
 
+@functools.lru_cache(maxsize=4000)
 def _pattern(names):
     parts = [_spelling(n) for n in sorted(names, key=len, reverse=True)]
     return re.compile(rf"(?<![\w+#.&-])(?:{'|'.join(parts)})(?![\w+#&-])")
@@ -67,7 +69,9 @@ def _pattern(names):
 
 def mentioned(text, words):
     """-> the skills a text names."""
-    return [key for key, names in words.items() if _pattern(names).search(text)]
+    low = text.casefold()  # a name that is nowhere in the text needs no pattern
+    return [key for key, names in words.items()
+            if any(n.casefold() in low for n in names) and _pattern(tuple(names)).search(text)]
 
 
 def held(ws, profile, words):
@@ -112,6 +116,19 @@ def _postings(ws, lane=None, blocked=None):
     state = discovery.load(ws)["vacancies"]
     lane_of = _lane_names(ws)
     found = []
+    titles = shortlist.target_titles(ws)  # as the other lists ask, so that stored assessments are shared
+    with cache.opened(ws) as store:
+        _open_postings(ws, lane, blocked, profile, titles, store, words, state, lane_of, found)
+    mine = held(ws, profile, words)
+    postings = []
+    for vacancy_id, name, vacancy in found:
+        strong, soft = asked_in(vacancy, words)
+        postings.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"], "lane": name,
+                         "asked": strong, "preferred": soft})
+    return words, mine, postings
+
+
+def _open_postings(ws, lane, blocked, profile, titles, store, words, state, lane_of, found):
     for vacancy_id in ws.vacancy_ids():
         entry = state.get(vacancy_id, {})
         if entry.get("dismissed"):
@@ -123,19 +140,12 @@ def _postings(ws, lane=None, blocked=None):
         name = lane_of(entry, vacancy)
         if lane and name != lane:
             continue
-        if screening.assess(vacancy, profile)["decision"] == screening.BLOCKED:
+        if screening.assess(vacancy, profile, titles=titles, store=store)["decision"] == screening.BLOCKED:
             if blocked is not None:
                 blocked.append(vacancy_id)
             continue
         found.append((vacancy_id, name, vacancy))
         add_names(words, vacancy.get("required_skills", []))
-    mine = held(ws, profile, words)
-    postings = []
-    for vacancy_id, name, vacancy in found:
-        strong, soft = asked_in(vacancy, words)
-        postings.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"], "lane": name,
-                         "asked": strong, "preferred": soft})
-    return words, mine, postings
 
 
 def _count(postings, field):

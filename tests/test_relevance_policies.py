@@ -99,7 +99,8 @@ class OtherFieldTest(unittest.TestCase):
                     "Berufserfahrung: Erfahrung im Anlagenbau oder einem verwandten Gebiet\nWas wir bieten\nObst")
 
     def test_experience_in_a_far_field_is_a_question_and_the_role_is_unrelated(self):
-        self.assertEqual(decisions(self.PLANT), ["ELIGIBLE", "REVIEW", "REVIEW"])
+        # a requirement that is not met is a question under every policy; only the number of years depends on it
+        self.assertEqual(decisions(self.PLANT), ["REVIEW", "REVIEW", "REVIEW"])
         self.assertEqual(assess(self.PLANT)["relevance"]["level"], "unrelated")
 
     def test_an_engineer_is_not_asked(self):

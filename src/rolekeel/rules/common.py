@@ -1,4 +1,5 @@
 """Shared by the wording rules."""
+import functools
 import re
 
 RANK = {"none": 0, "a1": 1, "a2": 2, "b1": 3, "b2": 4, "c1": 5, "c2": 6, "native": 7}
@@ -91,7 +92,20 @@ def clause(sentence, match):
 _ABBREVIATION = re.compile(r"\b(bzw|ca|inkl|ggf|min|mind|max|vgl|sog|evtl|incl|approx)\.", re.I)
 
 
+_END = re.compile(r"\.(?!(?<=\d\.)\d)|[;\n!?•·。！？]|\s[-–]\s")
+
+
+# the dots of these belong to the word: "B.Sc. in Informatics", "e.g. SQL"
+_DOTTED = re.compile(r"\b(?:[BM]\.\s?(?:Sc|S|A|Eng|Tech|Ed|Com)|Ph\.\s?D|LL\.\s?[BM]|e\.g|i\.e|z\.\s?B|o\.\s?ä)\.?", re.I)
+
+
+@functools.lru_cache(maxsize=8000)
+def _split(text):
+    text = _DOTTED.sub(lambda m: m.group(0).replace(".", "\u2024"), text)
+    parts = _END.split(_ABBREVIATION.sub("\\1\u2024", text))
+    return tuple(s.strip().replace("\u2024", ".") for s in parts if s.strip())
+
+
 def sentences(text):
-    text = _ABBREVIATION.sub("\\1\u2024", str(text or ""))
-    parts = re.split(r"\.(?!(?<=\d\.)\d)|[;\n!?•·。！？]|\s[-–]\s", text)
-    return [s.strip().replace("\u2024", ".") for s in parts if s.strip()]
+    """The sentences of a text. A posting is split once, however many rules read it."""
+    return list(_split(str(text or "")))

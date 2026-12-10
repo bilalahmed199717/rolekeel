@@ -1,5 +1,5 @@
 """Requirements a posting states about the person: where they live, their right to work, test scores, degrees and
-citizenship (English and German wording).
+citizenship (English and German wording). Degrees and enrolment are typed requirements (`needs`, `compare`).
 
 As everywhere: block only on plain wording that your profile demonstrably does not meet. Anything with a "not", an
 "or", an "equivalent" or a "preferred" around it goes to a person. No law is encoded; place names are only names.
@@ -55,15 +55,6 @@ _FAR_ZONE = re.compile(r"\b(?:US|PST|EST|CST|PT|ET|APAC|IST|American|Pacific|Eas
 _HIRING_LIST = re.compile(r"\b(?:able to|can(?: only)?|only)\s+(?:currently\s+)?hire\w*\s+(?:\w+\s+){0,2}?in the following\b",
                           re.I)
 
-# the applicant has to be a student now
-_ENROLLED = re.compile(
-    r"\b(?:currently\s+enrolled\b|you\s+are\s+(?:currently\s+)?(?:enrolled|studying)\b|"
-    r"enrolled\s+(?:as\s+an?\s+(?:\w+\s+)?student|(?:in|at)\s+an?\s+(?:\w+[’']?s?\s+){0,2}"
-    r"(?:bachelor|master|degree|university|studies|programme|program))|"
-    r"pursuing\s+(?:a|an|your)\s+(?:\w+\s+){0,2}(?:bachelor|master|degree)|"
-    r"(?:du\s+studierst|sie\s+studieren|immatrikuliert|eingeschriebene?r?\s+student))", re.I)
-_STUDYING = re.compile(r"\bstudent\b|\bongoing\b|\bin progress\b|\benrolled\b|\bexpected\b", re.I)
-
 _TESTS = {"ielts": r"IELTS", "toefl": r"TOEFL", "toeic": r"TOEIC", "duolingo": r"Duolingo"}
 _SCORE = re.compile(r"\b(" + "|".join(_TESTS.values()) + r")\b[^;\d]{0,40}?(?<![\d.,])(\d{1,3}(?:[.,]\d)?)(?![\d])", re.I)
 _RANGE = {"ielts": (1, 9), "toefl": (30, 120), "toeic": (100, 990), "duolingo": (55, 160)}
@@ -75,18 +66,6 @@ _DEGREE_WORDS = {
     "master": r"master['’]?s|master\s+(?:degree|of|in)|m\.?sc|m\.s\.|m\.?eng|m\.?tech|mba|diplom",
     "bachelor": r"bachelor['’]?s?|b\.?sc|b\.s\.|b\.a\.|b\.?eng|b\.?tech|bca|bba|bs|ba|be(?=\s+in\b)|licen[cs]iatura",
 }
-_NEEDS = r"(?:is\s+)?(?:required|mandatory|essential|a must|a prerequisite|erforderlich|zwingend|vorausgesetzt)"
-
-
-def _degree_pattern(words):
-    return re.compile(rf"(?<!\w)(?:{words})(?!\w)[^.;]{{0,60}}?\b{_NEEDS}\b|"
-                      rf"\b(?:must\s+(?:hold|have|possess)|you\s+(?:must\s+)?hold|requires?)\s+(?:a|an)\s+(?:\w+\s+){{0,2}}"
-                      rf"(?:{words})(?!\w)", re.I)
-
-
-DEGREES = {level: _degree_pattern(words) for level, words in _DEGREE_WORDS.items()}
-_EQUIVALENT = re.compile(r"\bequivalent\b|\bcomparable\b|\bnear(?:ing)? completion\b|\bclose to completing\b|\bin progress\b|"
-                         r"\benrolled\b|\bstudying\b|\bstudent\b|vergleichbar", re.I)
 
 
 def highest_degree(profile):
@@ -114,12 +93,6 @@ def _undot(text):
     return text
 
 
-# Only wording that names the PhD as the requirement itself may block; "colleagues with a PhD, Python is required" not.
-_PHD_PLAIN = re.compile(
-    r"\b(?:ph\.?\s?d|dphil|doctorate|doctoral degree)(?:\s+degree)?(?:\s+in\s+[\w &-]{2,40}?)?\s+"
-    r"(?:is\s+)?(?:strictly\s+)?(?:required|mandatory|essential|a must|a prerequisite|erforderlich|zwingend|vorausgesetzt)\b|"
-    r"\b(?:must\s+(?:hold|have|possess)|requires?)\s+a\s+(?:completed\s+)?(?:ph\.?\s?d|doctorate|doctoral degree)\b|"
-    r"\babgeschlossene promotion\b", re.I)
 _MORE_PLACES = re.compile(rf"\s*(?:,\s*(?:and\s+|or\s+)?|and\s+|or\s+|&\s*|/\s*){_THE}{_PLACE}", re.I)
 
 
@@ -157,9 +130,6 @@ def reasons(vacancy, profile):
     sponsored = {str(c).upper().replace("UK", "GB") for c in profile.get("needs_sponsorship", [])}
     citizen = {str(c).upper().replace("UK", "GB") for c in profile.get("citizenships", [])}
     scores = {str(k).lower(): v for k, v in profile.get("test_scores", {}).items()}
-    degree = highest_degree(profile)
-    studying = (any(_STUDYING.search(q) for q in profile.get("qualifications", []))
-                or "working-student" in [str(t).lower() for t in profile.get("employment_types", [])])
     from .. import places  # it reads COUNTRIES from this module
 
     found = []
@@ -202,9 +172,6 @@ def reasons(vacancy, profile):
             else:
                 found.append(("review", f'The right to work in {code} is asked: "{short}"'))
 
-        if _ENROLLED.search(sentence) and not studying and not PREFERRED.search(sentence):
-            found.append(("review", f'Applicants may need to be enrolled students; your profile shows no ongoing '
-                                    f'studies: "{short}"'))
 
         match = _CITIZEN.search(sentence)
         if match:
@@ -235,18 +202,6 @@ def reasons(vacancy, profile):
                 found.append(("review", f'{label} is mentioned; your score is {mine:g}: "{short}"'))
             else:
                 found.append(("block", f'{label} is required and your score is {mine:g}: "{short}"'))
-
-        for level, pattern in DEGREES.items():
-            if pattern.search(sentence) and not PREFERRED.search(sentence):
-                lower_accepted = any(re.search(rf"(?<!\w)(?:{_DEGREE_WORDS[other]})(?!\w)", sentence, re.I)
-                                     for other in _LEVELS if _LEVELS[other] < _LEVELS[level])
-                if degree >= _LEVELS[level] or lower_accepted:
-                    break
-                if level == "phd" and _PHD_PLAIN.search(sentence) and _plain(sentence) and not _EQUIVALENT.search(sentence) and profile.get("qualifications"):
-                    found.append(("block", f'A PhD is required and your qualifications list none: "{short}"'))
-                else:
-                    found.append(("review", f'A {level} degree is asked; your qualifications do not show one: "{short}"'))
-                break
     seen, unique = set(), []
     for item in found:
         if item not in seen:

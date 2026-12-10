@@ -14,7 +14,7 @@ import tomllib
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, analytics, appstate, approvals, area, boards, careers, cvgen, discovery, documents, duplicates, employers, facts, forms, history,
+from . import (__version__, analytics, appstate, approvals, area, boards, cache, careers, cvgen, discovery, documents, duplicates, employers, facts, forms, history,
                mail, notify, requirements, schedule, screening, shortlist, skills, storage, tracker)
 from .schema import WorkspaceError, check_profile
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
@@ -179,23 +179,24 @@ def vacancies(ws):
     status = {r.get("id"): r.get("status") for r in records or []}
     titles = shortlist.target_titles(ws)
     rows = []
-    for vacancy_id in ws.vacancy_ids():
-        try:
-            vacancy = ws.vacancy(vacancy_id)
-        except (WorkspaceError, ValueError) as error:
-            rows.append({"id": vacancy_id, "error": str(error)})
-            continue
-        entry = state.get(vacancy_id, {})
-        age = discovery.freshness(entry, today)
-        result = screening.assess(vacancy, profile, titles=titles)
-        rows.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"],
-                     "country": vacancy.get("country", ""), "arrangement": vacancy.get("arrangement", ""),
-                     "age_days": age["age_days"], "age_label": age["label"],
-                     "location": vacancy.get("location", ""), "decision": result["decision"],
-                     "relevance": result["relevance"]["level"], "score": result["relevance"]["score"],
-                     "history": duplicates.check(vacancy, index)["decision"],
-                     "verification": discovery.verification(entry, today), "status": status.get(vacancy_id, ""),
-                     "dismissed": bool(entry.get("dismissed")), "lane": entry.get("lane", "")})
+    with cache.opened(ws) as store:
+        for vacancy_id in ws.vacancy_ids():
+            try:
+                vacancy = ws.vacancy(vacancy_id)
+            except (WorkspaceError, ValueError) as error:
+                rows.append({"id": vacancy_id, "error": str(error)})
+                continue
+            entry = state.get(vacancy_id, {})
+            age = discovery.freshness(entry, today)
+            result = screening.assess(vacancy, profile, titles=titles, store=store)
+            rows.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"],
+                         "country": vacancy.get("country", ""), "arrangement": vacancy.get("arrangement", ""),
+                         "age_days": age["age_days"], "age_label": age["label"],
+                         "location": vacancy.get("location", ""), "decision": result["decision"],
+                         "relevance": result["relevance"]["level"], "score": result["relevance"]["score"],
+                         "history": duplicates.check(vacancy, index)["decision"],
+                         "verification": discovery.verification(entry, today), "status": status.get(vacancy_id, ""),
+                         "dismissed": bool(entry.get("dismissed")), "lane": entry.get("lane", "")})
     return {"items": rows, "searches": appstate.load(ws)["searches"]}
 
 

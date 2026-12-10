@@ -1,9 +1,9 @@
-"""Years of experience a posting asks of the applicant, and in what field."""
+"""Years of experience a posting asks of the applicant. The field they are asked in is read by `needs`."""
+import functools
 import re
 
-from .. import relevance
-from . import sections
-from .common import PREFERRED, sentences
+from . import document
+from .common import PREFERRED
 
 NUMBER_WORDS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 GERMAN_WORDS = ("zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn")
@@ -34,14 +34,17 @@ SEVERAL = re.compile(r"\b(?:several|multiple|many)\s+years\b|\bmehrjährig\w*|\b
                      r"(?:\w+\s+){0,2}experience\b|\bfundierte\s+berufserfahrung", re.I)
 
 
+_DASH = re.compile("[–—]")
+_VALUES = {word: value for words in (NUMBER_WORDS, GERMAN_WORDS) for value, word in enumerate(words, start=2)}
+_WORDS = re.compile(rf"\b({'|'.join(_VALUES)})\b(?=\s+{_UNIT}\b)", re.I)
+
+
 def normalise(sentence):
-    sentence = re.sub("[–—]", "-", sentence)  # "3–5 years"
-    for words in (NUMBER_WORDS, GERMAN_WORDS):
-        for value, word in enumerate(words, start=2):
-            sentence = re.sub(rf"\b{word}\b(?=\s+{_UNIT}\b)", str(value), sentence, flags=re.I)
-    return sentence
+    sentence = _DASH.sub("-", sentence)  # "3–5 years"
+    return _WORDS.sub(lambda m: str(_VALUES[m.group(1).lower()]), sentence)
 
 
+@functools.lru_cache(maxsize=20000)
 def years_asked(sentence):
     """The years of experience a sentence asks of the applicant, or None."""
     sentence = normalise(sentence)
@@ -60,79 +63,22 @@ def only_wished(sentence):
     return bool(PREFERRED.search(before if years_asked(before) is not None else sentence))
 
 
-# the field named after the number: "3 years of experience in payroll", "2+ years as a Data Engineer"
-_FIELD = re.compile(r"(?:years?['’]?|yrs|jahre[n]?)\s+(?:of\s+)?(?P<before>(?:[\w+#]+[- ]){0,4}?(?=experience|erfahrung))?"
-                    r"(?:(?:experience|erfahrung)\s*)?"
-                    r"(?:(?:in|as|with|of|als|im bereich|in der|in a|in an|as a|as an)\s+)?(?P<after>[^.;:()]{0,80})", re.I)
-_GENERIC = frozenset("""a an the in of as with and or to for on at is are be you your our experience experienced erfahrung
-professional relevant related similar field fields role roles position environment working work hands hands-on proven
-commercial practical industry industrial full time preferably required minimum plus least more than years year strong
-solid prior previous first area areas bereich berufserfahrung praktische einschlägige vergleichbaren vergleichbarer
-position expected desired needed der die das und oder in im bei mit von einer einem eines ein eine you'll have""".split())
-_PROGRAMMING = {"python", "java", "javascript", "typescript", "c++", "c#", "go", "rust", "php"}
-
-
-def _stems(text):
-    return {w[:6] for w in re.findall(r"[a-zäöüß+#]{2,}", str(text).lower()) if w not in _GENERIC}
-
-
-def foreign_field(sentence, profile):
-    """True when the years are asked in a named field that nothing in your profile resembles."""
-    match = _FIELD.search(normalise(sentence))
-    if not match:
-        return False
-    field = _stems(f"{match.group('before') or ''} {match.group('after')}")
-    if not field:
-        return False
-    listed = " ".join(map(str, [*profile.get("skills", []), *profile.get("qualifications", [])])).lower()
-    known = _stems(listed)
-    if _PROGRAMMING & {str(s).lower() for s in profile.get("skills", [])}:
-        known |= _stems("software development developer programming engineering coding computer backend frontend")
-    # "writing" is covered by a listed "copywriting"
-    return not field & known and not any(len(word) >= 6 and word in listed for word in field)
-
-
-# "experience in plant engineering", with no number
-_IN_FIELD = re.compile(r"(?:erfahrung(?:en)?|experience)\s+(?:(?:im bereich|im|in der|in einem|in einer|in a|in an|in the|"
-                       r"in|als|as a|as an)\s+)(?P<field>[^.;:()]{3,90})", re.I)
-_FIRST_STEPS = re.compile(r"\b(?:first|initial|some|any|basic|erste\w*|grundlegende|idealerweise|gern\w*)\b", re.I)
-
-
-def other_field(vacancy, profile):
-    """Requirement sentences that ask for experience in a field far from yours, without saying how many years."""
-    mine = relevance.own_fields(profile)
-    if not mine:
-        return []
-    mine = mine | relevance.related(mine)
-    listed, wished = sections.split(vacancy.get("description", ""))
-    held = [str(s).strip().lower() for s in profile.get("skills", []) if len(str(s).strip()) > 2]
+@functools.lru_cache(maxsize=4000)
+def asked(description):
+    """-> ((sentence, years or None, blocks_if_policy_says_so), ...) for every sentence that asks for experience."""
     found = []
-    for sentence in sentences(vacancy.get("description", "")):
-        if (sentence not in listed or sentence in wished or years_asked(sentence) is not None
-                or PREFERRED.search(sentence) or _FIRST_STEPS.search(sentence)):
+    for sentence, section in document.parse(description):
+        if section == document.BENEFITS:
             continue
-        match = _IN_FIELD.search(sentence)
-        if not match or any(s in match.group("field").lower() for s in held):
-            continue
-        theirs = relevance.fields_of(match.group("field"))
-        if theirs and not theirs & mine:
-            found.append(sentence)
-    return found
-
-
-def asked(vacancy, profile, have):
-    """-> [(sentence, years or None, blocks_if_policy_says_so)] for every sentence that asks for experience."""
-    text = vacancy.get("description", "")
-    listed, wished = sections.split(text)
-    found = []
-    for sentence in sentences(text):
+        wished_here = section == document.PREFERRED_SECTION
         years = years_asked(sentence)
         if years is None:
-            if SEVERAL.search(sentence) and not PREFERRED.search(sentence) and sentence not in wished \
+            if SEVERAL.search(sentence) and not PREFERRED.search(sentence) and not wished_here \
                     and not (EMPLOYER_HISTORY.search(sentence) and not ABOUT_APPLICANT.search(sentence)):
                 found.append((sentence, None, False))
             continue
-        optional = sentence in wished or only_wished(sentence)
-        mandatory = not optional and bool(MANDATORY.search(sentence) or sentence in listed)
+        optional = wished_here or only_wished(sentence)
+        listed = section in (document.REQUIREMENTS, document.CONDITIONS)
+        mandatory = None if optional else bool(MANDATORY.search(sentence) or listed)  # None: only wished
         found.append((sentence, years, mandatory))
-    return found
+    return tuple(found)

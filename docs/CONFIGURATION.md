@@ -80,6 +80,29 @@ phone = ""                 # with + and the country code
 
 Five complete fictional examples are in [`examples/profiles/`](../examples/profiles).
 
+## Background facts (optional)
+
+Requirements such as enrolment, a degree, a study field, experience in a named area or a licence are compared with
+this table. Every fact is stated, stated as absent (`"no"`, `"none"`, `0`, `[]`) or left out. **Left out is never read
+as absent**: it can make a vacancy `REVIEW`, never `BLOCKED`.
+
+```toml
+[background]
+student = "no"                    # "yes" | "no"
+graduation = "2027-03"            # expected (student) or past completion month
+degree_level = "bachelor"         # none | school | vocational | bachelor | master | doctorate: highest COMPLETED
+study_fields = ["business informatics"]   # of completed degrees/training and of current studies
+experience_complete = true        # [background.experience] lists all your professional areas
+licences = ["driving licence"]    # [] = none
+
+[background.experience]           # years of professional experience per area, skill or technology; 0 = none
+"data analysis" = 2
+"sql" = 2
+"sap" = 0
+```
+
+Certifications and other qualifications stay in `qualifications`. `[background]` is never sent to a model.
+
 ## Vacancy files
 
 `company`, `title` and `description` are required. Everything else is optional, but a missing fact usually means
@@ -121,19 +144,40 @@ Any `block` reason gives `BLOCKED`, otherwise any `review` reason gives `REVIEW`
 | Remote, and your profile does not confirm you may work where you live | review |
 | A language demand the rules can only half read, or a posting the rules cannot read | review |
 | Citizenship or security-clearance wording | review |
+| A time zone or working hours of an office are named, or the right to work in a country you did not list is asked | review or note |
 | Preferences not met: arrangement, target country, employment or contract type, hours, salary | review |
-| More experience asked than your tolerance (block only if you choose it) | review |
-| "Several years" of experience, or years in a field your profile does not show | review |
 | German asked as "fluent", "good" or B1 and above, and your German is A2 or lower | block |
-| A driving licence asked; a named field of study unlike yours; most skills in the requirements section missing | review |
 | Hiring limited to named countries that do not include yours | block or review |
 | Qualifications or most required skills missing | review |
 | Residency limit in the text elsewhere: block if `relocate = "no"` and the wording is plain | block or review |
 | Right to work required where you would need sponsorship that is not offered | block |
 | A test score above yours, plainly required (none listed: review) | block |
-| A PhD plainly required and none in `qualifications` | block |
-| Another degree asked, a time zone or working hours named | review |
-| Current enrolment asked and your profile shows no ongoing studies; right to work asked in a country you did not list | review |
+| Citizenship, right to work or residence wording that cannot be settled | review |
+
+Requirements are read from the posting once and typed: enrolment, degree level, study field, experience years,
+experience area, skill, licence, certification, residence and hours. Each is compared with your facts and is `met`,
+`unmet`, `unknown` or `transferable`, with the sentence it comes from. Wished-for ("ideally", "a plus", "von Vorteil")
+never affects the decision.
+
+| A requirement the posting asks for (not merely wishes) | Result |
+| --- | --- |
+| Met | nothing |
+| Years of experience short by more than your tolerance | `flexible` note, `balanced` review, `strict` block |
+| Years, and your profile does not say how many | `flexible` note, otherwise review |
+| A named skill you lack | review (without `experience_complete = true`: only when most named skills are missing) |
+| Unmet: enrolment, degree level, study field, experience area, licence, professional qualification, residence, hours | block |
+| Unknown or transferable | review |
+
+Unmet needs a stated fact: `student = "no"`, a `degree_level`, `study_fields`, `licences`, a `0` in
+`[background.experience]`, or `experience_complete = true` with a clearly different field. A plainly required PhD with
+none in `qualifications` also blocks.
+
+The lists keep their answers in `cache/assessments.json` inside the workspace, so they open quickly after a restart.
+Deleting the file loses nothing. An approval review never reads it, and it is no part of what an approval covers.
+
+Two more answers are given beside the decision and never change it: **relevance** (is it your occupation; senior titles
+and other fields count here) and **competitiveness** (strong, fair, weak or unknown, from experience, qualifications and
+wished-for requirements).
 
 Salaries are compared only in the same currency and period. There is no currency conversion.
 

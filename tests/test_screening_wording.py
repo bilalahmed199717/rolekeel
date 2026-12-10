@@ -99,7 +99,8 @@ class YearsAsked(unittest.TestCase):
     def test_a_wished_field_does_not_turn_required_years_into_a_wish(self):
         self.assertEqual(self.decide("Minimum of 5 years' experience as a consultant, ideally in retail."), "BLOCKED")
         self.assertEqual(self.decide("Ideally 5+ years of experience."), "ELIGIBLE")
-        self.assertEqual(self.decide("Experience with reporting (ideally 5+ years)."), "ELIGIBLE")
+        # reporting is still asked (a question your records do not answer), the wished years exclude nobody
+        self.assertEqual(self.decide("Experience with reporting (ideally 5+ years)."), "REVIEW")
 
     def test_ranges_and_short_forms_are_read(self):
         for text in ("Requirements:\n- 3–5 years in audit", "Requirements:\n- Exp: 3-15yrs",

@@ -39,6 +39,7 @@ OTHER_STOPWORDS = {
     "tagalog": "ang mga ng sa na kami para lamang aming".split(),
 }
 
+_OTHER_SETS = {name: frozenset(words) for name, words in OTHER_STOPWORDS.items()}
 
 _ONE = rf"(?:{'|'.join(NAMES)})"
 _LIST = re.compile(rf"\b{_ONE}(?:\s*(?:,|/|\bor\b)\s*(?:(?:fluent|native|good|in)\s+)?{_ONE}\b)+", re.I)
@@ -108,6 +109,8 @@ def reasons(text, levels, covered):
 
 def _script(text):
     """The writing system of most letters: 'latin' or the first word of the Unicode name (CYRILLIC, CJK, ARABIC...)."""
+    if text.isascii():
+        return "LATIN"
     counts = {}
     for char, times in Counter(text).items():  # each distinct character is looked up once
         if char.isalpha():
@@ -122,14 +125,17 @@ def readability(text, levels, modules):
     if script != "LATIN":
         return [("review", f"The posting is mostly in {script.title()} script. Its requirements were not checked.")]
     for sentence in sentences(text):
+        if sentence.isascii():
+            continue
         letters = [c for c in sentence if c.isalpha()]
         if len(letters) >= 4 and _script(sentence) != "LATIN":
             return [("review", f'Part of the posting was not read: "{sentence[:80]}"')]
     words = re.findall(r"[^\W\d_]+", text.lower())
     if len(words) < 4:
         return []
-    stopwords = {**{name: module.STOPWORDS for name, module in modules.items()}, **OTHER_STOPWORDS}
-    share = {name: sum(w in set(items) for w in words) / len(words) for name, items in stopwords.items()}
+    stopwords = {**{name: module.STOPWORDS for name, module in modules.items()}, **_OTHER_SETS}
+    counts = Counter(words)
+    share = {name: sum(counts[w] for w in items if w in counts) / len(words) for name, items in stopwords.items()}
     best = max(share, key=share.get)
     if len(words) < 8:
         foreign = best not in modules and share[best] >= 0.3

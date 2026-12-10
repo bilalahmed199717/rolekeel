@@ -8,7 +8,7 @@ questions, age. None of this is a probability of success, and a model's advice n
 import re
 from datetime import date
 
-from . import discovery, duplicates, places, relevance, screening, tracker
+from . import cache, discovery, duplicates, places, relevance, screening, tracker
 from .location import expand
 from .schema import WorkspaceError, code
 
@@ -105,6 +105,14 @@ def build(ws, today=None, lane=None):
     seen_before = None if history is None else duplicates.Index(history)
     left_out = {"already handled": 0, "dismissed": 0, "closed": 0, "blocked": 0, "applied before": 0, "unreadable": 0}
     items = []
+    with cache.opened(ws) as store:
+        assess = lambda vacancy: screening.assess(vacancy, profile, titles=titles, store=store)
+        _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before)
+    items.sort(key=lambda item: item["order"])
+    return items, {k: v for k, v in left_out.items() if v}
+
+
+def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before):
     for vacancy_id in ws.vacancy_ids():
         try:
             vacancy = ws.vacancy(vacancy_id)
@@ -124,7 +132,7 @@ def build(ws, today=None, lane=None):
         if verification == discovery.CLOSED:
             left_out["closed"] += 1
             continue
-        result = screening.assess(vacancy, profile, titles=titles)
+        result = assess(vacancy)
         if result["decision"] == screening.BLOCKED:
             left_out["blocked"] += 1
             continue
@@ -171,8 +179,6 @@ def build(ws, today=None, lane=None):
                       "why": why, "meets": satisfied(vacancy, profile), "uncertain": questions,
                       "notes": [text for severity, text in result["reasons"] if severity == "note"],
                       "next": _next_step(ws, vacancy_id, vacancy, result, verification, questions), "order": order})
-    items.sort(key=lambda item: item["order"])
-    return items, {k: v for k, v in left_out.items() if v}
 
 
 def report(items, left_out, limit=5):

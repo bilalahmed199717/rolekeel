@@ -12,6 +12,7 @@ No route submits or sends anything. Approving is the one sensitive action: it ne
 the digest of exactly what was shown, an answer to every open question, a typed word, this window's own Origin and, on
 Windows, a confirmation in a system dialog that a web request cannot click.
 """
+import contextlib
 import imaplib
 import json
 import os
@@ -88,6 +89,9 @@ class Job:
                 found = discovery.run(ws, *configuration, everything=everything,
                                       progress=lambda done, total, key: self.update(done=done, current=key))
                 self.update(sources=found, done=len(configuration[0]))
+                self.update(current="reading the new postings")
+                with contextlib.suppress(Exception):  # only a head start: the lists read whatever is missing
+                    service.daily_list(ws)
             except (WorkspaceError, PermissionError, ValueError) as error:
                 self.update(error=str(error))
             except Exception as error:  # the window must not spin for ever

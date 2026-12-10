@@ -27,12 +27,15 @@ TABLES = {
     "contact": None,
     "screening": ("policy", "experience_tolerance_years", "experience_shortfall"),
     "test_scores": None,                # test names
+    "background": ("student", "graduation", "degree_level", "study_fields", "experience_complete", "licences",
+                   "experience"),
 }
 PROFILE_KEYS = ("name", "years_experience", "rules", "notes", *LIST_KEYS, *TABLES)
 ARRANGEMENTS = ("remote", "remote-worldwide", "remote-regional", "hybrid", "onsite")
 CONTRACT_TYPES = ("employee", "contractor")
 RELOCATE = ("", "yes", "maybe", "no")
 PERIODS = ("", "year", "month", "hour")
+DEGREE_LEVELS = ("none", "school", "vocational", "bachelor", "master", "doctorate")
 RULE_KEYS = ("phrases", "countries", "decision", "reason")
 
 VACANCY_KEYS = ("company", "title", "description", "country", "location", "url", "requisition_id", "arrangement",
@@ -80,6 +83,27 @@ def _number(value, what):
 def _choice(value, allowed, what):
     if str(value).lower() not in allowed:
         raise WorkspaceError(f"{what} must be one of: {', '.join(a for a in allowed if a)}")
+
+
+def _check_background(table):
+    where = "profile.toml: [background]"
+    if "student" in table:
+        _choice(table["student"], ("yes", "no"), f"{where} student")
+    graduation = table.get("graduation")
+    if graduation is not None and not (isinstance(graduation, str)
+                                       and re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", graduation)):
+        raise WorkspaceError(f'{where} graduation is a month in quotes, for example "2027-03".')
+    if "degree_level" in table:
+        _choice(table["degree_level"], DEGREE_LEVELS, f"{where} degree_level")
+    for key in ("study_fields", "licences"):
+        check_list(table.get(key, []), f"{where} {key}")
+    if not isinstance(table.get("experience_complete", False), bool):
+        raise WorkspaceError(f"{where} experience_complete is true or false, without quotes.")
+    experience = table.get("experience", {})
+    if not isinstance(experience, dict):
+        raise WorkspaceError('profile.toml: write the years per area under [background.experience], for example "sql" = 2')
+    for name, years in experience.items():
+        _number(years, f"profile.toml: [background.experience] {name}")
 
 
 def check_profile(data):
@@ -154,6 +178,7 @@ def check_profile(data):
         if not isinstance(value, str):
             raise WorkspaceError(f'profile.toml: [contact] {key} must be in quotes, for example "+234 801 000 0000".')
 
+    _check_background(data.get("background", {}))
     _check_countries(data.get("citizenships", []), "profile.toml: citizenships")
     policy = data.get("screening", {})
     if "experience_tolerance_years" in policy:
