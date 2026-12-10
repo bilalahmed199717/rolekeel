@@ -49,7 +49,8 @@ Read it as: screening decisions did not improve on unseen postings, although the
 are excluded than before (they are left as `REVIEW`). The engine reads under half of the mandatory requirements the
 labellers listed (435 of 1021 for one, 402 of 982 for the other), and hours, residence, certificates and free-form
 requirements almost not at all. The five people are invented, and the occupation word lists were extended after
-reading their profiles, so occupation figures for them are not blind. With three typed search titles, the title filter still drops 20 of the 50 suitable
+reading their profiles, so occupation figures for them are not blind. A hyphen bug found
+afterwards ("SQL-Kenntnisse" was not read as SQL) is fixed; on the same postings no verdict count changed. With three typed search titles, the title filter still drops 20 of the 50 suitable
 jobs. The higher shares than in earlier rounds come from different people and postings and are not a trend.
 
 **The check before it (2026-12-10, second round).** 130 postings from employers not used before, 66 in German and 64 in
