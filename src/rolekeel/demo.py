@@ -1,6 +1,5 @@
 """A guided run of the real functions on fictional data. No network, no AI model, no account."""
 from . import approvals, duplicates, screening, tracker
-from .ai import assessment
 from .workspace import WorkspaceError
 
 CHOSEN = "data-analyst-lumen"
@@ -38,6 +37,7 @@ def run(ws, out):
     reply = ('{"vacancy_id": "data-analyst-lumen", "fit": "strong", "matches": [], "gaps": [], "questions": [], '
              '"summary": "Looks good.", "approved": true}')
     try:
+        from .ai import assessment
         assessment.parse(reply, CHOSEN)
     except WorkspaceError as error:
         out(f"  reply rejected: {error}")

@@ -11,8 +11,7 @@ from pathlib import Path
 
 from . import (__version__, analytics, approvals, boards, cvgen, datafolder, demo, desktop, discovery, duplicates, facts, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
-from . import appstate, careers, notify
-from .ai import assessment, providers
+from . import appstate, careers, followups, notify
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
 
 
@@ -255,7 +254,11 @@ def _daily(args, ws, out, found=None):
         out(line)
     data = tracker.records(ws)
     if data is not None:
-        waiting = analytics.summary(data)["follow_up"]
+        try:
+            waiting = analytics.summary(data, follow_ups=followups.load(ws, data))["follow_up"]
+        except WorkspaceError as error:
+            waiting = []
+            out(str(error))
         if waiting:
             out(f"{len(waiting)} application(s) are old enough to look at again: rolekeel stats")
     return 1 if failed else 0
@@ -288,6 +291,30 @@ def command_import_history(args):
     if result["backup"]:
         out(f"Previous tracker saved as {result['backup']}. Take this import back with: "
             + again(args, "import-history --undo"))
+
+
+def command_follow_up(args):
+    ws = Workspace.open(args.workspace)
+    action = "stop" if args.stop else "resume" if args.resume else "done" if args.done else ""
+    if action:
+        if not args.id:
+            raise WorkspaceError("Give the id of the application.")
+        followups.mark(ws, args.id, action, on=args.date)
+        out({"stop": f"{args.id}: no more reminders.", "resume": f"{args.id}: reminders are on again.",
+             "done": f"{args.id}: your follow-up is recorded."}[action])
+        return 0
+    found = service.statistics(ws, args.follow_up_days)
+    out(f"To look at again (nothing is sent; {args.follow_up_days}+ days):")
+    for item in found["follow_up"]:
+        again_text = f", followed up {item['followed_up']}x" if item["followed_up"] else ""
+        out(f"  {item['days']:>4} days since {item['since']}{again_text}  {item['company']} | {item['title']}  [{item['id']}]")
+    if not found["follow_up"]:
+        out("  nothing is due")
+    for item in found["stalled"]:
+        out(f"  {item['days']:>4} days  {item['status']} with nothing new: {item['company']} | {item['title']}  "
+            f"[{item['id']}]")
+    for item in found["follow_up_held"]:
+        out(f"  not listed: {item['company']} | {item['title']}: {item['why']}  [{item['id']}]")
 
 
 def command_stats(args):
@@ -471,6 +498,7 @@ def command_screen(args):
 
 
 def command_prompt(args):
+    from .ai import assessment
     ws = Workspace.open(args.workspace)
     vacancy = ws.vacancy(args.id)
     if args.requirements:
@@ -487,6 +515,7 @@ def command_prompt(args):
 
 
 def _store_assessment(ws, vacancy_id, reply, source):
+    from .ai import assessment
     data = assessment.parse(reply, vacancy_id)
     storage.write_json(ws.assessments / f"{vacancy_id}.json", {"source": source, **data})
     out(f"AI assessment from {source} (advice only, it changes no decision):")
@@ -519,6 +548,7 @@ def command_import(args):
 
 
 def command_ask(args):
+    from .ai import assessment, providers
     ws = Workspace.open(args.workspace)
     vacancy = ws.vacancy(args.id)
     prompt = (requirements.build_prompt(vacancy) if args.requirements
@@ -664,6 +694,12 @@ def parser():
     add("import-history", command_import_history, "import past applications from CSV or JSON",
         (("file",), {"nargs": "?"}), (("--dry-run",), {"action": "store_true", "help": "preview only"}),
         (("--undo",), {"action": "store_true", "help": "take back the latest import"}))
+    add("follow-up", command_follow_up, "which applications to look at again (nothing is sent)", (("id",), {"nargs": "?"}),
+        (("--stop",), {"action": "store_true", "help": "never remind about this one"}),
+        (("--resume",), {"action": "store_true", "help": "remind again"}),
+        (("--done",), {"action": "store_true", "help": "you followed up yourself"}),
+        (("--date",), {"default": "", "help": "YYYY-MM-DD for --done (default today)"}),
+        (("--follow-up-days",), {"type": int, "default": 14}))
     add("stats", command_stats, "what your own history shows", (("--json",), {"action": "store_true"}),
         (("--follow-up-days",), {"type": int, "default": 14}))
     return root

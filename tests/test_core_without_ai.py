@@ -83,7 +83,6 @@ print("core workflow done")
 
 
 class CoreWorkflowWithoutAI(unittest.TestCase):
-    @unittest.expectedFailure  # cli.py and demo.py import rolekeel.ai at the top: the command cannot start without it
     def test_the_command_line_starts(self):
         self.run_blocked(SCRIPT.split("from rolekeel import server")[0] + "import rolekeel.cli\nprint('core workflow done')")
 

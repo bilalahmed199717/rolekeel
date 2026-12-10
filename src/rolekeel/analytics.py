@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import date
 from statistics import median
 
-from . import tracker
+from . import followups, tracker
 
 RANK = {"applied": 1, "assessment": 2, "interview": 3, "offer": 4}
 SMALL = 10  # below this many applications a percentage says little
@@ -21,7 +21,9 @@ def _statuses(record):
 
 
 def applications(records):
-    return [r for r in records if _statuses(r) - {"seen", "", "None"}]
+    """Records that show an application was sent. A vacancy only withdrawn from, never applied to, is not one."""
+    return [r for r in records if _statuses(r) - {"seen", "withdrawn", "", "None"}
+            or "withdrawn" in _statuses(r) and tracker.applied_date(r)]
 
 
 def furthest(record):
@@ -122,8 +124,8 @@ def _recommendations(data):
         return []
     out = []
     if data["follow_up"]:
-        out.append(f"{len(data['follow_up'])} application(s) have had no recorded response for "
-                   f"{data['follow_up_days']}+ days: look at them and decide about each. Nothing is sent for you.")
+        out.append(f"{len(data['follow_up'])} application(s) have been waiting {data['follow_up_days']}+ days since "
+                   "you applied or last followed up: look at them and decide about each. Nothing is sent for you.")
     if data["stalled"]:
         out.append(f"{len(data['stalled'])} application(s) in assessment or interview have nothing new for "
                    f"{data['follow_up_days']}+ days: check whether something is waiting for you.")
@@ -192,10 +194,40 @@ def _funnel(overall):
     return steps
 
 
-def summary(records, today=None, follow_up_days=14, mature_days=30, category_of=None):
+def _caveats(data, rows, records, today, mature_days):
+    """What the figures cannot say, so that nobody reads more into them."""
+    n, found = len(rows), []
+    if not n:
+        return found
+    undated = data["missing"]["applied_on"]
+    if undated:
+        found.append(f"{undated} of {n} application(s) have no application date: they are in the totals, but not in "
+                     "anything that depends on age (month, older applications, follow-ups).")
+    recent = sum(0 <= _age(r, today) < mature_days and not responded(r) for r in rows if _age(r, today) is not None)
+    if recent:
+        found.append(f"{recent} were sent less than {mature_days} days ago and have no response yet; the overall "
+                     "figures count them as unanswered.")
+    blind = sum(responded(r) and response_days(r) is None for r in rows)
+    if blind:
+        found.append(f"{blind} response(s) have no usable date, so they are not in the response times.")
+    ahead = sum(_age(r, today) is not None and _age(r, today) < 0 for r in rows)
+    if ahead:
+        found.append(f"{ahead} application date(s) lie after {today.isoformat()}: check them.")
+    if data["imported"]:
+        found.append(f"{data['imported']} come from your own import. Rolekeel did not see them sent and takes them as "
+                     "your file says.")
+    left = len([r for r in records if _statuses(r) - {"seen", "", "None"}]) - n
+    if left:
+        found.append(f"{left} record(s) marked withdrawn show no application being sent and are not counted.")
+    if n < SMALL:
+        found.append(f"With {n} application(s) every figure here is a count, not a pattern.")
+    return found
+
+
+def summary(records, today=None, follow_up_days=14, mature_days=30, category_of=None, follow_ups=None):
     today = today or date.today()
     rows = applications(records)
-    old = [r for r in rows if (_age(r, today) or -1) >= mature_days]
+    old = [r for r in rows if _age(r, today) is not None and _age(r, today) >= mature_days]
     waiting = [r for r in rows if r.get("status") == "applied" and not responded(r)]
     pending = sorted(({"id": r.get("id"), "company": r.get("company"), "title": r.get("title"), "days": _age(r, today)}
                       for r in waiting), key=lambda p: -(p["days"] if p["days"] is not None else -1))
@@ -210,6 +242,8 @@ def summary(records, today=None, follow_up_days=14, mature_days=30, category_of=
     for record in rows:
         if tracker.applied_date(record):
             months.setdefault(tracker.applied_date(record)[:7], []).append(record)
+    plan = followups.plan([r for r in rows if r.get("status") != "applied" or not responded(r)], today,
+                          follow_up_days, follow_ups)
     data = {
         "as_of": today.isoformat(),
         "overall": _group(rows),
@@ -221,8 +255,10 @@ def summary(records, today=None, follow_up_days=14, mature_days=30, category_of=
         "by_cv_variant": _breakdown(rows, "cv_variant"),
         "pending": pending,
         "follow_up_days": follow_up_days,
-        "follow_up": [p for p in pending if p["days"] is not None and p["days"] >= follow_up_days],
-        "stalled": _stalled(rows, today, follow_up_days),
+        "follow_up": [p for p in plan["due"] if p["status"] == "applied"],
+        "follow_up_held": plan["held"],
+        "stalled": [p for p in _stalled(rows, today, follow_up_days)
+                    if p["id"] not in {h["id"] for h in plan["held"]}],
         "response_times": {**_times(rows),
                            "within": {str(days): sum(d <= days for d in dated) for days in (7, 14, 30)},
                            **{key: {name: _times(members) for name, members in _grouped(rows, field, back).items()}
@@ -235,11 +271,16 @@ def summary(records, today=None, follow_up_days=14, mature_days=30, category_of=
     }
     data["funnel"] = _funnel(data["overall"])
     data["recommendations"] = _recommendations(data)
+    data["caveats"] = _caveats(data, rows, records, today, mature_days)
     return data
 
 
-def _share(part, whole):
-    return f"{part}/{whole}" + (f" ({100 * part / whole:.0f}%)" if whole >= SMALL else "")
+def _share(part, whole, ranged=False):
+    if whole < SMALL:
+        return f"{part}/{whole}"
+    low, high = interval(part, whole)
+    plausible = f", plausibly {100 * low:.0f}-{100 * high:.0f}%" if ranged else ""
+    return f"{part}/{whole} ({100 * part / whole:.0f}%{plausible})"
 
 
 def report(data, limit=10):
@@ -252,7 +293,7 @@ def report(data, limit=10):
     lines.append("Status now  : " + ", ".join(f"{k} {v}" for k, v in sorted(data["status_now"].items())))
     for label, group in (("All", overall), (f"Sent {mature['days']}+ days ago", mature)):
         size = group["applications"]
-        lines.append(f"{label}: any response {_share(group['responses'], size)}, assessment or beyond "
+        lines.append(f"{label}: any response {_share(group['responses'], size, True)}, assessment or beyond "
                      f"{_share(group['assessments_or_beyond'], size)}, interview or beyond "
                      f"{_share(group['interviews_or_beyond'], size)}, offers {_share(group['offers'], size)}")
     lines.append("Funnel      : " + " > ".join(f"{step['stage']} {step['count']}" for step in data["funnel"]))
@@ -267,10 +308,14 @@ def report(data, limit=10):
             note = "  (too few to compare)" if size < SMALL else ""
             lines.append(f"  {name[:30]:<30} responses {_share(group['responses'], size)}, interviews "
                          f"{_share(group['interviews_or_beyond'], size)}{note}")
-    lines.append(f"Waiting for a first response: {len(data['pending'])}; {len(data['follow_up'])} of them for "
-                 f"{data['follow_up_days']}+ days. A reminder to look, not a reason to contact anyone by itself.")
+    lines.append(f"Waiting for a first response: {len(data['pending'])}; {len(data['follow_up'])} of them to look at "
+                 f"again ({data['follow_up_days']}+ days). A reminder, not a reason to contact anyone by itself.")
     for item in data["follow_up"][:limit]:
         lines.append(f"  {item['days']:>4} days  {item['company']} | {item['title']}  [{item['id']}]")
+    if data["follow_up_held"]:
+        lines.append(f"  {len(data['follow_up_held'])} open application(s) are left off this list:")
+        lines += [f"        {item['company']} | {item['title']}: {item['why']}  [{item['id']}]"
+                  for item in data["follow_up_held"][:limit]]
     for item in data["stalled"][:limit]:
         lines.append(f"  {item['days']:>4} days  {item['status']} with nothing new: {item['company']} | "
                      f"{item['title']}  [{item['id']}]")
@@ -282,5 +327,8 @@ def report(data, limit=10):
     gaps = ", ".join(f"{name} {count}" for name, count in data["missing"].items() if count)
     lines.append("Not recorded (of " + str(n) + "): " + (gaps or "nothing"))
     lines += data["recommendations"]
+    if data["caveats"]:
+        lines.append("Read these figures with care:")
+        lines += [f"  {text}" for text in data["caveats"]]
     lines.append("These are counts from your records. They do not show why anything happened.")
     return lines

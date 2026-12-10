@@ -1,6 +1,7 @@
-"""Which skills the postings you could apply to keep asking for, and which of them you do not list.
+"""Which skills the postings you could apply to keep asking for, and which of them your records do not show.
 
-A mention is counted, not a verified requirement. The vocabulary is a short list shipped with the program
+Whether a skill is required or only wished for is taken from the requirements screening read in the posting; a
+name elsewhere in the text (the tasks, say) is counted as a mention. The vocabulary is a short list shipped with the program
 (demo_data/skills.txt, one skill per line with other spellings after "|"), your own skills, and your fact registry.
 """
 import functools
@@ -74,13 +75,66 @@ def mentioned(text, words):
             if any(n.casefold() in low for n in names) and _pattern(tuple(names)).search(text)]
 
 
+# "No experience with Docker yet" is not evidence of Docker
+# only a denial of the experience itself: "reports with no manual steps in Python" is still Python
+_DENIED = re.compile(r"\b(?:no|without|kein\w*|ohne)\b[^.;,]{0,30}\b(?:experience|knowledge|erfahrung\w*|kenntnisse)\b|"
+                     r"\b(?:not|never)\s+(?:yet\s+)?(?:used?|worked|learned|learnt)\b|\byet to (?:use|learn)\b|"
+                     r"\bnicht\s+(?:genutzt|verwendet|gearbeitet)\b", re.I)
+_WORK = ("summary", "employment", "project", "education", "qualification", "other")
+_TAIL = re.compile(r"[,;(]\s*(?:and\s+|und\s+)?(?:ideally|preferably|idealerweise|vorzugsweise|bevorzugt|bestenfalls|"
+                   r"optimalerweise)\b", re.I)
+_SKILL_TYPES = ("skill", "experience_area", "experience_years", "certification")
+# screening types no requirement for everyday office tools, so a sentence demanding one is read here
+_OFFICE = frozenset(("excel", "word", "powerpoint", "outlook", "ms office", "microsoft office", "microsoft 365"))
+_DEMAND = re.compile(r"\b(?:required|must|essential|mandatory|erforderlich|zwingend|vorausgesetzt|voraussetzung)\b", re.I)
+
+
+def statements(fact):
+    """The texts of a fact that say what you can do: its name, other spellings and your own lines. Never the name of
+    the organisation ("Oracle Bakery" shows no Oracle), and no line that denies something."""
+    return [fact["name"], *fact.get("also", []), *(d for d in fact.get("details", []) if not _DENIED.search(d))]
+
+
 def held(ws, profile, words):
-    """Skills your profile or claimable facts list."""
+    """Skills your profile lists, or a claimable fact names (in its name or your own lines)."""
     mine = {str(s).casefold() for s in profile.get("skills", [])}
+    work = []
     for fact in facts.load(ws):
         if fact["status"] in facts.CLAIMABLE:
             mine |= {n.casefold() for n in [fact["name"], *fact.get("also", [])]}
-    return {key for key, names in words.items() if mine & {n.casefold() for n in names}}
+            if fact["kind"] in _WORK:
+                work += statements(fact)
+    shown = set(mentioned(" . ".join(work), words))
+    never = {str(s).casefold() for s in profile.get("never_claim", [])}
+    return {key for key, names in words.items()
+            if (key in shown or mine & {n.casefold() for n in names}) and not never & {n.casefold() for n in names}}
+
+
+def levels(requirements, words):
+    """-> (skills the posting's requirements demand, skills they only wish for), from screening's requirements."""
+    asked = [r for r in requirements if r.get("type") in _SKILL_TYPES]
+    both = {r.get("quote") for r in asked if r.get("mandatory")} & {r.get("quote") for r in asked if not r.get("mandatory")}
+    required, wished = set(), set()
+    for item in asked:
+        quote = str(item.get("quote") or "")
+        if _NOT_ASKED.search(quote):
+            continue
+        tail = _TAIL.search(quote) if item.get("quote") in both else None  # "X required, ideally Y": one sentence
+        if tail:
+            quote = quote[:tail.start()] if item.get("mandatory") else quote[tail.end():]
+        (required if item.get("mandatory") else wished).update(mentioned(quote, words))
+    return required, wished - required
+
+
+def demand(vacancy, requirements, words):
+    """-> (asked: required or named without reservation, preferred: only wished for, required: stated as a demand)."""
+    strong, soft = asked_in(vacancy, words)
+    required, wished = levels(requirements, words)
+    demanded = [p for p in sentences(str(vacancy.get("description") or ""))
+                if _DEMAND.search(p) and not _NOT_ASKED.search(p) and not PREFERRED.search(p)]
+    required |= {k for k in mentioned(" . ".join(demanded), words) if k.casefold() in _OFFICE}
+    soft = (soft | wished) - required
+    return (strong | required) - soft, soft, required
 
 
 def asked_in(vacancy, words):
@@ -121,10 +175,13 @@ def _postings(ws, lane=None, blocked=None):
         _open_postings(ws, lane, blocked, profile, titles, store, words, state, lane_of, found)
     mine = held(ws, profile, words)
     postings = []
-    for vacancy_id, name, vacancy in found:
-        strong, soft = asked_in(vacancy, words)
+    for vacancy_id, name, vacancy, requirements in found:
+        asked, soft, required = demand(vacancy, requirements, words)
         postings.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"], "lane": name,
-                         "asked": strong, "preferred": soft})
+                         "asked": asked, "preferred": soft, "required": required,
+                         # what a skill cannot settle: studies, years, licences, languages, permits
+                         "open": len({r.get("quote") or r.get("why") for r in requirements if r.get("mandatory")
+                                      and r.get("status") != "met" and r.get("type") not in ("skill", "experience_area")})})
     return words, mine, postings
 
 
@@ -140,11 +197,12 @@ def _open_postings(ws, lane, blocked, profile, titles, store, words, state, lane
         name = lane_of(entry, vacancy)
         if lane and name != lane:
             continue
-        if screening.assess(vacancy, profile, titles=titles, store=store)["decision"] == screening.BLOCKED:
+        assessed = screening.assess(vacancy, profile, titles=titles, store=store)
+        if assessed["decision"] == screening.BLOCKED:
             if blocked is not None:
                 blocked.append(vacancy_id)
             continue
-        found.append((vacancy_id, name, vacancy))
+        found.append((vacancy_id, name, vacancy, assessed["requirements"]))
         add_names(words, vacancy.get("required_skills", []))
 
 
@@ -196,9 +254,12 @@ def _recommendations(n, missing, found):
         return []
     if n < MINIMUM:
         return [f"Only {n} posting(s) to read: too few to plan learning around. Add or fetch more first."]
-    out = [f"{row['skill']} is asked for in {row['postings']} of {n} postings and is not in your records. "
-           "If you already have it, record it as a fact; if not, it is a candidate to learn."
-           for row in [r for r in missing if r["postings"] >= 2][:3]]
+    repeated = sorted((r for r in missing if r["postings"] >= 2),
+                      key=lambda r: (-r["required"], -r["postings"], r["skill"].casefold()))
+    out = [f"{row['skill']} is named in {row['postings']} of {n} postings ("
+           + (f"stated as a requirement in {row['required']}" if row["required"] else "never as a stated requirement")
+           + ") and is not in your records. If you already have it, record it as a fact; if not, it is a candidate "
+             "to learn." for row in repeated[:3]]
     ranked = [r for r in found["lanes"] if r["enough"] and r["coverage"] is not None and r["lane"] != NO_LANE]
     if len(ranked) > 1:
         best = ranked[0]
@@ -211,13 +272,16 @@ def gaps(ws, lane=None, limit=15):
     """Counts over vacancies you could still consider (not blocked, not dismissed), including ones you applied to.
 
     -> {"postings", "missing": [{"skill", "postings", "as_preferred"}], "yours": [the same], "unused": [skill],
-    "applications", "fit": see fit(), "recommendations": [text]}"""
+    "applications", "fit": see fit(), "recommendations": [text]}. "postings" counts those naming the skill without
+    reservation, "required" those stating it as a requirement, "as_preferred" those only wishing for it."""
     _, mine, postings = _postings(ws, lane)
     demand = _count(postings, "asked")
     preferred = _count(postings, "preferred")
+    required = _count(postings, "required")
 
     def ranked(keys):
-        rows = [{"skill": k, "postings": demand.get(k, 0), "as_preferred": preferred.get(k, 0)} for k in keys]
+        rows = [{"skill": k, "postings": demand.get(k, 0), "required": required.get(k, 0),
+                 "as_preferred": preferred.get(k, 0)} for k in keys]
         return sorted(rows, key=lambda r: (-r["postings"], -r["as_preferred"], r["skill"].casefold()))[:limit]
 
     asked = set(demand) | set(preferred)
@@ -232,11 +296,12 @@ def report(data):
     n = data["postings"]
     if not n:
         return ["No postings to read yet. Run: rolekeel daily, or add vacancies."]
-    lines = [f"Across {n} posting(s) you could still consider:", "Asked for and not in your records:"]
+    lines = [f"Across {n} posting(s) you could still consider:", "Named by postings and not in your records:"]
     if not data["missing"]:
         lines.append("  nothing from the skill list")
     for row in data["missing"]:
-        extra = f", {row['as_preferred']} as nice-to-have" if row["as_preferred"] else ""
+        extra = f", required by {row['required']}" if row["required"] else ""
+        extra += f", {row['as_preferred']} as nice-to-have" if row["as_preferred"] else ""
         lines.append(f"  {row['skill']:<24} {row['postings']}/{n}{extra}")
     lines.append("Asked for and already yours: " + (", ".join(f"{r['skill']} {r['postings']}" for r in data["yours"]) or "none"))
     if n < 20:
@@ -247,5 +312,5 @@ def report(data):
             lines.append(f"Lane {row['lane']}: {row['held_mentions']}/{row['asked_mentions']} skill mentions are yours "
                          f"in {row['postings']} posting(s){few}")
     lines += data.get("recommendations", [])
-    lines.append("A mention is counted, not a checked requirement. Learn a skill because the work interests you and recurs.")
+    lines.append("These come from reading the postings' wording, which can miss or misread things. Learn a skill because the work interests you and recurs.")
     return lines

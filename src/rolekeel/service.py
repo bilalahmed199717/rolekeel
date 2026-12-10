@@ -14,7 +14,7 @@ import tomllib
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, analytics, appstate, approvals, area, boards, cache, careers, cvgen, discovery, documents, duplicates, employers, facts, forms, history,
+from . import (__version__, analytics, appstate, approvals, area, boards, cache, careers, cvgen, discovery, documents, duplicates, employers, facts, followups, forms, history,
                mail, notify, recovery, requirements, schedule, screening, shortlist, skills, storage, tracker)
 from .schema import WorkspaceError, check_profile
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
@@ -45,7 +45,7 @@ def statistics(ws, follow_up_days=14):
     if data is None:
         raise WorkspaceError("tracker.json is unreadable.")
     lanes = lanes_of(ws)
-    return analytics.summary(data, follow_up_days=follow_up_days,
+    return analytics.summary(data, follow_up_days=follow_up_days, follow_ups=followups.load(ws, data),
                              category_of=(lambda title: discovery.lane_of(title, {}, lanes)) if lanes else None)
 
 
@@ -83,7 +83,11 @@ def overview(ws):
     except (OSError, ValueError, AttributeError):
         demo = False
     last = max((h.get("last_success", "") for h in state["sources"].values()), default="")
-    stats = analytics.summary(records or [])
+    try:
+        choices = followups.load(ws, records or [])
+    except WorkspaceError as error:
+        choices, problems = {}, [*problems, str(error)]
+    stats = analytics.summary(records or [], follow_ups=choices)
     return {
         "version": __version__, "demo": demo, "name": str(profile.get("name") or ""), "damaged": broken,
         "profile_filled": _filled(profile), "fictional": not demo and profile.get("name") in FICTIONAL_NAMES,
@@ -248,6 +252,12 @@ def applications(ws):
                        "status": r.get("status"), "applied_on": tracker.applied_date(r),
                        "source": r.get("source", ""), "imported": r.get("origin") == "imported",
                        "url": r.get("url", "")} for r in data]}
+
+
+def follow_up(ws, vacancy_id, action, on=""):
+    """Your own choice about one application. Nothing is sent."""
+    followups.mark(ws, _text(vacancy_id, "id", 200), _text(action, "action", 20), on=_text(on or "", "date", 10))
+    return {}
 
 
 def skill_gaps(ws, lane=None):

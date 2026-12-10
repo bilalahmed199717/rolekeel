@@ -9,6 +9,7 @@ import re
 from . import analytics, facts, occupations, skills, tracker
 
 MINIMUM = skills.MINIMUM
+REPEATED = 2  # no learning advice from a single posting
 NAMED = 2    # a posting naming fewer skills than this says too little to be "covered"
 PATH = 3     # how many skills the learning path may hold
 OTHER = "Other titles"
@@ -66,10 +67,17 @@ def _counts(postings):
     return found
 
 
+def _needed(posting):
+    """What a posting demands; one that states no skill requirement is taken by the skills it names."""
+    return posting["required"] or posting["asked"]
+
+
 def _ready(postings, mine, applied, limit=5):
-    rows = [{"id": p["id"], "company": p["company"], "title": p["title"], "asked": len(p["asked"]),
-             "held": len(p["asked"] & mine), "missing": sorted(p["asked"] - mine, key=str.casefold)}
-            for p in postings if p["id"] not in applied and len(p["asked"]) >= NAMED and len(p["asked"] - mine) <= 1]
+    rows = [{"id": p["id"], "company": p["company"], "title": p["title"], "asked": len(_needed(p)),
+             "held": len(_needed(p) & mine), "missing": sorted(_needed(p) - mine, key=str.casefold),
+             "required": bool(p["required"]), "open": p["open"],
+             "also": sorted(p["asked"] - _needed(p) - mine, key=str.casefold)}
+            for p in postings if p["id"] not in applied and len(p["asked"]) >= NAMED and len(_needed(p) - mine) <= 1]
     rows.sort(key=lambda r: (len(r["missing"]), -r["held"], r["id"]))
     return rows[:limit]
 
@@ -95,23 +103,26 @@ def _direction(name, source, members, mine, shown, applied, claimable, records):
 
 def _unlock(postings, mine):
     """-> (every missing skill with what it would open, a short path of skills picked one after another)."""
-    counted = [p for p in postings if len(p["asked"]) >= NAMED]
+    counted = [{**p, "asked": _needed(p)} for p in postings if len(p["asked"]) >= NAMED]
     demand = _counts(postings)
-    rows = [{"skill": k, "postings": n,
+    rows = [{"skill": k, "postings": n, "required": sum(k in p["required"] for p in postings),
              "completes": sum(p["asked"] - mine == {k} for p in counted),
              "directions": sorted({p["direction"] for p in postings if k in p["asked"]})}
             for k, n in demand.items() if k not in mine]
     rows.sort(key=lambda r: (-r["completes"], -r["postings"], r["skill"].casefold()))
+    repeated = _counts(counted)  # postings that need the skill, not merely name it beside their requirements
     have, path = set(mine), []
     waiting = [p for p in counted if not p["asked"] <= have]
     while waiting and len(path) < PATH:
         wanted = _counts(waiting)
-        options = [k for k in wanted if k not in have]
+        options = [k for k in wanted if k not in have and repeated[k] >= REPEATED]
+        if not options:
+            break
         best = min(options, key=lambda k: (-sum(p["asked"] - have == {k} for p in waiting), -wanted[k], k.casefold()))
         have.add(best)
         opened = [p for p in waiting if p["asked"] <= have]
         waiting = [p for p in waiting if not p["asked"] <= have]
-        path.append({"skill": best, "newly_complete": len(opened), "postings": wanted[best],
+        path.append({"skill": best, "newly_complete": len(opened), "postings": demand[best],
                      "complete_after": len(counted) - len(waiting)})
     while path and not path[-1]["newly_complete"]:
         path.pop()
@@ -135,26 +146,33 @@ def _steps(data, claimable, demand, mine, shown):
     ready.sort(key=lambda r: (len(r["missing"]), -r["held"], r["id"]))
     for row in ready[:3]:
         lacking = f"; not in your records: {', '.join(row['missing'])}" if row["missing"] else ""
-        add("apply", f"Look at {row['title']} at {row['company']}: {row['held']} of {row['asked']} named skills are "
-                     f"yours{lacking}.")
+        what = "required" if row["required"] else "named"
+        if row["also"]:
+            lacking += f"; it also names {', '.join(row['also'])}, not in your records"
+        add("apply", f"Look at {row['title']} at {row['company']}: {row['held']} of {row['asked']} {what} skills are "
+                     f"yours{lacking}."
+                     + (f" {row['open']} other requirement(s) are still open: check them first." if row["open"] else ""))
     if not data["enough"]:
-        add("more", f"Only {data['basis']['postings']} posting(s) to read: add or fetch more before you decide what "
-                    "to learn or which direction to take.")
+        naming, total = data["basis"]["naming"], data["basis"]["postings"]
+        add("more", f"Only {naming} posting(s) naming a skill to read (of {total} stored): add or fetch more before "
+                    "you decide what to learn or which direction to take.")
         return steps
     for row in data["path"][:2]:
-        add("learn", f"{row['skill']}: asked for in {row['postings']} posting(s); with the skills before it, "
-                     f"{row['complete_after']} would name nothing you lack. If you already have it, record it "
-                     "instead.")
+        add("learn", f"{row['skill']}: named in {row['postings']} of {data['basis']['postings']} posting(s); with the "
+                     f"skills before it, {row['complete_after']} of {data['basis']['named_skills']} postings that name "
+                     f"two or more skills would ask for none you lack ({row['newly_complete']} more than before it). "
+                     "If you already have it, record it instead.")
     return steps
 
 
 def recommend(ws):
-    """-> {"enough", "basis": {"postings", "blocked", "named_skills", "facts"},
+    """-> {"enough", "basis": {"postings", "naming", "blocked",
+    "named_skills", "facts"},
     "directions": [{"direction", "source": "your lane"|"title wording", "postings", "enough", "asked_mentions",
                     "held_mentions", "coverage" (0-1 or None), "strong": [{"skill", "postings", "shown"}],
                     "missing": [{"skill", "postings"}], "ready": [{"id", "company", "title", "asked", "held",
-                    "missing"}], "your_titles": [str], "applications", "responses"}],
-    "unlock": [{"skill", "postings", "completes", "directions"}],
+                    "missing", "required", "open", "also"}], "your_titles": [str], "applications", "responses"}],
+    "unlock": [{"skill", "postings", "required", "completes", "directions"}],
     "path": [{"skill", "postings", "newly_complete", "complete_after"}], "steps": [{"kind", "text"}]}
 
     Directions with fewer than MINIMUM postings come last and are marked."""
@@ -175,8 +193,9 @@ def recommend(ws):
                                    -(d["coverage"] if d["coverage"] is not None else -1), -d["postings"],
                                    d["direction"]))
     unlock, path = _unlock(postings, mine)
-    data = {"enough": len(postings) >= MINIMUM,
-            "basis": {"postings": len(postings), "blocked": len(blocked),
+    naming = sum(bool(p["asked"]) for p in postings)
+    data = {"enough": naming >= MINIMUM,
+            "basis": {"postings": len(postings), "naming": naming, "blocked": len(blocked),
                       "named_skills": sum(len(p["asked"]) >= NAMED for p in postings), "facts": len(claimable)},
             "directions": directions, "unlock": unlock[:10], "path": path}
     data["steps"] = _steps(data, claimable, _counts(postings), mine, shown) if postings else [
@@ -198,9 +217,10 @@ def report(data):
         lines.append(f"  {d['direction']}: {d['postings']} posting(s), {share}{few}")
     if data["unlock"]:
         lines.append("Missing skills, by how many postings each one alone would complete:")
-        lines += [f"  {r['skill']:<24} completes {r['completes']}, asked in {r['postings']}" for r in data["unlock"][:5]]
+        lines += [f"  {r['skill']:<24} completes {r['completes']}, named in {r['postings']}, required by {r['required']}"
+                  for r in data["unlock"][:5]]
     if data["steps"]:
         lines.append("Next steps:")
         lines += [f"  - {s['text']}" for s in data["steps"]]
-    lines.append("A mention is counted, not a checked requirement.")
+    lines.append("These come from reading the postings' wording, which can miss or misread things.")
     return lines
