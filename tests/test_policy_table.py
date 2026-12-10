@@ -12,7 +12,7 @@ import helpers
 from rolekeel import policy, screening
 
 NO, ASK, OUT = None, "review", "block"
-HARD = ("language", "enrolment", "authorisation", "residence", "licence", "certification")
+HARD = ("language", "enrolment", "authorisation", "residence", "licence", "certification", "hours")
 BACKGROUND = ("degree_level", "study_field", "experience_area")
 # (type, status) -> flexible, balanced, strict
 EXPECTED = {

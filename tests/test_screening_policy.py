@@ -39,13 +39,13 @@ class PolicyTable(unittest.TestCase):
         return [compare.severity(item, policy) for policy in screening.POLICIES]
 
     def test_every_row(self):
-        for kind in ("language", "enrolment", "authorisation", "residence", "licence", "certification"):
+        for kind in ("language", "enrolment", "authorisation", "residence", "licence", "certification", "hours"):
             self.assertEqual(self.item(kind, "unmet"), ["block", "block", "block"], kind)
         for kind in ("degree_level", "study_field", "experience_area"):
             self.assertEqual(self.item(kind, "unmet"), ["review", "block", "block"], kind)
             self.assertEqual(self.item(kind, "transferable"), ["review"] * 3, kind)
         self.assertEqual(self.item("experience_years", "unmet"), ["review", "review", "block"])
-        for kind in ("skill", "other", "hours"):
+        for kind in ("skill", "other"):
             self.assertEqual(self.item(kind, "unmet"), ["review"] * 3, kind)
         self.assertEqual(self.item("experience_years", "unknown"), ["review"] * 3)
         self.assertEqual(self.item("skill", "unknown"), ["review"] * 3)
