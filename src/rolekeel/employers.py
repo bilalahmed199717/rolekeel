@@ -5,20 +5,24 @@ counted. A careers page is offered only when an address inside the fetched listi
 that employer; no address is ever guessed or tried.
 """
 import re
+import unicodedata
 import urllib.parse
 
 from . import discovery, places, skills
 from .duplicates import canonical_company, employer_match
 from .schema import WorkspaceError
 
-AGGREGATORS = ("arbeitnow", "jobicy", "himalayas", "rss", "file", "jobtech", "teaching-vacancies")  # other kinds are one employer's own page
+AGGREGATORS = ("arbeitnow", "jobicy", "himalayas", "rss", "file", "jobtech", "teaching-vacancies",
+               "nhs-jobs")  # other kinds are one employer's own page
 _ADDRESS = re.compile(r"https://[^\s\"'<>()\[\]]+")
 _MOST = 500
 _BOARD_WORDS = re.compile(r"^(?:join|careers?|jobs?)(?=.{3})|(?<=.{3})(?:careers?|jobs?)$")
 
 
 def _plain(text):
-    return re.sub(r"[^a-z0-9]", "", str(text).lower())
+    text = str(text).lower().translate({228: "ae", 246: "oe", 252: "ue", 223: "ss"})
+    text = unicodedata.normalize("NFKD", text)  # other accents: the plain letter
+    return re.sub(r"[^a-z0-9]", "", text)
 
 
 def _careers(job, company):

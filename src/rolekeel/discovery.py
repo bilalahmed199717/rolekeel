@@ -16,7 +16,7 @@ import tomllib
 from datetime import date, timedelta
 from functools import lru_cache
 
-from . import area, boards, duplicates, places, storage, titles
+from . import area, boards, duplicates, occupations, places, storage, titles
 from .rules.stated import COUNTRIES
 from .schema import WorkspaceError, code, is_country_code
 
@@ -26,7 +26,8 @@ STALE_AFTER_DAYS = 3
 SHRUNK_DAYS = 3
 KEPT_LEFT_OUT = 100  # postings per source that can still be taken in after a filter left them out
 NEW_DAYS, RECENT_DAYS, OLD_AFTER_DAYS = 3, 14, 30
-WINDOWS = ("arbeitnow", "jobicy", "himalayas", "rss", "jobtech", "teaching-vacancies")  # only the newest entries are listed
+WINDOWS = ("arbeitnow", "jobicy", "himalayas", "rss", "jobtech", "teaching-vacancies",
+           "nhs-jobs")  # only the newest entries are listed
 LANE_KEYS = ("name", "titles", "exclude_titles")
 SOURCE_KEYS = ("kind", "board", "match", "limit", "lane", "company", "anywhere")
 TARGET_LISTS = ("titles", "exclude_titles", "countries", "cities", "arrangements", "employment_types")
@@ -45,6 +46,8 @@ SYNONYMS = tuple(tuple(group.split("|")) for group in (
     "accountant|buchhalter|finanzbuchhalter", "accounting|buchhaltung|finanzbuchhaltung",
     "sales|vertrieb", "human resources|personalwesen", "office assistant|b\u00fcroassistenz|b\u00fcrokraft",
     "nurse|pflegefachkraft|pflegefachfrau|pflegefachmann|krankenpfleger|krankenschwester",
+    "healthcare assistant|care assistant|pflegehelfer|pflegehilfskraft", "welder|schwei\u00dfer",
+    "payroll accountant|lohnbuchhalter|payroll specialist",
     "teacher|lehrer|lehrkraft", "mechanical engineer|maschinenbauingenieur", "civil engineer|bauingenieur",
     "electrical engineer|elektroingenieur", "electrician|elektriker",
     "warehouse worker|warehouse operative|lagerarbeiter|lagermitarbeiter|lagerhelfer", "driver|fahrer",
@@ -725,6 +728,11 @@ def dismiss(ws, vacancy_id, reason=""):
 
 
 # ---------------------------------------------------------------------------------------------------- what else to read
+_ON_THE_SPOT = {occupations.HEALTH, occupations.EDUCATION, occupations.MECHANICAL, occupations.ELECTRICAL,
+                occupations.BUILDING, occupations.CONSTRUCTION, occupations.DRIVING, occupations.LOGISTICS,
+                occupations.HOSPITALITY, occupations.RETAIL, occupations.SECURITY}
+
+
 def suggest_sources(ws, limit=8):
     """Public sources you have not added that cover your titles and countries. Nothing is requested or saved.
 
@@ -745,8 +753,13 @@ def suggest_sources(ws, limit=8):
         found += [("jobtech", t, f"the Swedish employment service, searched for {t}") for t in wanted[:3]]
     if "GB" in countries and any(titles.words_match(w, t) for t in wanted for w in ("teacher", "teaching assistant")):
         found.append(("teaching-vacancies", "england", "school jobs in England"))
-    if "remote" in target.get("arrangements", ["remote"]):
-        found += [("himalayas", t, f"remote jobs, searched for {t}") for t in wanted[:3]]
+    if "GB" in countries:
+        found += [("nhs-jobs", t, f"the National Health Service in the UK, searched for {t}") for t in wanted[:3]]
+    asked = target.get("arrangements")
+    if "remote" in (asked or ["remote"]):
+        # unasked, remote boards are offered only for work that is commonly done remotely, not for a ward or a workshop
+        found += [("himalayas", t, f"remote jobs, searched for {t}") for t in wanted
+                  if asked or not occupations.families(t) & _ON_THE_SPOT][:3]
     used = {(s["kind"], s["board"].casefold()) for s in sources}
     # these read one list whatever the board says
     whole = {s["kind"] for s in sources if s["kind"] in ("arbeitnow", "teaching-vacancies")}

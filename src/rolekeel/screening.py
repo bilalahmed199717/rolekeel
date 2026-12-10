@@ -18,7 +18,7 @@ import hashlib
 import json
 import re
 
-from . import cache, competitiveness, location, preferences, relevance, rules
+from . import boards, cache, competitiveness, location, preferences, relevance, rules
 from .rules import compare, sections, stated
 from .rules.compare import POLICIES, policy_of  # noqa: F401  (part of the public interface)
 from .rules import experience as experience_rules
@@ -180,6 +180,13 @@ def _role(vacancy, profile):
     return []
 
 
+def _incomplete(vacancy):
+    """A source that publishes only the start of an advert: what it requires is not known yet."""
+    if boards.SUMMARY_ONLY in str(vacancy.get("description") or ""):
+        return [("review", "Only the start of the advert is here; read the posting for its requirements.")]
+    return []
+
+
 def _pay(vacancy, profile):
     """A job without a wage is a different thing from the one searched for: asked, never excluded."""
     title = str(vacancy.get("title") or "")
@@ -249,6 +256,7 @@ def _assess(vacancy, profile, extra, titles):
                + places
                + preferences.wishes(vacancy, profile)
                + _pay(vacancy, profile)
+               + _incomplete(vacancy)
                + _role(vacancy, profile)
                + preferences.own_rules(vacancy, profile)
                + said

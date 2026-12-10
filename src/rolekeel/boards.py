@@ -1,8 +1,9 @@
 """Optional vacancy sources. Read-only, no key, no login.
 
 Employer boards (the whole list of openings, so absence means "no longer listed"): greenhouse, lever, lever-eu,
-ashby, personio. Partial listings (presence confirms, absence proves nothing): recruitee and workable (not yet confirmed
-against a live board), rss (any RSS or
+ashby, personio. Partial listings (presence confirms, absence proves nothing): workable, recruitee (its own documents say
+that from 10 February 2027 it answers only with an employer's token, which Rolekeel does not use), nhs-jobs (the NHS
+Jobs search feed for the UK, meant for others to use; it gives only the opening lines of each advert), rss (any RSS or
 Atom feed you give, including Teamtailor career sites), arbeitnow (Germany-focused board, newest pages only; link
 back to it, personal use), jobicy (remote work; credit Jobicy and use its links) and himalayas (remote work; the same,
 see its API terms), jobtech (the Swedish Public Employment Service's own search API, CC0, no key), teaching-vacancies
@@ -27,6 +28,8 @@ from .schema import WorkspaceError
 
 AGENT = "rolekeel"
 META = ("published", "updated", "expires", "links")  # kept in discovery state, not in the vacancy file
+# ends a description that is only the start of the advert: screening asks you to read the rest (never ELIGIBLE on it)
+SUMMARY_ONLY = "[Only the opening lines are published here. Open the posting for the requirements.]"
 OPEN, CLOSED, INACCESSIBLE, UNVERIFIED = "open", "closed", "inaccessible", "unverified"
 _LARGEST = 25_000_000
 
@@ -156,7 +159,7 @@ def _personio(board, root):
 def _recruitee(board, data):
     for item in data.get("offers", []):
         spots = [x for x in item.get("locations") or [] if isinstance(x, dict)]
-        codes = {_country(x.get("country_code")) for x in spots} - {""}
+        codes = {_country(x.get("country_code")) for x in spots or [item]} - {""}
         where = "; ".join(dict.fromkeys(", ".join(filter(None, (x.get("city"), x.get("country")))) for x in spots))
         yield {"title": item.get("title"), "url": item.get("careers_url"), "location": where,
                "company": item.get("company_name") or board, "country": codes.pop() if len(codes) == 1 else "",
@@ -164,14 +167,22 @@ def _recruitee(board, data):
                                                       plain_text(item.get("requirements"))))),
                "arrangement": "remote" if item.get("remote") else "hybrid" if item.get("hybrid") else
                "onsite" if item.get("on_site") else "",
-               "requisition_id": str(item.get("id", "")), "published": _day(str(item.get("published_at") or "")[:10])}
+               "requisition_id": str(item.get("id", "")), "published": _day(str(item.get("published_at") or "")[:10]),
+               "employment_type": _employment(str(item.get("employment_type_code") or "").replace("_", " "))}
 
 
 def _workable(board, data):
-    for item in data.get("jobs", []):
+    # a job offered in several places is listed once per place, under one shortcode
+    places = {}
+    for number, item in enumerate(data.get("jobs", [])):
+        places.setdefault(str(item.get("shortcode") or f"#{number}"), []).append(item)
+    for same in places.values():
+        item = same[0]
+        codes = {_country(x.get("country")) for x in same}
+        where = dict.fromkeys(", ".join(filter(None, (x.get("city"), x.get("country")))) for x in same)
         yield {"title": item.get("title"), "url": item.get("url") or item.get("shortlink"),
-               "company": data.get("name") or board, "country": _country(item.get("country")),
-               "location": ", ".join(filter(None, (item.get("city"), item.get("country")))),
+               "company": data.get("name") or board, "country": codes.pop() if len(codes) == 1 else "",
+               "location": "; ".join(filter(None, where)),
                "description": plain_text(item.get("description")),
                "arrangement": _arrangement(item.get("workplace_type")) or
                ("remote" if item.get("telecommuting") else ""),
@@ -283,6 +294,21 @@ def _teaching(board, data):
                "employment_type": _employment(*(item.get("employmentType") or []))}
 
 
+def _nhs(board, root):
+    for item in root.iter("vacancyDetails"):
+        value = {child.tag: (child.text or "").strip() for child in item}
+        spots = dict.fromkeys((x.text or "").strip() for x in item.iterfind("locations/*"))
+        kind = value.get("type", "")
+        facts = [f"{label}: {text}" for label, text in (("Contract", kind), ("Salary", value.get("salary")),
+                                                        ("Closing date", value.get("closeDate"))) if text]
+        yield {"title": value.get("title"), "company": value.get("employer"), "url": value.get("url"),
+               "location": "; ".join(filter(None, spots)), "country": "GB",
+               "description": "\n".join([value["description"], *facts, SUMMARY_ONLY]) if value.get("description")
+               else "", "requisition_id": value.get("reference", ""), "published": _day(value.get("postDate")),
+               "expires": _day(value.get("closeDate")),
+               "employment_type": _employment("temporary" if kind == "Fixed-Term" else "")}
+
+
 class Listing(list):
     """The usable vacancies, plus `ids`: every number the source listed, including entries too incomplete to import."""
 
@@ -298,7 +324,7 @@ def parse(kind, board, payload, company=""):
     parsers = {"greenhouse": _greenhouse, "lever": _lever, "lever-eu": _lever, "ashby": _ashby,
                "personio": _personio, "jobicy": _jobicy, "recruitee": _recruitee, "workable": _workable,
                "arbeitnow": _arbeitnow, "himalayas": _himalayas,
-               "jobtech": _jobtech, "teaching-vacancies": _teaching}
+               "jobtech": _jobtech, "teaching-vacancies": _teaching, "nhs-jobs": _nhs}
     try:
         jobs = list(_feed(board, payload, company) if kind == "rss" else parsers[kind](board, payload))
         found = Listing({k: v for k, v in job.items() if v not in ("", None)} for job in jobs
@@ -373,19 +399,21 @@ _URLS = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs?conte
          "jobicy": "https://jobicy.com/api/jobs?count=50&tag={}",
          "himalayas": "https://himalayas.app/jobs/api/search?q={}&sort=recent",
          "jobtech": "https://jobsearch.api.jobtechdev.se/search?q={}&limit=100&sort=pubdate-desc",
-         "teaching-vacancies": "https://teaching-vacancies.service.gov.uk/api/v1/jobs.json"}
+         "teaching-vacancies": "https://teaching-vacancies.service.gov.uk/api/v1/jobs.json",
+         "nhs-jobs": "https://www.jobs.nhs.uk/api/v1/search_xml?keyword={}&limit=100&sort=publicationDateDesc"}
 _SINGLE = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs/{}",
            "lever": "https://api.lever.co/v0/postings/{}/{}",
            "lever-eu": "https://api.eu.lever.co/v0/postings/{}/{}"}
 # absence from the list means removed
 COMPLETE = ("greenhouse", "lever", "lever-eu", "ashby", "personio")
-# recruitee and workable are not yet confirmed against a live board, so absence there closes nothing
+# recruitee and workable boards were read live, but nothing says their lists are whole, so absence there closes nothing
 LIVE = COMPLETE + ("rss", "jobicy", "arbeitnow", "himalayas", "recruitee", "workable", "jobtech",
-                   "teaching-vacancies")  # presence confirms the vacancy is open
+                   "teaching-vacancies", "nhs-jobs")  # presence confirms the vacancy is open
 # Aggregators whose terms ask for a link back: shown next to their vacancies.
 CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("Jobicy", "https://jobicy.com"),
           "himalayas": ("Himalayas", "https://himalayas.app"),
-          "teaching-vacancies": ("Teaching Vacancies, Open Government Licence", "https://teaching-vacancies.service.gov.uk")}
+          "teaching-vacancies": ("Teaching Vacancies, Open Government Licence", "https://teaching-vacancies.service.gov.uk"),
+          "nhs-jobs": ("NHS Jobs", "https://www.jobs.nhs.uk")}
 ARBEITNOW_PAGES = 5  # newest first; older entries are simply not read (the same for teaching-vacancies)
 
 
@@ -430,10 +458,22 @@ def fetch(kind, board, timeout=30, company="", get=None, countries=()):
         if not (isinstance(data, dict) and isinstance(data.get("hits"), list)):
             raise SourceError("The source did not answer with the expected data.")
         return parse(kind, words, data, company)
+    if kind == "nhs-jobs":
+        words = _words(board, kind)
+        data = _xml(get(_URLS[kind].format(urllib.parse.quote(words)), timeout))
+        if data.tag != "nhsJobs":
+            raise SourceError("The source did not answer with the expected data.")
+        return parse(kind, words, data, company)
     url = _URLS[kind].format(_check_name(board))
     if kind in ("personio", "recruitee") and not robots_allow(url, timeout, get):  # each employer has its own host
         raise SourceError("This employer's site does not allow automated reading (robots.txt).", "refused")
-    data = get(url, timeout)
+    try:
+        data = get(url, timeout)
+    except SourceError as error:
+        if kind == "recruitee" and error.kind == "refused" and "401" in str(error):
+            raise SourceError("Recruitee now asks for the employer's token (401). Rolekeel uses none: remove this "
+                              "source and add the employer's jobs by hand.", "refused")
+        raise
     return parse(kind, board, _xml(data) if kind == "personio" else _json(data), company)
 
 
@@ -513,6 +553,12 @@ def check_one(kind, board, requisition_id, timeout=30, get=None):
             if not isinstance(found, dict) or str(found.get("id")) != str(requisition_id):
                 return UNVERIFIED, "the service's answer says nothing about it"
             return (CLOSED, "the service reports it removed") if found.get("removed") else (OPEN, "still published")
+        if kind == "nhs-jobs":  # the reference finds one advert, wherever it stands in the search
+            url = "https://www.jobs.nhs.uk/api/v1/search_xml?jobReference="
+            data = _xml(get(url + urllib.parse.quote(str(requisition_id), safe=""), timeout))
+            if str(requisition_id) in [x.text for x in data.iterfind("vacancyDetails/reference")]:
+                return OPEN, "NHS Jobs still lists it"
+            return UNVERIFIED, "NHS Jobs does not return it; open the posting"
         jobs = fetch(kind, board, timeout, get=get)
     except (WorkspaceError, ValueError) as error:
         return INACCESSIBLE, str(error)

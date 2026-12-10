@@ -248,7 +248,9 @@ board = "example-company"
 | `kind` | `board` | A missing vacancy means |
 |---|---|---|
 | `greenhouse`, `lever`, `lever-eu`, `ashby`, `personio` | the company's name in its careers-page address | closed |
-| `recruitee`, `workable` (experimental) | the company's name in its careers-page address | nothing |
+| `workable` | the company's name in its careers-page address (`apply.workable.com/<name>`): Workable's [documented public endpoint](https://workable.readme.io/reference/jobs-1) | nothing |
+| `recruitee` | the company's name in `<name>.recruitee.com`. Recruitee [documents](https://docs.recruitee.com/reference/authentication-1) that from 10 February 2027 it answers only with the employer's token, which Rolekeel does not use | nothing |
+| `nhs-jobs` | the words to search for, such as `staff nurse`: the National Health Service's [search feed](https://www.nhsbsa.nhs.uk/about-nhs-jobs/nhs-jobs-integration-and-benefits) for the UK (no key; the specification invites website developers to use the data; the NHS Jobs [terms](https://www.jobs.nhs.uk/candidate/acceptable-use) allow personal, non-commercial use, and commercial use needs the NHSBSA's written agreement; Rolekeel names and links NHS Jobs), the newest 100 matches. It gives **only the opening lines of each advert**, so these vacancies are never marked eligible: open the posting | nothing, until the closing date passes |
 | `arbeitnow` | any word, for example `germany`; reads the newest pages of arbeitnow.com. Its terms ask for a link back and permit personal use; commercial use needs their agreement | nothing |
 | `rss` | the https address of a feed (for example a Teamtailor careers site); `company` names the employer | nothing |
 | `jobicy` | a search tag such as `data`; credit Jobicy and apply through its link | nothing |
@@ -311,8 +313,13 @@ countries or radius are only counted.
 `discovery.suggest_sources(workspace)` names public sources you have not added that cover your titles and countries (it
 requests nothing), and `employers.suggest(workspace)` names employers seen in job-board listings that fit your lanes.
 
-Not included, because they need a key or registration: USAJOBS and the Norwegian vacancy feed (its open token is
-rotated; a lasting one needs an e-mail registration).
+Not included, because they need a key or registration: USAJOBS, France Travail and the Norwegian vacancy feed (its open
+token is rotated; a lasting one needs an e-mail registration).
+
+Not included for other reasons: Canada's Job Bank (its XML feed is for registered job boards with a Canadian business
+number, and its terms restrict automated use); service.bund.de (its RSS items carry no advert text, and its
+`robots.txt` shuts out the advert pages); Rippling and Pinpoint public boards (no vendor documentation permitting this
+use was found).
 
 Not included, because automated reading is not clearly permitted: SmartRecruiters (its API host's `robots.txt` shuts
 out all but one named crawler), Remotive (`robots.txt` disallows `/api/`), Bundesagentur fuer Arbeit (no official
@@ -346,7 +353,7 @@ labelled `new` (up to 3 days), `recent` (14), `ageing` (30) or `old`; `gone` whe
 
 From the listings of job boards and feeds (never by crawling), Rolekeel counts which employers have openings that fit
 your lanes and which of your skills they name. It offers an employer's own careers page only when that address appears
-in a listing (including a Greenhouse, Lever or Ashby widget or API address, and a Teamtailor site). Nothing is added
+in a listing (a link to one Workable posting does not name the employer, so it is not used) (including a Greenhouse, Lever or Ashby widget or API address, and a Teamtailor site). Nothing is added
 unless you add it.
 
 Sources rarely say who may apply, so imported vacancies often start as `REVIEW`. Complete `country`,

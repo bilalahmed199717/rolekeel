@@ -119,7 +119,7 @@ Recorded output of `rolekeel demo` on a fictional candidate:
 | Human approval | In the window (review, answers, a typed word, a Windows confirmation) or a line typed at a terminal; digest-bound; one approval records one submission |
 | Tracker | Local JSON, locked and atomic writes |
 | AI advice (optional) | Copy-and-paste prompts, local models, compatible APIs, strict JSON replies |
-| Job sources (optional) | Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Arbeitnow, Jobicy, Himalayas, RSS/Atom or your own list, with lanes. Distance filtering uses [GeoNames](https://www.geonames.org) data (CC BY 4.0) |
+| Job sources (optional) | Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Arbeitnow, Jobicy, Himalayas, NHS Jobs (UK), RSS/Atom or your own list, with lanes. Distance filtering uses [GeoNames](https://www.geonames.org) data (CC BY 4.0) |
 | Still open? | Verified open, closed, inaccessible or unverified; unreadable is never treated as closed |
 | Daily shortlist | What to look at first, why, what is unsettled and the next step |
 | History and statistics | Import past applications (preview, undo); counts of responses and follow-ups |
@@ -146,7 +146,7 @@ run there. **Planned** = not built; see the [Roadmap](#roadmap).
 | Codex, Gemini CLI, other agents | Experimental | instruction files follow each tool's documentation; not run |
 | Public sources (Greenhouse, Lever, Ashby, Personio, Jobicy) | Verified | live fetch and re-check; RSS in tests only |
 | Arbeitnow | Verified | one live read (0.2.0 development) |
-| Recruitee, Workable | Experimental | built to their documented answers; no live board read successfully |
+| Workable, NHS Jobs | Verified | live fetch and re-check on 10 December 2026 |\n| Recruitee | Ending | live fetch on 10 December 2026; its documents require the employer's token from 10 February 2027 |
 | Linux, macOS | Verified by CI | tests, demo and privacy scan on GitHub runners, Python 3.11 and 3.14; not used interactively |
 
 Note on Claude Code: a Claude Code subagent, given a copy of the repository and told to follow `AGENTS.md`, prepared

@@ -251,7 +251,7 @@ def draft_letter(ws, vacancy_id, replace=False, template=None, paper=None, langu
 def source_overview(ws):
     """How each source is doing, the places searched around, and employers worth following."""
     return {**discovery.source_health(ws), "area": {**area.load(ws), "credit": list(area.CREDIT)},
-            "employers": employers.suggest(ws)}
+            "employers": employers.suggest(ws), "suggested": discovery.suggest_sources(ws)}
 
 
 def save_area(ws, body):

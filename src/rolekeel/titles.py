@@ -19,7 +19,7 @@ _SPELLINGS = tuple((re.compile(rf"(?<!\w)(?:{pattern})(?!\w)"), word) for patter
 # a word and what it may be written as in a title
 _SAME = tuple(frozenset(group.split()) for group in (
     "developer development entwickler entwicklung", "engineer engineering ingenieur", "manager management",
-    "consultant consulting berater beratung", "analyst analytiker", "specialist spezialist referent",
+    "consultant consulting berater beratung", "analyst analytics analytiker", "specialist spezialist referent",
     "technician techniker", "administrator administration", "warehouse lager", "customer kunden", "data daten",
     "maintenance instandhaltung wartung", "assembly montage monteur", "worker operative mitarbeiter helfer",
     "accounting buchhaltung", "accountant buchhalter", "sales vertrieb", "logistics logistik",
@@ -86,8 +86,8 @@ def words_match(phrase, title):
 # ------------------------------------------------------------------------------------------------------- neighbours
 # Titles people search together. Different jobs, so only suggested, never matched.
 _FAMILIES = tuple(tuple(line.split("|")) for line in (
-    "Social Media Manager|Content Creator|Content Manager|Content Strategist|Online Marketing Manager|Community Manager",
-    "Marketing Manager|Online Marketing Manager|Performance Marketing Manager|Brand Manager|Product Marketing Manager",
+    "Social Media Manager|Social Media|Content Creator|Content Manager|Content Strategist|Online Marketing Manager|Community Manager",
+    "Marketing Manager|Online Marketing Manager|SEO Specialist|Performance Marketing Manager|Brand Manager|Product Marketing Manager",
     "PR Manager|Communications Manager|Referent Unternehmenskommunikation|Brand Manager|Content Manager",
     "Data Analyst|BI Developer|Business Analyst|Reporting Analyst|Analytics Engineer|Analytics Specialist|Controller",
     "Data Scientist|Data Analyst|Machine Learning Engineer|Data Engineer",
@@ -95,7 +95,7 @@ _FAMILIES = tuple(tuple(line.split("|")) for line in (
     "Business Analyst|IT Consultant|Requirements Engineer|Process Analyst|Product Owner",
     "IT Consultant|IT-Berater|Business Analyst|ERP Consultant|SAP Consultant",
     "Controller|Financial Analyst|Accountant",
-    "Customer Success Manager|Account Manager|Customer Success Specialist|Onboarding Manager|Customer Support",
+    "Customer Success Manager|Customer Success|Account Manager|Customer Success Specialist|Onboarding Manager|Customer Support",
     "Customer Support|Customer Service|Technical Support Engineer|Customer Support Engineer|Service Desk",
     "Operations Manager|Operations Analyst|Operations Specialist|Operations Associate|Process Manager",
     "Software Developer|Full Stack Developer|Backend Developer|Frontend Developer|Web Developer|Application Developer",
@@ -107,17 +107,25 @@ _FAMILIES = tuple(tuple(line.split("|")) for line in (
     "Elektriker|Elektroniker|Elektrotechniker|Servicetechniker",
     "Lagermitarbeiter|Lagerist|Fachkraft für Lagerlogistik|Staplerfahrer|Kommissionierer|Logistics Specialist",
     "Quality Inspector|Qualitätsprüfer|Quality Assurance|Quality Technician",
-    "HR Manager|Recruiter|Talent Acquisition|People Operations|HR Generalist",
+    "HR Manager|HR Assistant|Recruiter|Talent Acquisition|People Operations|HR Generalist|Personalreferent|"
+    "Personalsachbearbeiter|HR Business Partner",
     "Sales Manager|Account Executive|Sales Development Representative|Vertriebsmitarbeiter|Account Manager",
     "Project Manager|Project Coordinator|PMO|Product Owner|Program Manager",
     "Office Assistant|Administrative Assistant|Sachbearbeiter|Team Assistant",
-    "Accountant|Finanzbuchhalter|Accounts Payable|Payroll",
+    "Accountant|Finanzbuchhalter|Accounts Payable|Payroll|Accounts Receivable|Bookkeeper|Lohnbuchhalter|"
+    "Steuerfachangestellte|Accounts Assistant",
     "Designer|Product Designer|UX Designer|Graphic Designer|Mediengestalter",
-    "Nurse|Pflegefachkraft|Pflegehelfer|Care Assistant"))
+    "Nurse|Pflegefachkraft|Pflegehelfer|Care Assistant|Healthcare Assistant|Altenpfleger|Pflegefachassistenz",
+    "Maschinenbediener|Machine Operator|Maschineneinsteller|Anlagenf\u00fchrer|Produktionsmitarbeiter|CNC Operator|"
+    "Zerspanungsmechaniker",
+    "Plumber|Anlagenmechaniker SHK|Heating Engineer|HVAC Technician|K\u00e4ltetechniker",
+    "Welder|Schwei\u00dfer|Metallbauer|Schlosser",
+    "Carpenter|Joiner|Tischler|Zimmerer",
+    "Kfz Mechatroniker|Vehicle Technician|Automotive Technician|Car Mechanic"))
 # a skill, field of study or kind of experience in the profile -> the family it points to (by its first title)
 _FROM_PROFILE = tuple((re.compile(rf"(?<!\w)(?:{pattern})(?!\w)"), title) for pattern, title in (
     ("social media|content|canva|copywriting", "Social Media Manager"), ("marketing", "Marketing Manager"),
-    ("communication|journalism|pr", "PR Manager"), ("sql|power bi|tableau|data analysis|statistics", "Data Analyst"),
+    ("(?<!stakeholder )communications?(?! skills)|journalism|pr", "PR Manager"), ("sql|power bi|tableau|data analysis|statistics", "Data Analyst"),
     ("business informatics|requirements analysis|business analysis|wirtschaftsinformatik", "Business Analyst"),
     ("customer success", "Customer Success Manager"), ("customer support|customer service|zendesk", "Customer Support"),
     ("operations|process improvement", "Operations Manager"),
@@ -127,9 +135,19 @@ _FROM_PROFILE = tuple((re.compile(rf"(?<!\w)(?:{pattern})(?!\w)"), title) for pa
     ("industrial mechanics?|industrial mechanic|industriemechaniker|industrial maintenance", "Industriemechaniker"),
     ("mechatronics?|electronics|electrical", "Mechatroniker"),
     ("warehouse|warehouse logistics|forklift|logistics", "Lagermitarbeiter"),
-    ("quality assurance|quality control", "Quality Inspector"), ("recruiting|recruitment|hr", "HR Manager"),
+    ("quality assurance|quality control|quality inspection", "Quality Inspector"), ("recruiting|recruitment|hr", "HR Manager"),
     ("sales", "Sales Manager"), ("project management", "Project Manager"), ("accounting|bookkeeping", "Accountant"),
-    ("figma|graphic design|ux", "Designer"), ("nursing|care", "Nurse")))
+    ("figma|graphic design|ux", "Designer"), ("nursing|patient care|elderly care|pflege", "Nurse"),
+    ("payroll|datev|tax|lohnbuchhaltung", "Accountant"), ("cnc|machine operation|machining|machine repair", "Maschinenbediener"),
+    ("plumbing|heating|hvac|shk", "Plumber"), ("welding(?! basics)|metalwork", "Welder"), ("carpentry|joinery", "Carpenter"),
+    ("automotive|vehicle repair|kfz", "Kfz Mechatroniker")))
+# a field a student or intern searches under, by the first title it points to
+_FIELD = {"Social Media Manager": "Social Media", "Marketing Manager": "Marketing", "Data Analyst": "Data",
+          "Software Developer": "Software", "IT Administrator": "IT", "Business Analyst": "Business",
+          "HR Manager": "HR", "Accountant": "Accounting", "Designer": "Design", "Sales Manager": "Sales",
+          "Customer Support": "Customer Support", "Lagermitarbeiter": "Logistik"}
+_STUDENT = (("working-student", "Werkstudent {}", "you look for working student jobs"),
+            ("internship", "{} Intern", "you look for internships"))
 
 
 @lru_cache(maxsize=512)
@@ -163,11 +181,20 @@ def suggest(profile, titles=(), limit=12):
                               *(k for k, years in experience.items() if years))]
     chosen = [t for t in titles if str(t).strip()]
     ranked = [[{"title": n, "because": f"close to {title}"} for n in neighbours(title)] for title in chosen]
+    fields = []
     for word in named:
         for pattern, first in _FROM_PROFILE:
             if pattern.search(word.casefold()):
                 family = (first, *neighbours(first))
                 ranked.append([{"title": t, "because": f"your profile names {word}"} for t in family])
+                fields.append(_FIELD.get(first, ""))
+    # "Praktikum Marketing" names no job title, so an intern or working student also searches by the field
+    wished = profile.get("employment_types", [])
+    students = [{"title": form.format(field), "because": why} for field in dict.fromkeys(filter(None, fields))
+                for kind, form, why in _STUDENT if kind in wished]
+    if students:
+        ranked.insert(0, students[:1])
+        ranked += [[item] for item in students[1:4]]
     found, seen = [], [plain(t) for t in chosen]
     # one from each reason in turn, so that one broad skill does not fill the list
     for rank in range(max(map(len, ranked), default=0)):
