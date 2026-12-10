@@ -17,10 +17,9 @@ from . import settings, tracker
 from .schema import WorkspaceError
 from .workspace import Workspace, source_checkout_above
 
-_TEMPORARY = (".lock", ".tmp")
+_TEMPORARY = (".lock",)
 _MANIFEST = "rolekeel-backup.json"
 _LONGEST_FOLDER = 180  # Windows limits whole paths to 260 characters unless long paths are switched on
-_LARGEST_RESTORE = 2_000_000_000
 
 
 def program_folder():
@@ -50,6 +49,9 @@ def check_folder(text, current=None):
         raise WorkspaceError("That is inside the Rolekeel source code; your data could be published by accident.")
     if _inside(path, program_folder()):
         raise WorkspaceError("That is the program's own folder. An update or removal would touch your data.")
+    local = os.environ.get("LOCALAPPDATA")
+    if local and _inside(path, (Path(local) / "Rolekeel").resolve()):
+        raise WorkspaceError("That is Rolekeel's own cache folder; removing the program deletes it.")
     for system in ("WINDIR", "PROGRAMFILES", "PROGRAMFILES(X86)"):
         if os.environ.get(system) and _inside(path, Path(os.environ[system]).resolve()):
             raise WorkspaceError("That is a Windows system folder.")
@@ -67,7 +69,9 @@ def is_workspace(path):
 
 
 def _check_writable(path):
-    existing = next(p for p in (path, *path.parents) if p.exists())
+    existing = next((p for p in (path, *path.parents) if p.exists()), None)
+    if existing is None:
+        raise WorkspaceError("That drive is not there.")
     probe = existing / f".rolekeel-write-test-{os.getpid()}"
     try:
         probe.write_bytes(b"x")
@@ -91,8 +95,35 @@ def _hash(path):
     return digest.hexdigest()
 
 
+def _refuse_override():
+    """A move or restore saves a setting; ROLEKEEL_HOME would silently take precedence over it at the next start."""
+    chosen = os.environ.get("ROLEKEEL_HOME")
+    if chosen:
+        raise WorkspaceError(f"The environment variable ROLEKEEL_HOME is set to {chosen} and decides the data folder. "
+                             "Remove it, start Rolekeel again, and then change the folder.")
+
+
+def _undo(files, folders):
+    """Take away what a failed move or restore created, and nothing else, so that it can be tried again."""
+    for path in reversed(files):
+        path.unlink(missing_ok=True)
+    for folder in sorted(set(folders), key=lambda p: len(p.parts), reverse=True):
+        try:
+            folder.rmdir()  # only when empty
+        except OSError:
+            pass
+
+
+def _make(folder, made):
+    """mkdir -p that remembers which folders it created."""
+    missing = [p for p in (folder, *folder.parents) if not p.exists()]
+    folder.mkdir(parents=True, exist_ok=True)
+    made.extend(missing)
+
+
 def preview(ws, text):
     """What choosing this folder would do. Changes nothing."""
+    _refuse_override()
     target = check_folder(text, ws.root)
     existing = _check_writable(target)
     files = list(_files(ws.root))
@@ -114,18 +145,26 @@ def switch(ws, text):
     plan = preview(ws, text)
     target = Path(plan["to"])
     if plan["action"] == "move":
-        target.mkdir(parents=True, exist_ok=True)
-        for source, name in _files(ws.root):
-            copy = target / name
-            copy.parent.mkdir(parents=True, exist_ok=True)
-            if copy.exists():
-                raise WorkspaceError(f"{name} appeared in the new folder while copying; nothing was switched.")
-            shutil.copy2(source, copy)
-            if _hash(source) != _hash(copy):
-                raise WorkspaceError(f"{name} did not copy correctly; nothing was switched.")
-        for source in ws.root.rglob("*"):  # empty folders such as documents/<job> belong to the layout too
-            if source.is_dir():
-                (target / source.relative_to(ws.root)).mkdir(parents=True, exist_ok=True)
+        files, folders = [], []
+        try:
+            _make(target, folders)
+            for source, name in _files(ws.root):
+                copy = target / name
+                _make(copy.parent, folders)
+                if copy.exists():
+                    raise WorkspaceError(f"{name} appeared in the new folder while copying; nothing was switched.")
+                files.append(copy)
+                shutil.copy2(source, copy)
+                if _hash(source) != _hash(copy):
+                    raise WorkspaceError(f"{name} did not copy correctly; nothing was switched.")
+            for source in ws.root.rglob("*"):  # empty folders such as documents/<job> belong to the layout too
+                if source.is_dir():
+                    _make(target / source.relative_to(ws.root), folders)
+        except (OSError, WorkspaceError) as error:
+            _undo(files, folders)
+            if isinstance(error, WorkspaceError):
+                raise
+            raise WorkspaceError(f"The data could not be copied, so nothing was switched: {error}")
     new = Workspace.open(target)
     settings.save(workspace=new.root)
     return new
@@ -159,7 +198,8 @@ def backup(ws, destination):
     folder.mkdir(parents=True, exist_ok=True)
     target = _stamped(folder, "rolekeel-backup", ".zip")
     try:
-        with zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED) as archive:
+        # strict_timestamps=False: a file dated before 1980 is stored, not refused
+        with zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED, strict_timestamps=False) as archive:
             names = []
             for path, name in _files(ws.root):
                 archive.write(path, name)
@@ -168,39 +208,43 @@ def backup(ws, destination):
         with zipfile.ZipFile(target) as archive:
             if archive.testzip() is not None:
                 raise WorkspaceError("The backup did not verify.")
-    except (OSError, zipfile.BadZipFile) as error:
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
         target.unlink(missing_ok=True)  # only the half-written file this call created
         raise WorkspaceError(f"The backup could not be written: {error}")
     return target
 
 
-def restore(archive_path, destination):
+def restore(archive_path, destination, current=None):
     """Unpack a backup into a new or empty folder and switch to it -> the opened workspace."""
-    target = check_folder(destination)
+    _refuse_override()
+    target = check_folder(destination, current)
     if target.exists() and any(target.iterdir()):
         raise WorkspaceError("Restore into an empty or new folder, so nothing is overwritten.")
     existing = _check_writable(target)
+    files, folders = [], []
     try:
         with zipfile.ZipFile(archive_path) as archive:
             entries = archive.infolist()
             names = [e.filename for e in entries]
             if _MANIFEST not in names or "workspace.json" not in names:
                 raise WorkspaceError("That file is not a Rolekeel backup.")
-            if sum(e.file_size for e in entries) > min(_LARGEST_RESTORE, shutil.disk_usage(existing).free * 0.9):
+            if sum(e.file_size for e in entries) > shutil.disk_usage(existing).free * 0.9:
                 raise WorkspaceError("The backup is too large for that drive.")
             for name in names:
                 parts = name.replace("\\", "/").split("/")
                 if name.startswith(("/", "\\")) or ".." in parts or ":" in name:
                     raise WorkspaceError("The backup holds an unsafe file name and was not restored.")
-            target.mkdir(parents=True, exist_ok=True)
+            _make(target, folders)
             for entry in entries:
                 if entry.filename == _MANIFEST or entry.is_dir():
                     continue
                 out = target / entry.filename
-                out.parent.mkdir(parents=True, exist_ok=True)
+                _make(out.parent, folders)
+                files.append(out)
                 with archive.open(entry) as source, open(out, "xb") as sink:
                     shutil.copyfileobj(source, sink)
-    except (OSError, zipfile.BadZipFile) as error:
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        _undo(files, folders)
         raise WorkspaceError(f"The backup could not be restored: {error}")
     for name in ("vacancies", "documents", "assessments", "prompts"):
         (target / name).mkdir(exist_ok=True)

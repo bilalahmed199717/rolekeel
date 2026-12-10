@@ -34,6 +34,15 @@ class Desktop(WorkspaceCase):
             ws = desktop._open_workspace(ask=lambda path: answers.pop(0), tell=told.append)
         self.assertEqual((ws.root, len(told), settings.load()["workspace"]), (self.ws.root, 1, str(self.ws.root)))
 
+    def test_the_browser_start_never_recreates_a_missing_folder(self):
+        gone = self.ws.root.parent / "gone"
+        settings.save(workspace=gone)
+        self.addCleanup(settings.save, workspace="")
+        with mock.patch.dict(os.environ), mock.patch.object(sys, "stdout", None), mock.patch.object(sys, "stderr", None):
+            os.environ.pop("ROLEKEEL_HOME", None)
+            self.assertNotEqual(desktop.main(["app", "--no-window"]), 0)
+        self.assertFalse(gone.exists())
+
     def test_the_installed_app_schedules_its_own_program(self):
         with mock.patch.object(sys, "frozen", True, create=True), \
                 mock.patch.object(sys, "executable", str(Path("app") / "rolekeel-cli.exe")):

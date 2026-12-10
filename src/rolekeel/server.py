@@ -165,6 +165,8 @@ def _approve(server, body):
         if server.confirm is not None and not server.confirm(question):
             raise WorkspaceError("You did not confirm. Nothing was approved.")
         with server.writing:
+            if server.workspace is not ws:
+                raise WorkspaceError("The data folder changed meanwhile. Open the review again.")
             return service.record_approval(ws, vacancy_id, body.get("digest"), answers)
     finally:
         server.asking.release()
@@ -313,7 +315,8 @@ class Handler(BaseHTTPRequestHandler):
             if path in OWN_WINDOW:
                 return OWN_WINDOW[path](self.server, body)
             if path == "/api/discovery/start":
-                self.server.job.start(self.server.workspace, bool(body.get("all")), self.server.report)
+                with self.server.writing:  # never while the data folder is being switched
+                    self.server.job.start(self.server.workspace, bool(body.get("all")), self.server.report)
                 return self.server.job.snapshot()
             with self.server.writing:  # one change at a time
                 return POST[path](self.server.workspace, body)

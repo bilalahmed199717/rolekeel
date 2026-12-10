@@ -102,7 +102,7 @@ def restore(server, body):
     with server.writing:
         _idle(server)
         old = server.workspace
-        server.workspace = datafolder.restore(source, target)
+        server.workspace = datafolder.restore(source, target, old.root)
     server.picked.clear()
     note = _follow_schedule(server, old, server.workspace)
     return {"data": str(server.workspace.root), "previous": str(old.root), "schedule": note}

@@ -1,9 +1,11 @@
 """Choosing, moving, backing up and restoring the data folder. Fictional data in temporary folders only."""
 import json
 import os
+import shutil
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from helpers import WorkspaceCase
 from test_app import Served
@@ -62,6 +64,30 @@ class Folders(WorkspaceCase):
             datafolder.restore(bad, str(self.away))
         self.assertFalse((self.ws.root.parent / "escaped.txt").exists())
         self.assertFalse(self.away.exists())
+
+    def test_a_failed_move_or_restore_leaves_nothing_behind_and_can_be_repeated(self):
+        saved = datafolder.backup(self.ws, str(self.ws.root.parent / "backups"))
+        with mock.patch.object(shutil, "copy2", side_effect=OSError("disk full")):
+            with self.assertRaises(WorkspaceError):
+                datafolder.switch(self.ws, str(self.away))
+        self.assertFalse(self.away.exists())
+        with mock.patch.object(shutil, "copyfileobj", side_effect=OSError("disk full")):
+            with self.assertRaises(WorkspaceError):
+                datafolder.restore(saved, str(self.away))
+        self.assertFalse(self.away.exists())
+        self.assertEqual(datafolder.switch(self.ws, str(self.away)).root, self.away.resolve())
+
+    def test_odd_files_are_kept_and_unsafe_targets_refused(self):
+        (self.ws.documents / "old.tmp").write_text("x", encoding="utf-8")
+        os.utime(self.ws.documents / "old.tmp", (0, 0))  # 1970: zip files begin at 1980
+        saved = datafolder.backup(self.ws, str(self.ws.root.parent / "backups"))
+        with zipfile.ZipFile(saved) as archive:
+            self.assertIn("documents/old.tmp", archive.namelist())
+        with self.assertRaises(WorkspaceError):
+            datafolder.restore(saved, str(self.ws.documents / "inside"), self.ws.root)
+        with mock.patch.dict(os.environ, {"ROLEKEEL_HOME": str(self.ws.root)}):
+            with self.assertRaises(WorkspaceError):
+                datafolder.preview(self.ws, str(self.away))
 
     def test_history_export_cannot_run_formulas(self):
         records = json.loads(self.ws.tracker_path.read_text(encoding="utf-8"))

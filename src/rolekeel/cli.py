@@ -9,7 +9,7 @@ import tempfile
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, analytics, approvals, boards, cvgen, datafolder, demo, discovery, duplicates, facts, history, mail,
+from . import (__version__, analytics, approvals, boards, cvgen, datafolder, demo, desktop, discovery, duplicates, facts, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
 from .ai import assessment, providers
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
@@ -276,6 +276,9 @@ def command_stats(args):
 
 
 def command_app(args):
+    if not args.workspace and desktop.unusable_data_folder() is not None:
+        raise WorkspaceError(f"Your data folder {desktop.unusable_data_folder()} cannot be used. Reconnect its drive, "
+                             "or choose a folder with: rolekeel data --use <folder>")
     try:
         ws = Workspace.open(args.workspace)
     except WorkspaceError:

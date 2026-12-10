@@ -9,6 +9,8 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 - The window needs the Microsoft Edge WebView2 runtime (part of Windows 11); without it Rolekeel opens in a browser.
 - Closing the window does not warn about a form you have typed into and not saved.
 - The first view of a long vacancy list reads every posting (about a twentieth of a second each); later views are quick.
+- Moving the data folder waits for the window's own changes, but not for a daily run or a command started elsewhere.
+- Links (symlinks) inside the data folder are not moved or backed up.
 - Tested on one Windows 11 computer. Not tested: Windows 10, an account without WebView2, high contrast, screen readers.
 - No installer for macOS or Linux.
 
