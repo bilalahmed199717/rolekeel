@@ -183,6 +183,7 @@ IMPORTANT = {
     "approvals.jsonl": _ledger_shape,
     "discovery.json": _discovery_shape,
     "app.json": _object_shape,
+    "followups.json": _object_shape,
     "workspace.json": lambda text: _object_shape(text, "schema"),
     "profile.toml": lambda text: bool(text.strip()) and _toml_shape(text),
     "facts.toml": _toml_shape,

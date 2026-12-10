@@ -189,7 +189,8 @@ How the statuses are reached:
   skills, and otherwise unknown.
 - A named language level (C1) above yours is unmet. Wording such as "fluent" or "very good" one step above your level
   stays a question, because it names no level.
-- Weekly hours: at least more than your limit is unmet. A range that only reaches above it is a question.
+- Weekly hours: unmet when even the lowest number asked is above your limit. A range that only reaches above it is a
+  question.
 - When you will not relocate, an on-site job more than 100 km from your city is unmet only if the posting asks you to be
   there; if it says nothing about it, or also mentions remote work or other sites, it is a question.
 

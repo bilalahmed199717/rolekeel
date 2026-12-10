@@ -11,7 +11,7 @@ from pathlib import Path
 from helpers import WorkspaceCase
 from test_app import Served
 
-from rolekeel import analytics, approvals, appstate, cli, datafolder, discovery, history, recovery, service, settings, storage, tracker
+from rolekeel import analytics, approvals, appstate, cli, datafolder, discovery, followups, history, recovery, service, settings, storage, tracker
 from rolekeel.schema import WorkspaceError
 from rolekeel.workspace import Workspace
 
@@ -389,6 +389,18 @@ class RecordsInTheWindow(Served):
         self.assertEqual(post("/api/vacancy/status", status="rejected", date=ago(3)), 200)
         self.assertEqual(post("/api/vacancy/status", status="interview", date=ago(1)), 400)
         self.assertEqual(post("/api/vacancy/status", status="interview", date=ago(1), reopened=True), 200)
+
+
+class FollowUpChoices(WorkspaceCase):
+    def test_damaged_choices_never_bring_a_reminder_back(self):
+        tracker.save(self.ws, {"id": "old", "company": "Example", "title": "Analyst"}, "applied", on=ago(40))
+        followups.mark(self.ws, "old", "stop")
+        self.assertEqual(service.overview(self.ws)["follow_up"], 0)
+        (self.ws.root / "followups.json").write_text("{", encoding="utf-8")
+        self.assertEqual(service.overview(self.ws)["follow_up"], 0)
+        recovery.recover(self.ws, "followups.json")
+        self.assertEqual(service.overview(self.ws)["follow_up"], 0)
+        self.assertTrue(followups.load(self.ws)["old"]["stop"])
 
 
 class CommandLine(unittest.TestCase):

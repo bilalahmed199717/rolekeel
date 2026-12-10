@@ -19,6 +19,7 @@ RECORDS = {
     "discovery.json": ("dismissed jobs, open or closed marks, first-seen dates and how each source did",
                        '{"schema": 1, "vacancies": {}, "sources": {}}\n'),
     "app.json": ("saved searches and the notification choice", "{}\n"),
+    "followups.json": ("which applications you chose not to follow up, and when you did", None),
     "profile.toml": ("your profile", None),
     "facts.toml": ("your facts", None),
     "sources.toml": ("your job sources and search filters", None),

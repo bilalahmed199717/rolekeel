@@ -5,8 +5,11 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 
 ## The Windows app
 
-- A reply or outcome dated before the application is refused, and the window cannot set an earlier application date.
-- A damaged `discovery.json` stops most screens until it is moved away.
+- A reply or outcome dated before the application is refused; correct the application date first.
+- Recovery needs an earlier good copy to bring anything back. Data written only by an older build has none until the
+  new one saves it once. Copies in `last-good/` keep removed data for some days, and `damaged/` is never emptied.
+- The Recruitee source needs a token from February 2027 and Rolekeel has none. NHS Jobs is for personal,
+  non-commercial use.
 - Reason texts change with the rules, so an approval made before may have to be repeated.
 
 - The installer and program are not code signed, so Windows SmartScreen warns before first use.
@@ -14,7 +17,7 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 - Closing the window does not warn about a form you have typed into and not saved.
 - Reading 400 new vacancies takes several seconds. The window does it in the background at start, after a change and
   at the end of a search; a list opened before that has finished takes about as long as it would without it (7 seconds
-  for 400). Any saved profile change starts the reading again.
+  for 400). Saving a profile fact that screening reads starts the reading again.
 - Moving the data folder waits for the window's own changes, but not for a daily run or a command started elsewhere.
 - Links (symlinks) inside the data folder are not moved or backed up.
 - Tested on one Windows 11 computer. Not tested: Windows 10, an account without WebView2, high contrast, screen readers.
@@ -45,7 +48,8 @@ Flexible, which now asks instead of passing related experience or a missing skil
 Read it as: screening decisions did not improve on unseen postings, although they did on development data. Fewer jobs
 are excluded than before (they are left as `REVIEW`). The engine reads under half of the mandatory requirements the
 labellers listed (435 of 1021 for one, 402 of 982 for the other), and hours, residence, certificates and free-form
-requirements almost not at all. With three typed search titles, the title filter still drops 20 of the 50 suitable
+requirements almost not at all. The five people are invented, and the occupation word lists were extended after
+reading their profiles, so occupation figures for them are not blind. With three typed search titles, the title filter still drops 20 of the 50 suitable
 jobs. The higher shares than in earlier rounds come from different people and postings and are not a trend.
 
 **The check before it (2026-12-10, second round).** 130 postings from employers not used before, 66 in German and 64 in

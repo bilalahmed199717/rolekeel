@@ -88,6 +88,8 @@ def overview(ws):
     except WorkspaceError as error:
         choices, problems = {}, [*problems, str(error)]
     stats = analytics.summary(records or [], follow_ups=choices)
+    if any("followups.json" in p for p in problems):  # your choices cannot be read, so nothing is called due
+        stats["follow_up"] = []
     return {
         "version": __version__, "demo": demo, "name": str(profile.get("name") or ""), "damaged": broken,
         "profile_filled": _filled(profile), "fictional": not demo and profile.get("name") in FICTIONAL_NAMES,
