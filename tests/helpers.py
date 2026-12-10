@@ -1,4 +1,5 @@
 """Shared test setup: import the package from src/ (or the installed one) and build fictional workspaces."""
+import os
 import sys
 import tempfile
 import unittest
@@ -10,6 +11,10 @@ if (REPO / "src").is_dir():
     sys.path.insert(0, str(REPO / "src"))
 
 from rolekeel.workspace import Workspace, demo_resource  # noqa: E402
+
+# tests never read or write the real settings of whoever runs them
+_SETTINGS = tempfile.TemporaryDirectory()
+os.environ["ROLEKEEL_CONFIG_DIR"] = _SETTINGS.name
 
 
 class WorkspaceCase(unittest.TestCase):

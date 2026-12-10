@@ -1,0 +1,252 @@
+"""Choose, move, back up, restore and export the folder that holds your data.
+
+Rules: nothing is ever deleted or overwritten. A move copies, checks every file and only then switches; the old folder
+stays as it was. A restore always goes into a new folder.
+"""
+import csv
+import hashlib
+import io
+import os
+import shutil
+import sys
+import zipfile
+from datetime import datetime
+from pathlib import Path
+
+from . import settings, tracker
+from .schema import WorkspaceError
+from .workspace import Workspace, source_checkout_above
+
+_TEMPORARY = (".lock", ".tmp")
+_MANIFEST = "rolekeel-backup.json"
+_LONGEST_FOLDER = 180  # Windows limits whole paths to 260 characters unless long paths are switched on
+_LARGEST_RESTORE = 2_000_000_000
+
+
+def program_folder():
+    """Where the program itself is installed; data must not go there, an upgrade or removal would touch it."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def _inside(path, other):
+    return path == other or other in path.parents
+
+
+def check_folder(text, current=None):
+    """-> the resolved folder, or WorkspaceError saying in plain words why it cannot hold data."""
+    raw = str(text or "").strip().strip('"')
+    if not raw or not Path(raw).expanduser().is_absolute() or any(c in raw for c in '<>|?*\0'):
+        raise WorkspaceError("Choose a full folder path, for example D:\\Rolekeel data.")
+    path = Path(raw).expanduser().resolve()
+    if path.parent == path:
+        raise WorkspaceError("Choose a folder, not a whole drive.")
+    if len(str(path)) > _LONGEST_FOLDER:
+        raise WorkspaceError("That folder path is too long for Windows. Choose a shorter one.")
+    if path.exists() and not path.is_dir():
+        raise WorkspaceError("That is a file, not a folder.")
+    if source_checkout_above(path):
+        raise WorkspaceError("That is inside the Rolekeel source code; your data could be published by accident.")
+    if _inside(path, program_folder()):
+        raise WorkspaceError("That is the program's own folder. An update or removal would touch your data.")
+    for system in ("WINDIR", "PROGRAMFILES", "PROGRAMFILES(X86)"):
+        if os.environ.get(system) and _inside(path, Path(os.environ[system]).resolve()):
+            raise WorkspaceError("That is a Windows system folder.")
+    if current is not None:
+        current = Path(current).resolve()
+        if path == current:
+            raise WorkspaceError("Your data is already in that folder.")
+        if _inside(path, current) or _inside(current, path):
+            raise WorkspaceError("The new folder must not be inside the old one, or contain it.")
+    return path
+
+
+def is_workspace(path):
+    return (Path(path) / "workspace.json").is_file()
+
+
+def _check_writable(path):
+    existing = next(p for p in (path, *path.parents) if p.exists())
+    probe = existing / f".rolekeel-write-test-{os.getpid()}"
+    try:
+        probe.write_bytes(b"x")
+        probe.unlink()
+    except OSError:
+        raise WorkspaceError("You do not have permission to write in that folder.")
+    return existing
+
+
+def _files(root):
+    for path in sorted(Path(root).rglob("*")):
+        if path.is_file() and not path.is_symlink() and path.suffix not in _TEMPORARY:
+            yield path, path.relative_to(root).as_posix()
+
+
+def _hash(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def preview(ws, text):
+    """What choosing this folder would do. Changes nothing."""
+    target = check_folder(text, ws.root)
+    existing = _check_writable(target)
+    files = list(_files(ws.root))
+    size = sum(p.stat().st_size for p, _ in files)
+    if is_workspace(target):
+        action = "use"  # it already holds Rolekeel data: switch to it, copy nothing
+    elif target.exists() and any(target.iterdir()):
+        raise WorkspaceError("That folder has other files in it. Choose an empty or new folder.")
+    else:
+        action = "move"
+        if shutil.disk_usage(existing).free < size * 1.2 + 50_000_000:
+            raise WorkspaceError("There is not enough free space on that drive.")
+    return {"action": action, "from": str(ws.root), "to": str(target), "files": len(files), "bytes": size}
+
+
+def switch(ws, text):
+    """Move the data (copy, verify, switch) or switch to a folder that already holds Rolekeel data.
+    -> the opened workspace. The old folder is left exactly as it was."""
+    plan = preview(ws, text)
+    target = Path(plan["to"])
+    if plan["action"] == "move":
+        target.mkdir(parents=True, exist_ok=True)
+        for source, name in _files(ws.root):
+            copy = target / name
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            if copy.exists():
+                raise WorkspaceError(f"{name} appeared in the new folder while copying; nothing was switched.")
+            shutil.copy2(source, copy)
+            if _hash(source) != _hash(copy):
+                raise WorkspaceError(f"{name} did not copy correctly; nothing was switched.")
+        for source in ws.root.rglob("*"):  # empty folders such as documents/<job> belong to the layout too
+            if source.is_dir():
+                (target / source.relative_to(ws.root)).mkdir(parents=True, exist_ok=True)
+    new = Workspace.open(target)
+    settings.save(workspace=new.root)
+    return new
+
+
+def start_at(text):
+    """The installer's choice: use the data that is there, or create an empty data folder."""
+    path = check_folder(text)
+    _check_writable(path)
+    ws = Workspace.open(path) if is_workspace(path) else Workspace.create(path)
+    settings.save(workspace=ws.root)
+    return ws
+
+
+def _stamped(folder, stem, suffix, now=None):
+    """A file name that does not exist yet; nothing is overwritten."""
+    base = f"{stem}-{(now or datetime.now()):%Y-%m-%d-%H%M%S}"
+    path, number = Path(folder) / f"{base}{suffix}", 1
+    while path.exists():
+        number += 1
+        path = Path(folder) / f"{base}-{number}{suffix}"
+    return path
+
+
+def backup(ws, destination):
+    """One zip of everything in the data folder -> its path."""
+    folder = check_folder(destination)
+    if _inside(folder, ws.root.resolve()):
+        raise WorkspaceError("Keep backups outside the data folder.")
+    _check_writable(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    target = _stamped(folder, "rolekeel-backup", ".zip")
+    try:
+        with zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED) as archive:
+            names = []
+            for path, name in _files(ws.root):
+                archive.write(path, name)
+                names.append(name)
+            archive.writestr(_MANIFEST, f'{{"schema": 1, "files": {len(names)}}}')
+        with zipfile.ZipFile(target) as archive:
+            if archive.testzip() is not None:
+                raise WorkspaceError("The backup did not verify.")
+    except (OSError, zipfile.BadZipFile) as error:
+        target.unlink(missing_ok=True)  # only the half-written file this call created
+        raise WorkspaceError(f"The backup could not be written: {error}")
+    return target
+
+
+def restore(archive_path, destination):
+    """Unpack a backup into a new or empty folder and switch to it -> the opened workspace."""
+    target = check_folder(destination)
+    if target.exists() and any(target.iterdir()):
+        raise WorkspaceError("Restore into an empty or new folder, so nothing is overwritten.")
+    existing = _check_writable(target)
+    try:
+        with zipfile.ZipFile(archive_path) as archive:
+            entries = archive.infolist()
+            names = [e.filename for e in entries]
+            if _MANIFEST not in names or "workspace.json" not in names:
+                raise WorkspaceError("That file is not a Rolekeel backup.")
+            if sum(e.file_size for e in entries) > min(_LARGEST_RESTORE, shutil.disk_usage(existing).free * 0.9):
+                raise WorkspaceError("The backup is too large for that drive.")
+            for name in names:
+                parts = name.replace("\\", "/").split("/")
+                if name.startswith(("/", "\\")) or ".." in parts or ":" in name:
+                    raise WorkspaceError("The backup holds an unsafe file name and was not restored.")
+            target.mkdir(parents=True, exist_ok=True)
+            for entry in entries:
+                if entry.filename == _MANIFEST or entry.is_dir():
+                    continue
+                out = target / entry.filename
+                out.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(entry) as source, open(out, "xb") as sink:
+                    shutil.copyfileobj(source, sink)
+    except (OSError, zipfile.BadZipFile) as error:
+        raise WorkspaceError(f"The backup could not be restored: {error}")
+    for name in ("vacancies", "documents", "assessments", "prompts"):
+        (target / name).mkdir(exist_ok=True)
+    ws = Workspace.open(target)
+    settings.save(workspace=ws.root)
+    return ws
+
+
+def _cell(value):
+    """Keep a spreadsheet from running text that came from a job posting as a formula."""
+    text = str(value or "")
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def export_history(ws, destination):
+    """The application records as a spreadsheet file -> its path."""
+    folder = check_folder(destination)
+    _check_writable(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    records = tracker.records(ws)
+    if records is None:
+        raise WorkspaceError("The tracker file is unreadable.")
+    columns = ("company", "title", "status", "applied_on", "location", "url", "source", "cv_variant", "note")
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(columns)
+    for record in records:
+        row = {**record, "applied_on": tracker.applied_date(record)}
+        writer.writerow([_cell(row.get(c)) for c in columns])
+    target = _stamped(folder, "rolekeel-applications", ".csv")
+    with open(target, "x", encoding="utf-8-sig", newline="") as handle:
+        handle.write(out.getvalue())
+    return target
+
+
+def copy_out(ws, vacancy_id, name, destination):
+    """A copy of one application document under the chosen name -> its path. Never overwrites."""
+    ws.vacancy(vacancy_id)
+    source = ws.documents / vacancy_id / Path(str(name)).name
+    if not source.is_file():
+        raise WorkspaceError("That document is not there.")
+    target = Path(destination)
+    check_folder(target.parent)
+    if target.exists():
+        raise WorkspaceError(f"{target.name} already exists there. Choose another name.")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with open(source, "rb") as handle, open(target, "xb") as sink:
+        shutil.copyfileobj(handle, sink)
+    return target

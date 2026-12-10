@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from . import approvals, discovery, forms, schedule, service, window
+from . import approvals, discovery, forms, schedule, service, storage_routes, window
 from .schema import WorkspaceError
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
@@ -196,7 +196,10 @@ def _mail_check(server, body):
 
 
 def _quit(server, body):
-    threading.Thread(target=server.shutdown, daemon=True).start()
+    if server.close_window:
+        server.close_window()  # the desktop window; closing it ends the server
+    else:
+        threading.Thread(target=server.shutdown, daemon=True).start()
     return {}
 
 
@@ -208,7 +211,7 @@ def _open_documents(server, body):
 # actions that act on this computer or commit you: the request must carry this window's Origin
 OWN_WINDOW = {"/api/vacancy/approve": _approve, "/api/vacancy/open": _open_documents,
               "/api/schedule/install": _schedule_install, "/api/schedule/remove": _schedule_remove,
-              "/api/mail/check": _mail_check, "/api/quit": _quit}
+              "/api/mail/check": _mail_check, "/api/quit": _quit, **storage_routes.ROUTES}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -261,7 +264,7 @@ class Handler(BaseHTTPRequestHandler):
         if parts.path in STATIC:
             name, kind = STATIC[parts.path]
             return self._send(200, resources.files("rolekeel").joinpath("webui", name).read_bytes(), kind)
-        if parts.path not in GET and parts.path not in ("/api/discovery/status", "/api/schedule"):
+        if parts.path not in GET and parts.path not in ("/api/discovery/status", "/api/schedule", "/api/storage"):
             return self._send(404, {"error": "not found"})
         if not self._allowed():
             return self._send(401, {"error": "Open Rolekeel from the address it printed."})
@@ -269,6 +272,8 @@ class Handler(BaseHTTPRequestHandler):
         query = {k: v[0] for k, v in parse_qs(parts.query).items()}
         if parts.path == "/api/discovery/status":
             return self._run(self.server.job.snapshot)
+        if parts.path == "/api/storage":
+            return self._run(lambda: storage_routes.state(self.server))
         if parts.path == "/api/schedule":
             return self._run(lambda: service.schedule_info(self.server.workspace, run=self.server.run_command))
         self._run(lambda: GET[parts.path](self.server.workspace, query))
@@ -321,7 +326,7 @@ PREFERRED_PORT = 47321  # a stable address, so that the window remembers its the
 
 
 def create(workspace, port=None, token=None, report=print, confirm=window.confirm, opener=window.open_folder,
-           run_command=subprocess.run, imap=imaplib.IMAP4_SSL):
+           run_command=subprocess.run, imap=imaplib.IMAP4_SSL, pick=None, close_window=None):
     """`port` None: the preferred port, or any free one when it is taken. 0: any free port."""
     try:
         server = _Server(("127.0.0.1", PREFERRED_PORT if port is None else port), Handler)
@@ -333,6 +338,7 @@ def create(workspace, port=None, token=None, report=print, confirm=window.confir
     server.workspace, server.token, server.report = workspace, token or secrets.token_urlsafe(32), report
     server.writing, server.asking = threading.Lock(), threading.Lock()
     server.confirm, server.opener = confirm, opener
+    server.pick, server.close_window, server.picked = pick, close_window, {}
     server.run_command, server.imap, server.job = run_command, imap, Job()
     server.last_seen = time.monotonic()
     return server

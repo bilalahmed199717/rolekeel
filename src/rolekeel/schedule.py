@@ -89,5 +89,18 @@ def installed(ws, run=subprocess.run):
         return False
 
 
+def time_of(ws, run=subprocess.run):
+    """The time of day the registered task runs at, or "" when there is none."""
+    if os.name != "nt":
+        return ""
+    try:
+        result = run(["schtasks", "/Query", "/TN", task_name(ws), "/XML"], capture_output=True, text=True,
+                     errors="replace")
+    except OSError:
+        return ""
+    found = re.search(r"<StartBoundary>[^<]*T(\d\d:\d\d)", result.stdout or "") if not result.returncode else None
+    return found.group(1) if found else ""
+
+
 def remove(ws, run=subprocess.run):
     _schtasks(["/Delete", "/F", "/TN", task_name(ws)], run)

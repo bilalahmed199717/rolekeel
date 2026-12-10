@@ -9,7 +9,7 @@ import tempfile
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, analytics, approvals, boards, cvgen, demo, discovery, duplicates, facts, history, mail,
+from . import (__version__, analytics, approvals, boards, cvgen, datafolder, demo, discovery, duplicates, facts, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
 from .ai import assessment, providers
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
@@ -299,6 +299,15 @@ def command_app(args):
         app.server_close()
 
 
+def command_data(args):
+    """Show or set where the data is kept (the installer uses --use)."""
+    if args.use:
+        ws = datafolder.start_at(args.use)
+        out(f"Rolekeel keeps its data in: {ws.root}")
+    else:
+        out(str(default_path(args.workspace)))
+
+
 def command_cv(args):
     ws = Workspace.open(args.workspace)
     result = cvgen.write(ws, args.id, replace=args.replace)
@@ -561,6 +570,8 @@ def parser():
         (("--no-window",), {"action": "store_true", "help": "only print the address"}),
         (("--port",), {"type": int, "help": "default: a fixed local port, else any free one"}),
         (("--quit-when-closed",), {"action": "store_true", "help": "stop a few minutes after the window is closed"}))
+    add("data", command_data, "show or set the folder that holds your data",
+        (("--use",), {"help": "use this folder: existing Rolekeel data, or a new empty folder"}))
     add("cv", command_cv, "draft a tailored CV from your fact registry", vid, (("--replace",), {"action": "store_true"}))
     add("skills", command_skills, "which skills postings ask for that you do not list", lane)
     add("mail", command_mail, "suggest outcomes from e-mail (read-only, changes nothing)",

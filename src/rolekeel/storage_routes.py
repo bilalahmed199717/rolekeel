@@ -1,0 +1,149 @@
+"""The window's storage settings: where the data is, moving it, backups, exports and saving copies.
+
+A folder or file is only ever chosen in a dialog of the operating system, opened here and held here: no path is taken
+from a request. Changes are confirmed on screen.
+"""
+from pathlib import Path
+
+from . import datafolder, schedule, settings
+from .schema import WorkspaceError
+
+PURPOSES = {"data": "folder", "backup": "folder", "export": "folder", "restore-folder": "folder",
+            "restore-file": "backup"}
+NO_PICKER = "Choosing folders is available in the installed Rolekeel app."
+
+
+def state(server):
+    ws = server.workspace
+    saved = settings.load()
+    files = list(datafolder._files(ws.root))
+    return {"data": str(ws.root), "export_folder": saved.get("export_folder", ""), "files": len(files),
+            "bytes": sum(p.stat().st_size for p, _ in files), "can_choose": server.pick is not None,
+            "picked": {k: str(v) for k, v in server.picked.items()}}
+
+
+def _picked(server, purpose):
+    if purpose not in server.picked:
+        raise WorkspaceError("Choose a folder or file first.")
+    return server.picked[purpose]
+
+
+def choose(server, body):
+    purpose = body.get("purpose")
+    if purpose not in PURPOSES:
+        raise WorkspaceError("Unknown choice.")
+    if server.pick is None:
+        raise WorkspaceError(NO_PICKER)
+    server.picked.pop(purpose, None)
+    path = server.pick(PURPOSES[purpose], "")
+    if not path:
+        return {"chosen": "", "preview": None}
+    preview = datafolder.preview(server.workspace, path) if purpose == "data" else None
+    server.picked[purpose] = path
+    return {"chosen": str(path), "preview": preview}
+
+
+def _confirm(server, question):
+    if not server.asking.acquire(blocking=False):
+        raise PermissionError("A confirmation is already waiting on your screen.")
+    try:
+        if server.confirm is not None and not server.confirm(question):
+            raise WorkspaceError("You did not confirm. Nothing was changed.")
+    finally:
+        server.asking.release()
+
+
+def _idle(server):
+    if server.job.snapshot()["running"]:
+        raise PermissionError("Wait until the job search has finished.")
+
+
+def _follow_schedule(server, old, new):
+    """A daily task names its data folder, so it has to move with the data."""
+    at = schedule.time_of(old, run=server.run_command)
+    if not at:
+        return ""
+    try:
+        schedule.install(new, at, run=server.run_command)
+        schedule.remove(old, run=server.run_command)
+    except WorkspaceError as error:
+        return f"The daily run still reads the old folder. Set it again under Sources. ({error})"
+    return f"The daily run at {at} now uses the new folder."
+
+
+def move(server, body):
+    _idle(server)
+    target = _picked(server, "data")
+    plan = datafolder.preview(server.workspace, target)
+    what = (f"Copy {plan['files']} files to\n{plan['to']}\nand use that folder from now on?\n\n"
+            "The old folder is kept unchanged." if plan["action"] == "move" else
+            f"Use the Rolekeel data already in\n{plan['to']}?\n\nNothing is copied or deleted.")
+    _confirm(server, what)
+    with server.writing:
+        _idle(server)
+        old = server.workspace
+        server.workspace = datafolder.switch(old, target)
+    server.picked.pop("data", None)
+    note = _follow_schedule(server, old, server.workspace)
+    return {"data": str(server.workspace.root), "previous": str(old.root), "action": plan["action"], "schedule": note}
+
+
+def backup(server, body):
+    with server.writing:
+        target = datafolder.backup(server.workspace, _picked(server, "backup"))
+    return {"saved": str(target)}
+
+
+def restore(server, body):
+    _idle(server)
+    source, target = _picked(server, "restore-file"), _picked(server, "restore-folder")
+    _confirm(server, f"Restore the backup into\n{target}\nand use that folder from now on?\n\n"
+                     "Your current folder is kept unchanged.")
+    with server.writing:
+        _idle(server)
+        old = server.workspace
+        server.workspace = datafolder.restore(source, target)
+    server.picked.clear()
+    note = _follow_schedule(server, old, server.workspace)
+    return {"data": str(server.workspace.root), "previous": str(old.root), "schedule": note}
+
+
+def set_export_folder(server, body):
+    path = datafolder.check_folder(_picked(server, "export"))
+    settings.save(export_folder=path)
+    return {"export_folder": str(path)}
+
+
+def export_history(server, body):
+    folder = settings.load().get("export_folder")
+    if not folder:
+        raise WorkspaceError("Choose an export folder first.")
+    with server.writing:
+        return {"saved": str(datafolder.export_history(server.workspace, folder))}
+
+
+def open_folder(server, body):
+    what = body.get("what")
+    folder = {"data": server.workspace.root, "export": settings.load().get("export_folder")}.get(what)
+    if not folder or not Path(folder).is_dir():
+        raise WorkspaceError("That folder is not there yet.")
+    server.opener(folder)
+    return {}
+
+
+def save_as(server, body):
+    if server.pick is None:
+        raise WorkspaceError(NO_PICKER)
+    vacancy_id, name = str(body.get("id", "")), Path(str(body.get("name", ""))).name
+    server.workspace.vacancy(vacancy_id)
+    if not (server.workspace.documents / vacancy_id / name).is_file():
+        raise WorkspaceError("That document is not there.")
+    target = server.pick("save", name)
+    if not target:
+        return {"saved": ""}
+    return {"saved": str(datafolder.copy_out(server.workspace, vacancy_id, name, target))}
+
+
+ROUTES = {"/api/storage/choose": choose, "/api/storage/move": move, "/api/storage/backup": backup,
+          "/api/storage/restore": restore, "/api/storage/export-folder": set_export_folder,
+          "/api/storage/export": export_history, "/api/storage/open": open_folder, "/api/vacancy/save-as": save_as}

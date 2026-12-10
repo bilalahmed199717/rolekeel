@@ -1,6 +1,7 @@
 """The workspace: the one folder that holds your personal data. It lives OUTSIDE the source repository.
 
-Resolution order: --workspace, then the ROLEKEEL_HOME environment variable, then ~/.rolekeel.
+Resolution order: --workspace, then the ROLEKEEL_HOME environment variable, then the folder chosen in the settings
+(settings.py), then ~/.rolekeel.
 """
 import json
 import os
@@ -9,7 +10,7 @@ import tomllib
 from importlib import resources
 from pathlib import Path
 
-from . import storage
+from . import settings, storage
 from .schema import WorkspaceError, check_profile, check_vacancy
 
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
@@ -20,7 +21,8 @@ FICTIONAL_NAMES = (DEMO_NAME, "Hamza Example", "Jordan Sample", "Priya Placehold
 
 
 def default_path(explicit=None):
-    return Path(explicit or os.environ.get("ROLEKEEL_HOME") or Path.home() / ".rolekeel").expanduser().resolve()
+    chosen = explicit or os.environ.get("ROLEKEEL_HOME") or settings.load().get("workspace")
+    return Path(chosen or Path.home() / ".rolekeel").expanduser().resolve()
 
 
 def source_checkout_above(path):
