@@ -31,7 +31,7 @@ class Dates(unittest.TestCase):
                     self.assertEqual(documents._wrong_phones(text, OWN, region), [])
 
     def test_international_numbers_are_still_reported(self):
-        for text in ("05/2017 - 02/2021 +49 30 23125123", "0049 170 9876543 (2017 - 2021)"):
+        for text in ("05/2017 - 02/2021 +49 30 000000","0049 170 9876543 (2017 - 2021)"):
             self.assertTrue(documents._wrong_phones(text, OWN, "DE"), text)
 
     @unittest.skipUnless(phonenumbers, "optional phonenumbers library")
