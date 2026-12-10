@@ -269,7 +269,7 @@ board = "example-company"
 | `greenhouse`, `lever`, `lever-eu`, `ashby`, `personio` | the company's name in its careers-page address | closed |
 | `workable` | the company's name in its careers-page address (`apply.workable.com/<name>`): Workable's [public endpoint](https://workable.readme.io/reference/jobs-1) | nothing |
 | `recruitee` | the company's name in `<name>.recruitee.com`. Recruitee [documents](https://docs.recruitee.com/reference/authentication-1) that from 10 February 2027 it answers only with the employer's token, which Rolekeel does not use | nothing |
-| `arbeitnow` | any word, for example `germany`; reads arbeitnow.com newest first, up to 40 pages, 5 s apart, and says when the list was cut off. Its terms ask for a link back; commercial use of its API needs their agreement | nothing |
+| `arbeitnow` | any word, for example `germany`; reads arbeitnow.com newest first, up to 14 pages, 5 s apart, and says when the list was cut off. Its terms ask for a link back; commercial use of its API needs their agreement | nothing |
 | `rss` | the https address of a feed (for example a Teamtailor careers site); `company` names the employer | nothing |
 | `jobicy` | a search tag such as `data`; credit Jobicy and apply through its link. Read at most once an hour | nothing |
 | `himalayas` | the words to search for, such as `data analyst`; remote jobs, the newest 20 results (per country, when you search at most three). Its API terms ask you to name and link Himalayas, apply through its link and not pass jobs on to other boards | nothing, until the expiry date it gives |
