@@ -20,6 +20,23 @@ YEARS = re.compile(
 EMPLOYER_HISTORY = re.compile(
     r"^\W*(?:we|our|the (?:company|firm|group)|wir|unser\w*|seit)\b[^\d]{0,200}?\b(?:have|has|bring|brings|with|"
     r"haben|bringen|verbinden|blicken|seit|über|mehr als)\b", re.I)
+# "Founded by two PhDs", "Acme is a bootstrapped company with $2M ARR": the employer introducing itself
+_SELF_PORTRAIT = re.compile(
+    r"\b(?:founded|started|backed)\s+by\b|\bbootstrapped\b|[$€£]\s?\d+(?:\.\d+)?\s?[mbk]\+?\s+(?:arr|in funding)\b|"
+    r"\bwe are\b[^.;]{0,60}\b(?:professionals|employees|colleagues|people strong)\b|"
+    r"^\W*(?!you\b|du\b|sie\b)[\w&.-]+(?:\s+[\w&.-]+){0,3}\s+(?:is|ist)\s+(?:a|an|the|ein\w*|der|die|das)\s+[^.;:]{0,60}?"
+    r"\b(?:company|startup|start-up|firm|agency|platform|provider|manufacturer|unternehmen|agentur|anbieter|hersteller)\b",
+    re.I)
+# "Apply now as ...": an invitation, which only repeats the title
+_INVITATION = re.compile(r"\bbewirb(?:\s+dich)?\b|\bbewerben sie sich\b|\bapply (?:now|today)\b", re.I)
+
+
+def not_about_you(sentence):
+    """True for a sentence that asks nothing of the applicant: the employer's own story, or an invitation to apply."""
+    return bool(_INVITATION.search(sentence)
+                or _SELF_PORTRAIT.search(sentence) and not ABOUT_APPLICANT.search(sentence))
+
+
 # "on average 11 years per consultant": the staff, not the applicant
 _STAFF_AVERAGE = re.compile(r"\b(?:durchschnittlich|im schnitt|on average)\b|\bpro (?:consultant|berater|mitarbeiter)", re.I)
 # "licence held for at least 4 years" counts years of driving
@@ -69,6 +86,8 @@ def asked(description):
     found = []
     for sentence, section in document.parse(description):
         if section == document.BENEFITS:
+            continue
+        if not_about_you(sentence):
             continue
         wished_here = section == document.PREFERRED_SECTION
         years = years_asked(sentence)

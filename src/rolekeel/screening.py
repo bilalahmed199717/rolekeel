@@ -163,6 +163,35 @@ def _background(vacancy, profile):
     return experienced + listed + compare.findings(typed, profile, skills), typed + asked, gap
 
 
+_UNPAID = re.compile(r"\bvolunteer\b|\behrenamt\w*", re.I)
+_COMMISSION = re.compile(r"\bcommission[- ]only\b|\b(?:purely|100%) commission[- ]based\b|\bauf (?:reiner )?provisionsbasis\b", re.I)
+
+
+_LEADING = re.compile(r"\bteam[- ]?lead(?:er)?\b|\bteamleit\w*|\babteilungsleit\w*|\bhead of\b", re.I)
+_LEADS = re.compile(r"leadership|people management|management of people|leading (?:people|teams?)|führung", re.I)
+
+
+def _role(vacancy, profile):
+    """A title that leads people, when your profile states that you have never done so: asked."""
+    experience = profile.get("background", {}).get("experience", {})
+    said = [years for name, years in experience.items() if _LEADS.search(str(name))]
+    if said and not any(said) and _LEADING.search(str(vacancy.get("title") or "")):
+        return [("review", "The title is a role that leads people; your profile states no experience of that.")]
+    return []
+
+
+def _pay(vacancy, profile):
+    """A job without a wage is a different thing from the one searched for: asked, never excluded."""
+    title = str(vacancy.get("title") or "")
+    listed = [str(t).lower() for t in profile.get("employment_types", [])]
+    found = []
+    if listed and "volunteer" not in listed and _UNPAID.search(title):
+        found.append(("review", "This is a volunteer position, which you did not list."))
+    if _COMMISSION.search(f"{title}. {vacancy.get('description', '')}"):
+        found.append(("review", "The pay is commission only."))
+    return found
+
+
 _SEEN = {}
 _relevance = relevance.relevance
 _relevance_version = "fields-1"
@@ -219,6 +248,8 @@ def _assess(vacancy, profile, extra, titles):
                + background
                + places
                + preferences.wishes(vacancy, profile)
+               + _pay(vacancy, profile)
+               + _role(vacancy, profile)
                + preferences.own_rules(vacancy, profile)
                + said
                + [("review" if severity == "block" else severity, text) for severity, text in extra])

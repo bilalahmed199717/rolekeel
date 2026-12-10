@@ -40,7 +40,7 @@ def candidates(description):
     parsed = document.parse(description)
     headed = any(s.section in (document.REQUIREMENTS, document.PREFERRED_SECTION) for s in parsed)
     for sentence in parsed:
-        if sentence.section in (document.BENEFITS, document.ABOUT):
+        if sentence.section in (document.BENEFITS, document.ABOUT) or experience.not_about_you(sentence.text):
             continue
         text = sentence.text
         asked = sentence.section in (document.REQUIREMENTS, document.CONDITIONS) or (
@@ -107,13 +107,21 @@ _ENROLMENT = re.compile(
     r"\b(?:final|penultimate|last)\s+year\s+of\s+(?:your\s+)?(?:\w+\s+)?(?:stud|degree|university|bachelor|master)|"
     r"\bcurrent\s+students?\b|\bdu\s+studierst\b|\bdu\s+absolvierst\s+(?:\w+\s+){0,2}\w*studium|\bsie\s+studieren\b|\bimmatrikuliert|"
     r"\b(?:du\s+bist|sie\s+sind)\s+(?:\w+\s+){0,3}(?:student(?:in|:in)?\b|eingeschrieben)|\beingeschrieben\w*\s+(?:student|in\b|an\b)|"
-    r"\blaufende[nsm]?\s+(?:\w+[- ]){0,2}studium|\bim\s+(?:laufenden\s+)?(?:\w+)?studium\b|\bstudierende[rn]?\b|"
+    r"\b(?:laufende|fortgeschrittene)[nsm]?\s+(?:\w+[- ]){0,2}studium|\bim\s+(?:laufenden\s+)?(?:\w+)?studium\b|\bstudierende[rn]?\b|"
     r"\beingeschriebene[rn]?\s+student", re.I)
 _OR_GRADUATE = re.compile(
     r"\b(?:or|oder)\s+(?:(?:a|ein\w*|have|has|bereits)\s+){0,2}(?:recent(?:ly)?\s+)?(?:\w+\s+)?"
     r"(?:graduate[ds]?\b|absolvent\w*|completed\b|abgeschlossen\w*)|recently graduated|"
-    r"\b(?:completed|graduated|abgeschlossen\w*)\b[^.;]{0,30}\b(?:or|oder)\b[^.;]{0,25}\b(?:enrolled|current\w*|ongoing|laufend\w*)",
+    r"\b(?:completed|graduated|abgeschlossen\w*)\b[^.;]{0,30}\b(?:or|oder)\b[^.;]{0,25}\b(?:enrolled|current\w*|ongoing|laufend\w*)|"
+    # "Bachelor or Master (or currently studying)": the degree is one way, studying the other
+    r"\b(?:bachelor|master|degree|abschluss)\b[^.;]{0,30}(?:\(|,\s*)?\b(?:or|oder)\s+(?:a\s+|ein\s+)?(?:laufend\w*|ongoing|currently|enrolled)",
     re.I)
+# "studying X - or looking for an orientation placement": being enrolled is only one of the ways in
+_NOT_ONLY_STUDENTS = re.compile(
+    r"\b(?:or|oder)\b[^.;]{0,40}?\b(?:orientierung\w*|quereinsteig\w*|du suchst|du hast bereits|you(?:'re| are) looking|"
+    r"gap year|career (?:changer|starter)\w*|self[- ]taught)", re.I)
+# "we are looking for someone to do this alongside their studies"
+_ALONGSIDE = re.compile(r"\b(?:looking for|seeking)\b.{0,200}\balongside (?:their|your) studies\b", re.I)
 STUDENT_TITLE = re.compile(r"werkstudent|working[- ]student|studentische|\bstudent(?:ische)?\s+(?:assistant|job|hilfskraft)|"
                            r"\bpflichtpraktikum", re.I)
 
@@ -144,8 +152,11 @@ ANY_FIELD = re.compile(r"\bany (?:field|discipline|subject|major|background)\b|\
 def _studies(text, part, student_role):
     # "a placement or a project during your studies is enough" asks for no current enrolment
     enrolled = None if re.search(r"\b(?:reicht|genügt)\b", part, re.I) else _ENROLMENT.search(part)
+    if _ALONGSIDE.search(text):
+        enrolled = enrolled or True
     if enrolled:
-        yield "enrolment", {"or_graduate": bool(_OR_GRADUATE.search(text))}
+        other_way = bool(_NOT_ONLY_STUDENTS.search(text))
+        yield "enrolment", {"or_graduate": bool(_OR_GRADUATE.search(text)), **({"optional": True} if other_way else {})}
     cue = (_STUDY_WORD.search(part) or _BACKGROUND.search(part) or _PLAIN_BA.search(part)
            or next(filter(None, (p.search(part) for p in LEVELS.values())), None))
     if not cue:
@@ -163,7 +174,7 @@ def _studies(text, part, student_role):
         enrolled = True
         yield "enrolment", {"or_graduate": bool(_OR_GRADUATE.search(text))}
     if levels and not (enrolled and not re.search(r"abgeschlossen|completed|achieved", part, re.I)):
-        yield "degree_level", {"level": levels[-1], "levels": levels, "similar": bool(_OTHER_ROUTE.search(text) or _EXAMPLE.search(text)),
+        yield "degree_level", {"level": levels[-1], "levels": levels, "similar": bool(_OTHER_ROUTE.search(text) or _EXAMPLE.search(text) or _BROKEN_OFF.search(text)),
                                "plain": bool(_PHD_PLAIN.search(part)),
                                "or_studying": bool(enrolled or re.search(r"\b(?:or|oder)\b[^.;]{0,20}\b(?:laufend|ongoing|enrolled)|"
                                                                          r"\b(?:laufend\w*|ongoing)\s+(?:or|oder)\b|"
@@ -178,6 +189,7 @@ def _studies(text, part, student_role):
                               "similar": bool(SIMILAR.search(text)), "other_route": bool(_OTHER_ROUTE.search(text))}
 
 
+_BROKEN_OFF = re.compile(r"(?:\bor|\boder|\band/or)\s*$", re.I)
 # "or equivalent experience": another route to the same thing. "or a similar field" widens the field, not the degree
 _OTHER_ROUTE = re.compile(
     r"\b(?:equivalent|comparable|similar)\s+(?:practical\s+|professional\s+|work\s+|relevant\s+)?(?:experience|qualification|"
@@ -212,6 +224,8 @@ _AREA = tuple(re.compile(pattern, re.I) for pattern in (
     r"(?:berufserfahrung|praxiserfahrung|praktika|praktikum|werkstudententätigkeit)\s+(?:im bereich|im|in der|in|als)\s+"
     r"(?P<area>[^.;:()!?]{3,120})",
     r"\bbackground in\s+(?P<area>[^.;:()!?]{3,120})",
+    r"(?:fundierte[ns]?\s+(?:fach)?kenntnisse\s+(?:in der|im bereich|in|im)|(?:deep|proven) knowledge of)\s+"
+    r"(?P<area>[^.;:()!?]{3,120})",
     # the area stands before the word: "payroll experience", "SAP-Erfahrung", "Beratungserfahrung"
     r"(?P<area>(?:[\w+#&/]+[- ]){0,3}[\w+#&/]+)[- ]experience\b(?!\s+(?:level|requirement|varies))",
     # "3+ years in a data engineering role"
@@ -236,8 +250,11 @@ _OFFICE = frozenset(("excel", "ms excel", "microsoft excel", "ms office", "micro
                      "microsoft 365", "office 365", "google workspace"))
 
 
+_SAME_WORK = re.compile(r"customer service|kundenservice|kundensupport|kundenbetreuung")
+
+
 def stems(text):
-    return {w[:6] for w in re.findall(r"[a-zäöüß0-9+#&]{2,}", str(text).lower())
+    return {w[:6] for w in re.findall(r"[a-zäöüß0-9+#&]{2,}", _SAME_WORK.sub("customer support", str(text).lower()))
             if w not in _GENERIC_AREA and not w.rstrip("+").isdigit()}
 
 
@@ -312,6 +329,13 @@ _PROFESSION_FIELD = {"lawyer": "law", "solicitor": "law", "barrister": "law", "a
                      "physician": "health", "pharmacist": "health", "teacher": "social sciences", "accountant": "business",
                      "electrician": "engineering"}
 
+# a certificate you need not bring, one for a sick day, one the employer offers you or holds itself
+_NOT_ASKED_CERTIFICATE = re.compile(
+    r"\b(?:no|kein\w*|ohne)\s+(?:[\w-]+\s+){0,2}(?:certificat|zertifi)|"
+    r"(?:certificate|certification|zertifikat)\s+(?:is\s+)?not\s+(?:required|needed|necessary)|"
+    r"\b(?:medical|doctor'?s|sick)[ -](?:certificate|note)|\b(?:ärztliche\w*|krankheits)\w*[^.;]{0,20}attest|"
+    r"\bzertifizierungsangebot|\b(?:weiterbildungs?|schulungs)-\s*und\s+zertifizierungs|"
+    r"\b(?:we are|we're|is|are|ist|sind)\s+(?:\w+\s+){0,2}(?:iso|gmp)\b[^.;]{0,30}certified", re.I)
 _PLACE = r"(?P<place>(?:the\s+)?(?:greater\s+)?[A-ZÄÖÜ][\w.’'-]+(?:\s+(?:am\s+|an der\s+)?[A-ZÄÖÜ][\w.’'-]+){0,3}(?:\s+Bay Area)?)"
 _LIVES = re.compile(
     rf"(?:(?i:\b(?:you|candidates|applicants)\s+(?:must|need to|have to|should)\s+(?:currently\s+)?(?:live|be based|reside|be located)\s+(?:in|near|within)\s+)|"
@@ -333,7 +357,8 @@ def _documents(text, part):
     if match:
         name = (match.group("name") or match.group("bar")).lower()
         yield "certification", {"name": name, "field": _PROFESSION_FIELD.get(name, "law" if "bar" in name else "health")}
-    elif _CERTIFICATE.search(part) and not any(p.search(part) for p in _LICENCES.values()):
+    elif _CERTIFICATE.search(part) and not _NOT_ASKED_CERTIFICATE.search(part) \
+            and not any(p.search(part) for p in _LICENCES.values()):
         yield "certification", {"name": part, "field": ""}
 
 
@@ -343,12 +368,17 @@ def _skill_patterns():
                  if names[0].casefold() not in _OFFICE and names[0].casefold() not in ("english", "german"))
 
 
+_LIGHT = re.compile(r"\b(?:first|basic|some|initial|erste[rn]?|grundlegende[sn]?)\b[^.;]{0,30}?"
+                    r"\b(?:knowledge|understanding|exposure|familiarity|experience|kenntnisse|erfahrung\w*|verständnis)\b|"
+                    r"\bgrundkenntnisse\b", re.I)
+
+
 def _skills(part):
     low = part.casefold()
     found = [names for names, pattern, plain in _skill_patterns()
              if any(n in low for n in plain) and pattern.search(part)]
     if found:
-        yield "skill", {"names": [n[0] for n in found], "spellings": found,
+        yield "skill", {"names": [n[0] for n in found], "spellings": found, "light": bool(_LIGHT.search(part)),
                         "choice": bool(re.search(r"\bor\b|\boder\b|/", part, re.I))}
 
 
@@ -370,7 +400,7 @@ def _read(title, description):
         studies = [(k, d) for k, d in _studies(text, part, student_role)
                    if not (apprenticeship and k == "degree_level")]
         for kind, data in (*studies, *_areas(text, part), *_documents(text, part), *_skills(part)):
-            add(kind, text, mandatory, data)
+            add(kind, text, mandatory and not data.pop("optional", False), data)
         match = _LIVES.search(part)
         if match:
             add("residence", text, mandatory, {"place": match.group("place")})

@@ -187,6 +187,8 @@ def reasons(text, level):
         if RANK[level] >= RANK["c1"]:
             return [("note", f'German is required; your profile says {level.upper()}: "{evidence}"')]
         return [("review", f'German is required; check your {level.upper()} is enough: "{evidence}"')]
+    if status == "ambiguous" and level in ("c2", "native"):
+        return [("note", f'German is mentioned; your {level.upper()} covers whatever is meant: "{evidence}"')]
     if status == "ambiguous":
         return [("review", f'German is mentioned but the requirement is unclear: "{evidence}"')]
     if status == "preferred":

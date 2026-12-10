@@ -6,7 +6,7 @@ states where you may work, and anything the profile and the posting do not settl
 """
 import re
 
-from .rules import document, sections, wording
+from .rules import document, needs, sections, stated, wording
 from .schema import GROUP_CODES, code, is_country_code
 
 WORLDWIDE = ("worldwide", "anywhere", "global")
@@ -61,6 +61,19 @@ _WORKS_AWAY = re.compile(r"\bremote\b|\bhome[- ]?(?:office|based)\b|\bwork(?:ing
                          r"\banywhere\b", re.I)
 
 
+def _named(vacancy):
+    """The countries the location line writes out. Town names do not count here: "Manchester" is in two countries."""
+    return stated.named_countries(str(vacancy.get("location") or ""))
+
+
+def _understood(vacancy):
+    """Was anything the posting asks recognised? If not, a town on the location line is not enough to go on."""
+    description = vacancy.get("description", "")
+    return bool(sections.split(description)[0]) \
+        or any(s.section == "requirements" for s in document.parse(description)) \
+        or any(need["mandatory"] for need in needs.read(vacancy))
+
+
 def inferred_country(vacancy):
     """The one country the location line names, for an on-site looking job; "" whenever there is any doubt."""
     from . import places
@@ -68,9 +81,8 @@ def inferred_country(vacancy):
     line = str(vacancy.get("location") or "")
     if _REMOTE_CUE.search(f"{line} {vacancy.get('title', '')}"):
         return ""
-    description = vacancy.get("description", "")
-    if not sections.split(description)[0] and not any(s.section == "requirements" for s in document.parse(description)):
-        return ""  # no requirements section found: too little of the posting was understood to say more
+    if not _understood(vacancy):
+        return ""
     found = places.named(line)
     if found:
         return next(iter(found)) if len(found) == 1 else ""
@@ -116,7 +128,10 @@ def _out_of_reach(vacancy, home, residence, arrangement):
     here = area.lookup(str(home.get("city") or ""), residence)
     if not here:
         return []
-    far = area.distance_km(vacancy, {"resolved": [{"lat": here[0][2], "lon": here[0][3]}]})
+    # "Standort Erfurt" is Erfurt, and "Burg bei Magdeburg" is as far as Magdeburg
+    line = re.sub(r"\b(?:standort|filiale|niederlassung)\b", " ", str(vacancy.get("location") or ""), flags=re.I)
+    line = re.sub(r"[^,;|/]+\bbei\s+", "", line)
+    far = area.distance_km({**vacancy, "location": line.strip()}, {"resolved": [{"lat": here[0][2], "lon": here[0][3]}]})
     if far is None or far <= FAR_KM:
         return []
     place = str(vacancy.get("location"))[:60]
@@ -208,6 +223,9 @@ def reasons(vacancy, profile):
         found.append(("note", f'No country is recorded; the location "{str(vacancy.get("location"))[:60]}" '
                               f"is in {guess}."))
         condition(guess)
+    elif not country and residence in authorised and residence in _named(vacancy):
+        found.append(("note", f'No country is recorded; its location names {residence}, where you live and may work.'))
+        condition(residence)
     elif not country:
         found.append(("review", "No country given, so work authorisation cannot be checked."))
     elif not is_country_code(country):

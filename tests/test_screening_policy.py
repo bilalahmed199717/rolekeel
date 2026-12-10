@@ -121,6 +121,57 @@ class OutOfReach(unittest.TestCase):
         self.assertEqual(self.where("You enjoy working with people."), "REVIEW")
 
 
+class WhatIsNotAsked(unittest.TestCase):
+    def asked(self, *lines, **vacancy):
+        return {(r["type"], r["mandatory"]) for r in run(*lines, **vacancy)["requirements"]}
+
+    def test_a_certificate_you_need_not_bring(self):
+        self.assertNotIn(("certification", True), self.asked("No medical certificate is required when you are sick."))
+
+    def test_a_certificate_you_must_bring_is_still_asked(self):
+        for line in ("An ISO 27001 auditor certification is required.",
+                     "A Weiterbildung with an IHK Zertifikat is required."):
+            self.assertIn(("certification", True), self.asked(line), line)
+
+    def test_an_advanced_stage_of_studies_asks_for_a_student(self):
+        self.assertIn(("enrolment", True), self.asked("Du befindest dich im fortgeschrittenen Studium."))
+
+    def test_the_employer_describing_itself(self):
+        got = self.asked("Founded by two PhDs with extensive engineering and business experience.",
+                         "Acme is a bootstrapped company with 8 years in market.")
+        self.assertEqual({kind for kind, _ in got} & {"study_field", "experience_area", "experience_years"}, set())
+
+    def test_studying_as_one_way_in_among_others(self):
+        for line in ("You have a Bachelor or Master (or ongoing studies).",
+                     "Du studierst Marketing oder du suchst ein Orientierungspraktikum."):
+            self.assertNotIn(("enrolment", True), self.asked(line), line)
+
+    def test_basic_tool_knowledge_is_noted_not_asked_about(self):
+        line = "First knowledge of Kafka, e.g. from a course, is expected."
+        self.assertEqual(run(line)["decision"], "ELIGIBLE")
+        # without a complete list the tool is unknown, and unknown is still a question
+        open_list = copy.deepcopy(FACTS)
+        del open_list["background"]["experience_complete"]
+        self.assertEqual(run(line, profile=open_list)["decision"], "REVIEW")
+
+
+class WhereAndWhat(unittest.TestCase):
+    def test_a_country_written_on_the_location_line_settles_the_permit(self):
+        listed = run("You enjoy numbers.", country="", location="Austria, Germany, United Kingdom")
+        self.assertEqual(listed["decision"], "ELIGIBLE")
+        self.assertEqual(run("You enjoy numbers.", country="", location="Austria, Spain")["decision"], "REVIEW")
+
+    def test_leading_people_you_have_never_led_is_a_question(self):
+        profile = copy.deepcopy(FACTS)
+        profile["background"]["experience"]["people management"] = 0
+        self.assertEqual(run("You enjoy numbers.", profile=profile, title="Teamleiter Reporting")["decision"], "REVIEW")
+
+    def test_unpaid_or_commission_only_is_a_question(self):
+        profile = {**FACTS, "employment_types": ["full-time"]}
+        self.assertEqual(run("You enjoy numbers.", profile=profile, title="Volunteer Analyst")["decision"], "REVIEW")
+        self.assertEqual(run("This is a commission only position.", profile=profile)["decision"], "REVIEW")
+
+
 class StoredAssessments(unittest.TestCase):
     def test_both_programs_of_one_build_use_the_same_key(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -334,13 +334,15 @@ def requirements(vacancy, profile):
         if need["type"] == "experience_area" and need["quote"] in counted:
             continue
         outcome = _hours(need, facts, vacancy) if need["type"] == "hours" else _COMPARE[need["type"]](need, facts)
-        if need["type"] == "skill" and need["mandatory"]:
+        if need["type"] == "skill" and need["mandatory"] and not need.get("light"):
             _count_skills(need, facts, held, missing)
         if outcome is None:
             continue
         if need["type"] == "experience_area" and need["mandatory"] and isinstance(outcome, dict):
             missing.update(need["areas"])  # a tool counts among the skills asked
         item = {"type": need["type"], "mandatory": need["mandatory"], "status": "", "quote": need["quote"], "why": ""}
+        if need.get("light"):
+            item["light"] = True
         if need["type"] == "experience_years":
             item["years"], item["plain"] = need["years"], need.get("plain", False)
         if isinstance(outcome, dict):  # the number turned out to be a question of the area itself
@@ -360,7 +362,7 @@ def severity(item, policy, most_skills_missing=False):
     status, kind = item["status"], item["type"]
     if not item["mandatory"] or status == MET:
         return None
-    if status == UNKNOWN or kind == "skill" and most_skills_missing:
+    if status == UNKNOWN or kind == "skill" and most_skills_missing and not item.get("light"):
         return "review"
     if kind in ("skill", "other"):
         return "review" if policy == "strict" else "note"

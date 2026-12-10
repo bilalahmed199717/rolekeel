@@ -106,7 +106,7 @@ def _places(sentence, match):
     return found
 
 
-def _named_countries(text):
+def named_countries(text):
     """Every country named in a text; the short forms ("US", "UK") only in capitals."""
     found = set()
     for name, code in COUNTRIES.items():
@@ -155,7 +155,7 @@ def reasons(vacancy, profile):
 
         if _HIRING_LIST.search(sentence) and residence:
             rest = text[max(text.find(sentence), 0):]
-            listed = _named_countries(rest)
+            listed = named_countries(rest)
             if listed and residence not in listed:
                 # a region in the list may well hold your country, so then it stays a question
                 clear = relocate == "no" and not places.names_region(rest)
