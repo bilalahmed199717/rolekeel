@@ -13,7 +13,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from . import settings, tracker
+from . import cache, settings, tracker
 from .schema import WorkspaceError
 from .workspace import Workspace, source_checkout_above
 
@@ -207,6 +207,8 @@ def backup(ws, destination):
         with zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED, strict_timestamps=False) as archive:
             names = []
             for path, name in _files(ws.root):
+                if name.startswith(cache.FOLDER + "/"):
+                    continue  # rebuilt when needed
                 archive.write(path, name)
                 names.append(name)
             archive.writestr(_MANIFEST, f'{{"schema": 1, "files": {len(names)}}}')

@@ -248,17 +248,18 @@ def lane_of(title, source, lanes):
 
 
 # --------------------------------------------------------------------------------------------------------------- state
-def load(ws):
+def load(ws, strict=False):
+    """What is known about the postings. While the file is damaged, readers see the last good copy (or nothing);
+    anything that would write passes `strict` and is refused, so a damaged file is never written over."""
     path = ws.root / "discovery.json"
+    if storage.damaged(path):
+        if strict:
+            raise WorkspaceError("discovery.json is damaged, so nothing was changed. Open Rolekeel and choose Recover.")
+        found = storage.copies(path)
+        return storage.read_json(found[0]) if found else {"schema": 1, "vacancies": {}, "sources": {}}
     if not path.exists():
         return {"schema": 1, "vacancies": {}, "sources": {}}
-    try:
-        data = storage.read_json(path)
-    except ValueError:
-        data = None
-    if not (isinstance(data, dict) and isinstance(data.get("vacancies"), dict) and isinstance(data.get("sources"), dict)):
-        raise WorkspaceError("discovery.json is damaged. Move it away; it will be rebuilt by the next fetch.")
-    return data
+    return storage.read_json(path)
 
 
 def _store(ws, state):
@@ -629,7 +630,7 @@ def keep(ws, ids, today=None):
     today = today or date.today()
     result = {"added": [], "duplicate": [], "missing": []}
     with storage.locked(ws.root / "discovery.json"):
-        state, stored = load(ws), _stored(ws)
+        state, stored = load(ws, strict=True), _stored(ws)
         held = {r["id"]: r for record in _read_left_out(ws).values() for r in record.get("jobs", [])}
         for vacancy_id in dict.fromkeys(ids):
             row = held.get(vacancy_id)
@@ -653,7 +654,7 @@ def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None
     """Run every due source. -> list of summaries; resting sources are reported, not read."""
     today = today or date.today()
     with storage.locked(ws.root / "discovery.json"):
-        state, stored, summaries = load(ws), _stored(ws), []
+        state, stored, summaries = load(ws, strict=True), _stored(ws), []
         for number, source in enumerate(sources):
             progress(number, len(sources), source_key(source))
             until = resting_until(state["sources"].get(source_key(source)), _signature(source, lanes, targeting(ws)))
@@ -672,7 +673,7 @@ def verify(ws, vacancy_ids, today=None, check=boards.check_one):
     today = today or date.today()
     results = []
     with storage.locked(ws.root / "discovery.json"):
-        state = load(ws)
+        state = load(ws, strict=True)
         for vacancy_id in vacancy_ids:
             ws.vacancy(vacancy_id)
             entry = state["vacancies"].setdefault(vacancy_id, {"status": UNVERIFIED})
@@ -700,7 +701,7 @@ def record_observation(ws, vacancy_id, seen, today=None):
     today = today or date.today()
     ws.vacancy(vacancy_id)
     with storage.locked(ws.root / "discovery.json"):
-        state = load(ws)
+        state = load(ws, strict=True)
         _mark(state["vacancies"].setdefault(vacancy_id, {}), seen, today, "seen by you")
         _store(ws, state)
 
@@ -709,7 +710,7 @@ def restore(ws, vacancy_id):
     """Show a dismissed vacancy again."""
     ws.vacancy(vacancy_id)
     with storage.locked(ws.root / "discovery.json"):
-        state = load(ws)
+        state = load(ws, strict=True)
         state["vacancies"].get(vacancy_id, {}).pop("dismissed", None)
         _store(ws, state)
 
@@ -718,7 +719,7 @@ def dismiss(ws, vacancy_id, reason=""):
     """Keep the vacancy, but stop showing it."""
     ws.vacancy(vacancy_id)
     with storage.locked(ws.root / "discovery.json"):
-        state = load(ws)
+        state = load(ws, strict=True)
         entry = state["vacancies"].setdefault(vacancy_id, {"status": UNVERIFIED})
         entry["dismissed"] = reason or "dismissed"
         _store(ws, state)

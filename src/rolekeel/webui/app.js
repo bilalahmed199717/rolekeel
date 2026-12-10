@@ -380,8 +380,20 @@ function chrome(overview) {
   const notes = [];
   if (overview.demo) notes.push("Demo workspace: the person and the vacancies are fictional.");
   if (overview.fictional) notes.push("The profile still describes the fictional demo person. Replace it with your own facts.");
-  notes.push(...plainAll(overview.problems));
-  $("banner").replaceChildren(...notes.map((text) => el("div", { class: "banner wrap", text })));
+  const damaged = overview.damaged || [];
+  const named = new Set(damaged.map((d) => d.message));
+  notes.push(...plainAll(overview.problems.filter((text) => !named.has(text))));
+  $("banner").replaceChildren(...notes.map((text) => el("div", { class: "banner wrap", text })), ...damaged.map(damagedBanner));
+}
+
+/* A record of the data folder that cannot be read: say what recovering costs, and offer it. */
+function damagedBanner(item) {
+  return el("div", { class: "banner wrap" }, el("p", { class: "wrap", text: item.message }),
+    item.can_recover ? actionButton("Recover this file", async () => {
+      message("Answer the question Rolekeel has opened on your screen.");
+      const done = await api("/api/storage/recover", { name: item.name });
+      await changed(done.message);
+    }, null, "Waiting") : null);
 }
 
 /* ------------------------------------------------------------------------------------------------ Today */
@@ -753,17 +765,20 @@ async function vacanciesScreen({ onDirty }) {
 /* ------------------------------------------------------------------------------------------------ Vacancy detail */
 const OUTCOMES = ["assessment", "interview", "offer", "rejected", "withdrawn"];
 
-function outcomeForm(id, suggested, recorded, ctx) {
+function outcomeForm(id, suggested, recorded, ctx, closed) {
   const status = select(OUTCOMES, suggested ? suggested.suggested : "assessment");
   const date = input({ type: "date", value: suggested ? suggested.date : today(), max: today(), required: true });
   const note = input({ maxlength: "2000" });
+  const reopened = el("input", { type: "checkbox" });
   if (ctx) keepFields(ctx, "outcome", { status, date, note });
   return form("Record outcome", async () => {
-    await api("/api/vacancy/status", { id, status: status.value, date: date.value, note: note.value });
+    await api("/api/vacancy/status", { id, status: status.value, date: date.value, note: note.value, reopened: reopened.checked });
     if (recorded) recorded();
     await changed("Outcome recorded.");
-  }, el("div", { class: "fields" }, field("What happened", status), field("On which day", date), field("Note", note, "Optional, for yourself.")));
+  }, [el("div", { class: "fields" }, field("What happened", status), field("On which day", date), field("Note", note, "Optional, for yourself.")),
+    closed ? el("label", { class: "check" }, reopened, "It was reopened, or the rejection or withdrawal was recorded by mistake") : null]);
 }
+const isClosed = (status) => status === "rejected" || status === "withdrawn";
 
 /* Any stored value, as readable nodes. */
 function show(v) {
@@ -904,22 +919,25 @@ async function vacancyScreen(ctx) {
   const canSubmit = d.approved && !d.submitted;
   const note = input({ maxlength: "2000", disabled: !canSubmit });
   const cv = input({ maxlength: "200", disabled: !canSubmit });
-  keepFields(ctx, "submission", { note, cv });
+  const sentOn = input({ type: "date", value: today(), max: today(), required: true, disabled: !canSubmit });
+  keepFields(ctx, "submission", { sentOn, note, cv });
   out.push(card("Submission",
     d.submitted ? el("p", { text: "A submission is recorded for this vacancy." })
       : [el("p", { text: "Rolekeel sends nothing. Submit the application yourself on the employer's site, then record it here." }),
         form("I submitted it", async () => {
           if (!await ask("Record that you have submitted this application yourself? This is recorded once.")) return;
-          await api("/api/vacancy/submitted", { id, note: note.value, cv: cv.value });
+          await api("/api/vacancy/submitted", { id, note: note.value, cv: cv.value, date: sentOn.value });
           ctx.saved("submission");
           await changed("Submission recorded.");
-        }, el("div", { class: "fields" }, field("Note", note, "Optional."), field("CV variant", cv, "Optional name, to compare CV versions later.")),
+        }, el("div", { class: "fields" }, field("Day you sent it", sentOn, "Change it if you sent it earlier."), field("Note", note, "Optional."), field("CV variant", cv, "Optional name, to compare CV versions later.")),
         { disabled: !canSubmit }),
         canSubmit ? null : muted("Available after you have approved this package.")]));
 
   out.push(card("Record a later outcome",
-    recorded ? outcomeForm(id, null, () => ctx.saved("outcome"), ctx)
+    recorded ? outcomeForm(id, null, () => ctx.saved("outcome"), ctx, isClosed(d.status))
       : muted("Available once an application is recorded. If you applied before using Rolekeel, import it under Applications.")));
+
+  if (d.status && d.status !== "seen") out.push(appliedDateCard(ctx, id, d));
 
   if (!d.dismissed) {
     const why = input({ maxlength: "500" });
@@ -933,6 +951,23 @@ async function vacancyScreen(ctx) {
       }, el("div", { class: "fields" }, field("Reason", why, "Optional.")), { class: "" })));
   }
   return out;
+}
+
+/* The day an application was sent, corrected later. The earlier value stays on record. */
+function appliedDateForm(id, current, done, ctx) {
+  const date = input({ type: "date", value: current || "", max: today(), required: true });
+  if (ctx) keepFields(ctx, "applied-date", { date });
+  return form("Correct the date", async () => {
+    await api("/api/vacancy/applied-date", { id, date: date.value });
+    if (done) done();
+    await changed("Application date corrected.");
+  }, el("div", { class: "fields" }, field("Day you sent it", date)));
+}
+function appliedDateCard(ctx, id, d) {
+  return card("Date you applied",
+    el("p", { text: d.applied_on ? "Recorded as sent on " + d.applied_on + "." : "No date is recorded." }),
+    d.corrections.length ? list(d.corrections.map((c) => "Corrected on " + c.date + ": " + (c.from || "no date") + " to " + c.to)) : null,
+    appliedDateForm(id, d.applied_on, () => ctx.saved("applied-date"), ctx));
 }
 
 function folderButton(id) {
@@ -1235,7 +1270,7 @@ function mailCard(ctx, panel, items) {
 
 function showOutcomePanel(panel, application, suggestion, recorded) {
   panel.replaceChildren(card("Record outcome: " + application.company + ", " + application.title,
-    outcomeForm(application.id, suggestion, recorded),
+    outcomeForm(application.id, suggestion, recorded, null, isClosed(application.status || application.now)),
     el("div", { class: "row" }, el("button", { type: "button", class: "quiet", text: "Cancel", onclick: () => panel.replaceChildren() }))));
   panel.scrollIntoView({ block: "nearest" });
   panel.querySelector("select").focus();
@@ -1313,12 +1348,21 @@ async function applicationsScreen(ctx) {
     type: "button", text: "Record outcome", "aria-label": "Record outcome: " + a.title + ", " + a.company,
     onclick: () => showOutcomePanel(panel, a),
   });
+  // imported applications have no vacancy page, so their date is corrected here
+  const redate = (a) => stored.has(a.id) ? null : el("button", {
+    type: "button", text: "Change date", "aria-label": "Change application date: " + a.title + ", " + a.company,
+    onclick: () => {
+      panel.replaceChildren(card("Date you applied: " + a.company + ", " + a.title,
+        appliedDateForm(a.id, a.applied_on, () => panel.replaceChildren())));
+      panel.scrollIntoView({ block: "nearest" });
+    },
+  });
   return [heading("Applications"), importCard(), mailCard(ctx, panel, items), panel,
     items.length ? table(["Job", "Company", "Status", "Applied on", "Source", "Action"], items.map((a) => [
       [stored.has(a.id) ? vacancyLink(a.id, a.title) : el("span", { text: a.title }),
         a.imported ? el("div", { class: "muted", text: "imported" }) : null,
         a.url ? el("div", null, safeLink(a.url, "posting")) : null],
-      a.company, badge(a.status), a.applied_on || "not recorded", a.source, a.status === "seen" ? null : record(a)]))
+      a.company, badge(a.status), a.applied_on || "not recorded", a.source, a.status === "seen" ? null : [record(a), " ", redate(a)]]))
       : empty("No applications recorded yet. Import your history above, or record one from a vacancy after you submit it.")];
 }
 
