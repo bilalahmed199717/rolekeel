@@ -822,10 +822,16 @@ async function vacancyScreen(ctx) {
   const STATES = { met: ["you have it", "good"], unmet: ["not met", "bad"], unknown: ["not known", "warn"], transferable: ["close to yours", "warn"] };
   const asked = (d.requirements || []).length ? card("What the posting asks",
     muted("Read from the posting by fixed rules, which can miss or misread a line. Check the posting itself."),
-    table(["Asked", "Needed?", "You", "Why"], d.requirements.map((r) => {
+    table(["Asked", "Needed?", "You", "Why", "Do you meet it?"], d.requirements.map((r) => {
       const [text, kind] = STATES[r.status] || [r.status, ""];
+      const answer = (value, label) => actionButton(label, async () => {
+        await api("/api/vacancy/answer", { id, type: r.type, sentence: r.quote, answer: value });
+        await changed(value ? "Kept your answer." : "Answer removed.");
+      });
+      const choice = r.answered ? answer("", "Undo")
+        : r.answerable && r.mandatory && r.quote ? el("div", { class: "row" }, answer("yes", "Yes"), answer("partly", "Only related"), answer("no", "No, nothing like it")) : "";
       return [el("div", { class: "wrap", text: r.quote ? plain(r.quote) : r.type.replaceAll("_", " ") }),
-        r.mandatory ? "required" : "preferred", badge(text, text, kind), el("div", { class: "wrap muted", text: plain(r.why) })];
+        r.mandatory ? "required" : "preferred", badge(text, text, kind), el("div", { class: "wrap muted", text: plain(r.why) }), choice];
     }))) : null;
   const strength = d.competitiveness;
   const standing = strength && strength.level !== "unknown" ? card("How strong an application would be",

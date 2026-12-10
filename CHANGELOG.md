@@ -2,6 +2,8 @@
 
 ## 0.2.0 (unreleased, development)
 
+- An open requirement can be answered on the vacancy screen: "yes", "only related" or "no". "no" counts as not met;
+  "yes" settles the line but never makes a job ELIGIBLE by itself
 - Fixed: typed input survives a redraw of the same screen; e-mail suggestions stay after one is recorded; guided setup
   finishes with job titles and no source; an import filter is kept without sources; damaged files are named and no
   longer stop the whole window

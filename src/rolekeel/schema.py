@@ -30,13 +30,14 @@ TABLES = {
     "background": ("student", "graduation", "degree_level", "study_fields", "experience_complete", "licences",
                    "experience"),
 }
-PROFILE_KEYS = ("name", "years_experience", "rules", "notes", *LIST_KEYS, *TABLES)
+PROFILE_KEYS = ("name", "years_experience", "rules", "confirmed", "notes", *LIST_KEYS, *TABLES)
 ARRANGEMENTS = ("remote", "remote-worldwide", "remote-regional", "hybrid", "onsite")
 CONTRACT_TYPES = ("employee", "contractor")
 RELOCATE = ("", "yes", "maybe", "no")
 PERIODS = ("", "year", "month", "hour")
 DEGREE_LEVELS = ("none", "school", "vocational", "bachelor", "master", "doctorate")
 RULE_KEYS = ("phrases", "countries", "decision", "reason")
+CONFIRMED_KEYS = ("employer", "type", "sentence", "answer")
 
 VACANCY_KEYS = ("company", "title", "description", "country", "location", "url", "requisition_id", "arrangement",
                 "remote_countries", "sponsorship", "employment_type", "contract_type", "hours_per_week", "salary",
@@ -193,6 +194,14 @@ def check_profile(data):
             if language.lower() != covered and difflib.SequenceMatcher(None, language.lower(), covered).ratio() >= 0.8:
                 raise WorkspaceError(f"profile.toml: [languages] '{language}': did you mean '{covered}'?")
         _choice(level, LEVELS, f"profile.toml: language level for {language}")
+
+    confirmed = data.get("confirmed", [])
+    if not (isinstance(confirmed, list) and all(isinstance(entry, dict) for entry in confirmed)):
+        raise WorkspaceError("profile.toml: write each answer under its own [[confirmed]] heading.")
+    for entry in confirmed:
+        if set(entry) != set(CONFIRMED_KEYS) or not all(isinstance(v, str) for v in entry.values()):
+            raise WorkspaceError(f"profile.toml: every [[confirmed]] entry has {', '.join(CONFIRMED_KEYS)}, in quotes.")
+        _choice(entry["answer"], ("yes", "partly", "no"), "profile.toml: [[confirmed]] answer")
 
     rules = data.get("rules", [])
     if not (isinstance(rules, list) and all(isinstance(rule, dict) for rule in rules)):
