@@ -299,6 +299,7 @@ def command_app(args):
             raise
         ws = Workspace.create(args.workspace)  # first start: the window then guides the setup
     app = server.create(ws, port=args.port, report=lambda text: print(text, file=sys.stderr))
+    app.warmer.start()
     url = server.address(app)
     out("Rolekeel is running on this computer only. Close it with Ctrl+C.")
     if args.no_window:

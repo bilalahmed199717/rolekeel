@@ -104,6 +104,41 @@ class Job:
 
 
 
+class Warmer:
+    """Reads stored postings in the background, so that the lists are ready when they are opened.
+
+    Off until `start` is called. One thread at a time; a change that arrives while it reads makes it read once more."""
+
+    def __init__(self, server):
+        self.server, self.lock = server, threading.Lock()
+        self.enabled = self.busy = self.again = False
+
+    def start(self):
+        self.enabled = True
+        self.poke()
+
+    def poke(self):
+        with self.lock:
+            if not self.enabled:
+                return
+            self.again = True
+            if self.busy:
+                return
+            self.busy = True
+        threading.Thread(target=self._work, daemon=True).start()
+
+    def _work(self):
+        while True:
+            with self.lock:
+                if not self.again:
+                    self.busy = False
+                    return
+                self.again = False
+            with contextlib.suppress(Exception):  # only a head start: a list reads whatever is missing itself
+                service.daily_list(self.server.workspace)
+                service.vacancies(self.server.workspace)
+
+
 def _verify(ws, body):
     ((_, status, detail),) = discovery.verify(ws, [str(body.get("id", ""))])
     return {"status": status, "detail": detail}
@@ -335,7 +370,9 @@ class Handler(BaseHTTPRequestHandler):
                     self.server.job.start(self.server.workspace, bool(body.get("all")), self.server.report)
                 return self.server.job.snapshot()
             with self.server.writing:  # one change at a time
-                return POST[path](self.server.workspace, body)
+                result = POST[path](self.server.workspace, body)
+            self.server.warmer.poke()
+            return result
 
         self._run(action)
 
@@ -363,6 +400,7 @@ def create(workspace, port=None, token=None, report=print, confirm=window.confir
     server.pick, server.close_window, server.picked = pick, close_window, {}
     server.run_command, server.imap, server.job = run_command, imap, Job()
     server.last_seen = time.monotonic()
+    server.warmer = Warmer(server)
     return server
 
 

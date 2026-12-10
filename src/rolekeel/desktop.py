@@ -194,6 +194,7 @@ def show(webview, ws):
     from . import window as shell
 
     app = server.create(ws, report=log)
+    app.warmer.start()
     view = webview.create_window(TITLE, server.address(app), width=1240, height=860, min_size=(420, 560),
                                  text_select=True, zoomable=True)
 
