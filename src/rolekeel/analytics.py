@@ -5,6 +5,7 @@ Counts and proportions only. No causes are inferred: a rejection or silence does
 import re
 from collections import Counter
 from datetime import date
+from statistics import median
 
 from . import tracker
 
@@ -39,6 +40,81 @@ def _age(record, today):
         return None
 
 
+def _step_date(step):
+    try:
+        return date.fromisoformat(str(step.get("date") or ""))
+    except ValueError:
+        return None
+
+
+def response_days(record):
+    """Days from applying until the first employer response was recorded, or None when the dates do not say."""
+    try:
+        applied = date.fromisoformat(tracker.applied_date(record))
+    except ValueError:
+        return None
+    for step in record.get("history", []):
+        if isinstance(step, dict) and step.get("status") in ("assessment", "interview", "offer", "rejected"):
+            # an imported rejection after an interview carries only the rejection's date, not the first response
+            if (record.get("origin") == "imported" and step["status"] == "rejected"
+                    and RANK.get(str(record.get("furthest_stage")), 0) >= 2):
+                return None
+            on = _step_date(step)
+            return (on - applied).days if on and on >= applied else None
+    return None
+
+
+def _times(rows):
+    found = [d for d in map(response_days, rows) if d is not None]
+    return {"counted": len(found), "median_days": median(found) if len(found) >= SMALL else None,
+            "shortest": min(found, default=None), "longest": max(found, default=None)}
+
+
+def _stalled(rows, today, after):
+    """In assessment or interview, with nothing recorded for `after` days."""
+    found = []
+    for r in rows:
+        if r.get("status") not in ("assessment", "interview"):
+            continue
+        last = max(filter(None, (_step_date(s) for s in r.get("history", []) if isinstance(s, dict))), default=None)
+        if last and (today - last).days >= after:
+            found.append({"id": r.get("id"), "company": r.get("company"), "title": r.get("title"),
+                          "status": r.get("status"), "days": (today - last).days})
+    return sorted(found, key=lambda p: -p["days"])
+
+
+def _recommendations(data):
+    """Plain next steps, from counts only. Nothing here says why anything happened."""
+    n = data["overall"]["applications"]
+    if not n:
+        return []
+    out = []
+    if data["follow_up"]:
+        out.append(f"{len(data['follow_up'])} application(s) have had no recorded response for "
+                   f"{data['follow_up_days']}+ days: look at them and decide about each. Nothing is sent for you.")
+    if data["stalled"]:
+        out.append(f"{len(data['stalled'])} application(s) in assessment or interview have nothing new for "
+                   f"{data['follow_up_days']}+ days: check whether something is waiting for you.")
+    for field, label in (("source", "source"), ("applied_on", "application date")):
+        if data["missing"][field] * 2 > n:
+            out.append(f"Record the {label}: it is missing for {data['missing'][field]} of {n} applications.")
+    if n < SMALL:
+        out.append(f"Only {n} application(s) recorded: too few to compare sources, lanes or CVs. "
+                   f"Comparisons start at {SMALL} per group.")
+        return out
+    for key, label in (("by_source", "source"), ("by_category", "lane"), ("by_cv_variant", "CV")):
+        groups = [(name, g["responses"], g["applications"]) for name, g in data[key].items()
+                  if name != "(not recorded)" and g["applications"] >= SMALL]
+        if len(groups) < 2:
+            continue
+        groups.sort(key=lambda g: (-g[1] / g[2], g[0]))
+        best, worst = groups[0], groups[-1]
+        if best[1] / best[2] - worst[1] / worst[2] >= 0.15:
+            out.append(f"By {label}: {best[0]} has {best[1]} responses in {best[2]} applications, {worst[0]} has "
+                       f"{worst[1]} in {worst[2]}. A difference in counts, not a proven cause.")
+    return out
+
+
 def _group(rows):
     return {"applications": len(rows), "responses": sum(map(responded, rows)),
             "assessments_or_beyond": sum(furthest(r) >= 2 for r in rows),
@@ -54,14 +130,19 @@ def _label(value):
     return (text.casefold() or "(not recorded)"), (text or "(not recorded)")
 
 
-def _breakdown(rows, field, fallback=None):
+def _grouped(rows, field, fallback=None):
+    """-> {name as written: records}, the largest group first."""
     groups, names = {}, {}
     for record in rows:
         value = record.get(field) or (fallback(record) if fallback else "")
         key, written = _label(value)
         names.setdefault(key, written)
         groups.setdefault(key, []).append(record)
-    return {names[key]: _group(members) for key, members in sorted(groups.items(), key=lambda g: (-len(g[1]), g[0]))}
+    return {names[key]: members for key, members in sorted(groups.items(), key=lambda g: (-len(g[1]), g[0]))}
+
+
+def _breakdown(rows, field, fallback=None):
+    return {name: _group(members) for name, members in _grouped(rows, field, fallback).items()}
 
 
 def summary(records, today=None, follow_up_days=14, mature_days=30, category_of=None):
@@ -74,20 +155,26 @@ def summary(records, today=None, follow_up_days=14, mature_days=30, category_of=
     missing = {name: sum(not str(r.get(name) or "").strip() for r in rows)
                for name in ("source", "category", "cv_variant", "url")}
     missing["applied_on"] = sum(not tracker.applied_date(r) for r in rows)
-    return {
+    sources = _grouped(rows, "source")
+    data = {
         "as_of": today.isoformat(),
         "overall": _group(rows),
         "mature": {"days": mature_days, **_group(old)},
         "status_now": dict(Counter(str(r.get("status")) for r in rows)),
         "imported": sum(r.get("origin") == "imported" for r in rows),
         "by_category": _breakdown(rows, "category", category_of and (lambda r: category_of(str(r.get("title") or "")))),
-        "by_source": _breakdown(rows, "source"),
+        "by_source": {name: _group(members) for name, members in sources.items()},
         "by_cv_variant": _breakdown(rows, "cv_variant"),
         "pending": pending,
         "follow_up_days": follow_up_days,
         "follow_up": [p for p in pending if p["days"] is not None and p["days"] >= follow_up_days],
+        "stalled": _stalled(rows, today, follow_up_days),
+        "response_times": {**_times(rows),
+                           "by_source": {name: _times(members) for name, members in sources.items()}},
         "missing": missing,
     }
+    data["recommendations"] = _recommendations(data)
+    return data
 
 
 def _share(part, whole):
@@ -122,7 +209,16 @@ def report(data, limit=10):
                  f"{data['follow_up_days']}+ days. A reminder to look, not a reason to contact anyone by itself.")
     for item in data["follow_up"][:limit]:
         lines.append(f"  {item['days']:>4} days  {item['company']} | {item['title']}  [{item['id']}]")
+    for item in data["stalled"][:limit]:
+        lines.append(f"  {item['days']:>4} days  {item['status']} with nothing new: {item['company']} | "
+                     f"{item['title']}  [{item['id']}]")
+    times = data["response_times"]
+    if times["counted"]:
+        middle = f", median {times['median_days']:g}" if times["median_days"] is not None else ""
+        lines.append(f"Days until a response was recorded ({times['counted']} dated): "
+                     f"{times['shortest']} to {times['longest']}{middle}")
     gaps = ", ".join(f"{name} {count}" for name, count in data["missing"].items() if count)
     lines.append("Not recorded (of " + str(n) + "): " + (gaps or "nothing"))
+    lines += data["recommendations"]
     lines.append("These are counts from your records. They do not show why anything happened.")
     return lines

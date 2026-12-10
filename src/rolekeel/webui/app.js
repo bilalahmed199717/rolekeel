@@ -231,10 +231,11 @@ const SCREENS = [
   { id: "cv", title: "CV", render: cvScreen },
   { id: "profile", title: "Profile", render: profileScreen },
   { id: "sources", title: "Sources", render: sourcesScreen },
+  { id: "data", title: "Your data", render: dataScreen },
 ];
 
 const state = {
-  lane: "", skillLane: "", limit: 25, filter: "", started: false, drafts: new Map(),
+  lane: "", skillLane: "", template: "classic", paper: "", limit: 25, filter: "", started: false, drafts: new Map(),
   job: null, hideSearch: false, // the background search
   approving: "", kept: null, // an approval that is waiting, and answers kept after "No"
   flash: "", closed: false,
@@ -709,7 +710,8 @@ async function vacancyScreen({ arg: id, onDirty }) {
       await changed("Saved " + plain(r.saved) + ". " + (n ? plural(n, "problem") + " found; see Documents." : "No problems found."));
     }, el("div", { class: "fields" }, field("File (.md, .txt, .docx or .pdf, up to 8 MB)", file))),
     el("div", { class: "row" }, folderButton(id),
-      el("button", { type: "button", class: "quiet", text: "Check the documents again", onclick: refresh }))));
+      el("button", { type: "button", class: "quiet", text: "Check the documents again", onclick: refresh })),
+    saveCopies(id, d.files)));
 
   out.push(draftCard(id, d.files));
 
@@ -920,29 +922,47 @@ async function reviewScreen({ arg: id, onDirty }) {
 }
 
 /* A CV draft built from your facts: it selects and orders what you recorded, and writes nothing new. */
+const REQUIREMENT_STATUS = { in_cv: "in the CV", profile_only: "only in your profile: add it to your facts", no_evidence: "nothing recorded" };
+
 function draftCard(id, files) {
-  const exists = files.includes("documents/" + id + "/cv-draft.docx");
-  const draft = state.drafts.get(id);
-  const make = actionButton(exists ? "Replace the draft" : "Draft a CV", async () => {
-    if (exists && !confirm("Overwrite cv-draft.docx? Any edits you made in that file are lost.")) return;
+  const has = (name) => files.includes("documents/" + id + "/" + name);
+  const key = (kind) => kind + ":" + id;
+  const template = select([["classic", "Classic"], ["modern", "Modern"]], state.template, {
+    onchange: (e) => { state.template = e.target.value; },
+  });
+  const paper = select([["", "From your country"], ["a4", "A4"], ["letter", "US Letter"]], state.paper, {
+    onchange: (e) => { state.paper = e.target.value; },
+  });
+  const make = (kind, noun, name, route) => actionButton((has(name) ? "Replace the " : "Draft ") + noun, async () => {
+    if (has(name) && !confirm("Overwrite " + name + "? Any edits you made in that file are lost.")) return;
     const here = stayingHere();
-    const r = await api("/api/vacancy/cv", { id, replace: exists });
-    state.drafts.set(id, r);
+    const r = await api(route, { id, replace: has(name), template: state.template, paper: state.paper });
+    state.drafts.set(key(kind), r);
     if (here()) await changed("Draft saved as " + plain(r.file) + ".");
   }, null, "Drafting");
-  return card("Tailored CV draft",
-    el("p", null, "Builds a Word file from your recorded facts only, putting what this posting names first. Edit your facts under ",
+  const shown = (draft) => draft ? [
+    el("h3", { text: "Preview of " + plain(draft.file) + " as drafted" }),
+    el("div", { class: "pre command", tabindex: "0", text: draft.preview }),
+    draft.to_complete?.length ? [el("h3", { text: "To complete yourself" }), list(draft.to_complete)] : null,
+    draft.requirements?.length ? [el("h3", { text: "What the posting asks, and what backs it" }),
+      table(["Asked", "Backed by"], draft.requirements.map((r) => [r.requirement,
+        REQUIREMENT_STATUS[r.status] + (r.facts.length ? " (" + r.facts.join(", ") + ")" : "")]))] : null,
+    draft.why?.length ? el("details", null, el("summary", { text: "Why each item was chosen" }),
+      list(draft.why.map((w) => w.item + ": " + w.why))) : null,
+    draft.left_out?.length ? el("details", null, el("summary", { text: "Left out, and why" }),
+      list(draft.left_out.map((w) => w.item + ": " + w.why))) : null,
+    draft.excluded?.length ? [el("h3", { text: "Left out because they are not verified or confirmed" }), list(draft.excluded)] : null,
+    draft.check.problems.length ? [el("h3", { text: "Document check problems" }), list(plainAll(draft.check.problems))] : null,
+  ] : null;
+  return card("Tailored CV and cover letter",
+    el("p", null, "Word files built from your recorded facts only, with what this posting names first. Edit your facts under ",
       link("cv", "CV"), "."),
-    exists ? muted("cv-draft.docx is in this vacancy's documents folder. Read and edit it there.") : null,
-    el("div", { class: "row" }, make, exists ? folderButton(id) : null),
-    draft ? [
-      el("h3", { text: "Preview of " + plain(draft.file) + " as drafted" }),
-      el("div", { class: "pre command", tabindex: "0", text: draft.preview }),
-      el("h3", { text: "Named in the posting, not in your records (not added)" }),
-      draft.missing.length ? list(draft.missing) : muted("None from the skill list."),
-      draft.excluded.length ? [el("h3", { text: "Left out because they are not verified or confirmed" }), list(draft.excluded)] : null,
-      draft.check.problems.length ? [el("h3", { text: "Document check problems" }), list(plainAll(draft.check.problems))] : null,
-    ] : null);
+    el("div", { class: "fields" }, field("Design", template), field("Paper", paper)),
+    el("div", { class: "row" }, make("cv", "a CV", "cv-draft.docx", "/api/vacancy/cv"),
+      make("letter", "a cover letter", "cover-letter-draft.docx", "/api/vacancy/letter"),
+      has("cv-draft.docx") || has("cover-letter-draft.docx") ? folderButton(id) : null),
+    has("cover-letter-draft.docx") ? muted("The cover letter has a marked blank for your own words. Fill it in Word before you approve.") : null,
+    shown(state.drafts.get(key("cv"))), shown(state.drafts.get(key("letter"))));
 }
 
 /* Suggestions from your e-mail. Reading changes nothing; you record what you agree with. */
@@ -1129,6 +1149,12 @@ async function insightsScreen() {
       card("All applications", measures(s.overall)),
       card("Sent " + s.mature.days + " or more days ago", s.mature.applications ? measures(s.mature) : muted("None that old yet.")),
       card("Status now", statuses.map(([name, count]) => bar(name, count, n)))),
+    s.recommendations?.length ? card("What the numbers suggest", list(s.recommendations)) : null,
+    s.stalled?.length ? card("Interviews and assessments with no news",
+      table(["Days", "Company", "Job", "Stage"], s.stalled.map((p) => [String(p.days), p.company, p.title, p.status]))) : null,
+    s.response_times?.counted ? card("Time to a response", el("p", null, plural(s.response_times.counted, "dated response") + ": between " +
+      s.response_times.shortest + " and " + s.response_times.longest + " days" +
+      (s.response_times.median_days !== null ? ", half within " + s.response_times.median_days + " days." : "."))) : null,
     card("Follow-up list",
       muted("A reminder to look, not a reason by itself to contact anyone."),
       s.follow_up.length
@@ -1164,6 +1190,10 @@ async function skillsScreen() {
     el("div", { class: "grid" },
       card("Asked for and not in your records", data.missing.length ? rows(data.missing) : muted("Nothing from the skill list.")),
       card("Asked for and already yours", data.yours.length ? rows(data.yours) : muted("None."))),
+    data.recommendations?.length ? card("What to do about it", list(data.recommendations)) : null,
+    data.fit?.closest?.length ? card("Postings closest to your skills",
+      table(["Job", "Company", "You have", "Missing"], data.fit.closest.map((c) =>
+        [vacancyLink(c.id, c.title), c.company, c.held.join(", ") || "-", c.missing.join(", ") || "-"]))) : null,
     card("Yours that no posting names", data.unused.length ? list(data.unused) : muted("None."))];
 }
 
@@ -1644,6 +1674,95 @@ async function sourcesScreen({ overview, onDirty }) {
 /* ------------------------------------------------------------------------------------------------ keep-alive */
 /* The program closes itself a few minutes after the last request, so say we are still here. */
 let lost = false;
+/* ------------------------------------------------------------------------------------------------ your data */
+const sizeText = (bytes) => bytes < 1e6 ? Math.max(1, Math.round(bytes / 1e3)) + " KB" : (bytes / 1e6).toFixed(1) + " MB";
+const WAITING_FOR_YES = "Waiting for your answer in the confirmation box on top of your screen.";
+
+/* Folders and files are chosen in a Windows dialog opened by the program; this page never sends a path. */
+async function dataScreen() {
+  const s = await api("/api/storage");
+  const picked = s.picked || {};
+  const waiting = el("p", { role: "alert", class: "banner" });
+  waiting.hidden = true;
+  const ask = async (path) => {
+    waiting.hidden = false;
+    waiting.textContent = WAITING_FOR_YES;
+    try {
+      return await api(path, {});
+    } finally {
+      waiting.hidden = true;
+    }
+  };
+  const choose = (text, purpose, then) => actionButton(text, async () => {
+    const r = await api("/api/storage/choose", { purpose });
+    if (r.chosen) await (then ? then(r) : refresh());
+  }, { disabled: !s.can_choose }, "Choosing");
+  const open = (text, what) => actionButton(text, () => api("/api/storage/open", { what }), null, "Opening");
+  const chosenLine = (label, value) => value ? el("p", { class: "wrap" }, label + ": ", el("strong", { text: value })) : null;
+
+  const planBox = el("div", { class: "stack" });
+  const showPlan = async (r) => {
+    const plan = r.preview;
+    planBox.replaceChildren(
+      el("p", { class: "wrap", text: plan.action === "use"
+        ? plan.to + " already holds Rolekeel data. Nothing will be copied; Rolekeel will use it as it is."
+        : plan.files + " files (" + sizeText(plan.bytes) + ") will be copied to " + plan.to + ". Every file is checked, and the old folder stays as it is." }),
+      el("div", { class: "row" }, actionButton(plan.action === "use" ? "Use this folder" : "Move my data there", async () => {
+        const done = await ask("/api/storage/move");
+        await changed("Rolekeel now uses " + done.data + ". The old folder was kept. " + (done.schedule || ""));
+      }, { class: "primary" }, "Working")));
+  };
+
+  const out = [heading("Your data"),
+    s.can_choose ? null : muted("Choosing folders needs the installed Rolekeel app for Windows."), waiting,
+    card("Where your data is kept",
+      el("p", { class: "wrap" }, el("strong", { text: s.data })),
+      muted(s.files + " files, " + sizeText(s.bytes) + ": your profile, documents, vacancies, applications and history. Updating or removing Rolekeel keeps this folder."),
+      el("div", { class: "row" }, open("Open folder", "data"), choose("Choose another folder", "data", showPlan)),
+      planBox),
+    card("Back up",
+      el("p", { text: "Writes everything in your data folder into one .zip file. Keep it somewhere safe: it holds your personal data and is not encrypted." }),
+      chosenLine("Backups go to", picked.backup),
+      el("div", { class: "row" }, choose("Choose backup folder", "backup"),
+        actionButton("Back up now", async () => {
+          const r = await api("/api/storage/backup", {});
+          await changed("Backup saved: " + r.saved);
+        }, { class: "primary", disabled: !picked.backup }, "Backing up"))),
+    card("Restore",
+      el("p", { text: "Unpacks a backup into a new or empty folder and switches to it. Nothing in your current folder is changed." }),
+      chosenLine("Backup file", picked["restore-file"]), chosenLine("Restore into", picked["restore-folder"]),
+      el("div", { class: "row" }, choose("Choose backup file", "restore-file"), choose("Choose empty folder", "restore-folder"),
+        actionButton("Restore", async () => {
+          const r = await ask("/api/storage/restore");
+          await changed("Restored. Rolekeel now uses " + r.data + ". " + (r.schedule || ""));
+        }, { disabled: !(picked["restore-file"] && picked["restore-folder"]) }, "Restoring"))),
+    card("Copies for you",
+      el("p", { text: "A folder of your choice for exports, for example your applications as a spreadsheet." }),
+      chosenLine("Export folder", s.export_folder),
+      el("div", { class: "row" },
+        choose(s.export_folder ? "Change export folder" : "Choose export folder", "export", async () => {
+          await api("/api/storage/export-folder", {});
+          await refresh();
+        }),
+        actionButton("Export application history", async () => {
+          const r = await api("/api/storage/export", {});
+          await changed("Saved: " + r.saved);
+        }, { disabled: !s.export_folder }, "Exporting"),
+        s.export_folder ? open("Open export folder", "export") : null))];
+  return out;
+}
+
+/* "Save a copy as" for one application document. */
+function saveCopies(id, files) {
+  const names = files.map((f) => String(f).split("/").pop()).filter(Boolean);
+  if (!names.length) return null;
+  const which = select(names, names[0]);
+  return el("div", { class: "row end" }, field("Save a copy of", which), actionButton("Save as", async () => {
+    const r = await api("/api/vacancy/save-as", { id, name: which.value });
+    if (r.saved) message("Saved a copy: " + r.saved);
+  }, null, "Saving"));
+}
+
 async function ping() {
   if (!token || state.closed) return;
   try {

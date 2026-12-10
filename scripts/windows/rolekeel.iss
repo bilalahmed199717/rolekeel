@@ -1,0 +1,215 @@
+﻿; Rolekeel installer (Inno Setup 6 or newer, https://jrsoftware.org). Built by scripts/build_desktop.py.
+; Installs for the current user only, without administrator rights. Your data is never part of the installation:
+; neither an update nor removal touches the data folder or the settings that name it.
+#ifndef AppVersion
+  #define AppVersion "0.0"
+#endif
+#ifdef TestBuild
+  #define AppName "Rolekeel Test"
+  #define AppGuid "{{6C2B1A0E-55D3-4C8C-9E0B-7E57B0000001}"
+#else
+  #define AppName "Rolekeel"
+  #define AppGuid "{{9B7B2B52-3C1E-4E4B-9C55-2F3E0C6B7D41}"
+#endif
+
+[Setup]
+AppId={#AppGuid}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher=Bilal Ahmed Khanzada
+AppPublisherURL=https://github.com/bilalahmed199717/rolekeel
+DefaultDirName={autopf}\{#AppName}
+DisableDirPage=no
+UsePreviousAppDir=yes
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+LicenseFile={#Source}\licences\Rolekeel.txt
+UninstallDisplayName={#AppName}
+UninstallDisplayIcon={app}\Rolekeel.exe
+SetupIconFile={#Source}\rolekeel.ico
+AppMutex=Rolekeel.Desktop
+OutputDir={#Output}
+OutputBaseFilename=Rolekeel-Setup-{#AppVersion}
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+
+[Tasks]
+Name: "desktopicon"; Description: "Create a &desktop shortcut"
+
+[InstallDelete]
+; files of the version being replaced
+Type: filesandordirs; Name: "{app}\_internal"
+; an earlier installation made by the script-based package: only when its marker file is there
+Type: filesandordirs; Name: "{app}\runtime"; Check: OldScriptInstall
+Type: files; Name: "{app}\setup_rolekeel.py"; Check: OldScriptInstall
+Type: files; Name: "{app}\Uninstall Rolekeel.cmd"; Check: OldScriptInstall
+Type: files; Name: "{app}\READ ME FIRST.txt"; Check: OldScriptInstall
+Type: files; Name: "{app}\rolekeel-install.txt"; Check: OldScriptInstall
+
+[Files]
+Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{userprograms}\{#AppName}"; Filename: "{app}\Rolekeel.exe"; AppUserModelID: "Rolekeel.Desktop"; Comment: "Rolekeel career manager"
+Name: "{userdesktop}\{#AppName}"; Filename: "{app}\Rolekeel.exe"; AppUserModelID: "Rolekeel.Desktop"; Comment: "Rolekeel career manager"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\Rolekeel.exe"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+; a daily task would otherwise keep pointing at a program that is gone
+Filename: "{app}\rolekeel-cli.exe"; Parameters: "schedule remove"; Flags: runhidden; RunOnceId: "schedule"
+
+#ifndef TestBuild
+[UninstallDelete]
+; the window's own cache; never the data folder
+Type: filesandordirs; Name: "{localappdata}\Rolekeel\webview"
+#endif
+
+[Code]
+var
+  DataPage: TInputDirWizardPage;
+  EarlierData: String;
+
+function OldScriptInstall: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\rolekeel-install.txt'));
+end;
+
+function SettingsFile: String;
+begin
+  if GetEnv('ROLEKEEL_CONFIG_DIR') <> '' then  { the same override the program honours }
+    Result := GetEnv('ROLEKEEL_CONFIG_DIR') + '\settings.json'
+  else
+    Result := ExpandConstant('{userappdata}\Rolekeel\settings.json');
+end;
+
+{ /DATA="D:\folder" chooses the data folder in a silent installation }
+function RequestedData: String;
+begin
+  Result := ExpandConstant('{param:DATA|}');
+end;
+
+function WebView2Present: Boolean;
+var
+  Version: String;
+begin
+  Result := (RegQueryStringValue(HKLM32, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version)
+    or RegQueryStringValue(HKCU, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version))
+    and (Version <> '') and (Version <> '0.0.0.0');
+end;
+
+procedure InitializeWizard;
+var
+  Home: String;
+begin
+  Home := GetEnv('USERPROFILE') + '\.rolekeel';
+  if FileExists(Home + '\workspace.json') then
+    EarlierData := Home;
+  DataPage := CreateInputDirPage(wpSelectDir, 'Where should your data be kept?',
+    'Your profile, CVs, letters, vacancies and application history',
+    'This folder is separate from the program. Updating or removing Rolekeel keeps it. ' +
+    'You can move it later inside Rolekeel, under Your data.' + #13#10 + #13#10 +
+    'Choose an empty or new folder, or a folder that already holds Rolekeel data.', False, 'Rolekeel data');
+  DataPage.Add('Data folder:');
+  if RequestedData <> '' then
+    DataPage.Values[0] := RequestedData
+  else if EarlierData <> '' then
+    DataPage.Values[0] := EarlierData
+  else
+    DataPage.Values[0] := ExpandConstant('{userdocs}\Rolekeel data');
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  { an installation that already has a chosen folder keeps it; it is changed inside the app }
+  Result := (PageID = DataPage.ID) and FileExists(SettingsFile) and (RequestedData = '');
+end;
+
+function FolderIsEmpty(Path: String): Boolean;
+var
+  Found: TFindRec;
+begin
+  Result := True;
+  if FindFirst(Path + '\*', Found) then
+  try
+    repeat
+      if (Found.Name <> '.') and (Found.Name <> '..') then
+        Result := False;
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
+function DataFolderProblem(Path: String): String;
+var
+  Folder, Program_: String;
+begin
+  Result := '';
+  Folder := RemoveBackslashUnlessRoot(Path);
+  Program_ := RemoveBackslashUnlessRoot(WizardDirValue);
+  if (Length(Folder) < 4) or ((Copy(Folder, 2, 2) <> ':\') and (Copy(Folder, 1, 2) <> '\\')) then
+    Result := 'Choose a folder with its full path, not a whole drive.'
+  else if Pos(Lowercase(Program_) + '\', Lowercase(Folder) + '\') = 1 then
+    Result := 'Your data must not be inside the program folder.'
+  else if FileExists(Folder) then
+    Result := 'That is a file, not a folder.'
+  else if DirExists(Folder) and (not FileExists(Folder + '\workspace.json')) and (not FolderIsEmpty(Folder)) then
+    Result := 'That folder has other files in it. Choose an empty or new folder.';
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Problem, Target: String;
+begin
+  Result := True;
+  if CurPageID = wpSelectDir then
+  begin
+    Target := WizardDirValue;
+    if DirExists(Target) and (not FolderIsEmpty(Target)) and (not FileExists(Target + '\Rolekeel.exe'))
+      and (not FileExists(Target + '\rolekeel-install.txt')) then
+    begin
+      SuppressibleMsgBox('That folder has other files in it. Choose an empty or new folder for the program.',
+        mbError, MB_OK, IDOK);
+      Result := False;
+    end;
+  end;
+  if CurPageID = DataPage.ID then
+  begin
+    Problem := DataFolderProblem(DataPage.Values[0]);
+    if Problem <> '' then
+    begin
+      SuppressibleMsgBox(Problem, mbError, MB_OK, IDOK);
+      Result := False;
+    end
+    else if (RequestedData = '') and (EarlierData <> '') and (CompareText(RemoveBackslashUnlessRoot(DataPage.Values[0]), EarlierData) <> 0) then
+      Result := SuppressibleMsgBox('Data from an earlier version of Rolekeel is in ' + EarlierData + '.' + #13#10 + #13#10 +
+        'It stays there and is not copied. To move it with a preview and a check, keep that folder here and use ' +
+        'Your data inside Rolekeel.' + #13#10 + #13#10 + 'Use the other folder anyway?',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Code: Integer;
+  Cli: String;
+begin
+  if CurStep <> ssPostInstall then
+    exit;
+  Cli := ExpandConstant('{app}\rolekeel-cli.exe');
+  if (not FileExists(SettingsFile)) or (RequestedData <> '') then
+    if (not Exec(Cli, 'data --use "' + RemoveBackslashUnlessRoot(DataPage.Values[0]) + '"', '', SW_HIDE,
+      ewWaitUntilTerminated, Code)) or (Code <> 0) then
+      SuppressibleMsgBox('The data folder could not be set up. Rolekeel is installed; choose the folder inside it, ' +
+        'under Your data.', mbError, MB_OK, IDOK);
+  Exec(Cli, 'schedule refresh', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if not WebView2Present then
+    SuppressibleMsgBox('Microsoft Edge WebView2 was not found. Rolekeel will open in a browser window instead. ' +
+      'Installing "WebView2 Runtime" from Microsoft gives it its own window.', mbInformation, MB_OK, IDOK);
+end;

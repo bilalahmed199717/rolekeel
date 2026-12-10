@@ -310,11 +310,16 @@ def command_data(args):
 
 def command_cv(args):
     ws = Workspace.open(args.workspace)
-    result = cvgen.write(ws, args.id, replace=args.replace)
+    write = cvgen.write_letter if args.letter else cvgen.write
+    result = write(ws, args.id, replace=args.replace, template=args.template, paper=args.paper)
     out(f"Draft saved: {result['file']}  (built only from your facts; open it, check it, edit it)")
-    if result["missing"]:
+    for line in result.get("report", []):
+        out(line)
+    for line in result.get("to_complete", []):
+        out(f"  [to complete] {line}")
+    if result.get("missing"):
         out("The posting names these, your records do not (not added): " + ", ".join(result["missing"]))
-    if result["excluded"]:
+    if result.get("excluded"):
         out("Left out as not claimable: " + ", ".join(result["excluded"]))
     for text in result["check"]["problems"]:
         out(f"  [problem] {text}")
@@ -349,7 +354,12 @@ def command_mail(args):
 
 def command_schedule(args):
     ws = Workspace.open(args.workspace)
-    if args.action == "install":
+    if args.action == "refresh":  # after an update: an existing task is pointed at the program as it is now
+        at = schedule.time_of(ws)
+        if at:
+            schedule.install(ws, at)
+            out(f"The daily run at {at} was updated.")
+    elif args.action == "install":
         schedule.install(ws, args.time)
         out(f"Scheduled every day at {args.time}. Reports appear in the workspace folder 'reports'.")
     elif args.action == "remove":
@@ -572,13 +582,15 @@ def parser():
         (("--quit-when-closed",), {"action": "store_true", "help": "stop a few minutes after the window is closed"}))
     add("data", command_data, "show or set the folder that holds your data",
         (("--use",), {"help": "use this folder: existing Rolekeel data, or a new empty folder"}))
-    add("cv", command_cv, "draft a tailored CV from your fact registry", vid, (("--replace",), {"action": "store_true"}))
+    add("cv", command_cv, "draft a tailored CV or cover letter from your fact registry", vid,
+        (("--replace",), {"action": "store_true"}), (("--letter",), {"action": "store_true"}),
+        (("--template",), {"choices": cvgen.TEMPLATES}), (("--paper",), {"choices": cvgen.PAPERS}))
     add("skills", command_skills, "which skills postings ask for that you do not list", lane)
     add("mail", command_mail, "suggest outcomes from e-mail (read-only, changes nothing)",
         (("path",), {"nargs": "?", "help": ".eml, a folder of them, or .mbox"}), (("--imap",), {"help": "mail server"}),
         (("--user",), {}), (("--days",), {"type": int, "default": 30}))
     add("schedule", command_schedule, "run 'daily' automatically (nothing is scheduled unless you install it)",
-        (("action",), {"nargs": "?", "choices": ["show", "install", "remove"], "default": "show"}),
+        (("action",), {"nargs": "?", "choices": ["show", "install", "remove", "refresh"], "default": "show"}),
         (("--time",), {"default": "08:00"}))
     add("demo", command_demo, "run the full workflow on fictional data (no accounts, no AI, no network)")
     add("init", command_init, "create your private workspace outside the repository")

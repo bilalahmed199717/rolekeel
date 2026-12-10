@@ -1,0 +1,32 @@
+"""The parts of the desktop start that need no window."""
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from helpers import WorkspaceCase
+
+from rolekeel import desktop, schedule
+
+
+class Desktop(WorkspaceCase):
+    def test_a_separate_settings_folder_is_a_separate_instance(self):
+        with mock.patch.dict(os.environ, {"ROLEKEEL_CONFIG_DIR": "x"}):
+            self.assertNotEqual(desktop.instance_name(), desktop.APP_ID)
+        with mock.patch.dict(os.environ, clear=True):
+            self.assertEqual(desktop.instance_name(), desktop.APP_ID)
+
+    def test_a_command_runs_without_a_console(self):
+        with mock.patch.object(sys, "stdout", None), mock.patch.object(sys, "stderr", None):
+            self.assertEqual(desktop.main(["--workspace", str(self.ws.root), "list"]), 0)
+
+    def test_the_installed_app_schedules_its_own_program(self):
+        with mock.patch.object(sys, "frozen", True, create=True), \
+                mock.patch.object(sys, "executable", str(Path("app") / "rolekeel-cli.exe")):
+            self.assertEqual(schedule.command(self.ws)[0], str(Path("app") / "Rolekeel.exe"))
+            self.assertTrue(schedule.installed_package())
+
+
+if __name__ == "__main__":
+    unittest.main()

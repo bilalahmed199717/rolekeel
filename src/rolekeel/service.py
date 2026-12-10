@@ -204,8 +204,12 @@ def skill_gaps(ws, lane=None):
     return skills.gaps(ws, lane=lane or None)
 
 
-def draft_cv(ws, vacancy_id, replace=False):
-    return cvgen.write(ws, vacancy_id, replace=bool(replace))
+def draft_cv(ws, vacancy_id, replace=False, template=None, paper=None):
+    return cvgen.write(ws, vacancy_id, replace=bool(replace), template=template or None, paper=paper or None)
+
+
+def draft_letter(ws, vacancy_id, replace=False, template=None, paper=None):
+    return cvgen.write_letter(ws, vacancy_id, replace=bool(replace), template=template or None, paper=paper or None)
 
 
 def start_facts(ws):

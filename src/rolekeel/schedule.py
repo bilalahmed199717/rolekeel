@@ -26,6 +26,9 @@ def archive():
 
 
 def command(ws):
+    if getattr(sys, "frozen", False):  # the desktop app: its own program runs the command, without a window
+        program = Path(sys.executable).with_name("Rolekeel.exe")
+        return [str(program), "--workspace", str(ws.root), "daily", "--save"]
     python = Path(sys.executable)
     quiet = python.with_name("pythonw.exe")  # no console window flashes up on Windows
     program = [str(archive())] if archive() else ["-m", "rolekeel"]
@@ -34,7 +37,7 @@ def command(ws):
 
 
 def installed_package():
-    if archive():
+    if getattr(sys, "frozen", False) or archive():
         return True
     try:
         importlib.metadata.version("rolekeel")

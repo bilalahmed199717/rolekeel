@@ -31,12 +31,18 @@ A window with light and dark themes for the daily work: setup, job sources, shor
 and approval, tracking, statistics, skill gaps, CV drafts and the daily schedule. No terminal or file editing is needed.
 It runs on your computer only, and it has no way to send an application.
 
-**Windows, without installing Python.** The build below makes a folder and a zip with its own Python inside; the person
-using it double-clicks `Install Rolekeel.cmd`. No ready-made download is published yet, and the build is not code signed.
+**Windows desktop app.** An installer (`Rolekeel-Setup-<version>.exe`) puts Rolekeel in its own window with its own
+icon. Python is included, no administrator rights are needed, and you choose two folders: one for the program and a
+separate one for your data. Updating or removing the program leaves your data alone. Inside the app, **Your data** moves
+that folder (copy, check, switch; the old one is kept), backs it up, restores it and exports your application history.
+No ready-made download is published yet and nothing is code signed, so Windows warns before first use.
 
 ```bash
-python scripts/build_windows.py --python <folder of a relocatable CPython 3.11+>
+python -m pip install pywebview pyinstaller pillow pypdf phonenumbers   # build tools, in a virtual environment
+python scripts/build_desktop.py                                         # the installer needs Inno Setup 6 or newer
 ```
+
+The window uses Microsoft Edge WebView2, which Windows 11 includes; without it Rolekeel opens in a browser window.
 
 **With Python already installed:**
 
@@ -45,7 +51,7 @@ python scripts/build_app.py        # writes dist/Rolekeel.pyzw: one file, needs 
 python dist/Rolekeel.pyzw          # or double-click it; or, after pip install: rolekeel app
 ```
 
-The window is drawn by the Edge or Chrome you already have (any browser works as a fallback).
+Run this way, the window is drawn by the Edge or Chrome you already have (any browser works as a fallback).
 
 ## Quick start
 
