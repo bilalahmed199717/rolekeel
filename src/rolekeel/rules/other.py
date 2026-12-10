@@ -5,6 +5,7 @@ lists as "none", or on a required native speaker where it lists a lower level. A
 """
 import re
 import unicodedata
+from collections import Counter
 
 from .common import ALIASES, LANGUAGE_CUE, NAMES, STRONG, clause, sentences, soft
 
@@ -99,10 +100,10 @@ def reasons(text, levels, covered):
 def _script(text):
     """The writing system of most letters: 'latin' or the first word of the Unicode name (CYRILLIC, CJK, ARABIC...)."""
     counts = {}
-    for char in text:
+    for char, times in Counter(text).items():  # each distinct character is looked up once
         if char.isalpha():
             name = unicodedata.name(char, "?").split()[0]
-            counts[name] = counts.get(name, 0) + 1
+            counts[name] = counts.get(name, 0) + times
     return max(counts, key=counts.get) if counts else "LATIN"
 
 

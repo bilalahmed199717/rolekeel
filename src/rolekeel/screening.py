@@ -9,6 +9,8 @@ Every vacancy gets exactly one decision:
 The same logic serves every market: wording rules are in `rules/`, places and permits in `location.py`, your wishes in
 `preferences.py`. Unclear information is never treated as met and never treated as a blocker: it goes to REVIEW.
 """
+import copy
+import json
 import re
 
 from . import location, preferences, rules
@@ -92,7 +94,21 @@ def _background(vacancy, profile):
     return found
 
 
+_SEEN = {}
+
+
 def assess(vacancy, profile, extra=()):
+    """The decision for one vacancy; the same input is only read once while the program runs (see `_assess`)."""
+    key = json.dumps([vacancy, profile, list(extra)], sort_keys=True, default=str)
+    found = _SEEN.get(key)
+    if found is None:
+        if len(_SEEN) >= 4000:
+            _SEEN.clear()
+        found = _SEEN[key] = _assess(vacancy, profile, extra)
+    return copy.deepcopy(found)
+
+
+def _assess(vacancy, profile, extra):
     """-> {"decision": ..., "reasons": [(severity, text)]}; severity: block | review | note.
 
     `extra` are further findings, for example requirements a model quoted from the posting (notes): whatever they say,
