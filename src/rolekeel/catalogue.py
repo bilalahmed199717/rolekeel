@@ -9,7 +9,7 @@ import json
 import re
 from pathlib import Path
 
-from . import discovery, occupations, places
+from . import countries, discovery, occupations, places
 from .schema import WorkspaceError
 
 DATA = Path(__file__).with_name("data") / "links.json"
@@ -117,10 +117,25 @@ def _tags(entry):
     return tags
 
 
-def links(country="", profession=""):
+# registers and regulators answer for one profession; the words are what a job title may say
+_KIND_ORDER = {"professional register": 0, "health authority": 1, "public sector jobs": 1, "public employment service": 2,
+               "recognition of qualifications": 3, "association": 4, "specialist job board": 5}
+
+
+def _fits(entry, titles):
+    """1 when the entry names a profession that the titles name, -1 when it names others, 0 when it names none."""
+    words = [w.lower() for w in entry.get("for", [])]
+    if not words or not titles:
+        return 0
+    text = " ".join(t.lower() for t in titles)
+    return 1 if any(w in text for w in words) else -1
+
+
+def links(country="", profession="", titles=()):
     """-> entries for a country code (or "") and a profession group (or ""), the most specific first.
 
-    Each: {id, name, url, kind, note, countries, professions, checked, status, status_text, specific}."""
+    Each: {id, name, url, kind, note, countries, professions, checked, status, status_text, specific}.
+    `titles` (what the person searches for) moves a register of their own profession ahead of those of others."""
     code = places.country_code(country) if country else ""
     group = profession.strip().lower()
     if group and group not in GROUPS and group != "any":
@@ -134,7 +149,9 @@ def links(country="", profession=""):
         tags = _tags(entry)
         if group and group != "any" and not tags & {group, "any"}:
             continue
-        rank = (0 if group and group in tags else 1, 1 if everywhere else 0, 0 if entry["kind"] != "specialist job board" else 1)
+        fit = _fits(entry, titles)
+        rank = (0 if group and group in tags else 1, -fit, _KIND_ORDER.get(entry["kind"], 6) if group and group in tags else 0,
+                1 if everywhere else 0, 0 if entry["kind"] != "specialist job board" else 1)
         result.append((rank, {**entry, "status_text": STATUS.get(entry.get("status", "").split(":")[0], "not checked"),
                               "specific": bool(group and group in tags)}))
     result.sort(key=lambda r: (r[0], r[1]["name"].casefold()))
@@ -149,35 +166,152 @@ def employer_types(profession=""):
     return rows or ANY_EMPLOYERS
 
 
-def guide(ws, country="", profession=""):
+def _scopes(ws, text):
+    """-> [("country", code) | ("region", key-or-name, label, core codes)], in the order the person gave them.
+
+    A country asked for by name is one scope; a region ("EU", "Gulf") is one scope, never its members one by one."""
+    try:
+        profile = ws.profile()
+    except (WorkspaceError, OSError):
+        profile = {}
+    if text:
+        tokens = [t.strip() for t in re.split(r"[,;\n]+", text) if t.strip()]
+    else:
+        tokens = [str(t) for t in discovery.targeting(ws).get("countries", [])] or \
+                 [str(t) for t in profile.get("search", {}).get("countries", [])]
+    regions = profile.get("regions", {})
+    scopes = []
+    for token in tokens:
+        kind = countries.resolve_token(token, regions)
+        if kind[0] == "country":
+            scope = ("country", kind[1])
+        elif kind[0] == "region":
+            scope = ("region", kind[1], countries.LABELS.get(kind[1], token), set(kind[2]))
+        elif kind[0] == "custom":
+            scope = ("region", token.lower(), token, {places.code(c) for c in kind[1]})
+        elif kind[0] == "worldwide":
+            continue
+        else:
+            scope = ("country", places.country_code(token))  # not known: still a section, with the way to find pages
+        if scope not in scopes:
+            scopes.append(scope)
+    scopes = _collapse(scopes)
+    if not text:  # where you live and where your papers allow work count too, after what you asked for
+        home = [places.code(profile.get("location", {}).get("country")), *(places.code(c) for c in profile.get("work_authorisation", []))]
+        covered = {s[1] for s in scopes if s[0] == "country"}.union(*[s[3] for s in scopes if s[0] == "region"])
+        scopes += [("country", c) for c in dict.fromkeys(home) if c and c not in covered]
+    return scopes
+
+
+def _collapse(scopes):
+    """The setup window stores a region as its member countries. When every member of a larger region (the EU, CEE, MENA ...)
+    is there, they are one regional scope at the place of the first of them, and the countries kept apart stay as they are."""
+    named = [s[1] for s in scopes if s[0] == "country"]
+    rest = set(named)
+    found = []
+    for key in sorted(countries.REGIONS, key=lambda k: -len(countries.REGIONS[k][1])):
+        core = set(countries.REGIONS[key][1])
+        if len(core) >= 8 and core <= rest:
+            found.append((key, core))
+            rest -= core
+    if not found:
+        return scopes
+    out, placed = [], set()
+    for scope in scopes:
+        if scope[0] != "country":
+            out.append(scope)
+            continue
+        hit = next(((k, core) for k, core in found if scope[1] in core), None)
+        if not hit:
+            out.append(scope)
+        elif hit[0] not in placed:
+            placed.add(hit[0])
+            out.append(("region", hit[0], countries.LABELS.get(hit[0], hit[0]), hit[1]))
+    return out
+
+
+def _compact(core, own, groups, titles):
+    """A region's member countries, each with its national employment service and, for a profession, its own pages."""
+    rows = []
+    for code in sorted(core - own, key=lambda c: countries.name(c).casefold()):
+        own = lambda e: len(e["countries"]) <= 3  # a page for many countries is the region's, not this country's
+        national = [e for e in links(code, "", titles) if own(e)]
+        pick = [e for g in groups for e in links(code, g, titles) if e["specific"] and own(e)][:1]
+        pick += [e for e in national if e["kind"] == "public employment service"][:1]
+        pick += [] if pick else national[:1]
+        for e in list(dict.fromkeys(e["id"] for e in pick)):
+            e = next(x for x in pick if x["id"] == e)
+            rows.append({"country": code, "country_name": countries.name(code), "name": e["name"], "url": e["url"],
+                         "checked": e.get("checked", ""), "status_text": e["status_text"], "unconfirmed": e.get("unconfirmed", "")})
+    return rows
+
+
+def guide(ws, country="", profession="", titles_text=""):
     """The practical route for this person: what Rolekeel can read for them, what to open themselves, and what to do next.
 
-    Country and profession default to the profile's countries and the titles of the search."""
-    countries = [places.country_code(country)] if country else sorted(discovery.targeting(ws).get("countries", [])
-                                                                       or discovery._wanted_countries(ws))
+    Country and profession default to the profile's countries and the titles of the search. Sections come in the order
+    the countries were given: one per country, one per region (with its national services as a short list), and one
+    "worldwide" section for what is not tied to a country."""
+    scopes = _scopes(ws, str(country or "").strip())
+    codes = [s[1] for s in scopes if s[0] == "country"]
+    every = list(dict.fromkeys(codes + [c for s in scopes if s[0] == "region" for c in sorted(s[3])]))
     try:
         configured, lanes = discovery.configuration(ws)
         titles = discovery.search_titles(ws, lanes=lanes)
     except WorkspaceError:
         titles = []
+    typed = [t.strip() for t in re.split(r"[\n;]+", str(titles_text or "")) if t.strip()]
     if profession:
         groups = [profession.strip().lower()] if profession.strip().lower() in GROUPS else group_of(profession)
         titles = [profession]
+    elif typed:  # the titles being typed in the setup, not saved yet
+        titles = typed
+        groups = groups_of(titles)
     else:
         groups = groups_of(titles)
+
+    def merged(code):
+        """Every page for the country, those for the profession first (several professions: each one's pages first)."""
+        seen, rows = set(), []
+        for found in [links(code, g, titles) for g in groups or [""]]:
+            for e in found:
+                if e["id"] not in seen and "*" not in e["countries"]:
+                    seen.add(e["id"])
+                    rows.append(e)
+        rows.sort(key=lambda e: not e["specific"])
+        return rows
+
+    label = ", ".join(GROUPS[g][0] for g in groups if g in GROUPS) or "any occupation"
+    employers = [row for g in groups or [""] for row in employer_types(g)]
+    employers = list(dict.fromkeys(employers))
     sections = []
-    for code in countries or [""]:
-        for group in groups or [""]:
-            found = links(code, group)
-            sections.append({"country": code, "profession": group,
-                             "label": GROUPS[group][0] if group in GROUPS else "any occupation",
-                             "links": found[:12], "employers": employer_types(group),
+    for scope in scopes:
+        if scope[0] == "country":
+            found = merged(scope[1]) if scope[1] else []
+            sections.append({"kind": "country", "country": scope[1], "country_name": countries.name(scope[1]) if scope[1] else "",
+                             "profession": groups[0] if groups else "", "label": label, "links": found[:14], "employers": employers,
                              # only pages that name no country do not make a list for this one
-                             "no_national_page": bool(code) and not any("*" not in e["countries"] for e in found),
-                             "self_help": SELF_HELP if code else []})
-    chosen = bool(country or profession)
-    return {"countries": countries, "groups": groups, "titles": titles[:6], "sections": sections[:6],
-            "automatic": automatic(countries, groups) if chosen else discovery.suggest_sources(ws), "steps": STEPS}
+                             "no_national_page": bool(scope[1]) and not found, "self_help": SELF_HELP if scope[1] else []})
+        else:
+            _, key, name, core = scope
+            regional = [e for e in merged("") if "*" not in e["countries"] and core and core <= set(e["countries"])]
+            sections.append({"kind": "region", "country": "", "country_name": name, "profession": groups[0] if groups else "",
+                             "label": label, "links": regional[:8], "employers": [], "no_national_page": False, "self_help": [],
+                             "nationals": _compact(core, set(codes), groups, titles)})
+    # one block for what is not tied to a country: United Nations, research and aid boards ...
+    world, seen = [], set()
+    for g in groups or [""]:
+        for e in links("", g, titles):
+            if "*" in e["countries"] and e["id"] not in seen:
+                seen.add(e["id"])
+                world.append(e)
+    if world:
+        sections.append({"kind": "worldwide", "country": "", "country_name": "Worldwide", "profession": "", "label": label,
+                         "links": world[:10], "employers": [], "no_national_page": False, "self_help": []})
+    chosen = bool(country or profession or typed)
+    named = [s[1] if s[0] == "country" else s[2] for s in scopes]
+    return {"countries": named, "groups": groups, "titles": titles[:6], "sections": sections,
+            "automatic": automatic(every, groups) if chosen else discovery.suggest_sources(ws), "steps": STEPS}
 
 
 SELF_HELP = [
@@ -214,13 +348,18 @@ STEPS = [
 
 def render(sections, out=print):
     for section in sections:
-        out(f"\n== {section['country'] or 'any country'}: {section['label']} ==")
+        kind = section.get("kind", "country")
+        name = section.get("country_name") or section["country"] or "any country"
+        out(f"\n== {name}: {section['label']} ==" if kind != "worldwide" else "\n== Worldwide (not tied to a country) ==")
         for e in section["links"]:
-            out(f"  {e['name']} ({e['kind']})\n    {e['url']}\n    {e['note']} [checked {e.get('checked', '?')}: {e['status_text']}]")
+            out(f"  {e['name']} ({e['kind']})\n    {e['url']}\n    {e['note']} [checked {e.get('checked', '?')}: {e['status_text']}]"
+                + (f" Unconfirmed: {e['unconfirmed']}" if e.get("unconfirmed") else ""))
+        for row in section.get("nationals", []):
+            out(f"  {row['country_name']}: {row['name']} - {row['url']}")
         if section.get("no_national_page"):
             for line in section["self_help"]:
                 out("  " + line)
         if section["employers"]:
             out("  Employers to look for:")
-            for kind, where in section["employers"]:
-                out(f"    - {kind}: {where}")
+            for kind_, where in section["employers"]:
+                out(f"    - {kind_}: {where}")

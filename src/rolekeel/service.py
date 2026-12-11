@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import sys
+import time
 import tomllib
 from datetime import date, datetime
 from pathlib import Path
@@ -84,6 +85,11 @@ def overview(ws):
     except (OSError, ValueError, AttributeError):
         demo = False
     last = max((h.get("last_success", "") for h in state["sources"].values()), default="")
+    note = state.get("last_search") if isinstance(state.get("last_search"), dict) else None
+    if not last:  # a reading that found nothing still counts as a reading
+        stamps = [time.strftime("%Y-%m-%d", time.localtime(h["read_at"])) for h in state["sources"].values()
+                  if isinstance(h.get("read_at"), (int, float))]
+        last = max([*stamps, (note or {}).get("at", "")[:10]], default="")
     try:
         choices = followups.load(ws, records or [])
     except WorkspaceError as error:
@@ -94,7 +100,7 @@ def overview(ws):
     return {
         "version": __version__, "demo": demo, "name": str(profile.get("name") or ""), "damaged": broken,
         "profile_filled": _filled(profile), "fictional": not demo and profile.get("name") in FICTIONAL_NAMES,
-        "has_sources": discovery.has_sources(ws), "last_discovery": last,
+        "has_sources": discovery.has_sources(ws), "last_discovery": last, "last_search": note,
         "vacancies": len(ws.vacancy_ids()), "applications": stats["overall"]["applications"],
         "waiting": len(stats["pending"]), "follow_up": len(stats["follow_up"]), "problems": problems,
     }
@@ -346,6 +352,33 @@ CONFIRM_WORD = "APPROVE"
 _PREVIEW = 20_000
 
 
+# The open points that are a requirement of the posting get a Yes / Only related / No answer, like the rows of the vacancy
+# page; a "No" to a legal bar (right to work, residence) must say that you understand that it may exclude you.
+UNDERSTOOD = "I understand this may exclude me."
+_QUOTE = re.compile(r'"(.*)"', re.S)
+_LEGAL = {"authorisation", "residence"}
+_LEGAL_WORDS = re.compile(r"authori[sz]ation|right to work|sponsor|visa|work permit|resident|must live|reside", re.I)
+
+
+def question_kinds(package):
+    """-> {condition key: {"type", "legal", "choices"}} for the open points that are a requirement of the posting."""
+    open_items = [r for r in package["eligibility"].get("requirements", [])
+                  if r.get("status") in (compare.UNKNOWN, compare.TRANSFERABLE) and r.get("mandatory")]
+    found = {}
+    for key, text in package["conditions"]:
+        quoted = _QUOTE.search(text)
+        item = next((r for r in open_items if quoted and r.get("quote") and r["quote"][:150] == quoted.group(1)), None)
+        kind = item["type"] if item else ("authorisation" if not quoted and _LEGAL_WORDS.search(text) else "")
+        if not kind:
+            continue
+        can = kind == "hours" or bool(item and item.get("routine"))
+        found[key] = {"type": kind, "legal": kind in _LEGAL, "can": can,
+                      "choices": [["yes", "Yes, I can." if can else "Yes, I meet this."],
+                                  *([] if can else [["partly", "Only related."]]),
+                                  ["no", "No, I cannot." if can else "No, I do not meet this."]]}
+    return found
+
+
 def approval_review(ws, vacancy_id):
     """Everything the window shows before an approval: the same review the command line uses, plus readable documents."""
     package = approvals.review(ws, vacancy_id)
@@ -359,9 +392,12 @@ def approval_review(ws, vacancy_id):
         previews.append({"name": path.relative_to(ws.documents / vacancy_id).as_posix(), "text": text[:_PREVIEW], "cut": len(text) > _PREVIEW, "note": note})
     ledger = _ledger(ws, vacancy_id)
     vacancy = package["vacancy"]
+    kinds = question_kinds(package)
     return {"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"], "url": vacancy.get("url", ""),
             "decision": package["eligibility"]["decision"], "blockers": package["blockers"],
-            "questions": [{"key": key, "text": _named(text, _record_names(ws))} for key, text in package["conditions"]],
+            "questions": [{"key": key, "text": _named(text, _record_names(ws)), **({"choices": kinds[key]["choices"], "legal": kinds[key]["legal"],
+                                                                         "understood": UNDERSTOOD} if key in kinds else {})}
+                          for key, text in package["conditions"]],
             "documents": previews, "digest": package["digest"], "confirm_word": CONFIRM_WORD,
             "minimum_answer": approvals.MINIMUM_ANSWER,
             "approved": any(r.get("kind") == "approval" and r.get("digest") == package["digest"]
@@ -382,6 +418,11 @@ def check_approval(ws, vacancy_id, body):
         raise WorkspaceError("Answers must be text.")
     if any(len(answers.get(key, "").strip()) < approvals.MINIMUM_ANSWER for key, _ in package["conditions"]):
         raise WorkspaceError(f"Answer every open question (at least {approvals.MINIMUM_ANSWER} characters each).")
+    for key, kind in question_kinds(package).items():
+        # saying that you have no right to work or residence is allowed, but only knowing what it means
+        if kind["legal"] and answers.get(key, "").strip().lower().startswith("no") and UNDERSTOOD not in answers[key]:
+            raise WorkspaceError("You answered No to a legal requirement (right to work or residence). Tick that you understand "
+                                 "it may exclude you, or change the answer. Nothing was approved.")
     if str(body.get("word", "")).strip() != CONFIRM_WORD:
         raise WorkspaceError(f"Type {CONFIRM_WORD} to confirm. Nothing was approved.")
     return package, answers
@@ -635,8 +676,8 @@ def read_posting(ws, body):
             "duplicate": {k: same[k] for k in ("id", "company", "title")} if same else None}
 
 
-def discovery_guide(ws, country="", profession=""):
-    return catalogue.guide(ws, str(country or ""), str(profession or ""))
+def discovery_guide(ws, country="", profession="", titles=""):
+    return catalogue.guide(ws, str(country or "")[:300], str(profession or "")[:100], str(titles or "")[:1000])
 
 
 def find_careers(ws, address, look=False):

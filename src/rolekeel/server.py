@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from . import appstate, approvals, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
+from . import appstate, approvals, boards, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
 from .schema import WorkspaceError
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
@@ -65,7 +65,7 @@ GET = {
     "/api/facts": lambda ws, q: service.facts_text(ws),
     "/api/careers": lambda ws, q: service.career_advice(ws),
     "/api/sources/overview": lambda ws, q: service.source_overview(ws),
-    "/api/sources/guide": lambda ws, q: service.discovery_guide(ws, q.get("country", ""), q.get("profession", "")),
+    "/api/sources/guide": lambda ws, q: service.discovery_guide(ws, q.get("country", ""), q.get("profession", ""), q.get("titles", "")),
     "/api/discovery/left-out": lambda ws, q: {**discovery.left_out(ws), "suggested": discovery.suggest_titles(ws)},
 }
 
@@ -75,7 +75,8 @@ class Job:
 
     def __init__(self):
         self.lock = threading.Lock()
-        self.state = {"running": False, "done": 0, "total": 0, "current": "", "sources": [], "error": ""}
+        self.state = {"running": False, "done": 0, "total": 0, "current": "", "sources": [], "error": "", "count": 0,
+                      "cancelling": False, "phase": ""}
 
     def snapshot(self):
         with self.lock:
@@ -85,18 +86,31 @@ class Job:
         with self.lock:
             self.state.update(values)
 
+    def cancel(self):
+        """Stop after the page being read: what was read is kept, and the next search goes on from there."""
+        with self.lock:
+            if not self.state["running"]:
+                return
+            self.state["cancelling"] = True
+        boards.WATCH["stop"].set()
+
     def start(self, ws, everything, report):
         configuration = discovery.configuration(ws)  # a mistake in the sources is reported at once
         sandbox.check_sources(configuration[0])
         with self.lock:
             if self.state["running"]:
                 return
-            self.state.update(running=True, done=0, total=len(configuration[0]), current="", sources=[], error="")
+            self.state.update(running=True, done=0, total=len(configuration[0]), current="", sources=[], error="",
+                              count=0, cancelling=False, phase="reading")
+        boards.WATCH["stop"].clear()
+        boards.WATCH["count"] = lambda n: self.update(count=n)
 
         def work():
             try:
                 found = discovery.run(ws, *configuration, everything=everything,
-                                      progress=lambda done, total, key: self.update(done=done, current=key))
+                                      progress=lambda done, total, key: self.update(done=done, current=key, count=0, phase="reading"),
+                                      phase=lambda what, n: self.update(phase=what, count=n),
+                                      cancelled=boards.WATCH["stop"].is_set)
                 with contextlib.suppress(Exception):  # names for the new jobs; without them their ids are shown
                     for summary in found:
                         summary["titles"] = {i: f"{v['title']}, {v['company']}"
@@ -111,7 +125,8 @@ class Job:
                 report(f"{type(error).__name__}: {error}")
                 self.update(error="The run stopped unexpectedly. Nothing already saved is lost.")
             finally:
-                self.update(running=False, current="")
+                boards.WATCH["count"] = None
+                self.update(running=False, current="", cancelling=False)
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -380,7 +395,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._own_address():
             return self._send(403, {"error": "refused"})
         path = urlsplit(self.path).path
-        if path not in POST and path not in OWN_WINDOW and path != "/api/discovery/start":
+        if path not in POST and path not in OWN_WINDOW and path not in ("/api/discovery/start", "/api/discovery/cancel"):
             return self._send(404, {"error": "not found"})
         if not self._allowed():
             return self._send(401, {"error": "Open Rolekeel from the address it printed."})
@@ -403,6 +418,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise WorkspaceError("Expected an object.")
             if path in OWN_WINDOW:
                 return OWN_WINDOW[path](self.server, body)
+            if path == "/api/discovery/cancel":
+                self.server.job.cancel()
+                return self.server.job.snapshot()
             if path == "/api/discovery/start":
                 with self.server.writing:  # never while the data folder is being switched
                     self.server.job.start(self.server.workspace, bool(body.get("all")), self.server.report)

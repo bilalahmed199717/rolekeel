@@ -2,6 +2,19 @@
 
 ## 0.2.0 (unreleased, development)
 
+Window fixes after an independent test:
+
+- Guided setup has no German default any more (one English language row, neutral placeholders; the Germany job board is offered
+  only to someone who searches there). The guide of public pages shows every country asked for, in the order given, one
+  "Worldwide" block for what is not tied to a country, one block for a region with its national services as a short list, a
+  nurse's own register first, and new entries (Brazil, the Gulf states, Philippines, Singapore, Nigeria, international school
+  boards, link only); an entry not confirmed says so.
+- Today states what the last search read; a running search shows its source and count, can be stopped, and a reload with typed
+  input asks inside the window instead of the browser's own box (which stopped the window).
+- In the approval screen every open requirement of the posting is answered Yes / Only related / No; a No to a right-to-work or
+  residence requirement needs the sentence "I understand this may exclude me."
+- At 125 % scaling or a low window the menu scrolls with the page, so Close Rolekeel is reached without a second scrollbar.
+
 Sources, worldwide:
 
 - Two more remote job feeds with their own terms and credit lines: Remotive (read at most every 6 hours) and Remote OK.

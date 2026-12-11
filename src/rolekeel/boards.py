@@ -637,6 +637,11 @@ def fetch(kind, board, timeout=30, company="", get=None, countries=(), pages=Non
     return parse(kind, board, payload, company)
 
 
+# One search at a time runs in a window: whether it was asked to stop, and where it has got to. A stopped list is
+# kept as far as it was read, like one that ran out of time, and the next search goes on from there.
+WATCH = {"stop": threading.Event(), "count": None}
+
+
 def _walk(read, first, ahead, most, deadline, resume, number, wanted=None):
     """Read a newest-first list page by page: from its start, and, where an earlier search stopped part way, jump
     to that place once the start has caught up with what that search saw. A later page that cannot be read keeps the
@@ -663,10 +668,12 @@ def _walk(read, first, ahead, most, deadline, resume, number, wanted=None):
         total = count if count is not None else total
         ids = [str(number(x)) for x in page if isinstance(x, dict)]
         head = head or ids[:50]
+        if WATCH["count"]:
+            WATCH["count"](len(entries))
         if following is not None and saved is not None and not jumped and known.intersection(ids):
             jumped, following = True, ahead(saved, following, most - used > 1)
         token = following
-        if wanted and wanted in ids or used >= most or deadline and time.monotonic() > deadline:
+        if wanted and wanted in ids or used >= most or deadline and time.monotonic() > deadline or WATCH["stop"].is_set():
             break
     return entries, total, token, jumped, head
 

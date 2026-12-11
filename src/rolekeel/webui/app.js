@@ -494,14 +494,29 @@ function renderJob() {
   let box = $("job").firstElementChild;
   if (!box) {
     box = el("section", { class: "card hint job" }, el("p", { role: "status" }),
-      el("progress", { "aria-label": "Sources read" }));
+      el("progress", { "aria-label": "Sources read" }),
+      el("div", { class: "row" }, el("button", { type: "button", class: "quiet", text: "Stop the search", onclick: stopSearch }),
+        el("span", { class: "muted", text: "What was read so far is kept; the next search goes on from there." })));
     $("job").replaceChildren(box);
   }
-  const [text, bar_] = box.children;
-  text.textContent = "Finding new jobs: " + (job.current ? "reading " + sourceName(job.current) + " " : "")
-    + "(" + Math.min(job.done + 1, job.total) + " of " + job.total + "). You can keep using the window.";
+  const [text, bar_, stop] = box.children;
+  const judging = job.phase === "judging";
+  const counting = job.count ? ", " + plural(job.count, "posting") + (judging ? " read, now being compared with your titles and profile (a long list can take a minute or two)" : " read so far") : "";
+  text.textContent = job.cancelling
+    ? (judging ? "Finishing the postings already read" : "Stopping the search after the page being read") + (job.current ? " from " + sourceName(job.current) : "") + ". Nothing already read is lost."
+    : "Finding new jobs: " + (job.current ? "reading " + sourceName(job.current) + " " : "")
+      + "(" + Math.min(job.done + 1, job.total) + " of " + job.total + ")" + counting + ". A large source is read page by page and slowly, "
+      + "which can take a minute or two. You can keep using the window.";
+  stop.querySelector("button").disabled = !!job.cancelling;
   bar_.max = Math.max(1, job.total);
   bar_.value = job.done;
+}
+
+async function stopSearch() {
+  try {
+    state.job = await api("/api/discovery/cancel", {});
+    renderJob();
+  } catch (error) { fail(error); }
 }
 
 /* Redraw a screen that shows search results, unless you are typing on it. */
@@ -640,6 +655,14 @@ async function todayScreen(ctx) {
     + " · " + overview.waiting + " waiting for a response · ",
     overview.follow_up ? link("insights/follow-up", overview.follow_up + " to follow up") : "0 to follow up",
     " · sources last read: " + (overview.last_discovery || "never")));
+  const lastJob = state.job;
+  const cardShown = lastJob && !lastJob.running && !state.hideSearch && (lastJob.sources.length || lastJob.error);
+  if (overview.last_search && !cardShown) {
+    const n = overview.last_search;
+    out.push(el("p", { class: "muted", role: "status" }, el("strong", { text: "Last search" }), " (" + n.at + "): read " + plural(n.read, "posting")
+      + ", " + n.new + " new, " + n.matched + " matched your titles"
+      + (n.failed ? ", " + plural(n.failed, "source") + " could not be read" : "") + (n.resting ? ", " + plural(n.resting, "source") + " resting" : "") + "."));
+  }
 
   const job = state.job;
   if (job && !job.running && !state.hideSearch && (job.sources.length || job.error)) {
@@ -759,7 +782,7 @@ function addJobForm(open) {
   const f = {
     company: input({ required: true }), title: input({ required: true }),
     url: input({ type: "url", placeholder: "https://" }), location: input({}),
-    country: input({ placeholder: "DE or Germany" }),
+    country: input({ placeholder: "for example Canada, or CA" }),
     arrangement: select([["", "Not said"], ["onsite", "On site"], ["hybrid", "Hybrid"], ["remote", "Remote"]], ""),
     description: el("textarea", { rows: "9", required: true }),
   };
@@ -1233,32 +1256,62 @@ async function reviewScreen(ctx) {
   const changedSince = !!typed && typed.digest !== r.digest;
   const locked = r.approved || r.submitted || r.blockers.length > 0;
 
-  const areas = r.questions.map((q) => ({ key: q.key, text: q.text, area: el("textarea", { rows: "2", value: kept[q.key] || "", disabled: waiting }) }));
+  // a requirement of the posting is answered Yes / Only related / No (free text only adds to it); the other points are words
+  const areas = r.questions.map((q) => {
+    if (!q.choices) return { key: q.key, text: q.text, area: el("textarea", { rows: "2", value: kept[q.key] || "", disabled: waiting }) };
+    let before = {};
+    try { before = JSON.parse(kept[q.key] || "{}") || {}; } catch (error) { before = {}; }
+    const name = "q" + q.key;
+    const radios = q.choices.map(([value, label]) => {
+      const radio = el("input", { type: "radio", name, value, disabled: waiting });
+      radio.checked = before.c === value;
+      return { value, radio, node: el("label", { class: "check" }, radio, " " + label.replace(/\.$/, "")) };
+    });
+    const understood = el("input", { type: "checkbox", disabled: waiting });
+    understood.checked = !!before.u;
+    const note = el("label", { class: "check caution-text" }, understood, " " + q.understood.replace(/\.$/, "") + " (this is a legal requirement)");
+    const extra = el("textarea", { rows: "2", value: before.t || "", disabled: waiting, "aria-label": "Add words of your own (optional)", placeholder: "Add words of your own (optional)" });
+    const chosen = () => (radios.find((x) => x.radio.checked) || {}).value || "";
+    const sync = () => { note.hidden = !(q.legal && chosen() === "no"); };
+    for (const x of radios) x.radio.addEventListener("change", sync);
+    sync();
+    const group = el("fieldset", { class: "choice" }, el("legend", { text: plain(q.text) }),
+      el("div", { class: "row" }, radios.map((x) => x.node)), note, extra);
+    const label = (value) => (q.choices.find(([v]) => v === value) || ["", ""])[1];
+    return { key: q.key, text: q.text, node: group, inputs: [...radios.map((x) => x.radio), understood, extra],
+      value: () => chosen() ? [label(chosen()), q.legal && chosen() === "no" && understood.checked ? q.understood : "", extra.value.trim()].filter(Boolean).join(" ") : "",
+      ready: () => !!chosen() && (!(q.legal && chosen() === "no") || understood.checked),
+      keep: () => (chosen() || extra.value.trim()) ? JSON.stringify({ c: chosen(), u: understood.checked, t: extra.value }) : "" };
+  });
   const word = input({ autocomplete: "off", spellcheck: "false", disabled: waiting });
   const button = el("button", { type: "button", class: "primary", text: "Approve this package" });
   const need = el("p", { class: "muted", role: "status" });
-  const answered = (a) => [...a.area.value.trim()].length >= r.minimum_answer;
+  const answered = (a) => a.ready ? a.ready() : [...a.area.value.trim()].length >= r.minimum_answer;
   const check = () => {
     const open = areas.filter((a) => !answered(a)).length;
     const wordOk = word.value.trim() === r.confirm_word;
     button.disabled = waiting || open > 0 || !wordOk;
-    need.textContent = waiting ? "" : open ? plural(open, "question") + " still to answer (at least " + r.minimum_answer + " characters each)."
+    need.textContent = waiting ? "" : open ? plural(open, "question") + " still to answer (choose an answer; other points need at least " + r.minimum_answer + " characters)."
       : wordOk ? "" : "Type " + r.confirm_word + " to enable the button.";
   };
   ctx.keep("review", () => {
-    const answers = Object.fromEntries(areas.filter((a) => a.area.value).map((a) => [a.key, a.area.value]));
+    const answers = Object.fromEntries(areas.map((a) => [a.key, a.keep ? a.keep() : a.area.value]).filter(([, v]) => v));
     return Object.keys(answers).length ? { digest: r.digest, answers } : undefined;
   });
-  for (const node of [...areas.map((a) => a.area), word]) node.addEventListener("input", check);
+  for (const node of [...areas.flatMap((a) => a.inputs || [a.area]), word]) {
+    node.addEventListener("input", check);
+    node.addEventListener("change", check);
+  }
   check();
-  onDirty(() => !locked && !waiting && state.approving !== id && areas.some((a) => a.area.value.trim()));
+  onDirty(() => !locked && !waiting && state.approving !== id && areas.some((a) => a.keep ? a.keep() : a.area.value.trim()));
 
   button.addEventListener("click", async () => {
     if (button.disabled) return;
-    const answers = Object.fromEntries(areas.map((a) => [a.key, a.area.value]));
+    const answers = Object.fromEntries(areas.map((a) => [a.key, a.value ? a.value() : a.area.value]));
+    const kept_ = Object.fromEntries(areas.map((a) => [a.key, a.keep ? a.keep() : a.area.value]));
     const body = { id, digest: r.digest, answers, word: word.value };
     state.approving = id;
-    state.kept = { id, digest: r.digest, answers };
+    state.kept = { id, digest: r.digest, answers: kept_ };
     $("messages").replaceChildren();
     await refresh(); // shows the waiting notice
     let problem = "";
@@ -1333,8 +1386,8 @@ async function reviewScreen(ctx) {
   } else {
     out.push(card("Your confirmation",
       changedSince ? el("p", { class: "banner", text: "The package changed since you wrote your answers, so they were cleared. Read it again and answer afresh." }) : null,
-      areas.length ? [el("p", { text: "Answer each open point in your own words: what you checked." }),
-        areas.map((a) => field(plain(a.text), a.area, "", "question"))] : muted("There are no open questions for this package."),
+      areas.length ? [el("p", { text: "Answer each open point: choose Yes, Only related or No for a requirement of the posting, and write what you checked for the others." }),
+        areas.map((a) => a.node || field(plain(a.text), a.area, "", "question"))] : muted("There are no open questions for this package."),
       field("Type " + r.confirm_word + " to confirm that you have read the documents", word),
       need,
       waiting ? el("div", { class: "banner", role: "alert" },
@@ -2119,7 +2172,7 @@ function guidedForm(values) {
     name: input({ value: values.name, required: true, autocomplete: "off" }),
     email: input({ type: "email", value: values.email, autocomplete: "off" }),
     phone: input({ value: values.phone, autocomplete: "off", placeholder: "+" }),
-    country: countryBox(values.country, { placeholder: "Germany, Deutschland, DE ...", "aria-label": "Country you live in" }),
+    country: countryBox(values.country, { placeholder: "Name in any language, or code (for example Canada, CA)", "aria-label": "Country you live in" }),
     city: null,
     relocate: select([["", "Not said"], ["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]], String(values.relocate || "").toLowerCase()),
     authorisations: authorisationRows(values.authorisations),
@@ -2138,8 +2191,9 @@ function guidedForm(values) {
   const arrangements = checks(ARRANGEMENTS, values.arrangements);
   const employment = checks(EMPLOYMENT, values.employment_types);
   const languages = el("div", null, Object.entries(values.languages).map(([name, level]) => languageRow(name, String(level).toLowerCase())));
-  // the two that postings name most are offered; a row left at "Not said" is not saved
-  if (!languages.children.length) languages.append(languageRow("english", ""), languageRow("german", ""));
+  // one row is offered; a row left at "Not said" is not saved
+  // the program speaks English, so that row is offered; any other language is added by the person
+  if (!languages.children.length) languages.append(languageRow("english", ""));
   const collect = () => ({
     name: f.name.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(),
     country: f.country.box.value.trim(), city: f.city.box.value.trim(), relocate: f.relocate.value,
@@ -2210,6 +2264,10 @@ async function welcomeScreen({ onDirty }) {
   const address = input({ placeholder: "https://jobs.lever.co/companyname", spellcheck: "false" });
   const germany = el("input", { type: "checkbox" }); // off until you tick it yourself
   const arbeitnow = sources.terms.arbeitnow;
+  // offered only to someone whose countries include the one it covers (known once the answers are saved)
+  const arbeitnowBox = el("div", { class: "stack", hidden: true },
+    el("label", { class: "check" }, germany, " Optional, off unless you tick it: also read Arbeitnow's public list of jobs in Germany. Ticking it says you have read the terms below."),
+    muted(arbeitnow.text), termsLinks(arbeitnow));
   const sourcesDirty = () => !!address.value.trim();
   const guideBox = el("div", { class: "stack" });
   let guideLoaded = false;
@@ -2217,12 +2275,15 @@ async function welcomeScreen({ onDirty }) {
     if (guideLoaded) return;
     guideLoaded = true;
     try {
+      const found = await api("/api/sources/guide?titles=" + encodeURIComponent(titles.value));
+      arbeitnowBox.hidden = !found.automatic.some((a) => a.kind === "arbeitnow");
       guideBox.replaceChildren(el("h3", { text: "Where to look by hand" }),
         muted("Public pages to open in your browser, for your country and kind of work. Paste a posting you like under Vacancies, Add a job, Import a posting."),
-        ...guideNodes(await api("/api/sources/guide")));
+        ...guideNodes(found));
     } catch (error) { guideLoaded = false; }
   };
   onDirty(sourcesDirty);
+  titles.addEventListener("change", () => { guideLoaded = false; loadGuide(); }); // the pages follow the titles typed here
 
   const steps = [
     ["Your data", [
@@ -2237,8 +2298,7 @@ async function welcomeScreen({ onDirty }) {
     ["Where to find jobs", [
       el("div", { class: "fields" }, field("Job titles you want", titles, "One per line. These come first. Other titles that read as your field are taken too, and marked (Sources can limit this to your titles). Leave empty to take every title.", "full"),
         field("An employer's careers page", address, "Optional. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds.", "full")),
-      el("label", { class: "check" }, germany, " Optional, off unless you tick it: also read Arbeitnow's public list of jobs in Germany. Ticking it says you have read the terms below."),
-      muted(arbeitnow.text), termsLinks(arbeitnow),
+      arbeitnowBox,
       guideBox,
       muted(sources.sources.length ? "You already have " + plural(sources.sources.length, "source") + "; they stay." : "You can add and remove sources later. Check a site's terms before you add it.")]],
   ];
@@ -2254,6 +2314,7 @@ async function welcomeScreen({ onDirty }) {
     if (at >= 1 && dirty()) {
       await api("/api/setup", values_);
       saved = JSON.stringify(values_);
+      guideLoaded = false; // the pages shown depend on these answers
     }
     if (at < steps.length - 1) return show_(at + 1);
     await saveSources();
@@ -2481,7 +2542,7 @@ function healthCard(overview) {
 
 function areaCard(ctx, current) {
   if (!current) return null;
-  const places = el("textarea", { rows: "3", value: joined(current.places), placeholder: "Hamburg\nPorto, PT" });
+  const places = el("textarea", { rows: "3", value: joined(current.places), placeholder: "Toronto\nPorto, PT" });
   const radius = input({ type: "number", min: "1", max: "2000", value: String(current.radius_km || 50) });
   keepFields(ctx, "area", { places, radius });
   return card("Where to search",
@@ -2510,19 +2571,36 @@ function guideNodes(guide) {
   const out = [];
   if (guide.automatic.length) out.push(muted("Rolekeel can read for you: " + guide.automatic.map((a) => a.kind + (a.board ? " (" + a.board + ")" : "")).join(", ") + ". See \"Sources you could add\"."));
   else out.push(muted("No automatic source fits this country and profession. That is normal for health, teaching, trades and public sector work: the pages below are the way in."));
+  const line = (e) => [safeLink(e.url, e.name), " (" + e.kind + "). " + e.note + " Checked " + (e.checked || "never") + ": " + e.status_text + "."
+    + (e.unconfirmed ? " Unconfirmed: " + e.unconfirmed : "")];
+  let employers = null;
   for (const section of guide.sections) {
-    out.push(el("h3", { text: (section.country || "Any country") + ": " + section.label }));
+    if (section.employers && section.employers.length && !employers) employers = section.employers;
+    if (section.kind === "worldwide") {
+      out.push(el("h3", { text: "Worldwide" }), muted("Not tied to one country: listed once here."), list(section.links.map(line)));
+      continue;
+    }
+    if (section.kind === "region") {
+      out.push(el("h3", { text: section.country_name + " (a region)" }));
+      if (section.links.length) out.push(list(section.links.map(line)));
+      if (section.nationals && section.nationals.length) {
+        out.push(el("details", null, el("summary", { text: "National employment services of " + section.country_name + " (" + section.nationals.length + ")" }),
+          list(section.nationals.map((n) => [n.country_name + ": ", safeLink(n.url, n.name)]))));
+      } else if (!section.links.length) out.push(muted("No page of the catalogue covers this region as a whole."));
+      continue;
+    }
+    out.push(el("h3", { text: (section.country_name || section.country || "Any country") + ": " + section.label }));
     if (section.no_national_page) out.push(list(section.self_help));
-    out.push(list(section.links.map((e) => [safeLink(e.url, e.name), " (" + e.kind + "). " + e.note + " Checked " + (e.checked || "never") + ": " + e.status_text + "."])));
-    out.push(el("p", { class: "muted", text: "Employers to look for" }), list(section.employers.map(([kind, where]) => kind + ". " + where)));
+    out.push(section.links.length ? list(section.links.map(line)) : null);
   }
+  if (employers) out.push(el("p", { class: "muted", text: "Employers to look for" }), list(employers.map(([kind, where]) => kind + ". " + where)));
   out.push(el("ol", null, guide.steps.map((step) => el("li", { class: "wrap", text: step }))));
   return out;
 }
 
 function guideCard(overview) {
   if (!overview?.guide) return null;
-  const country = input({ placeholder: "GB or United Kingdom", "aria-label": "Country" });
+  const country = input({ placeholder: "One or more, for example: Singapore, Saudi Arabia, or a region such as EU", "aria-label": "Countries" });
   const profession = input({ placeholder: "nurse, electrician, teacher...", "aria-label": "Profession" });
   const box = el("div", null, guideNodes(overview.guide));
   const show = actionButton("Show", async () => {
@@ -2623,8 +2701,8 @@ function leftOutCard(found) {
 function targetCard(known) {
   const titles = el("textarea", { rows: "4", value: joined(known.titles), placeholder: "data analyst\nbusiness analyst" });
   const exclude = el("textarea", { rows: "4", value: joined(known.exclude_titles), placeholder: "senior" });
-  const countries = el("textarea", { rows: "2", value: joined(known.countries), placeholder: "Germany" });
-  const cities = el("textarea", { rows: "2", value: joined(known.cities), placeholder: "Hamburg" });
+  const countries = el("textarea", { rows: "2", value: joined(known.countries), placeholder: "for example Canada" });
+  const cities = el("textarea", { rows: "2", value: joined(known.cities), placeholder: "for example Toronto" });
   const radius = input({ type: "number", min: "1", max: "2000", value: known.radius_km ? String(known.radius_km) : "" });
   const where = checks([["onsite", "On site"], ["hybrid", "Hybrid"], ["remote", "Remote"]], known.arrangements || []);
   const kinds = checks(EMPLOYMENT, known.employment_types || []);
@@ -2647,7 +2725,7 @@ function targetCard(known) {
     muted("Applies to new jobs from every source. A job whose title, place or type is not stated is never left out for that reason. Unless you tick \"Only my job titles\", other titles that read as your field are taken too and marked; titles you skip never are."),
     el("div", { class: "fields" },
       el("div", null,
-        field("Job titles to take", titles, "One per line. These come first. German and English forms of common titles both match."),
+        field("Job titles to take", titles, "One per line. These come first. Common forms of a title in the languages Rolekeel knows match too."),
         el("label", { class: "check" }, only, " Only my job titles (the ones here and in your search directions)")),
       field("Titles to skip", exclude, "One per line."),
       field("Countries", countries, "One per line. Empty uses the countries in your profile."),
@@ -2996,7 +3074,16 @@ function start() {
     }
     render(true);
   });
-  window.addEventListener("beforeunload", (event) => { if (unsaved()) event.preventDefault(); });
+  // A reload (F5, Ctrl+R) with typed input asks inside the window. The browser's own "Leave site?" box is not used:
+  // in this window nothing answers it, so the whole window stops responding until it is handled.
+  window.addEventListener("keydown", async (event) => {
+    const reload = event.key === "F5" || ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "r");
+    if (!reload || !unsaved()) return;
+    event.preventDefault();
+    if (!await ask("You have unsaved input on this screen. Reload and lose it?", "Reload")) return;
+    dirtyChecks = [];
+    location.reload();
+  }, true);
   setInterval(ping, 30000);
   setInterval(() => { if (!document.hidden) sync(); }, 3000);
   for (const event of ["focus", "pageshow"]) window.addEventListener(event, sync);

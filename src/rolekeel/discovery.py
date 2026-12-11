@@ -994,7 +994,7 @@ def _merge(current, reading, before, key):
 
 
 def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None, fetch=boards.fetch,
-        progress=lambda done, total, key: None):
+        progress=lambda done, total, key: None, cancelled=lambda: False, phase=lambda what, n: None):
     """Run every due source. -> list of summaries; resting sources are reported, not read.
 
     One search takes at most the [budget]: new vacancies, pages of each paged list, and minutes. What finds no room
@@ -1032,6 +1032,8 @@ def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None
         return {**answer, "added": got["added"], "waiting": got["waiting"]}
 
     for number, source in enumerate(sources):
+        if cancelled():  # you stopped the search: what was read stays, the rest waits for the next one
+            break
         key = source_key(source)
         progress(number, len(sources), key)
         later = ""
@@ -1055,6 +1057,7 @@ def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None
             summaries.append(drain(source, number, later))  # what waited needs no request
             continue
         jobs, error = _listing(ws, source, lanes, fetch, health, allowed, deadline)
+        phase("judging", len(jobs or ()))  # a long list takes a while to sort against your titles and profile
         with storage.locked(path):
             state = load(ws, strict=True)
         before = copy.deepcopy(state["vacancies"])
@@ -1067,7 +1070,25 @@ def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None
             current = load(ws, strict=True)
             _merge(current, state, before, key)
             _store(ws, current)
+    _note_search(ws, path, summaries)
     return summaries
+
+
+def _note_search(ws, path, summaries):
+    """Remember in one line what the search read, so that Today can say it after a restart and when nothing was new."""
+    read = [s for s in summaries if "resting_until" not in s]
+    if not summaries:
+        return
+    note = {"at": time.strftime("%Y-%m-%d %H:%M"), "sources": len(summaries), "read": sum(s.get("listed", 0) for s in read),
+            "new": sum(len(s.get("added", [])) for s in read), "matched": sum(s.get("matching", 0) for s in read),
+            "failed": sum(1 for s in read if s.get("error")), "resting": len(summaries) - len(read)}
+    try:
+        with storage.locked(path, timeout=60):
+            current = load(ws, strict=True)
+            current["last_search"] = note
+            _store(ws, current)
+    except (WorkspaceError, OSError):
+        pass  # only a note
 
 
 # -------------------------------------------------------------------------------------------------------- verification
