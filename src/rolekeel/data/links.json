@@ -226,7 +226,11 @@
   "kind": "professional register",
   "note": "Register nurses and midwives must be on to work in the UK; also its overseas application route.",
   "status": "ok",
-  "checked": "2026-12-11"
+  "checked": "2026-12-11",
+  "for": [
+   "nurse",
+   "midwi"
+  ]
  },
  {
   "id": "gmc",
@@ -241,7 +245,12 @@
   "kind": "professional register",
   "note": "Registration and licence to practise for doctors in the UK.",
   "status": "ok",
-  "checked": "2026-12-11"
+  "checked": "2026-12-11",
+  "for": [
+   "doctor",
+   "physician",
+   "surgeon"
+  ]
  },
  {
   "id": "hcpc",
@@ -256,7 +265,19 @@
   "kind": "professional register",
   "note": "Registration for physiotherapists, radiographers, paramedics and other allied health professions.",
   "status": "ok",
-  "checked": "2026-12-11"
+  "checked": "2026-12-11",
+  "for": [
+   "physio",
+   "therap",
+   "radiograph",
+   "paramedic",
+   "dietit",
+   "podiat",
+   "biomedical",
+   "psycholog",
+   "speech",
+   "optic"
+  ]
  },
  {
   "id": "get-into-teaching",
@@ -414,7 +435,10 @@
   "kind": "professional register",
   "note": "Nurse licensure in the US; links to each state board.",
   "status": "ok",
-  "checked": "2026-12-11"
+  "checked": "2026-12-11",
+  "for": [
+   "nurse"
+  ]
  },
  {
   "id": "fsmb",
@@ -429,7 +453,11 @@
   "kind": "professional register",
   "note": "Physician licensing in the US; links to each state board.",
   "status": "refused",
-  "checked": "2026-12-11"
+  "checked": "2026-12-11",
+  "for": [
+   "doctor",
+   "physician"
+  ]
  },
  {
   "id": "ecfmg",
@@ -444,7 +472,11 @@
   "kind": "recognition of qualifications",
   "note": "Certification of doctors who trained outside the US.",
   "status": "refused",
-  "checked": "2026-12-11"
+  "checked": "2026-12-11",
+  "for": [
+   "doctor",
+   "physician"
+  ]
  },
  {
   "id": "apprenticeship-us",
@@ -521,7 +553,10 @@
   "kind": "recognition of qualifications",
   "note": "Assessment of internationally educated nurses for Canada.",
   "status": "ok",
-  "checked": "2026-12-11"
+  "checked": "2026-12-11",
+  "for": [
+   "nurse"
+  ]
  },
  {
   "id": "red-seal",
@@ -707,7 +742,11 @@
   "kind": "professional register",
   "note": "Registration for nurses and midwives in Ireland.",
   "status": "ok",
-  "checked": "2026-12-11"
+  "checked": "2026-12-11",
+  "for": [
+   "nurse",
+   "midwi"
+  ]
  },
  {
   "id": "education-posts",
@@ -1267,6 +1306,608 @@
   ],
   "kind": "public employment service",
   "note": "Mexico's labour ministry, which runs the public job service.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "br-mte",
+  "name": "Ministério do Trabalho e Emprego (national employment system, SINE)",
+  "url": "https://www.gov.br/trabalho-e-emprego/pt-br",
+  "countries": [
+   "BR"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "The labour ministry: the national employment system (SINE), the digital work card and its job-matching service are reached from here. In Portuguese.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "br-empregabrasil",
+  "name": "Emprega Brasil (job-matching portal of the labour ministry)",
+  "url": "https://empregabrasil.mte.gov.br/",
+  "countries": [
+   "BR"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "The ministry's portal for finding vacancies and registering as a job seeker. In Portuguese.",
+  "status": "unreachable",
+  "checked": "2026-12-11",
+  "unconfirmed": "the page could not be reached for this check (secure connection refused); open it in your browser to confirm it."
+ },
+ {
+  "id": "br-cft",
+  "name": "CFT - Conselho Federal dos Técnicos Industriais",
+  "url": "https://cft.org.br/",
+  "countries": [
+   "BR"
+  ],
+  "professions": [
+   "trades",
+   "construction",
+   "mechanics"
+  ],
+  "kind": "professional register",
+  "note": "The federal council of industrial technicians: registration of technicians, including electrical and electronics technicians, is through its regional councils (CRT). In Portuguese.",
+  "status": "ok",
+  "checked": "2026-12-11",
+  "for": [
+   "electric",
+   "technician",
+   "técnico",
+   "tecnico",
+   "eletric"
+  ]
+ },
+ {
+  "id": "br-confea",
+  "name": "Confea (federal council of engineering and agronomy; the CREA regional councils)",
+  "url": "https://www.confea.org.br/",
+  "countries": [
+   "BR"
+  ],
+  "professions": [
+   "trades",
+   "construction",
+   "mechanics"
+  ],
+  "kind": "professional register",
+  "note": "The federation of the CREA councils that register engineers, technologists and some technicians. Check which council your electrical or building work must be registered with. In Portuguese.",
+  "status": "unreachable",
+  "checked": "2026-12-11",
+  "for": [
+   "engineer",
+   "engenheir",
+   "electric",
+   "eletric"
+  ],
+  "unconfirmed": "the plain request timed out; the purpose of the page is taken from its owner's public name, not from this check. Open it in your browser."
+ },
+ {
+  "id": "br-cofen",
+  "name": "Cofen - Conselho Federal de Enfermagem",
+  "url": "https://www.cofen.gov.br/",
+  "countries": [
+   "BR"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "The federal nursing council: registration of nurses, nursing technicians and assistants goes through the regional councils (Coren). In Portuguese.",
+  "status": "ok",
+  "checked": "2026-12-11",
+  "for": [
+   "nurse",
+   "enferm",
+   "midwi",
+   "obstet"
+  ]
+ },
+ {
+  "id": "br-cfm",
+  "name": "CFM - Conselho Federal de Medicina",
+  "url": "https://portal.cfm.org.br/",
+  "countries": [
+   "BR"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "The federal medical council: doctors must be registered with a regional council (CRM) to practise. In Portuguese.",
+  "status": "ok",
+  "checked": "2026-12-11",
+  "for": [
+   "doctor",
+   "physician",
+   "médic",
+   "medic",
+   "surgeon"
+  ]
+ },
+ {
+  "id": "sa-scfhs",
+  "name": "SCFHS - Saudi Commission for Health Specialties",
+  "url": "https://scfhs.org.sa/en",
+  "countries": [
+   "SA"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Classification and registration of health practitioners in Saudi Arabia; foreign-trained nurses, doctors and technicians are assessed here before they can work.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "sa-moh",
+  "name": "Ministry of Health, Saudi Arabia",
+  "url": "https://www.moh.gov.sa/en/pages/default.aspx",
+  "countries": [
+   "SA"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "health authority",
+  "note": "The health ministry's portal. Its careers and recruitment pages are reached from the site; the page was not searched for them.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "sa-jadarat",
+  "name": "Jadarat (Saudi national employment platform)",
+  "url": "https://jadarat.sa/",
+  "countries": [
+   "SA"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "The human resources ministry's job platform for Saudi Arabia. In Arabic and English.",
+  "status": "refused",
+  "checked": "2026-12-11",
+  "unconfirmed": "the page refuses automatic checks (403), so its content was not confirmed here; open it in your browser."
+ },
+ {
+  "id": "sa-taqat",
+  "name": "Taqat (Saudi employment platform)",
+  "url": "https://taqat.sa/",
+  "countries": [
+   "SA"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "A national employment platform of Saudi Arabia, run with the labour authorities.",
+  "status": "unreachable",
+  "checked": "2026-12-11",
+  "unconfirmed": "the page could not be reached for this check, so it is not confirmed that it is the right one; open it in your browser."
+ },
+ {
+  "id": "ae-dha",
+  "name": "Dubai Health Authority (DHA)",
+  "url": "https://www.dha.gov.ae/en",
+  "countries": [
+   "AE"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Licensing of health professionals working in Dubai, and the authority's own careers pages.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "ae-doh",
+  "name": "Department of Health Abu Dhabi",
+  "url": "https://www.doh.gov.ae/en",
+  "countries": [
+   "AE"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Licensing of health professionals in the emirate of Abu Dhabi.",
+  "status": "unreachable",
+  "checked": "2026-12-11",
+  "unconfirmed": "the page could not be reached for this check, so it is not confirmed that it is the right one; open it in your browser."
+ },
+ {
+  "id": "ae-mohap",
+  "name": "Ministry of Health and Prevention (MOHAP), UAE",
+  "url": "https://mohap.gov.ae/en",
+  "countries": [
+   "AE"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "health authority",
+  "note": "The federal health ministry; it licenses health professionals for the northern emirates.",
+  "status": "unreachable",
+  "checked": "2026-12-11",
+  "unconfirmed": "the page could not be reached for this check, so it is not confirmed that it is the right one; open it in your browser."
+ },
+ {
+  "id": "ae-jobs",
+  "name": "UAE Government portal: Jobs",
+  "url": "https://u.ae/en/information-and-services/jobs",
+  "countries": [
+   "AE"
+  ],
+  "professions": [
+   "any",
+   "public"
+  ],
+  "kind": "public sector jobs",
+  "note": "The official UAE government portal's page on finding work, work permits and federal jobs.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "qa-moph",
+  "name": "Ministry of Public Health, Qatar",
+  "url": "https://www.moph.gov.qa/english/Pages/default.aspx",
+  "countries": [
+   "QA"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "health authority",
+  "note": "Qatar's health ministry. Registration and licensing of health practitioners is handled in this ministry; look under its healthcare professions pages.",
+  "status": "ok",
+  "checked": "2026-12-11",
+  "unconfirmed": "the page answered; the licensing section itself was not checked."
+ },
+ {
+  "id": "kw-moh",
+  "name": "Ministry of Health, Kuwait",
+  "url": "https://www.moh.gov.kw/en/Pages/default.aspx",
+  "countries": [
+   "KW"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "health authority",
+  "note": "Kuwait's health ministry; the licensing and recruitment of health staff is run from here.",
+  "status": "unreachable",
+  "checked": "2026-12-11",
+  "unconfirmed": "the page could not be reached for this check, so it is not confirmed that it is the right one; open it in your browser."
+ },
+ {
+  "id": "kw-csc",
+  "name": "Civil Service Commission, Kuwait",
+  "url": "https://www.csc.gov.kw/",
+  "countries": [
+   "KW"
+  ],
+  "professions": [
+   "public",
+   "any"
+  ],
+  "kind": "public sector jobs",
+  "note": "The government body for public service employment in Kuwait.",
+  "status": "error:503",
+  "checked": "2026-12-11",
+  "unconfirmed": "the site answered with a server error (503) when checked; try again later."
+ },
+ {
+  "id": "om-moh",
+  "name": "Ministry of Health, Oman",
+  "url": "https://www.moh.gov.om/en/",
+  "countries": [
+   "OM"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "health authority",
+  "note": "Oman's health ministry portal.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "om-omsb",
+  "name": "Oman Medical Specialty Board (OMSB)",
+  "url": "https://www.omsb.gov.om/",
+  "countries": [
+   "OM"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "The board that accredits medical specialty training and certification in Oman.",
+  "status": "ok",
+  "checked": "2026-12-11",
+  "for": [
+   "doctor",
+   "physician",
+   "surgeon",
+   "resident"
+  ]
+ },
+ {
+  "id": "bh-nhra",
+  "name": "National Health Regulatory Authority (NHRA), Bahrain",
+  "url": "https://www.nhra.bh/",
+  "countries": [
+   "BH"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Licensing of health professionals and facilities in Bahrain.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "ph-prc",
+  "name": "Professional Regulation Commission (PRC)",
+  "url": "https://prc.gov.ph/",
+  "countries": [
+   "PH"
+  ],
+  "professions": [
+   "health",
+   "education",
+   "trades",
+   "office",
+   "law"
+  ],
+  "kind": "professional register",
+  "note": "Licensure of the regulated professions of the Philippines (nurses, teachers, engineers, accountants ...), and the verification of licences.",
+  "status": "unreachable",
+  "checked": "2026-12-11",
+  "unconfirmed": "the connection was refused when checked; open it in your browser."
+ },
+ {
+  "id": "ph-dmw",
+  "name": "Department of Migrant Workers (DMW)",
+  "url": "https://dmw.gov.ph/",
+  "countries": [
+   "PH"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "The government department for Filipinos who work abroad: licensed recruitment agencies and what to check before you pay or sign anything.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "ph-dole",
+  "name": "Department of Labor and Employment (DOLE)",
+  "url": "https://www.dole.gov.ph/",
+  "countries": [
+   "PH"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "The labour department; it runs the public employment offices (PESO) in cities and provinces.",
+  "status": "refused",
+  "checked": "2026-12-11",
+  "unconfirmed": "the page refuses automatic checks (403); open it in your browser."
+ },
+ {
+  "id": "sg-mom",
+  "name": "Ministry of Manpower (MOM)",
+  "url": "https://www.mom.gov.sg/",
+  "countries": [
+   "SG"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "government agency",
+  "note": "Work passes, employment rules and the official guidance for foreigners who work in Singapore.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "sg-snb",
+  "name": "Singapore Nursing Board (SNB)",
+  "url": "https://www.snb.gov.sg/",
+  "countries": [
+   "SG"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Registration and practising certificates of nurses and midwives in Singapore.",
+  "status": "ok",
+  "checked": "2026-12-11",
+  "for": [
+   "nurse",
+   "midwi"
+  ]
+ },
+ {
+  "id": "sg-moe",
+  "name": "Ministry of Education Singapore: careers",
+  "url": "https://www.moe.gov.sg/careers",
+  "countries": [
+   "SG"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "public sector jobs",
+  "note": "Teaching and education posts in Singapore's public schools.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "ng-nmcn",
+  "name": "Nursing and Midwifery Council of Nigeria (NMCN)",
+  "url": "https://www.nmcn.gov.ng/",
+  "countries": [
+   "NG"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Registration and licensing of nurses and midwives in Nigeria.",
+  "status": "ok",
+  "checked": "2026-12-11",
+  "for": [
+   "nurse",
+   "midwi"
+  ]
+ },
+ {
+  "id": "ng-fcsc",
+  "name": "Federal Civil Service Commission",
+  "url": "https://www.fedcivilservice.gov.ng/",
+  "countries": [
+   "NG"
+  ],
+  "professions": [
+   "public",
+   "any"
+  ],
+  "kind": "public sector jobs",
+  "note": "The body that recruits into the federal civil service of Nigeria.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "int-tes",
+  "name": "Tes International teaching jobs",
+  "url": "https://www.tes.com/jobs/browse/international",
+  "countries": [
+   "*"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Rolekeel never reads it. Posts at international schools in many countries; the listing is public. Check its terms before you copy anything.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "int-searchassociates",
+  "name": "Search Associates",
+  "url": "https://www.searchassociates.com/",
+  "countries": [
+   "*"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Rolekeel never reads it. A recruitment service for international schools. It may ask you to register before you see posts; read its terms first.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "int-iss",
+  "name": "ISS (International School Services)",
+  "url": "https://www.iss.edu/",
+  "countries": [
+   "*"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Rolekeel never reads it. Recruitment for international schools. It may ask you to register before you see posts; read its terms first.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "int-teacherhorizons",
+  "name": "Teacher Horizons",
+  "url": "https://www.teacherhorizons.com/",
+  "countries": [
+   "*"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Rolekeel never reads it. International teaching jobs and a recruitment service. Its robots.txt disallows automatic reading of its job pages (read 2026-12-11), so open it yourself only.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "int-tie",
+  "name": "The International Educator (TIE Online)",
+  "url": "https://www.tieonline.com/",
+  "countries": [
+   "*"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Rolekeel never reads it. International school jobs and a newspaper for international educators. Some posts may need a free sign-up.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "int-cis",
+  "name": "Council of International Schools (CIS)",
+  "url": "https://www.cois.org/",
+  "countries": [
+   "*"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "association",
+  "note": "Link only: Rolekeel never reads it. The accreditation body of many international schools, with a recruitment service. Check which pages are open to non-members.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "int-teachaway",
+  "name": "Teach Away",
+  "url": "https://www.teachaway.com/",
+  "countries": [
+   "*"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Rolekeel never reads it. A recruitment company for teaching jobs abroad, including international schools. Read its terms before you register.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "int-schrole",
+  "name": "Schrole",
+  "url": "https://www.schrole.com/",
+  "countries": [
+   "*"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Rolekeel never reads it. A community and job board for international schools and educators. Read its terms before you register.",
   "status": "ok",
   "checked": "2026-12-11"
  }

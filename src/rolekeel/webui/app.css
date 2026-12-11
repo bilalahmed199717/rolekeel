@@ -233,6 +233,18 @@ label.check input { flex: none; }
   td::before { content: attr(data-label); color: var(--muted); font-size: 13px; }
 }
 
+/* a low window (also a normal one at 125 % or 150 % scaling): the menu scrolls with the page, so that "Close Rolekeel" is
+   reached with the one scrollbar and the menu never gets one of its own */
+@media (max-height: 700px) and (min-width: 681px) {
+  .shell { align-items: stretch; }
+  .sidebar { position: static; height: auto; min-height: 100vh; align-self: stretch; overflow: visible; gap: 8px; }
+  nav a { padding: 4px 10px; }
+  .sidebar { padding-top: 10px; padding-bottom: 10px; }
+  .sidebar-foot { margin-top: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .sidebar-foot p { flex-basis: 100%; margin: 0; }
+  .sidebar-foot button { flex: 1 1 auto; width: auto; margin: 0; }
+}
+
 @media (max-width: 680px) {
   .shell { display: block; }
   .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 10px; gap: 8px; }
@@ -262,3 +274,7 @@ dialog.ask .row { justify-content: flex-end; margin-top: 14px; }
 .pick > input { width: 100%; }
 .pick > small { display: block; }
 .field > .pick { flex: none; }
+fieldset.choice { margin: 10px 0 14px; }
+fieldset.choice legend { padding: 0 4px; max-width: 100%; overflow-wrap: anywhere; }
+fieldset.choice textarea { width: 100%; margin-top: 6px; }
+.caution-text { color: var(--bad); }
