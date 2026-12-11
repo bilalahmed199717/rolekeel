@@ -9,7 +9,7 @@ import tempfile
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, analytics, approvals, boards, cvgen, datafolder, demo, desktop, discovery, duplicates, facts, history, mail,
+from . import (__version__, analytics, approvals, boards, cvgen, datafolder, demo, desktop, discovery, duplicates, facts, forms, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
 from . import appstate, careers, followups, notify, recovery
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
@@ -112,11 +112,15 @@ def show_run(summaries, out=None):
         name = _source_name(item["source"])
         if item.get("resting_until"):
             why = item.get("why") or "nothing new or unreadable lately; --all reads it now"
-            out(f"{name}: resting until {item['resting_until']} ({why})")
+            out(f"{name}: not read, resting until {item['resting_until']} ({why})")
+            if item.get("added") or item.get("waiting"):
+                out(f"    Without a new download: {len(item['added'])} waiting added, {item['waiting']} still waiting.")
             continue
         if item["error"]:
             failed += 1
             out(f"{name}: NOT READ - {item['error']}")
+            if item.get("added"):
+                out(f"    Without a new download: {len(item['added'])} that were waiting added.")
             continue
         for text in item["skipped"]:
             out(f"skipped: {text}")
@@ -136,8 +140,15 @@ def show_run(summaries, out=None):
         if item["closed"]:
             parts.append(f"{item['closed']} now closed")
         out(f"{name}: " + ", ".join(parts) + ".")
+        if item.get("cut"):
+            total = f" of {item['cut']['total']}" if item["cut"].get("total") else ""
+            onward = "; the next search goes on from where it stopped" if item["cut"].get("continues") else ""
+            out(f"    Not all read: {item['cut']['read']}{total} entries, newest first{onward}.")
         if item.get("shrunk"):
             out("    The board lists far fewer openings than before, so nothing was marked closed.")
+    for kind in dict.fromkeys(item["source"].split(":", 1)[0] for item in summaries if not item.get("error")):
+        if boards.notice(kind):
+            out(f"Note on {kind}: {boards.notice(kind)}")
     return failed
 
 
@@ -151,6 +162,8 @@ def command_fetch(args):
         raise WorkspaceError("Give both a source kind and a board, or neither to read sources.toml.")
     if args.kind:
         sources, lanes = [{"kind": args.kind, "board": args.board}], []
+        if not args.accept_terms:
+            forms.require_terms(ws, sources, [])
     else:
         sources, lanes = discovery.configuration(ws)
         if not sources:
@@ -463,7 +476,11 @@ def command_list(args):
     records = tracker.records(ws)
     out(f"{'id':<28} {'screening':<9} {'history':<19} {'status':<10} vacancy")
     failed = 0
+    state = discovery.load(ws)["vacancies"]
     for vacancy_id in ws.vacancy_ids():
+        if (discovery.removed(state.get(vacancy_id, {})) and vacancy_id not in status
+                and not (ws.documents / vacancy_id).exists()):
+            continue  # the source asks that closed jobs are no longer listed
         try:
             vacancy = ws.vacancy(vacancy_id)
         except (WorkspaceError, ValueError) as error:
@@ -682,8 +699,9 @@ def parser():
     add("shortlist", command_shortlist, "the vacancies worth your time first, with reasons", lane, top)
     add("fetch", command_fetch, "import new vacancies from your sources, one board, or a file",
         (("kind",), {"nargs": "?", "choices": sorted(boards.KINDS)}), (("board",), {"nargs": "?"}),
-        (("--match",), {"help": "title contains"}), (("--limit",), {"type": int, "help": "new per source, default 10"}),
-        (("--all",), {"action": "store_true", "help": "also read resting sources"}))
+        (("--match",), {"help": "title contains"}), (("--limit",), {"type": int, "help": "new per source; default: the [budget] in sources.toml, 100 per search"}),
+        (("--all",), {"action": "store_true", "help": "also read resting sources"}),
+        (("--accept-terms",), {"action": "store_true", "help": "you have read the terms of a source that asks for it"}))
     add("sources", command_sources, "show what each source last delivered")
     add("verify", command_verify, "check whether vacancies are still open",
         (("ids",), {"nargs": "*", "help": "vacancy ids (default: the top of the shortlist)"}),

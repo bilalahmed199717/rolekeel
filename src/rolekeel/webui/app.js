@@ -114,12 +114,12 @@ function message(text, kind) {
 const fail = (error) => message(error.message || String(error), "error");
 
 /* A yes/no question in the app's own box, "Cancel" preselected -> Promise of true or false. */
-function ask(text, yes) {
+function ask(text, yes, ...extra) {
   return new Promise((resolve) => {
     const done = (answer) => { box.close(); box.remove(); resolve(answer); };
     const no = el("button", { type: "button", text: "Cancel", onclick: () => done(false) });
     const box = el("dialog", { class: "ask", "aria-label": "Please confirm", oncancel: (event) => { event.preventDefault(); done(false); } },
-      el("p", { class: "wrap", text }),
+      el("p", { class: "wrap", text }), extra,
       el("div", { class: "row" }, no, el("button", { type: "button", class: "primary", text: yes || "OK", onclick: () => done(true) })));
     document.body.append(box);
     box.showModal();
@@ -489,10 +489,16 @@ const searching = () => !!(state.job && state.job.running);
 function cutLine(cut) {
   if (!cut) return "";
   const n = (x) => x.toLocaleString("en-US");
-  return cut.total ? "List cut off: only the newest " + n(cut.read) + " of " + n(cut.total) + " were read, "
-    + n(cut.total - cut.read) + " older ones were not."
+  if (cut.continues) return "Not all read: this search read " + n(cut.read) + (cut.total ? " of " + n(cut.total) : "")
+    + " entries, newest first. The next search goes on from where it stopped.";
+  return cut.total ? "List cut off: " + n(cut.read) + " of " + n(cut.total) + " were read, newest first, "
+    + n(cut.total - cut.read) + " were not."
     : "List cut off: only the newest " + n(cut.read) + " were read; the source may have more and does not say how many.";
 }
+
+/* A source that is off until its terms were shown and you said yes. */
+const termsLinks = (terms) => el("p", null, terms.links.map(([text, url]) => [safeLink(url, text), " "]));
+const confirmTerms = (terms) => ask(terms.text + " Switch " + terms.name + " on?", "I have read this, switch it on", termsLinks(terms));
 
 /* Some sources ask to be named and linked wherever their vacancies are shown. */
 function creditLine(credit) {
@@ -501,8 +507,10 @@ function creditLine(credit) {
 
 function sourceResult(r) {
   const name = el("strong", { text: sourceName(r.source) });
-  if (r.resting_until !== undefined) return [name, ": resting until " + r.resting_until + ", not read." + (r.why ? " (" + r.why + ")" : "")];
-  if (r.error) return [name, " ", badge("error", "error", "bad"), " " + plain(r.error)];
+  if (r.resting_until !== undefined) return [name, ": resting until " + r.resting_until + ", not read." + (r.why ? " (" + r.why + ")" : ""),
+    r.added?.length || r.waiting ? " Without a new download: " + (r.added?.length || 0) + " waiting taken in, " + (r.waiting || 0) + " still waiting." : ""];
+  if (r.error) return [name, " ", badge("error", "error", "bad"), " " + plain(r.error),
+    r.added?.length ? [" Taken in from what was waiting:", list(r.added.map((id) => vacancyLink(id, r.titles?.[id] || id.replace(/-/g, " "))))] : null];
   const parts = [plural(r.listed, "listing"), r.matching + " matching", r.added.length + " new"];
   if (r.duplicate) parts.push(plural(r.duplicate, "duplicate") + " skipped");
   if (r.elsewhere) parts.push(r.elsewhere + " outside the countries you search, skipped");
@@ -1854,9 +1862,8 @@ async function welcomeScreen({ onDirty }) {
   const titles = el("textarea", { rows: "4", placeholder: "data analyst\nbusiness analyst",
     value: joined(sources.lanes.length ? sources.lanes[0].titles : sources.target?.titles) });
   const address = input({ placeholder: "https://jobs.lever.co/companyname", spellcheck: "false" });
-  const germany = el("input", { type: "checkbox" });
-  let chose = false; // until you tick or untick it, the box follows the country you gave
-  germany.addEventListener("change", () => { chose = true; });
+  const germany = el("input", { type: "checkbox" }); // off until you tick it yourself
+  const arbeitnow = sources.terms.arbeitnow;
   const sourcesDirty = () => !!address.value.trim();
   onDirty(sourcesDirty);
 
@@ -1873,7 +1880,8 @@ async function welcomeScreen({ onDirty }) {
     ["Where to find jobs", [
       el("div", { class: "fields" }, field("Job titles you want", titles, "One per line. These come first. Other titles that read as your field are taken too, and marked (Sources can limit this to your titles). Leave empty to take every title.", "full"),
         field("An employer's careers page", address, "Optional. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds.", "full")),
-      el("label", { class: "check" }, germany, " Also read Arbeitnow's public list of jobs in Germany. Its terms: link back to Arbeitnow (Rolekeel shows the link), and commercial use of its API needs its agreement."),
+      el("label", { class: "check" }, germany, " Optional, off unless you tick it: also read Arbeitnow's public list of jobs in Germany. Ticking it says you have read the terms below."),
+      muted(arbeitnow.text), termsLinks(arbeitnow),
       muted(sources.sources.length ? "You already have " + plural(sources.sources.length, "source") + "; they stay." : "You can add and remove sources later. Check a site's terms before you add it.")]],
   ];
 
@@ -1909,7 +1917,10 @@ async function welcomeScreen({ onDirty }) {
     } else if (wanted.length) {
       lanes[0] = { exclude_titles: [], ...lanes[0], name: lanes[0]?.name || "main", titles: wanted };
     } else if (lanes.length === 1 && lanes[0].name === "main" && !(lanes[0].exclude_titles || []).length) lanes.length = 0;
-    if (write) await api("/api/sources/form", { sources: list_, lanes, ...(asFilter ? { target } : {}) });
+    const added = list_.some((s) => s.kind === "arbeitnow" && !sources.sources.some((x) => x.kind === "arbeitnow"));
+    if (added && !germany.checked && !await confirmTerms(arbeitnow)) return; // pasted as an address
+    if (write) await api("/api/sources/form", { sources: list_, lanes, ...(asFilter ? { target } : {}),
+      ...(added ? { accept_terms: ["arbeitnow"] } : {}) });
     dirtyChecks = [];
     saved = JSON.stringify(guided.collect());
     state.flash = "Setup saved. You can change any of it under Profile and Sources.";
@@ -1924,7 +1935,6 @@ async function welcomeScreen({ onDirty }) {
     back.disabled = at === 0;
     // after the button has put its own label back
     setTimeout(() => { next.textContent = at === steps.length - 1 ? "Finish and find jobs" : "Next"; }, 0);
-    if (at === steps.length - 1 && !chose) germany.checked = !sources.sources.length && ["de", "germany", "deutschland"].includes(guided.collect().country.toLowerCase());
     window.scrollTo(0, 0);
     title.focus();
   };
@@ -1980,12 +1990,12 @@ const WHOLE_BOARDS = { arbeitnow: "germany", "teaching-vacancies": "england" }; 
 const COMPANY_BOARD = ["Company name in its careers address", "For example the last part of jobs.lever.co/companyname."];
 const BOARD_LABELS = {
   rss: ["Feed address", "Starts with https://"],
-  jobicy: ["Search word", "For example: data"],
-  arbeitnow: ["Board", "Leave it as germany. The whole list is read, slowly (a few minutes); if it is cut off, the last search says so."],
+  jobicy: ["Search word", "For example: data. Remote jobs; up to 5 pages of 100 per search."],
+  arbeitnow: ["Board", "Leave it as germany. Read slowly, at most 14 pages a search; a later search goes on where it stopped."],
   himalayas: ["Search words", "For example: data analyst. Remote jobs; the newest 20 per search."],
   "nhs-jobs": ["Search words", "No longer read automatically. Remove this source and add jobs by hand."],
-  jobtech: ["Search words", "For example: sjuksk\u00f6terska. Sweden; the newest 100 per search."],
-  "teaching-vacancies": ["Board", "Leave it as england. Up to the newest 6,000 jobs are read."],
+  jobtech: ["Search words", "For example: sjuksk\u00f6terska. Sweden; newest first, up to 5 pages of 100 per search."],
+  "teaching-vacancies": ["Board", "Leave it as england. Newest first; a later search goes on where it stopped."],
   file: ["File on this computer", "The full path of a list of jobs in JSON form."],
 };
 let laneNumber = 0;
@@ -1996,7 +2006,7 @@ function sourceRow(item, data, lanes) {
     board: input({ value: item.board || "", spellcheck: "false" }),
     company: input({ value: item.company || "" }),
     match: input({ value: item.match || "" }),
-    limit: input({ type: "number", min: "1", step: "1", value: item.limit ? String(item.limit) : "", placeholder: "10" }),
+    limit: input({ type: "number", min: "1", step: "1", value: item.limit ? String(item.limit) : "" }),
     lane: el("select"),
     anywhere: el("input", { type: "checkbox" }),
   };
@@ -2004,7 +2014,11 @@ function sourceRow(item, data, lanes) {
   const boardField = field(COMPANY_BOARD[0], f.board, COMPANY_BOARD[1]);
   const title = el("h3", { class: "wrap" });
   const health = el("p", { class: "muted wrap" });
+  const note = el("div", { class: "muted wrap" });
   const describe = () => {
+    const terms = data.terms[f.kind.value];
+    note.replaceChildren(...(data.notices[f.kind.value] ? [el("p", { text: terms ? terms.text : data.notices[f.kind.value] })] : []),
+      ...(terms ? [termsLinks(terms)] : []));
     const [label, help] = BOARD_LABELS[f.kind.value] || COMPANY_BOARD;
     boardField.querySelector("label").textContent = label;
     boardField.querySelector("small").textContent = help;
@@ -2026,12 +2040,12 @@ function sourceRow(item, data, lanes) {
     describe();
   });
   f.board.addEventListener("input", describe);
-  const node = el("div", { class: "entry" }, title, health,
+  const node = el("div", { class: "entry" }, title, health, note,
     el("div", { class: "fields" },
       field("Type", f.kind), boardField,
       field("Employer name", f.company, "Optional. Needed for feeds that do not say."),
       field("Only titles containing", f.match, "Optional."),
-      field("New jobs per search", f.limit, "Optional. 10 if empty."),
+      field("New jobs per search", f.limit, "Optional. If empty, the search budget below decides."),
       field("Search direction", f.lane, "Optional.")),
     el("label", { class: "check" }, f.anywhere, " Keep jobs from any country, not only the countries in my profile"),
     el("div", { class: "row" }, el("button", { type: "button", class: "quiet", text: "Remove this source", onclick: () => node.remove() })));
@@ -2232,6 +2246,16 @@ function targetCard(known) {
   return { node, collect };
 }
 
+function budgetCard(known, defaults) {
+  const labels = { jobs: ["New jobs per search", "What finds no room waits and is taken in next time, without downloading it again."],
+    pages: ["Pages per long list", "Each provider's own ceiling still applies."], minutes: ["Minutes per search", "Sources there was no time for go first next time."] };
+  const inputs = Object.fromEntries(Object.keys(labels).map((key) => [key,
+    input({ type: "number", min: "1", step: "1", value: known[key] ? String(known[key]) : "", placeholder: String(defaults[key]) })]));
+  const node = card("Search budget", el("div", { class: "fields" }, Object.entries(labels).map(([key, [label, help]]) => field(label, inputs[key], help))));
+  const collect = () => Object.fromEntries(Object.entries(inputs).map(([key, box]) => [key, box.value.trim()]).filter(([, v]) => v));
+  return { node, collect };
+}
+
 async function sourcesScreen(ctx) {
   const { overview, onDirty } = ctx;
   const [data, raw, schedule, health, held] = await Promise.all([
@@ -2245,7 +2269,18 @@ async function sourcesScreen(ctx) {
   for (const item of data.sources) sourceBox.append(sourceRow(item, data, lanes));
   syncLanes();
   let target = targetCard(data.target || {});
-  const collect = () => ({ sources: [...sourceBox.children].map((row) => row.read()), lanes: lanes().map((row) => row.read()), target: target.collect() });
+  let budget = budgetCard(data.budget || {}, data.budget_defaults);
+  const collect = () => ({ sources: [...sourceBox.children].map((row) => row.read()), lanes: lanes().map((row) => row.read()), target: target.collect(), budget: budget.collect() });
+  // the sources about to be switched on that ask for a yes first; null when you say no
+  const accept = async (kinds) => {
+    const found = [];
+    for (const kind of Object.keys(data.terms)) {
+      if (!kinds.includes(kind) || data.sources.some((x) => x.kind === kind)) continue;
+      if (!await confirmTerms(data.terms[kind])) return null;
+      found.push(kind);
+    }
+    return found;
+  };
   const before = JSON.stringify(collect());
   const formDirty = () => JSON.stringify(collect()) !== before;
   const text = editor("Sources file", raw.text, 18);
@@ -2259,6 +2294,7 @@ async function sourcesScreen(ctx) {
     sourceBox.replaceChildren(...draft.sources.map((item) => sourceRow(item, data, lanes)));
     syncLanes();
     target = targetCard(draft.target);
+    budget = budgetCard(draft.budget, data.budget_defaults);
   }
   ctx.keep("sources", () => formDirty() ? collect() : undefined);
   const typedText = ctx.kept("sourcesText");
@@ -2294,7 +2330,9 @@ async function sourcesScreen(ctx) {
     if (values.sources.some((x) => !x.board)) throw new Error("Fill in the company name or address of every source, or remove it.");
     if (values.lanes.some((x) => !x.name)) throw new Error("Give every search direction a name, or remove it.");
     if (!values.sources.length && !values.lanes.length && data.sources.length && !await ask("Remove all job sources?")) return false;
-    await api("/api/sources/form", values);
+    const accept_terms = await accept(values.sources.map((x) => x.kind));
+    if (!accept_terms) return false;
+    await api("/api/sources/form", { ...values, accept_terms });
     ctx.saved("sources", "sourcesText");
     dirtyChecks = [];
     await changed("Sources saved.");
@@ -2312,7 +2350,9 @@ async function sourcesScreen(ctx) {
   };
   const saveText = actionButton("Save text", async () => {
     if (formDirty() && !await ask("The form has unsaved changes. Saving the text discards them. Continue?")) return;
-    await api("/api/sources", { text: text.area.value });
+    const accept_terms = await accept(Object.keys(data.terms).filter((kind) => new RegExp("kind\\s*=\\s*[\"']" + kind + "[\"']").test(text.area.value)));
+    if (!accept_terms) return;
+    await api("/api/sources", { text: text.area.value, accept_terms });
     ctx.saved("sources", "sourcesText");
     dirtyChecks = [];
     await changed("Saved.");
@@ -2336,6 +2376,7 @@ async function sourcesScreen(ctx) {
       message("Added to your sources. Press \"Save sources\" to keep it.");
     }, off),
     target.node,
+    budget.node,
     leftOutCard(held),
     el("details", { class: "card", open: data.lanes.length > 0 }, el("summary", { text: "Search directions (optional)" }),
       muted("The kinds of job you want, most important first. A job belongs to the first direction that matches its title. Without any, every title is taken."),

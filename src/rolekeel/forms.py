@@ -136,6 +136,8 @@ def detect_source(address):
         return {"kind": "personio", "board": match.group(1)}
     match = re.fullmatch(r"([a-z0-9-]+)\.recruitee\.com", host)
     if match and match.group(1) != "www":
+        if boards.retired("recruitee"):
+            raise WorkspaceError(boards.retired("recruitee").replace(", then remove this source", ""))
         return {"kind": "recruitee", "board": match.group(1)}
     if re.fullmatch(r"[a-z0-9-]+\.teamtailor\.com", host):
         return {"kind": "rss", "board": f"https://{host}/jobs.rss"}
@@ -171,9 +173,31 @@ def sources(ws):
               for key, value in discovery.load(ws)["sources"].items()}
     return {"sources": data.get("source", []), "lanes": data.get("lane", []), "target": data.get("target", {}),
             "health": health, "problem": problem,
-            "kinds": [{"kind": k, "label": label} for k, label in SOURCE_KINDS if k in boards.KINDS]
+            "budget": data.get("budget", {}), "budget_defaults": discovery.BUDGET,
+            "terms": boards.TERMS, "notices": {k: boards.notice(k) for k in boards.KINDS if boards.notice(k)},
+            "kinds": [{"kind": k, "label": label} for k, label in SOURCE_KINDS
+                      if k in boards.KINDS and not boards.retired(k)]
             + [{"kind": k, "label": "No longer read: " + k} for k in
-               dict.fromkeys(str(s.get("kind")) for s in data.get("source", []) if isinstance(s, dict)) if k in boards.RETIRED]}
+               dict.fromkeys(str(s.get("kind")) for s in data.get("source", []) if isinstance(s, dict)) if boards.retired(k)]}
+
+
+def newly_enabled(ws, sources):
+    """Kinds with terms to accept (boards.TERMS) that `sources` would switch on: not in sources.toml yet."""
+    try:
+        data = tomllib.loads(storage.read_user_text(ws.root / "sources.toml"))
+        saved = {str(s.get("kind")) for s in data.get("source", []) if isinstance(s, dict)}
+    except (OSError, ValueError, WorkspaceError, AttributeError, TypeError):
+        saved = set()
+    return sorted({str(s.get("kind")) for s in sources if isinstance(s, dict)} & set(boards.TERMS) - saved)
+
+
+def require_terms(ws, sources, accepted):
+    """Refuse to switch on a source whose terms you have not confirmed. Saved sources are never asked again."""
+    accepted = accepted if isinstance(accepted, list) else []
+    for kind in newly_enabled(ws, sources):
+        if kind not in accepted:
+            raise WorkspaceError(f"{boards.TERMS[kind]['name']} is off until you confirm its terms. "
+                                 + boards.terms_text(kind))
 
 
 def save_sources(ws, values):
@@ -182,6 +206,11 @@ def save_sources(ws, values):
     lanes = [_clean(lane, texts=("name",), lists=("titles", "exclude_titles"))
              for lane in _entries(values.get("lanes", []))]
     path = ws.root / "sources.toml"
+    require_terms(ws, found, values.get("accept_terms"))
+    if "budget" in values:
+        budget = discovery._check_budget(_clean(values["budget"] or {}, numbers=tuple(discovery.BUDGET)))
+    else:
+        budget = discovery.saved_budget(ws)
     if "target" in values:
         target = _clean(values["target"] or {}, lists=discovery.TARGET_LISTS, numbers=("radius_km",),
                         flags=discovery.TARGET_FLAGS)
@@ -197,6 +226,8 @@ def save_sources(ws, values):
     text = table_list("lane", lanes) + ("\n" if lanes else "") + table_list("source", found)
     if target:
         text = "\n".join(["[target]", *(f"{k} = {toml_value(v)}" for k, v in target.items()), "", text])
+    if budget:
+        text = "\n".join(["[budget]", *(f"{k} = {toml_value(v)}" for k, v in budget.items()), "", text])
     with tempfile.TemporaryDirectory() as folder:
         storage.write_text(pathlib.Path(folder) / "sources.toml", text)
         discovery.configuration(type(ws)(folder))

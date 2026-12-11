@@ -1,7 +1,9 @@
 # Job sources: what each provider's pages said
 
-Read on 2026-12-10 from the providers' own pages (a few requests each, no account or key). This is a record of what was
-read and what Rolekeel does, not legal advice and not a statement that any use complies with any terms. Pages change.
+Read on 2026-12-10 and again on 2026-12-11 from the providers' own pages (a few requests each, no account or key). This
+is a record of what was read and what Rolekeel does, not legal advice and not a statement that any use complies with any
+terms. Pages change. Rolekeel's own licence (including a non-commercial one) covers Rolekeel only: it grants nothing over
+the data of any source, which stays under its provider's terms.
 
 **Tiers.** A: the exact endpoint is documented for third-party reading and no term against it was found (open licence or
 developer API). B: documented for third parties with conditions. C: public and reachable, but documented for the
@@ -18,14 +20,61 @@ undocumented. C sources are read only when you add one; Rolekeel never offers th
 | Workable | C | `www.workable.com/api/accounts/<name>?details=true` | [Public endpoint](https://workable.readme.io/reference/jobs-1): the public jobs of an account, `details` documented; the page names no audience. Rate limits are stated for token calls | kept, not suggested |
 | Teamtailor feed | C | `<site>/jobs.rss`, its robots.txt | [RSS how-to](https://support.teamtailor.com/en/articles/11171756-rss-feed-how-to-guide): feed of your careers site, to send data to other systems; the data is public; first 100 jobs | kept, not suggested |
 | Any other RSS or Atom feed | your choice | the address you give, its robots.txt | the site's own terms; Rolekeel cannot know them | read only when you add it and robots.txt allows |
-| Arbeitnow | B, commercial restriction | `www.arbeitnow.com/api/job-board-api`, up to 13 `next` pages (50 to 300 entries a page), 5 s apart | [API post](https://www.arbeitnow.com/blog/job-board-api): free, no key; commercial use needs an agreed monthly fee. [Terms](https://www.arbeitnow.com/terms) section 11: link back; permission can be revoked. Their website licence is personal and non-commercial | kept; condition shown where it is offered; **owner decision open** |
-| Jobicy | B | `jobicy.com/api/jobs?count=50&tag=<words>`, `jobicy.com/api/jobs/status?ids=<id>` | [API and fair use](https://jobicy.com/jobs-rss-feed), [README](https://github.com/Jobicy/remote-jobs-api), [terms 4.7](https://jobicy.com/terms-and-conditions): commercial and personal use; credit and link; 30 requests a second; synchronise at most hourly, not at minute 00; mark closed jobs | named and linked; one read per source per hour; default daily time 08:17 |
-| Himalayas | B | `himalayas.app/jobs/api/search?q=<words>&sort=recent[&country=XX]` | [API docs](https://himalayas.app/docs/remote-jobs-api), [terms 113](https://himalayas.app/terms): commercial and personal use; apply through their link; visible source credit; do not pass jobs to other boards; remove expired jobs; keyless callers share one allowance | their link is the posting's address; named and linked in the window; expired jobs are marked closed and leave the shortlist, but stay in the Vacancies list |
-| JobTech (Platsbanken) | A | `jobsearch.api.jobtechdev.se/search?q=<words>&limit=100&sort=pubdate-desc`, `/ad/<id>` | [Data page](https://data.arbetsformedlingen.se/dataservice/jobsearch/): CC0, public, no key | kept |
-| Teaching Vacancies | A | `teaching-vacancies.service.gov.uk/api/v1/jobs.json`, up to 59 `next` pages (100 entries a page) | [API terms](https://teaching-vacancies.service.gov.uk/pages/terms-and-conditions): [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/); reusers must not charge respondents a fee | credit names the licence |
+| Arbeitnow | B, commercial restriction | `www.arbeitnow.com/api/job-board-api`, up to 14 pages a search (50 to 300 entries a page), 5 s apart | [API post](https://www.arbeitnow.com/blog/job-board-api): free, no key; commercial use needs an agreed monthly fee. [Terms](https://www.arbeitnow.com/terms) section 11: link back; permission can be revoked. Their website licence is personal and non-commercial | off until you confirm its terms; shown where it is configured |
+| Jobicy | B | `jobicy.com/api/jobs?count=100&tag=<words>[&cursor=]`, `jobicy.com/api/jobs/status?ids=<id>` | [API and fair use](https://jobicy.com/jobs-rss-feed), [README](https://github.com/Jobicy/remote-jobs-api), [terms 4.7](https://jobicy.com/terms-and-conditions): commercial and personal use; credit and link; 30 requests a second; synchronise at most hourly, not at minute 00; mark closed jobs | named and linked; one read per source per hour; default daily time 08:17 |
+| Himalayas | B | `himalayas.app/jobs/api/search?q=<words>&sort=recent[&country=XX]` | [API docs](https://himalayas.app/docs/remote-jobs-api), [terms 113](https://himalayas.app/terms): commercial and personal use; apply through their link; visible source credit; do not pass jobs to other boards; remove expired jobs; keyless callers share one allowance | their link is the posting's address; named and linked in the window; closed and expired jobs are no longer listed |
+| JobTech (Platsbanken) | A | `jobsearch.api.jobtechdev.se/search?q=<words>&limit=100&sort=pubdate-desc[&offset=]`, `/ad/<id>` | [Data page](https://data.arbetsformedlingen.se/dataservice/jobsearch/): CC0, public, no key | kept |
+| Teaching Vacancies | A | `teaching-vacancies.service.gov.uk/api/v1/jobs.json`, `next` pages up to the page budget (100 entries a page) | [API terms](https://teaching-vacancies.service.gov.uk/pages/terms-and-conditions): [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/); reusers must not charge respondents a fee | credit names the licence |
 | NHS Jobs | retired | nothing | not clearly allowed | website link only |
 
 `file` reads a list on your computer and requests nothing.
+
+## What each page permits (read 2026-12-11)
+
+"Not said" means the pages read say nothing about it, which is not permission.
+
+| Source | Personal use | Commercial use | Redistribution | Access, key | Attribution | Rate limit | Keeping data | Announced |
+|---|---|---|---|---|---|---|---|---|
+| Greenhouse | not said (for your own careers pages) | not said | not said | no key to read | none stated | "may be rate limited" | not said | one form field to be deprecated |
+| Lever | not said (for a company's own job site) | not said | not said; says third parties may scrape | no key | none stated | stated for applications only | not said | none found |
+| Ashby | not said (your organisation's careers page) | not said | not said | no key shown | none stated | not said | not said | none found |
+| Personio | not said (your jobsite) | not said | not said | no key shown | none stated | not said | not said | none found |
+| Recruitee | not said | not said | not said | token required from 2027-02-10, made by a user of the employer's account | none stated | not said | not said | the token |
+| Workable | not said | not said | not said | no key stated | none stated | not stated for this call | not said | none found |
+| Teamtailor feed | not said | not said | to send data to other channels | public | none stated | not said; 100 jobs a page | not said | none found |
+| Arbeitnow | API: no restriction found; website licence: personal, non-commercial | agree a monthly fee | website materials: no mirroring or transfer | no key; permission revocable | link back | not said | website materials: destroy on termination | none found |
+| Jobicy | yes | yes | yes, with credit | no key for the public feed | credit and link, apply links kept | 30 a second; a new pass at most hourly, not at minute 00 | allowed; mark closed jobs, leave them out of active lists | none found |
+| Himalayas | yes | yes | only on sites and apps you operate; never to other boards | no key needed (shared allowance) | visible credit and link, their apply link | keyed: 60 a minute; keyless: shared | cache; remove expired jobs; re-read daily | `offset` to be removed |
+| JobTech | CC0 | CC0 | CC0 | no key | none required | not said | not said | none found on the data page |
+| Teaching Vacancies | OGL v3.0 | OGL; no fee to respondents | OGL | no key | OGL statement | not said | not said for reusers | none found |
+| NHS Jobs | not said for job seekers | employer terms mention platforms taking a feed (seen in a search summary only) | not said | feed and specifications published for employers and job boards; terms pages answered 403 and were not read | not said | not said | not said | feed "subject to change" |
+
+**NHS Jobs stays a link.** NHSBSA's integration page describes the feed for employers showing their own listings, and
+integrations with job boards; nothing read explicitly permits a free application, distributed to job seekers, to read
+it. The terms pages refused the fetch (403) and the specification documents were not downloaded.
+
+**What the code enforces:** credit lines and the provider's posting links; Arbeitnow off until you confirm its terms
+(a source you saved earlier keeps working and shows them); Jobicy at most hourly; closed or expired Himalayas jobs are no
+longer listed in the window's Vacancies list or `rolekeel list` unless you worked on them (the file stays on your computer); waiting postings are dropped when they pass
+their closing date or after 30 days; a Retry-After answer is honoured; Recruitee is not requested from 2027-02-10.
+**Left to you:** commercial use, and what you do with the data.
+
+## Search budget
+
+One search takes by default 100 new jobs, 20 pages of a long list and 10 minutes; change it on the Sources screen or in
+`sources.toml`:
+
+```toml
+[budget]
+jobs = 100     # 1 to 1000
+pages = 20     # 2 to 60; each provider's ceiling below still applies
+minutes = 10   # 1 to 60
+```
+
+Jobs that match but find no room wait in `waiting.json` and are taken in by a later search without another download.
+A long list that was not read to its end is continued by the next search: it reads the newest pages until it meets what
+the last one saw, then jumps to where that one stopped. Time is checked between pages and sources, so a search can end a
+little late.
 
 ## Requests per run
 
@@ -33,20 +82,20 @@ undocumented. C sources are read only when you add one; Rolekeel never offers th
 |---|---|
 | Greenhouse, Lever, Ashby, Workable | 1 |
 | Personio, Recruitee, RSS | 2 (robots.txt and the list) |
-| JobTech | 1 (at most 100 jobs) |
-| Jobicy | 1, at most once an hour (at most 50 jobs) |
+| JobTech | up to 5 pages of 100 (the API's offset ends at 2000) |
+| Jobicy | up to 5 pages of 100, at most once an hour |
 | Himalayas | 1, or one per country when you search 2 or 3 countries (20 jobs each, first page only) |
-| Arbeitnow | up to 14 pages, newest first (the whole list was 27 pages, about 4,600 jobs, on 2026-12-10, so older jobs are not read and the window says so), 5 s apart; 5 when Germany is not among the countries you search |
-| Teaching Vacancies | up to 60 pages (about 6,000 jobs); 5 when the United Kingdom is not among the countries you search |
+| Arbeitnow | up to 14 pages a search, newest first, 5 s apart (about 27 pages in all on 2026-12-10); 5 when Germany is not among the countries you search; a later search goes on |
+| Teaching Vacancies | up to the page budget (20; 57 pages on 2026-12-11); 5 when the United Kingdom is not among the countries you search; a later search goes on |
 
 Neither provider's page (Arbeitnow's API post, Teaching Vacancies' API terms, read 2026-12-10) states a rate limit;
 Arbeitnow's answer asks not to abuse its API, and on 2026-12-10 it answered 429 at the 15th request made one second
-apart, so Rolekeel waits 5 s between requests to it, and reads its whole list at most every 15 minutes (our own
+apart, so Rolekeel waits 5 s between requests to it, and reads its list at most every 15 minutes (our own
 caution, not a figure from Arbeitnow). Pages are read newest first, one second apart elsewhere. When a list is
 longer than what was read, the window says so and, where the source gives a total, by how much (Jobicy and Arbeitnow give none).
 
 Job titles multiply requests only where each title is its own source (JobTech, Himalayas, Jobicy). The suggestions offer
-at most 3 titles each for JobTech and Himalayas: 3 plus up to 9 requests, and up to 14 for Arbeitnow. Rolekeel waits one
+at most 3 titles each for JobTech and Himalayas: up to 15 requests for JobTech (5 pages for each title), up to 9 for Himalayas, and up to 14 for Arbeitnow. Rolekeel waits one
 second between requests to one host within one program; two programs running at once do not coordinate this.
 
 **Check now and the daily check** ask about one vacancy at a time: 1 request for Greenhouse and Lever (the board is read
