@@ -35,7 +35,7 @@ class JobicyOnceAnHour(helpers.WorkspaceCase):
     def test_a_second_reading_waits(self):
         asked = []
 
-        def fetch(kind, board, company=""):
+        def fetch(kind, board, company="", **_):
             asked.append(board)
             return boards.parse(kind, board, {"jobs": []})
 

@@ -9,6 +9,10 @@ Fixes after testing:
   that says nothing stays a question. A search limited to your countries now leaves out remote postings listed
   elsewhere, from every source, and shows them with the reason. Right-to-work sentences are listed as requirements.
   arbeitnow.fr postings are recorded as French.
+- Search budget (`[budget]`: jobs, pages, minutes) replaces the fixed 10 per source. What finds no room waits and
+  is taken in later without a download; long lists are continued where the last search stopped.
+- Arbeitnow is off until you confirm its terms; saved sources keep working and show them. Recruitee is announced as
+  ending and is not requested from 10 February 2027. Closed or expired Himalayas jobs are no longer listed.
 - An Arbeitnow posting from its UK, Dutch or Swiss site (or one that says "Jobs in ... on Arbeitnow") records that
   country. Already stored ones are judged with it, and the shortlist leaves out those outside the countries you search.
 - History import takes a row with a date applied and no status as applied, and the preview says so (command line:

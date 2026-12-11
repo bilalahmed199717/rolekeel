@@ -192,7 +192,7 @@ POST = {
     "/api/vacancy/document/remove": lambda ws, b: service.remove_document(ws, str(b.get("id", "")), b.get("name")),
     "/api/profile": lambda ws, b: service.save_profile_text(ws, b.get("text")),
     "/api/setup": service.save_setup,
-    "/api/sources": lambda ws, b: service.save_sources_text(ws, b.get("text")),
+    "/api/sources": lambda ws, b: service.save_sources_text(ws, b.get("text"), b.get("accept_terms")),
     "/api/history/preview": lambda ws, b: service.import_history(ws, b.get("name"), b.get("content"), True),
     "/api/history/import": lambda ws, b: service.import_history(
         ws, b.get("name"), b.get("content"), False, b.get("skip_invalid") is True,

@@ -271,7 +271,7 @@ titles = ["it support", "help desk"]
 kind = "greenhouse"
 board = "example-company"
 # match = "analyst"        # title contains
-# limit = 10               # new vacancies per run, newest first
+# limit = 10               # at most this many new ones from this source per search; see [budget] in SOURCES.md
 # lane = "data"            # use only this lane for this source
 ```
 
@@ -280,12 +280,12 @@ board = "example-company"
 | `greenhouse`, `lever`, `lever-eu`, `ashby`, `personio` | the company's name in its careers-page address | closed |
 | `workable` | the company's name in its careers-page address (`apply.workable.com/<name>`): Workable's [public endpoint](https://workable.readme.io/reference/jobs-1) | nothing |
 | `recruitee` | the company's name in `<name>.recruitee.com`. Recruitee [documents](https://docs.recruitee.com/reference/authentication-1) that from 10 February 2027 it answers only with the employer's token, which Rolekeel does not use | nothing |
-| `arbeitnow` | any word, for example `germany`; reads arbeitnow.com newest first, up to 14 pages, 5 s apart, and says when the list was cut off. Its terms ask for a link back; commercial use of its API needs their agreement | nothing |
+| `arbeitnow` | any word, for example `germany`; off until you confirm its terms (`rolekeel fetch arbeitnow germany --accept-terms`, or the window's question); reads arbeitnow.com newest first, up to 14 pages a search, 5 s apart, goes on from there next time, and says when the list was cut off. Its terms ask for a link back; commercial use of its API needs their agreement | nothing |
 | `rss` | the https address of a feed (for example a Teamtailor careers site); `company` names the employer | nothing |
-| `jobicy` | a search tag such as `data`; credit Jobicy and apply through its link. Read at most once an hour | nothing |
+| `jobicy` | a search tag such as `data`; credit Jobicy and apply through its link. Up to 5 pages of 100 a search, at most once an hour | nothing |
 | `himalayas` | the words to search for, such as `data analyst`; remote jobs, the newest 20 results (per country, when you search at most three). Its API terms ask you to name and link Himalayas, apply through its link and not pass jobs on to other boards | nothing, until the expiry date it gives |
-| `jobtech` | the words to search for, such as `data analyst`: Platsbanken, the Swedish Public Employment Service's [JobSearch API](https://data.arbetsformedlingen.se/dataservice/jobsearch/) (CC0, no key), the newest 100 matches | nothing, until the application deadline passes |
-| `teaching-vacancies` | `england`: school jobs from the Department for Education's [API](https://teaching-vacancies.service.gov.uk/api/v1/jobs.json) (Open Government Licence v3.0, no key), newest first, up to 60 pages; a longer list is reported as cut off. Its terms forbid charging applicants a fee | nothing, until the closing date passes |
+| `jobtech` | the words to search for, such as `data analyst`: Platsbanken, the Swedish Public Employment Service's [JobSearch API](https://data.arbetsformedlingen.se/dataservice/jobsearch/) (CC0, no key), newest first, up to 5 pages of 100 a search | nothing, until the application deadline passes |
+| `teaching-vacancies` | `england`: school jobs from the Department for Education's [API](https://teaching-vacancies.service.gov.uk/api/v1/jobs.json) (Open Government Licence v3.0, no key), newest first, up to the search budget's pages (20); a longer list is reported and continued by the next search. Its terms forbid charging applicants a fee | nothing, until the closing date passes |
 | `file` | the path of a JSON list of vacancies | nothing |
 
 What each provider's pages said, with requests per run, is in [SOURCES.md](SOURCES.md). Employer careers pages

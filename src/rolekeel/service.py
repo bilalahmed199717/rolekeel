@@ -303,6 +303,7 @@ def vacancies(ws):
     status = {r.get("id"): r.get("status") for r in records or []}
     titles = shortlist.target_titles(ws)
     rows, waiting = [], {}
+    applied = {r.get("id") for r in records or []}
     with cache.opened(ws) as store:
         for vacancy_id in ws.vacancy_ids():
             try:
@@ -311,6 +312,9 @@ def vacancies(ws):
                 rows.append({"id": vacancy_id, "error": str(error)})
                 continue
             entry = state.get(vacancy_id, {})
+            if (discovery.removed(entry, today) and vacancy_id not in applied
+                    and not (ws.documents / vacancy_id).exists()):
+                continue  # the source asks that closed jobs are no longer listed; what you worked on stays
             age = discovery.freshness(entry, today)
             result = screening.assess(vacancy, profile, titles=titles, store=store)
             if result["decision"] == screening.REVIEW and not entry.get("dismissed") and not status.get(vacancy_id):
@@ -678,13 +682,14 @@ def sources_text(ws):
                        for key, value in state["sources"].items()]}
 
 
-def save_sources_text(ws, text):
+def save_sources_text(ws, text, accept_terms=None):
     path = ws.root / "sources.toml"
 
     def validate(_):
         with tempfile.TemporaryDirectory() as folder:
             storage.write_text(Path(folder) / "sources.toml", text)
-            discovery.configuration(type(ws)(folder))
+            sources = discovery.configuration(type(ws)(folder))[0]
+        forms.require_terms(ws, sources, accept_terms)
 
     _save_validated(path, _text(text, "sources"), validate)
     return {}

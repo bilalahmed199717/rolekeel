@@ -23,7 +23,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from . import storage
@@ -36,7 +36,7 @@ META = ("published", "updated", "expires", "links")  # kept in discovery state, 
 SUMMARY_ONLY = "[Only the opening lines are published here. Open the posting for the requirements.]"
 OPEN, CLOSED, INACCESSIBLE, UNVERIFIED = "open", "closed", "inaccessible", "unverified"
 _LARGEST = 25_000_000
-# api.lever.co's robots.txt asks for one second between requests, and Himalayas allows 60 a minute without a key
+# api.lever.co's robots.txt asks for one second between requests, and Himalayas' keyless callers share one allowance
 SECONDS_BETWEEN = 1.0
 # longer where a host refused that pace: www.arbeitnow.com answered 429 at the 15th request, and not at 5 s apart
 SLOWER = {"www.arbeitnow.com": 5.0}
@@ -46,9 +46,9 @@ _asked, _turn = {}, threading.Lock()
 class SourceError(WorkspaceError):
     """kind: "gone" (404/410), "refused" (401/403/429), "unreachable" (anything else)."""
 
-    def __init__(self, message, kind="unreachable"):
+    def __init__(self, message, kind="unreachable", wait=0):
         super().__init__(message)
-        self.kind = kind
+        self.kind, self.wait = kind, wait  # wait: the seconds the provider asked us to stay away (Retry-After)
 
 
 def plain_text(raw):
@@ -314,6 +314,8 @@ class Listing(list):
 
     ids = frozenset()
     cut = None
+    resume = None  # where the next search of a paged list goes on: {"next", "head", "at"}
+    sliced = False  # the start and a later part were read, not what lies between
 
 
 def listed_ids(jobs):
@@ -368,7 +370,8 @@ def download(url, timeout=30):
     except urllib.error.HTTPError as error:
         wait = error.headers.get("Retry-After") if error.headers else None
         kind = "gone" if error.code in (404, 410) else "refused" if error.code in (401, 403, 429) else "unreachable"
-        raise SourceError(f"The source answered {error.code}" + (f" (retry after {wait} s)." if wait else "."), kind)
+        raise SourceError(f"The source answered {error.code}" + (f" (retry after {wait} s)." if wait else "."), kind,
+                          int(wait) if str(wait or "").isdigit() else 0)
     except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError) as error:
         raise SourceError(f"Could not read the source: {getattr(error, 'reason', error)}")
     if len(data) > _LARGEST:
@@ -437,7 +440,7 @@ _URLS = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs?conte
          "recruitee": "https://{}.recruitee.com/api/offers/",
          "workable": "https://www.workable.com/api/accounts/{}?details=true",
          "arbeitnow": "https://www.arbeitnow.com/api/job-board-api",
-         "jobicy": "https://jobicy.com/api/jobs?count=50&tag={}",
+         "jobicy": "https://jobicy.com/api/jobs?count=100&tag={}",
          "himalayas": "https://himalayas.app/jobs/api/search?q={}&sort=recent",
          "jobtech": "https://jobsearch.api.jobtechdev.se/search?q={}&limit=100&sort=pubdate-desc",
          "teaching-vacancies": "https://teaching-vacancies.service.gov.uk/api/v1/jobs.json"}
@@ -459,10 +462,52 @@ LEAST_SECONDS = {"jobicy": 3600, "arbeitnow": 900}
 # Sources that ask to be named and linked: shown next to their vacancies.
 CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("Jobicy", "https://jobicy.com"),
           "himalayas": ("Himalayas", "https://himalayas.app"),
-          "teaching-vacancies": ("Teaching Vacancies, Open Government Licence v3.0", "https://teaching-vacancies.service.gov.uk"),
+          "teaching-vacancies": ("Teaching Vacancies. Contains public sector information licensed under the "
+                                 "Open Government Licence v3.0", "https://teaching-vacancies.service.gov.uk"),
           "nhs-jobs": ("NHS Jobs", "https://www.jobs.nhs.uk")}
-# The most pages read of a paged list, newest first: Arbeitnow sends 50 to 300 entries a page, Teaching Vacancies 100.
+# The most pages one search reads of a paged list, newest first, whatever budget you set: Arbeitnow sends 50 to 300
+# entries a page and has refused a long reading; Teaching Vacancies and Jobicy send 100, as does one JobTech request.
 PAGES = {"arbeitnow": 14, "teaching-vacancies": 60}
+MOST_PAGES = {**PAGES, "jobicy": 5, "jobtech": 5}
+_CURSOR_HOURS = 23  # Jobicy's cursor stays valid for 24 hours
+_JOBTECH_LAST = 2000  # the largest offset JobTech's API accepts
+
+# A source that is off until you have seen its terms and said yes. A source you had already saved keeps working.
+TERMS = {"arbeitnow": {
+    "name": "Arbeitnow",
+    "text": ("Arbeitnow's terms ask for a link back to Arbeitnow, which Rolekeel shows beside its jobs. Its API page "
+             "asks anyone using the API commercially to agree a monthly fee with them. Its terms give a licence for its "
+             "website for personal, non-commercial viewing only, say API permission can be revoked at any time, and "
+             "give no warranty. Rolekeel's own licence gives you no rights over Arbeitnow's data."),
+    "links": [["Arbeitnow's terms", "https://www.arbeitnow.com/terms"],
+              ["Arbeitnow's API page", "https://www.arbeitnow.com/blog/job-board-api"]]}}
+# Their terms ask that closed or expired postings are removed, so the lists no longer show them
+REMOVE_EXPIRED = ("himalayas",)
+RECRUITEE_ENDS = date(2027, 2, 10)
+_RECRUITEE_BEFORE = ("From 10 February 2027 Recruitee answers only with a token the employer creates in its own "
+                     "account. As a job seeker you normally cannot get one, so Rolekeel will stop reading Recruitee "
+                     "sources then. Jobs already found stay; add later ones by hand from the employer's careers page.")
+_RECRUITEE_AFTER = ("Recruitee answers only with the employer's own token since 10 February 2027, which you normally "
+                    "cannot get, so Rolekeel no longer reads it. Open the employer's careers page and add jobs by "
+                    "hand, then remove this source.")
+
+
+def terms_text(kind):
+    found = TERMS[kind]
+    return found["text"] + " " + " ".join(f"{label}: {url}" for label, url in found["links"])
+
+
+def retired(kind, today=None):
+    """-> why this kind is not requested any more, or ""."""
+    if kind == "recruitee" and (today or date.today()) >= RECRUITEE_ENDS:
+        return _RECRUITEE_AFTER
+    return RETIRED.get(kind, "")
+
+
+def notice(kind, today=None):
+    """-> what to show beside a source of this kind: why it is not read, an announced end, or its terms."""
+    return (retired(kind, today) or (_RECRUITEE_BEFORE if kind == "recruitee" else "")
+            or (terms_text(kind) if kind in TERMS else ""))
 # The country such a list is about. A search that leaves that country out reads only the first AWAY_PAGES.
 HOME = {"arbeitnow": "DE", "teaching-vacancies": "GB"}
 AWAY_PAGES = 5
@@ -491,12 +536,15 @@ RETIRED = {"nhs-jobs": "Rolekeel no longer reads NHS Jobs automatically: its ter
                        "https://www.jobs.nhs.uk and add the jobs you want by hand, then remove this source."}
 
 
-def fetch(kind, board, timeout=30, company="", get=None, countries=()):
+def fetch(kind, board, timeout=30, company="", get=None, countries=(), pages=None, resume=None, deadline=None):
     """The vacancies a source lists now (see Listing.cut). `countries` narrows a himalayas search and shortens an
-    arbeitnow or teaching-vacancies reading that is about a country you do not search."""
+    arbeitnow or teaching-vacancies reading that is about a country you do not search.
+
+    For a paged list: `pages` is the most to read (never above MOST_PAGES), `resume` is Listing.resume of the last
+    reading, and no further page is asked for after `deadline` (time.monotonic())."""
     get = get or download
-    if kind in RETIRED:
-        raise SourceError(RETIRED[kind], "refused")
+    if retired(kind):
+        raise SourceError(retired(kind), "refused")
     if kind not in KINDS:
         raise WorkspaceError(f"Source kind must be one of: {', '.join(sorted(KINDS))}.")
     if kind == "file":
@@ -513,22 +561,17 @@ def fetch(kind, board, timeout=30, company="", get=None, countries=()):
                 raise SourceError("There is no feed at that address (404). Check it for a typing mistake.", "gone")
             raise
         return parse(kind, board, _xml(data), company)
+    most = max(1, min(pages or MOST_PAGES.get(kind, 1), MOST_PAGES.get(kind, 1)))
     if kind in PAGES:
-        away = bool(countries) and HOME[kind] not in countries
-        return _pages(kind, board, _URLS[kind], timeout, get, AWAY_PAGES if away else PAGES[kind])
+        if countries and HOME[kind] not in countries:
+            most = min(most, AWAY_PAGES)
+        return _pages(kind, board, _URLS[kind], timeout, get, most, resume=resume, deadline=deadline)
     if kind == "himalayas":
         return _search(board, timeout, company, get, countries)
     if kind == "jobtech":
-        words = _words(board, kind)
-        data = _json(get(_URLS[kind].format(urllib.parse.quote_plus(words)), timeout))
-        if not (isinstance(data, dict) and isinstance(data.get("hits"), list)):
-            raise SourceError("The source did not answer with the expected data.")
-        found = parse(kind, words, data, company)
-        total = data.get("total")
-        total = total.get("value") if isinstance(total, dict) else None
-        if isinstance(total, int) and total > len(data["hits"]):
-            found.cut = {"read": len(data["hits"]), "total": total}
-        return found
+        return _jobtech_search(_words(board, kind), timeout, company, get, most, resume, deadline)
+    if kind == "jobicy":
+        return _jobicy_feed(_check_name(board), board, timeout, company, get, most, resume, deadline)
     url = _URLS[kind].format(_check_name(board))
     if kind in ("personio", "recruitee") and not robots_allow(url, timeout, get):  # each employer has its own host
         raise SourceError("This employer's site does not allow automated reading (robots.txt).", "refused")
@@ -543,37 +586,129 @@ def fetch(kind, board, timeout=30, company="", get=None, countries=()):
                               "the address of the employer's own list of jobs.", "gone")
         raise
     payload = _xml(data) if kind == "personio" else _json(data)
-    found = parse(kind, board, payload, company)
-    if kind == "jobicy" and len(payload.get("jobs") or []) >= 50:  # the most one request returns; no total is given
-        found.cut = {"read": len(payload["jobs"]), "total": None}
+    return parse(kind, board, payload, company)
+
+
+def _walk(read, first, ahead, most, deadline, resume, number, wanted=None):
+    """Read a newest-first list page by page: from its start, and, where an earlier search stopped part way, jump
+    to that place once the start has caught up with what that search saw. A later page that cannot be read keeps the
+    earlier ones.
+
+    read(token) -> (entries, the next token or None, total or None); number(entry) -> the entry's id;
+    ahead(saved, following, overlap) -> the token to go on with after the jump. `overlap`: step a page back, which is
+    left out when no page would then remain for anything new.
+    -> (entries, total, the token still to read or None, whether the jump was made, ids of the first page)."""
+    saved = (resume or {}).get("next")
+    known = set((resume or {}).get("head") or ())
+    entries, total, head, token, used, jumped = [], None, [], first, 0, False
+    while token is not None:
+        try:
+            page, following, count = read(token)
+        except SourceError:
+            if not used:
+                raise
+            if jumped and token == saved:
+                token = None  # the saved place no longer works: the next search starts over
+            break
+        used += 1
+        entries += page
+        total = count if count is not None else total
+        ids = [str(number(x)) for x in page if isinstance(x, dict)]
+        head = head or ids[:50]
+        if following is not None and saved is not None and not jumped and known.intersection(ids):
+            jumped, following = True, ahead(saved, following, most - used > 1)
+        token = following
+        if wanted and wanted in ids or used >= most or deadline and time.monotonic() > deadline:
+            break
+    return entries, total, token, jumped, head
+
+
+def _paged(found, entries, total, token, jumped, head):
+    if token is not None:
+        found.cut = {"read": len(entries), "total": total if total and total > len(entries) else None}
+        found.resume = {"next": token, "head": head, "at": time.time()}
+    found.sliced = jumped
     return found
 
 
-def _pages(kind, board, url, timeout, get, most, wanted=None):
+def _page_of(url):
+    match = re.search(r"[?&]page=(\d+)", str(url))
+    return int(match.group(1)) if match else 0
+
+
+def _later_page(saved, following, overlap):
+    """Where we stopped, or one page before, as postings that were removed move the rest up."""
+    page = _page_of(saved) - overlap
+    if not _page_of(following) or page <= _page_of(following):
+        return following
+    return re.sub(r"([?&]page=)\d+", lambda m: m.group(1) + str(page), following)
+
+
+def _pages(kind, board, url, timeout, get, most, wanted=None, resume=None, deadline=None):
     """Follow the source's own "next" links, on the same host only, for at most `most` pages. A later page that cannot
     be read keeps the earlier ones, as a cut-off list. `wanted`: stop as soon as this vacancy has been read."""
-    entries, host, total, more = [], urllib.parse.urlsplit(url).netloc, None, False
-    for number in range(most):
-        try:
-            data = _json(get(url, timeout))
-            if not (isinstance(data, dict) and isinstance(data.get("data"), list)):
-                raise SourceError("The source did not answer with the expected data.")
-        except SourceError:
-            if not number:
-                raise
-            more = True
-            break
-        entries += data["data"]
+    host = urllib.parse.urlsplit(url).netloc
+
+    def read(address):
+        data = _json(get(address, timeout))
+        if not (isinstance(data, dict) and isinstance(data.get("data"), list)):
+            raise SourceError("The source did not answer with the expected data.")
         meta = data.get("meta")
-        if isinstance(meta, dict) and isinstance(meta.get("count"), int):
-            total = meta["count"]
-        url = str((data.get("links") or {}).get("next") or "")
-        more = urllib.parse.urlsplit(url)[:2] == ("https", host)
-        if not more or wanted and wanted in listed_ids(parse(kind, board, {"data": data["data"]})):
-            break
-    found = parse(kind, board, {"data": entries})
-    if more:
-        found.cut = {"read": len(entries), "total": total if total and total > len(entries) else None}
+        count = meta.get("count") if isinstance(meta, dict) else None
+        following = str((data.get("links") or {}).get("next") or "")
+        if urllib.parse.urlsplit(following)[:2] != ("https", host):
+            following = None
+        return data["data"], following, count if isinstance(count, int) else None
+
+    if resume and urllib.parse.urlsplit(str(resume.get("next")))[:2] != ("https", host):
+        resume = None
+
+    def number(item):
+        return next(iter(listed_ids(parse(kind, board, {"data": [item]}))), "")
+
+    entries, total, token, jumped, head = _walk(read, url, _later_page, most, deadline, resume, number, wanted)
+    return _paged(parse(kind, board, {"data": entries}), entries, total, token, jumped, head)
+
+
+def _jobtech_search(words, timeout, company, get, most, resume, deadline):
+    url = _URLS["jobtech"].format(urllib.parse.quote_plus(words))
+
+    def read(offset):
+        data = _json(get(url + (f"&offset={offset}" if offset else ""), timeout))
+        if not (isinstance(data, dict) and isinstance(data.get("hits"), list)):
+            raise SourceError("The source did not answer with the expected data.")
+        total = data.get("total")
+        total = total.get("value") if isinstance(total, dict) else None
+        total = total if isinstance(total, int) else None
+        more = len(data["hits"]) >= 100 and (total is None or total > offset + len(data["hits"]))
+        following = offset + 100 if more and offset + 100 <= _JOBTECH_LAST else None
+        return data["hits"], following, total
+
+    entries, total, token, jumped, head = _walk(read, 0, lambda saved, following, overlap: max(following, saved - 100 * overlap), most,
+                                                deadline, resume, lambda x: x.get("id"))
+    found = _paged(parse("jobtech", words, {"hits": entries}, company), entries, total, token, jumped, head)
+    if token is None and not jumped and total and total > len(entries):  # beyond what the API lets anyone page to
+        found.cut = {"read": len(entries), "total": total}
+    return found
+
+
+def _jobicy_feed(quoted, board, timeout, company, get, most, resume, deadline):
+    url = _URLS["jobicy"].format(quoted)
+    if resume and time.time() - resume.get("at", 0) > _CURSOR_HOURS * 3600:
+        resume = None
+
+    def read(cursor):
+        data = _json(get(url + (f"&cursor={urllib.parse.quote(cursor, safe='')}" if cursor else ""), timeout))
+        if not (isinstance(data, dict) and isinstance(data.get("jobs"), list)):
+            raise SourceError("The source did not answer with the expected data.")
+        following = data.get("nextCursor")
+        return data["jobs"], following if isinstance(following, str) and following else None, None
+
+    entries, total, token, jumped, head = _walk(read, "", lambda saved, following, overlap: saved, most, deadline, resume,
+                                                lambda x: x.get("id"))
+    found = _paged(parse("jobicy", board, {"jobs": entries}, company), entries, total, token, jumped, head)
+    if token is not None and resume and (jumped or token == resume.get("next")):
+        found.resume["at"] = resume.get("at", 0)  # the cursor is as old as the first request of its reading
     return found
 
 
@@ -613,7 +748,7 @@ def _search(words, timeout, company, get, countries=()):
 def check_one(kind, board, requisition_id, timeout=30, get=None):
     """Is this one vacancy still listed? -> (open | closed | inaccessible | unverified, what was observed)."""
     get = get or download
-    if kind in RETIRED:
+    if retired(kind):
         return UNVERIFIED, "Rolekeel no longer checks this source; open the posting"
     try:
         if kind in _SINGLE:

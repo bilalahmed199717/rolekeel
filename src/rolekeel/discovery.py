@@ -38,6 +38,11 @@ TARGET_FLAGS = ("only_my_titles",)
 TARGET_KEYS = (*TARGET_LISTS, "radius_km", *TARGET_FLAGS)
 TARGET_ARRANGEMENTS = ("remote", "hybrid", "onsite")
 TARGET_TYPES = ("full-time", "part-time", "internship", "working-student", "temporary")
+# What one search may take: new vacancies, pages of one paged list, and minutes. [budget] in sources.toml changes it.
+BUDGET = {"jobs": 100, "pages": 20, "minutes": 10}
+BUDGET_RANGES = {"jobs": (1, 1000), "pages": (2, 60), "minutes": (1, 60)}
+WAIT_DAYS = 30  # how long a posting waits for room in a later search before it is let go
+KEPT_WAITING = 2000  # per source
 # Different names for the same job, German and English. Only true equivalents belong here.
 SYNONYMS = tuple(tuple(group.split("|")) for group in (
     "data analyst|datenanalyst", "data scientist|datenwissenschaftler", "data engineer|dateningenieur",
@@ -75,8 +80,9 @@ def configuration(ws):
         raise WorkspaceError(f"sources.toml is not valid TOML: {error}")
     sources, lanes = data.get("source", []), data.get("lane", [])
     target = _check_target(data.get("target", {}))
+    _check_budget(data.get("budget", {}))
     only_target = bool(target) and not lanes  # a filter saved before the first source, or after the last was removed
-    if set(data) - {"source", "lane", "target"} or not (
+    if set(data) - {"source", "lane", "target", "budget"} or not (
             isinstance(sources, list) and (sources or only_target) and isinstance(lanes, list)):
         raise WorkspaceError("sources.toml holds [[source]] sections and optional [[lane]] sections.")
     if not all(isinstance(item, dict) for item in [*sources, *lanes]):
@@ -140,6 +146,36 @@ def _check_target(target):
         if target.get(key):
             clean[key] = True
     return clean
+
+
+def _check_budget(found):
+    if not isinstance(found, dict) or set(found) - set(BUDGET):
+        raise WorkspaceError("[budget] in sources.toml knows only " + ", ".join(BUDGET) + ".")
+    for key, value in found.items():
+        low, high = BUDGET_RANGES[key]
+        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+            raise WorkspaceError(f"[budget] {key} is a whole number from {low} to {high}.")
+    return found
+
+
+def saved_budget(ws):
+    """Only what sources.toml itself says under [budget]."""
+    try:
+        data = tomllib.loads((ws.root / "sources.toml").read_text(encoding="utf-8-sig"))
+        return _check_budget(data.get("budget", {}))
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError, WorkspaceError):
+        return {}
+
+
+def budget(ws):
+    return {**BUDGET, **saved_budget(ws)}
+
+
+def removed(entry, today=None):
+    """Whether a posting must no longer be listed, because its source's terms ask that closed ones are removed."""
+    return (str(entry.get("source") or "").partition(":")[0] in boards.REMOVE_EXPIRED
+            and (entry.get("status") == CLOSED
+                 or bool(entry.get("expires")) and entry["expires"] < (today or date.today()).isoformat()))
 
 
 def has_sources(ws):
@@ -489,7 +525,7 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
     answer = _not_now(source, state)
     if answer:
         return answer
-    jobs, error = _listing(ws, source, fetch)
+    jobs, error = _listing(ws, source, lanes, fetch, state["sources"].get(source_key(source)), budget(ws))
     return _take_in(ws, source, lanes, state, stored, today, jobs, error, limit, match)
 
 
@@ -504,11 +540,15 @@ _TOO_SOON = {
 def _not_now(source, state):
     """-> the summary of a source that is not to be requested now, else None and the time of this reading is noted."""
     key = source_key(source)
-    if source["kind"] in boards.RETIRED:  # nothing is requested, and nothing known about its jobs changes
-        return {"source": key, "error": boards.RETIRED[source["kind"]], "listed": 0, "matching": 0, "added": [],
+    if boards.retired(source["kind"]):  # nothing is requested, and nothing known about its jobs changes
+        return {"source": key, "error": boards.retired(source["kind"]), "listed": 0, "matching": 0, "added": [],
                 "duplicate": 0, "waiting": 0, "closed": 0, "elsewhere": 0, "out_of_area": 0, "expired": 0,
                 "skipped": [], "off_target": 0, "off_target_why": {}, "left_out": 0, "left_out_titles": [],
                 "by_field": 0, "shrunk": False}
+    asked = state["sources"].get(key, {}).get("not_before", 0)
+    if time.time() < asked <= time.time() + 86400:
+        return {"source": key, "resting_until": time.strftime("%H:%M", time.localtime(asked)),
+                "why": "the source asked not to be requested before then"}
     least = boards.LEAST_SECONDS.get(source["kind"], 0)
     if least:  # not even --all reads it sooner
         health = state["sources"].setdefault(key, {})
@@ -520,11 +560,19 @@ def _not_now(source, state):
     return None
 
 
-def _listing(ws, source, fetch):
+def _listing(ws, source, lanes, fetch, health=None, allowed=None, deadline=None):
     """Ask the source. -> (its jobs, None) or (None, why it could not be read). Nothing is written."""
-    countries = _where(ws, source, targeting(ws))[0]
+    target = targeting(ws)
+    countries = _where(ws, source, target)[0]
     narrow = ({"countries": sorted(countries)}
               if countries and source["kind"] in ("himalayas", *boards.HOME) else {})
+    if source["kind"] in boards.MOST_PAGES:
+        narrow["pages"] = (allowed or BUDGET)["pages"]
+        if deadline:
+            narrow["deadline"] = deadline
+        # earlier pages were judged by the settings of then: changed settings start from the top
+        if health and health.get("resume") and health.get("signature") == _signature(source, lanes, target):
+            narrow["resume"] = health["resume"]
     try:
         return fetch(source["kind"], source["board"], company=source.get("company", ""), **narrow), None
     except WorkspaceError as error:
@@ -536,21 +584,58 @@ def _checked(entry):
     return tuple((entry or {}).get(k) for k in ("status", "status_detail", "checked_on", "attempted_on"))
 
 
-def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, match=None, meanwhile=()):
+def _waiting_file(ws):
+    return ws.root / "waiting.json"
+
+
+def _read_waiting(ws):
+    try:
+        data = storage.read_json(_waiting_file(ws)) if _waiting_file(ws).exists() else {}
+    except (WorkspaceError, ValueError, OSError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def waiting_rows(ws, key, today):
+    """Postings of one source that matched but found no room in a search's budget: [{"id", "job", "seen_on"}]. Ones
+    past their closing date, or waiting longer than WAIT_DAYS, are let go."""
+    oldest = (today - timedelta(days=WAIT_DAYS)).isoformat()
+    return [r for r in _read_waiting(ws).get(key, [])
+            if r["seen_on"] >= oldest and not (r["job"].get("expires") and r["job"]["expires"] < today.isoformat())]
+
+
+def _save_waiting(ws, key, rows):
+    with storage.locked(_waiting_file(ws)):
+        data = _read_waiting(ws)
+        if not rows and key not in data:
+            return
+        data[key] = rows[:KEPT_WAITING]
+        if not rows:
+            del data[key]
+        storage.write_json(_waiting_file(ws), data)
+
+
+def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, match=None, meanwhile=(), quota=None,
+             drain=False):
     """Merge one reading into `state` and import what is new. `meanwhile`: vacancies whose state you (or a check) set
-    while the source was being read; that is newer than the reading and stays."""
+    while the source was being read; that is newer than the reading and stays. `drain`: nothing was read; only the
+    postings that were waiting are taken in."""
     target = targeting(ws)
     key, signature = source_key(source), _signature(source, lanes, target)
     countries, near = _where(ws, source, target)
     health = state["sources"].setdefault(key, {})
-    if health.get("signature") != signature:
+    if not drain and health.get("signature") != signature:
         health.update({"signature": signature, "empty_runs": 0, "failures": 0})
+        health.pop("resume", None)
+    queued = waiting_rows(ws, key, today)
+    offline = drain or bool(error)  # nothing new was read, so only what was waiting can be taken in
     summary = {"source": key, "error": "", "listed": 0, "matching": 0, "added": [], "duplicate": 0, "waiting": 0,
                "closed": 0, "elsewhere": 0, "out_of_area": 0, "expired": 0, "skipped": [],
                "off_target": 0, "off_target_why": {}, "left_out": 0, "left_out_titles": [], "by_field": 0}
     left, abroad, searched = [], [], search_titles(ws, lanes=lanes)
     repeated_today = health.get("last_run") == today.isoformat()
-    health["last_run"] = today.isoformat()
+    if not drain:
+        health["last_run"] = today.isoformat()
     verifiable, complete = source["kind"] in boards.LIVE, source["kind"] in boards.COMPLETE
     mine = {i: e for i, e in state["vacancies"].items() if e.get("source") == key and i not in meanwhile}
     if error:
@@ -559,56 +644,68 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
         summary["error"] = health["last_error"] = str(error)
         if not repeated_today:
             health["failures"] = health.get("failures", 0) + 1
-        health["added"] = 0
+        if getattr(error, "wait", 0):
+            health["not_before"] = time.time() + min(error.wait, 86400)
         for entry in mine.values():
             if entry.get("status") != CLOSED:
                 _mark(entry, INACCESSIBLE, today, str(error))
-        return summary
+        jobs, mine = boards.Listing(), {}
 
-    # a board that suddenly lists less than half of before is more likely broken than emptied
     listed = boards.listed_ids(jobs)
-    count = max(len(listed), len(jobs))
-    shrunk = health.get("listed", 0) >= 10 and count < health["listed"] / 2
-    if shrunk and not repeated_today:
-        health["shrunk_days"] = health.get("shrunk_days", 0) + 1
-    if shrunk and health.get("shrunk_days", 0) >= SHRUNK_DAYS:
-        shrunk = False  # it has stayed this small on several days: that is the board now
-    summary["shrunk"] = shrunk
-    health.update({"failures": 0, "last_error": "", "last_success": today.isoformat(), "shrunk": shrunk})
-    if not shrunk:  # the earlier size stays the yardstick while the drop is in doubt
-        health.update({"listed": count, "shrunk_days": 0})
-    summary["listed"] = len(jobs)
-    summary["cut"] = health["cut"] = getattr(jobs, "cut", None)
-    from . import employers  # it uses this module
+    shrunk = False
+    summary["shrunk"] = False
+    if not offline:
+        # a board that suddenly lists less than half of before is more likely broken than emptied
+        listed = boards.listed_ids(jobs)
+        count = max(len(listed), len(jobs))
+        sliced = getattr(jobs, "sliced", False)  # a part of a long list: its size and absences say nothing
+        shrunk = not sliced and health.get("listed", 0) >= 10 and count < health["listed"] / 2
+        if shrunk and not repeated_today:
+            health["shrunk_days"] = health.get("shrunk_days", 0) + 1
+        if shrunk and health.get("shrunk_days", 0) >= SHRUNK_DAYS:
+            shrunk = False  # it has stayed this small on several days: that is the board now
+        summary["shrunk"] = shrunk
+        health.update({"failures": 0, "last_error": "", "last_success": today.isoformat(), "shrunk": shrunk})
+        if not shrunk:  # the earlier size stays the yardstick while the drop is in doubt
+            health.update({"listed": count, "shrunk_days": 0})
+        summary["listed"] = len(jobs)
+        cut, resume = getattr(jobs, "cut", None), getattr(jobs, "resume", None)
+        summary["cut"] = health["cut"] = {**cut, "continues": True} if cut and resume else cut
+        health.pop("resume", None)
+        health.pop("not_before", None)
+        health.pop("missed", None)
+        if resume:
+            health["resume"] = resume
+        from . import employers  # it uses this module
 
-    if source["kind"] in employers.AGGREGATORS and jobs and not shrunk:
-        state.setdefault("employers", {})[key] = {
-            "seen_on": today.isoformat(), "employers": employers.tally(ws, jobs, source, lanes, countries, target)}
+        if source["kind"] in employers.AGGREGATORS and jobs and not shrunk:
+            state.setdefault("employers", {})[key] = {
+                "seen_on": today.isoformat(), "employers": employers.tally(ws, jobs, source, lanes, countries, target)}
 
-    expiry = {str(j.get("requisition_id")): j.get("expires") for j in jobs}
-    for vacancy_id, entry in mine.items():
-        if not verifiable:
-            continue
-        if entry.get("requisition_id") and jobs and not shrunk:
-            if entry["requisition_id"] in listed:
-                entry.pop("gone_since", None)
-            else:
-                entry.setdefault("gone_since", today.isoformat())  # a note only: it never changes the status
-        if entry.get("requisition_id") in listed:  # being listed outweighs any expiry date stored earlier
-            _mark(entry, OPEN, today, "listed on the employer's board")
-            entry["last_seen"] = today.isoformat()
-            if expiry.get(entry["requisition_id"]):
-                entry["expires"] = expiry[entry["requisition_id"]]
-        elif entry.get("expires") and entry["expires"] < today.isoformat():
-            summary["closed"] += entry.get("status") != CLOSED
-            _mark(entry, CLOSED, today, "the source's expiry date has passed")
-        elif complete and jobs and not shrunk and entry.get("requisition_id"):
-            if entry.get("status") != CLOSED:
-                summary["closed"] += 1
-            _mark(entry, CLOSED, today, "no longer listed on the employer's board")
-        elif complete and entry.get("status") != CLOSED:
-            _mark(entry, UNVERIFIED, today, "the board answered with far fewer openings than before; check the link")
-        # a partial listing that no longer shows it says nothing
+        expiry = {str(j.get("requisition_id")): j.get("expires") for j in jobs}
+        for vacancy_id, entry in mine.items():
+            if not verifiable:
+                continue
+            if entry.get("requisition_id") and jobs and not shrunk:
+                if entry["requisition_id"] in listed:
+                    entry.pop("gone_since", None)
+                elif not sliced:
+                    entry.setdefault("gone_since", today.isoformat())  # a note only: it never changes the status
+            if entry.get("requisition_id") in listed:  # being listed outweighs any expiry date stored earlier
+                _mark(entry, OPEN, today, "listed on the employer's board")
+                entry["last_seen"] = today.isoformat()
+                if expiry.get(entry["requisition_id"]):
+                    entry["expires"] = expiry[entry["requisition_id"]]
+            elif entry.get("expires") and entry["expires"] < today.isoformat():
+                summary["closed"] += entry.get("status") != CLOSED
+                _mark(entry, CLOSED, today, "the source's expiry date has passed")
+            elif complete and jobs and not shrunk and entry.get("requisition_id"):
+                if entry.get("status") != CLOSED:
+                    summary["closed"] += 1
+                _mark(entry, CLOSED, today, "no longer listed on the employer's board")
+            elif complete and entry.get("status") != CLOSED:
+                _mark(entry, UNVERIFIED, today, "the board answered with far fewer openings than before; check the link")
+            # a partial listing that no longer shows it says nothing
 
     wanted = (match or source.get("match") or "").lower()
     try:
@@ -616,7 +713,12 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
     except (WorkspaceError, OSError, ValueError):
         profile = None  # without it only your titles decide
     fresh, planned = [], {}
-    for job in jobs:
+    held = {r["job"].get("requisition_id") or r["id"]: r for r in queued}
+    again = [r for number, r in held.items() if str(number) not in listed]  # what was read again is judged as read
+    since = {boards.slug(r["job"]): r["seen_on"] for r in queued}
+    if complete and jobs and not shrunk:
+        again = []  # a whole board that no longer lists them: they are gone
+    for job in [*jobs, *(r["job"] for r in again)]:
         title = str(job.get("title") or "")
         lane = lane_of(title, source, lanes)
         vacancy_id = boards.slug(job)
@@ -661,15 +763,19 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
     # before the limit: your titles first (newest first), other fields and levels beyond you last; of what is taken
     # beyond your titles, the closest to your field first
     fresh.sort(key=lambda f: _before_limit(f[3], f[4], profile, searched))
-    quota = limit or source.get("limit") or 10
+    if quota is None:
+        quota = limit or source.get("limit") or budget(ws)["jobs"]
+    queue = []
     known = duplicates.Index(stored.values())
     for _, vacancy_id, lane, job, found_by in fresh:
         record = {k: v for k, v in job.items() if k not in boards.META}
         if known.has(record):
             summary["duplicate"] += 1
             continue
+        seen_on = date.fromisoformat(since[boards.slug(job)]) if boards.slug(job) in since else today
         if len(summary["added"]) >= quota:
             summary["waiting"] += 1
+            queue.append({"id": vacancy_id, "job": job, "seen_on": seen_on.isoformat()})
             left.append(("limit", vacancy_id, lane, job))  # a partial listing may not show it next time
             continue
         had = set(stored)
@@ -686,18 +792,25 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
             continue
         stored[vacancy_id] = record
         known.add(record)
-        state["vacancies"][vacancy_id] = _entry(source, job, lane, today, verifiable, found_by)
+        state["vacancies"][vacancy_id] = _entry(source, job, lane, seen_on, verifiable, found_by)
         summary["added"].append(vacancy_id)
         summary["by_field"] += bool(found_by)
 
-    if summary["added"] or summary["waiting"]:
-        health["empty_runs"] = 0
-    elif not repeated_today:
-        health["empty_runs"] = health.get("empty_runs", 0) + 1
-    _remember_left_out(ws, key, source, left, searched, today, verifiable, summary, profile, abroad)
-    health.update({"left_out": summary["left_out"]})
-    health.update({"added": len(summary["added"]), "matching": summary["matching"], "elsewhere": summary["elsewhere"],
-                   "out_of_area": summary["out_of_area"], "off_target": summary["off_target"]})
+    _save_waiting(ws, key, queue)
+    partial = offline or getattr(jobs, "sliced", False) or bool(health.get("resume"))
+    if not offline:
+        if summary["added"] or summary["waiting"] or health.get("resume"):
+            health["empty_runs"] = 0
+        elif not repeated_today:
+            health["empty_runs"] = health.get("empty_runs", 0) + 1
+    if not offline or left or abroad:
+        # a reading of part of a list does not replace what was held back from the other parts
+        _remember_left_out(ws, key, source, left, searched, today, verifiable, summary, profile, abroad, partial)
+        health.update({"left_out": summary["left_out"]})
+    health["added"] = len(summary["added"])
+    if not offline:
+        health.update({"matching": summary["matching"], "elsewhere": summary["elsewhere"],
+                       "out_of_area": summary["out_of_area"], "off_target": summary["off_target"]})
     return summary
 
 
@@ -739,7 +852,8 @@ def _left_row(source, vacancy_id, lane, job, today, verifiable):
             "entry": _entry(source, job, lane, today, verifiable)}
 
 
-def _remember_left_out(ws, key, source, left, searched, today, verifiable, summary, profile=None, abroad=()):
+def _remember_left_out(ws, key, source, left, searched, today, verifiable, summary, profile=None, abroad=(),
+                       partial=False):
     """Keep what the filters (or the limit) left out of this reading, so nothing disappears without a word."""
     rows = []
     for why, vacancy_id, lane, job in left:
@@ -748,14 +862,22 @@ def _remember_left_out(ws, key, source, left, searched, today, verifiable, summa
                 or bool(searched and profile is not None
                         and fitness.relevance(job, profile, searched)["level"] == fitness.ON))
         rows.append({**_left_row(source, vacancy_id, lane, job, today, verifiable), "why": why, "close": near})
+    with storage.locked(_left_out_file(ws)):
+        before = _read_left_out(ws).get(key, {}) if partial else {}
+    now, abroad = {r["id"] for r in rows}, list(abroad)
+    rows += [r for r in before.get("jobs", []) if r["id"] not in now]
+    seen = {r["id"] for r in abroad}
+    abroad += [r for r in before.get("elsewhere", []) if r["id"] not in seen]
     rows.sort(key=lambda r: r["record"].get("published") or r["entry"]["published"], reverse=True)
     rows.sort(key=lambda r: not r["close"])  # when there are too many to keep, the closest stay
     summary["left_out"] = len(rows)
     summary["left_out_titles"] = _by_title([{**r, "source": key} for r in rows])[:25]
     with storage.locked(_left_out_file(ws)):
         data = _read_left_out(ws)
-        data[key] = {"seen_on": today.isoformat(), "total": len(rows), "jobs": rows[:KEPT_LEFT_OUT],
-                     "elsewhere": list(abroad)[:KEPT_LEFT_OUT]}
+        kept = [r for r in rows if not (r["record"].get("url") and source["kind"] in boards.REMOVE_EXPIRED
+                                        and r["entry"].get("expires") and r["entry"]["expires"] < today.isoformat())]
+        data[key] = {"seen_on": today.isoformat(), "total": len(rows), "jobs": kept[:KEPT_LEFT_OUT],
+                     "elsewhere": abroad[:KEPT_LEFT_OUT]}
         storage.write_json(_left_out_file(ws), data)
 
 
@@ -868,36 +990,72 @@ def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None
         progress=lambda done, total, key: None):
     """Run every due source. -> list of summaries; resting sources are reported, not read.
 
+    One search takes at most the [budget]: new vacancies, pages of each paged list, and minutes. What finds no room
+    waits and is taken in by a later search without being downloaded again; `limit` caps the new ones per source.
+
     Reading a source and judging its postings can take minutes, so neither holds the lock: each reading works on a
     copy of the state, and only what it changed is then written into the state as it is by then."""
     today = today or date.today()
     path = ws.root / "discovery.json"
     with storage.locked(path):
-        _store(ws, load(ws, strict=True))  # a damaged file is refused before anything is asked
+        state = load(ws, strict=True)
+        _store(ws, state)  # a damaged file is refused before anything is asked
+    allowed = budget(ws)
+    room, deadline = allowed["jobs"], time.monotonic() + allowed["minutes"] * 60
+    # those the last search had no time for go first
+    sources = sorted(sources, key=lambda s: not state["sources"].get(source_key(s), {}).get("missed"))
     stored, summaries = _stored(ws), []
+
+    def share(source, number):
+        cap = limit or source.get("limit") or -(-room // (len(sources) - number))
+        return max(0, min(cap, room))
+
+    def drain(source, number, answer):
+        """Take in what was waiting for a source that is not read now."""
+        nonlocal room
+        if not waiting_rows(ws, source_key(source), today):
+            return answer
+        with storage.locked(path, timeout=60):
+            current = load(ws, strict=True)
+            _stored(ws, stored)
+            got = _take_in(ws, source, lanes, current, stored, today, boards.Listing(), None, limit, match,
+                           quota=share(source, number), drain=True)
+            _store(ws, current)
+        room -= len(got["added"])
+        return {**answer, "added": got["added"], "waiting": got["waiting"]}
+
     for number, source in enumerate(sources):
         key = source_key(source)
         progress(number, len(sources), key)
+        later = ""
         with storage.locked(path):
             state = load(ws, strict=True)
             until = resting_until(state["sources"].get(key), _signature(source, lanes, targeting(ws)))
             if until > today.isoformat() and not everything:
-                summaries.append({"source": key, "resting_until": until})
-                continue
-            answer = _not_now(source, state)
-            if answer:
-                summaries.append(answer)
-                continue
-            if source["kind"] in boards.LEAST_SECONDS:
-                _store(ws, state)  # so that a second search started now does not read it too
-            asked = {i: _checked(e) for i, e in state["vacancies"].items()}
-        jobs, error = _listing(ws, source, fetch)
+                later = {"source": key, "resting_until": until}
+            elif time.monotonic() > deadline:
+                state["sources"].setdefault(key, {})["missed"] = True
+                _store(ws, state)
+                later = {"source": key, "resting_until": "the next search", "why": "this search's time was up"}
+            else:
+                later = _not_now(source, state)
+            if not later:
+                if source["kind"] in boards.LEAST_SECONDS:
+                    _store(ws, state)  # so that a second search started now does not read it too
+                asked = {i: _checked(e) for i, e in state["vacancies"].items()}
+                health = dict(state["sources"].get(key, {}))
+        if later:
+            summaries.append(drain(source, number, later))  # what waited needs no request
+            continue
+        jobs, error = _listing(ws, source, lanes, fetch, health, allowed, deadline)
         with storage.locked(path):
             state = load(ws, strict=True)
         before = copy.deepcopy(state["vacancies"])
         meanwhile = {i for i, e in before.items() if _checked(e) != asked.get(i)}
         _stored(ws, stored)
-        summaries.append(_take_in(ws, source, lanes, state, stored, today, jobs, error, limit, match, meanwhile))
+        summaries.append(_take_in(ws, source, lanes, state, stored, today, jobs, error, limit, match, meanwhile,
+                                  share(source, number)))
+        room -= len(summaries[-1]["added"])
         with storage.locked(path, timeout=60):  # what was read is not thrown away over a short wait
             current = load(ws, strict=True)
             _merge(current, state, before, key)
@@ -1001,8 +1159,9 @@ def suggest_sources(ws, limit=8):
         wanted = [s["title"] for s in suggest_titles(ws, 3)]
     found = []
     if "DE" in countries:
-        found.append(("arbeitnow", "germany", "a job board for Germany. Its terms before you add it: link back to "
-                                              "Arbeitnow, and commercial use of its API needs its agreement"))
+        found.append(("arbeitnow", "germany", "a job board for Germany. Off unless you add it and confirm its terms: "
+                                              "link back to Arbeitnow, and commercial use of its API needs its "
+                                              "agreement"))
     if "SE" in countries:
         found += [("jobtech", t, f"the Swedish employment service, searched for {t}") for t in wanted[:3]]
     if "GB" in countries and any(titles.words_match(w, t) for t in wanted for w in ("teacher", "teaching assistant")):
