@@ -189,11 +189,14 @@ async function busy(button, label, action) {
   button.setAttribute("aria-busy", "true");
   if (label) button.textContent = label;
   $("messages").replaceChildren();
+  working++;
   try {
     await action();
   } catch (error) {
     fail(error);
   } finally {
+    working--;
+    sync(); // a refusal often means that the screen is out of date
     button.disabled = false;
     button.removeAttribute("aria-busy");
     button.textContent = before;
@@ -262,6 +265,10 @@ const state = {
   mail: null, // suggestions from the last look at your e-mail, held in memory only
 };
 let generation = 0;
+let drawn = 0; // the generation that is on screen
+let shownStamp = null; // what the data looked like when the screen was drawn
+let bannerStamp = null; // and when the banner alone was last brought up to date
+let working = 0, syncing = false;
 let shownHash = "";
 let dirtyChecks = [];
 let keepers = new Map(); // name -> take(), for the screen that is shown
@@ -322,6 +329,10 @@ async function render(navigated) {
     const overview = await api("/api/overview");
     if (mine !== generation) return;
     chrome(overview);
+    // taken before the screen reads its data, so that a change in between is still noticed
+    const { stamp } = await api(stampPath());
+    if (mine !== generation) return;
+    shownStamp = stamp;
     if (!state.started) { // first run: begin with the guided setup
       state.started = true;
       if (!overview.profile_filled && !overview.demo && screen.id === "today" && !overview.problems.length) {
@@ -340,9 +351,11 @@ async function render(navigated) {
       empty(el("p", { text: "This screen could not be loaded." }),
         el("button", { type: "button", text: "Try again", onclick: () => render(true) })));
     fail(error);
+    drawn = mine;
     return;
   }
   if (mine !== generation) return;
+  drawn = mine;
   dirtyChecks = checks;
   keepers = next;
   carried = new Map();
@@ -358,6 +371,47 @@ async function render(navigated) {
   }
 }
 const refresh = () => render(false);
+
+/* ---- what is on screen must not outlive what it was drawn from ----------------------------------------------------
+ * Checked after every action, failed ones too, when the window comes to the front and every few seconds: another
+ * window, a terminal or an editor may have changed a document, which ends an approval. */
+const onVacancy = () => ["vacancy", "review"].includes(route().screen.id);
+const stampPath = () => "/api/stamp" + (onVacancy() && route().arg ? "?id=" + encodeURIComponent(route().arg) : "");
+const dropSuccess = () => { for (const box of $("messages").querySelectorAll(".message.ok")) box.remove(); };
+
+/* A vacancy keeps what you typed over a redraw. Lists are left alone while something on them is unsaved. */
+function mayRedraw() {
+  if (onVacancy()) return true;
+  if (!["today", "vacancies", "applications"].includes(route().screen.id) || searching() || unsaved()) return false;
+  return ![...$("screen").querySelectorAll("input[type=file]")].some((node) => node.files.length);
+}
+
+async function sync() {
+  if (state.closed || !token || working || syncing || state.approving || drawn !== generation || shownStamp === null) return;
+  syncing = true;
+  try {
+    const mine = generation;
+    const { stamp } = await api(stampPath());
+    if (mine !== generation || working || state.approving || stamp === shownStamp) return;
+    if (!mayRedraw()) {
+      if (stamp === bannerStamp) return;
+      bannerStamp = stamp;
+      dropSuccess();
+      chrome(await api("/api/overview"));
+      return; // the screen's stamp stays old: it is redrawn as soon as it may be
+    }
+    dropSuccess(); // "Approved." and the like may no longer be true
+    if (onVacancy()) forgetDrafts(route().arg);
+    const fields = () => [...$("screen").querySelectorAll("input, textarea, select")];
+    const at = fields().indexOf(document.activeElement);
+    await refresh();
+    if (at >= 0) fields()[at]?.focus({ preventScroll: true });
+  } catch (error) {
+    /* not connected: ping says so */
+  } finally {
+    syncing = false;
+  }
+}
 
 /* After a change: say what happened and redraw. */
 async function changed(text) {
@@ -2571,7 +2625,9 @@ function start() {
   });
   window.addEventListener("beforeunload", (event) => { if (unsaved()) event.preventDefault(); });
   setInterval(ping, 30000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) ping(); });
+  setInterval(() => { if (!document.hidden) sync(); }, 3000);
+  for (const event of ["focus", "pageshow"]) window.addEventListener(event, sync);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { ping(); sync(); } });
   if (!token) {
     $("screen").replaceChildren(heading("Rolekeel"), empty("Open Rolekeel from the address it printed."));
     return;

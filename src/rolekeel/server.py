@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from . import appstate, approvals, discovery, forms, notify, schedule, service, storage_routes, window
+from . import appstate, approvals, discovery, forms, notify, sandbox, schedule, service, storage_routes, window
 from .schema import WorkspaceError
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
@@ -80,6 +80,7 @@ class Job:
 
     def start(self, ws, everything, report):
         configuration = discovery.configuration(ws)  # a mistake in the sources is reported at once
+        sandbox.check_sources(configuration[0])
         with self.lock:
             if self.state["running"]:
                 return
@@ -341,7 +342,7 @@ class Handler(BaseHTTPRequestHandler):
         if parts.path in STATIC:
             name, kind = STATIC[parts.path]
             return self._send(200, resources.files("rolekeel").joinpath("webui", name).read_bytes(), kind)
-        if parts.path not in GET and parts.path not in ("/api/discovery/status", "/api/schedule", "/api/storage"):
+        if parts.path not in GET and parts.path not in ("/api/discovery/status", "/api/schedule", "/api/storage", "/api/stamp"):
             return self._send(404, {"error": "not found"})
         if not self._allowed():
             return self._send(401, {"error": "Open Rolekeel from the address it printed."})
@@ -349,6 +350,9 @@ class Handler(BaseHTTPRequestHandler):
         query = {k: v[0] for k, v in parse_qs(parts.query).items()}
         if parts.path == "/api/discovery/status":
             return self._run(self.server.job.snapshot)
+        if parts.path == "/api/stamp":
+            return self._run(lambda: {"stamp": service.stamp(self.server.workspace, query.get("id", ""),
+                                                             self.server.stamps)})
         if parts.path == "/api/storage":
             return self._run(lambda: storage_routes.state(self.server))
         if parts.path == "/api/schedule":
@@ -418,7 +422,7 @@ def create(workspace, port=None, token=None, report=print, confirm=window.confir
     server.workspace, server.token, server.report = workspace, token or secrets.token_urlsafe(32), report
     server.writing, server.asking = threading.Lock(), threading.Lock()
     server.confirm, server.opener = confirm, opener
-    server.pick, server.close_window, server.picked = pick, close_window, {}
+    server.pick, server.close_window, server.picked, server.stamps = pick, close_window, {}, {}
     server.run_command, server.imap, server.job = run_command, imap, Job()
     server.last_seen = time.monotonic()
     server.warmer = Warmer(server)

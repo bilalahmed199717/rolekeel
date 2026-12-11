@@ -8,11 +8,10 @@ import binascii
 import pathlib
 import re
 import shutil
-import tempfile
 import tomllib
 import urllib.parse
 
-from . import boards, discovery, facts, places, storage
+from . import boards, discovery, facts, places, sandbox, storage
 from .schema import WorkspaceError, check_vacancy
 
 
@@ -228,7 +227,7 @@ def save_sources(ws, values):
         text = "\n".join(["[target]", *(f"{k} = {toml_value(v)}" for k, v in target.items()), "", text])
     if budget:
         text = "\n".join(["[budget]", *(f"{k} = {toml_value(v)}" for k, v in budget.items()), "", text])
-    with tempfile.TemporaryDirectory() as folder:
+    with sandbox.temporary() as folder:
         storage.write_text(pathlib.Path(folder) / "sources.toml", text)
         discovery.configuration(type(ws)(folder))
     replace_file(path, text)

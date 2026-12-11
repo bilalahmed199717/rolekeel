@@ -95,6 +95,8 @@ function SettingsFile: String;
 begin
   if GetEnv('ROLEKEEL_CONFIG_DIR') <> '' then  { the same override the program honours }
     Result := GetEnv('ROLEKEEL_CONFIG_DIR') + '\settings.json'
+  else if GetEnv('ROLEKEEL_SANDBOX') <> '' then  { testers: as the program does in a sandbox }
+    Result := GetEnv('ROLEKEEL_SANDBOX') + '\config\settings.json'
   else
     Result := ExpandConstant('{userappdata}\Rolekeel\settings.json');
 end;

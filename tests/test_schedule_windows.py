@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-import helpers  # noqa: F401  (puts src on the path)
+from helpers import without_sandbox
 from rolekeel import schedule, storage_routes
 from rolekeel.workspace import Workspace
 
@@ -19,6 +19,7 @@ from rolekeel.workspace import Workspace
                      "registers a real scheduled task; only on a throw-away machine")
 class RealScheduler(unittest.TestCase):
     def setUp(self):
+        self.enterContext(without_sandbox())  # the flag above is the opt-in; a sandbox changes no real task
         folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
         self.old = Workspace.create(Path(folder.name) / "my data")  # a space, as in many home folders

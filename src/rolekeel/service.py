@@ -4,18 +4,18 @@ Nothing here submits or sends. An approval is recorded only through approvals.py
 """
 import base64
 import binascii
+import hashlib
 import json
 import os
 import re
 import shutil
 import sys
-import tempfile
 import tomllib
 from datetime import date, datetime
 from pathlib import Path
 
 from . import (__version__, analytics, appstate, approvals, area, boards, cache, careers, cvgen, discovery, documents, duplicates, employers, facts, followups, forms, history,
-               mail, notify, places, recovery, requirements, schedule, screening, shortlist, skills, storage, tracker)
+               mail, notify, places, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker)
 from .rules import compare
 from .schema import WorkspaceError, check_profile
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
@@ -162,6 +162,41 @@ def _sent(ws, vacancy_id):
             "missing": [short(p) for p in found["missing"]]}
 
 
+def stamp(ws, vacancy_id="", memo=None):
+    """A short value that changes when what the window shows may be out of date: after its own actions, a refused one
+    included, and after changes made by another window, a terminal or an editor.
+
+    Without a vacancy it follows the files of the data folder. With one it follows what that vacancy's screens show,
+    and is worked out again only when a file has changed. `memo` is a dict that keeps the last answer."""
+    seen = hashlib.sha256(str(ws.root).encode())
+    for folder, folders, files in os.walk(ws.root):
+        folders[:] = sorted(f for f in folders if f != cache.FOLDER)
+        for name in sorted(files):
+            if name.endswith((".lock", ".tmp")) or name == "app.json":
+                continue
+            path = os.path.join(folder, name)
+            try:
+                found = os.stat(path)
+            except OSError:
+                continue
+            seen.update(f"{path}\0{found.st_size}\0{found.st_mtime_ns}\0".encode())
+    files_now = seen.hexdigest()
+    if not vacancy_id:
+        return files_now
+    memo = {} if memo is None else memo
+    last = memo.get(vacancy_id)
+    if last and last[0] == files_now:
+        return last[1]
+    try:
+        shown = json.dumps(vacancy_detail(ws, vacancy_id), sort_keys=True, default=str)
+    except Exception as error:  # a screen that can no longer be built has changed too
+        shown = f"{type(error).__name__}: {error}"
+    result = hashlib.sha256(f"{ws.root}\0{shown}".encode()).hexdigest()
+    memo.clear()  # one vacancy is on screen at a time
+    memo[vacancy_id] = (files_now, result)
+    return result
+
+
 def vacancy_detail(ws, vacancy_id):
     vacancy = ws.vacancy(vacancy_id)
     package = approvals.review(ws, vacancy_id)
@@ -188,6 +223,7 @@ def vacancy_detail(ws, vacancy_id):
         "dismissed": state.get("dismissed", ""),
         "source": state.get("source", ""), "credit": _credit(state.get("source", "")),
         "files": package["files"], "documents": package["documents"], "blockers": package["blockers"],
+        "digest": package["digest"],
         "questions": [_named(text, names) for _, text in package["conditions"]],
         "approved": any(r.get("kind") == "approval" and r.get("digest") == package["digest"]
                         and (ws.is_demo or not r.get("simulated")) for r in ledger),
@@ -417,7 +453,7 @@ def mail_suggestions(ws, name, content_base64):
         data = base64.b64decode(_text(content_base64, "file", _LARGEST_UPLOAD * 2), validate=True)
     except (binascii.Error, ValueError):
         raise WorkspaceError("The file did not arrive correctly; try again.")
-    with tempfile.TemporaryDirectory() as folder:
+    with sandbox.temporary() as folder:
         path = Path(folder) / f"mail{suffix}"
         path.write_bytes(data)
         found, counts = mail.suggestions(ws, mail.read_saved(path))
@@ -686,7 +722,7 @@ def save_sources_text(ws, text, accept_terms=None):
     path = ws.root / "sources.toml"
 
     def validate(_):
-        with tempfile.TemporaryDirectory() as folder:
+        with sandbox.temporary() as folder:
             storage.write_text(Path(folder) / "sources.toml", text)
             sources = discovery.configuration(type(ws)(folder))[0]
         forms.require_terms(ws, sources, accept_terms)
@@ -700,7 +736,7 @@ def import_history(ws, name, content, dry_run, skip_invalid=False, expected=None
     suffix = Path(_text(name, "file name", 200)).suffix.lower()
     if suffix not in (".csv", ".json"):
         raise WorkspaceError("Choose a .csv or .json file.")
-    with tempfile.TemporaryDirectory() as folder:
+    with sandbox.temporary() as folder:
         path = Path(folder) / f"import{suffix}"
         storage.write_text(path, _text(content, "file", 5_000_000).lstrip("﻿"))
         try:

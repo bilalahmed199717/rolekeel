@@ -4,6 +4,7 @@ import time
 import unittest
 from unittest import mock
 
+import helpers  # noqa: F401  (every test module runs in the sandbox)
 from rolekeel import server
 
 

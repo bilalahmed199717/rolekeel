@@ -13,7 +13,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from . import cache, settings, tracker
+from . import cache, sandbox, settings, tracker
 from .schema import WorkspaceError
 from .workspace import Workspace, source_checkout_above
 
@@ -43,6 +43,7 @@ def check_folder(text, current=None):
         raise WorkspaceError("Choose a folder, not a whole drive.")
     if len(str(path)) > _LONGEST_FOLDER:
         raise WorkspaceError("That folder path is too long for Windows. Choose a shorter one.")
+    sandbox.check(path, "That folder")  # before anything in or above it is looked at
     if path.exists() and not path.is_dir():
         raise WorkspaceError("That is a file, not a folder.")
     if source_checkout_above(path):
@@ -224,6 +225,7 @@ def backup(ws, destination):
 def restore(archive_path, destination, current=None):
     """Unpack a backup into a new or empty folder and switch to it -> the opened workspace."""
     _refuse_override()
+    sandbox.check(archive_path, "That backup file")
     target = check_folder(destination, current)
     if target.exists() and any(target.iterdir()):
         raise WorkspaceError("Restore into an empty or new folder, so nothing is overwritten.")
@@ -296,7 +298,7 @@ def copy_out(ws, vacancy_id, name, destination, replace=False):
     source = ws.documents / vacancy_id / Path(str(name)).name
     if not source.is_file():
         raise WorkspaceError("That document is not there.")
-    target = Path(destination).resolve()
+    target = sandbox.check(destination, "That file")
     if target.parent.parent != target.parent:  # the top of a drive is a fine place for a file
         check_folder(target.parent)
     if target.exists() and (not replace or _inside(target, ws.root.resolve())):

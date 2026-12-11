@@ -13,6 +13,10 @@ Fixes after testing:
   is taken in later without a download; long lists are continued where the last search stopped.
 - Arbeitnow is off until you confirm its terms; saved sources keep working and show them. Recruitee is announced as
   ending and is not requested from 10 February 2027. Closed or expired Himalayas jobs are no longer listed.
+- The window no longer shows a package as approved once the approval is void: it checks after every action (a refused
+  "I submitted it" included), when it comes to the front, and every few seconds, so a document edited elsewhere is noticed.
+- A test sandbox (`ROLEKEEL_SANDBOX`): outside it every data, settings and file path is refused. A folder marked with
+  `.rolekeel-private` is refused always.
 - An Arbeitnow posting from its UK, Dutch or Swiss site (or one that says "Jobs in ... on Arbeitnow") records that
   country. Already stored ones are judged with it, and the shortlist leaves out those outside the countries you search.
 - History import takes a row with a date applied and no status as applied, and the preview says so (command line:

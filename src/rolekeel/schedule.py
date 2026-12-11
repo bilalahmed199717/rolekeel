@@ -12,7 +12,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+from . import sandbox
 from .schema import WorkspaceError
+
+_REAL_RUN = subprocess.run
 
 
 def task_name(ws):
@@ -67,6 +70,9 @@ def describe(ws, at="08:17"):
 def _schtasks(arguments, run):
     if os.name != "nt":
         raise WorkspaceError("Automatic registration is for Windows. Use: rolekeel schedule show")
+    # a task outlives the sandbox: Windows would later run it without one
+    if sandbox.active() and run is _REAL_RUN and arguments[0] in ("/Create", "/Delete"):
+        raise WorkspaceError("The test sandbox is on, so the Windows Task Scheduler is not changed.")
     result = run(["schtasks", *arguments], capture_output=True, text=True, errors="replace")
     if result.returncode:
         raise WorkspaceError(f"Task Scheduler said: {(result.stderr or result.stdout).strip()[:200]}")

@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from helpers import WorkspaceCase
+from helpers import WorkspaceCase, without_sandbox
 from test_app import Served
 
 from rolekeel import approvals, datafolder, settings, workspace
@@ -40,7 +40,8 @@ class Folders(WorkspaceCase):
         (busy / "holiday.txt").write_text("x", encoding="utf-8")
         for target in ("", "relative", str(self.ws.root), str(self.ws.root / "inside"), str(self.ws.root.parent),
                        str(busy), str(busy / "holiday.txt"), str(Path(__file__).parent), "C:\\" if os.name == "nt" else "/"):
-            with self.assertRaises(WorkspaceError, msg=target):
+            # without the sandbox, which would refuse some of these before the rule that is tested here
+            with without_sandbox(), self.assertRaises(WorkspaceError, msg=target):
                 datafolder.preview(self.ws, target)
         self.assertEqual((busy / "holiday.txt").read_text(encoding="utf-8"), "x")
 

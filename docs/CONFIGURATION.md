@@ -466,6 +466,29 @@ python -m pip install ".[pdf,phone]"
 `pdf` (pypdf, BSD) lets the document check read PDFs; `phone` (phonenumbers, Apache-2.0) recognises national phone
 formats. Without them a PDF is listed as unchecked and has to be acknowledged.
 
+## Testing in a sandbox
+
+Anyone who tests Rolekeel (a tester, a coding agent, the test suite) starts it with `ROLEKEEL_SANDBOX` set to a folder
+made for testing. One line, in PowerShell, for the command line (use the path of `Rolekeel.exe` for the window):
+
+```powershell
+$env:ROLEKEEL_SANDBOX="$env:TEMP\rolekeel-sandbox"; rolekeel-cli app
+```
+
+and in a POSIX shell: `ROLEKEEL_SANDBOX="${TMPDIR:-/tmp}/rolekeel-sandbox" rolekeel app`. `app` starts with an empty data
+folder; for fictional data run `demo -w <sandbox>/workspace` in the same shell first.
+
+- Settings go to `config/` and data to `workspace/` inside that folder when nothing else is said.
+- Any other data, settings, backup, export or input file path outside it (also through `~`, a stored setting, an
+  environment variable or a folder dialog) is refused with an error. Nothing is used in its place.
+- The Windows Task Scheduler is not changed.
+- A sandbox that is your whole user folder, a drive, or holds your own Rolekeel data is refused.
+- It guards Rolekeel's own paths against mistakes. It is not a security boundary around other programs.
+
+**Folders Rolekeel must never touch**, sandbox or not: put an empty file named `.rolekeel-private` at the top of one
+(a private job-search project, for example). `ROLEKEEL_PRIVATE_MARKERS` names further files or folders that mark such a
+folder, separated like `PATH`.
+
 ## What a model is told
 
 Only when you use `prompt` or `ask`: experience years, skills, qualifications, languages, work authorisation,

@@ -6,6 +6,7 @@
 -I keeps the repository's folders off the import path. Everything happens in a temporary folder.
 """
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -24,6 +25,8 @@ if SOURCE in Path(rolekeel.__file__).resolve().parents:
     sys.exit("This imported the source tree, not an installed package; the check would prove nothing.")
 
 with tempfile.TemporaryDirectory() as folder:
+    os.environ["ROLEKEEL_SANDBOX"] = folder  # never your own data, whatever goes wrong
+    os.environ.pop("ROLEKEEL_CONFIG_DIR", None)
     ws = Workspace.create(Path(folder) / "ws", demo=True)
     app = server.create(ws, port=0, token="smoke", report=print)
     threading.Thread(target=app.serve_forever, daemon=True).start()

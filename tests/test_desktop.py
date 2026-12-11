@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from helpers import WorkspaceCase
+from helpers import WorkspaceCase, without_sandbox
 
 from rolekeel import desktop, schedule, settings
 
@@ -31,7 +31,8 @@ class Desktop(WorkspaceCase):
             self.assertFalse(gone.exists())
             answers = [str(Path(__file__).parent), str(self.ws.root)]  # a refused folder, then the right one
             told = []
-            ws = desktop._open_workspace(ask=lambda path: answers.pop(0), tell=told.append)
+            with without_sandbox():  # the first folder is refused by the source rule, as for a person
+                ws = desktop._open_workspace(ask=lambda path: answers.pop(0), tell=told.append)
         self.assertEqual((ws.root, len(told), settings.load()["workspace"]), (self.ws.root, 1, str(self.ws.root)))
 
     def test_the_browser_start_never_recreates_a_missing_folder(self):

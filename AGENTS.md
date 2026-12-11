@@ -30,6 +30,9 @@ When you give your own assessment of a vacancy, use the JSON format from `roleke
 
 ## Changing the code
 
+- **Never run what you are testing against a person's own data.** Set `ROLEKEEL_SANDBOX` to a throw-away folder first
+  ([how](docs/CONFIGURATION.md#testing-in-a-sandbox)). The test suite does this itself; every test module imports
+  `helpers`.
 - Python 3.11+, standard library only. Do not add a runtime dependency without discussing it in an issue.
 - Tests: `python -m unittest discover -s tests`. Add a test with every behaviour change; fix code rather than
   weakening or deleting a failing test.

@@ -4,6 +4,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
+import helpers  # noqa: F401  (every test module runs in the sandbox)
 from rolekeel import boards, discovery, employers, forms, screening, titles
 from rolekeel.schema import WorkspaceError
 from rolekeel.workspace import Workspace
