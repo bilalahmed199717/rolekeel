@@ -51,7 +51,8 @@ REGIONS = {
                   hello={"en": "Dear Hiring Manager,", "fr": "Madame, Monsieur,"},
                   bye={"en": "Sincerely,", "fr": "Cordialement,"},
                   notes=["Never include a Social Insurance Number. References are kept on a separate sheet and given on "
-                         "request. In Quebec, French is the usual language of the document."]),
+                         "request. In Quebec, French is the usual language of the document; a French letter says \"entrevue\" "
+                         "where France says \"entretien\" (customary, check)."]),
     "GB": _region("United Kingdom", "GB", "en", "en-GB", money="en-GB", pages=(1, 2),
                   verified=frozenset({"photo", "pages"}), sources=[_B], hello=_EN_UK, bye=_FAITH,
                   notes=["Do not title the document \"Curriculum Vitae\"; a line \"References available on request\" is "
@@ -103,17 +104,24 @@ REGIONS = {
                      pages=(1, 2), photo=OPTIONAL, dob=OPTIONAL, marital=OPTIONAL, nationality=OPTIONAL, order=ORDER_EU,
                      hello={"es": "Estimados señores:"}, bye={"es": "Atentamente,"},
                      notes=["Customs differ by country (Mexico, Colombia and Peru are more traditional than Argentina "
-                            "and Chile). Do not put a national ID number (CURP, RUT, DNI, cédula) on a CV unless a form "
+                            "and Chile). The letter uses the Latin American fixed phrases (\"postulación\", \"calificaciones\"); "
+                            "regional wording within Latin America (Mexico, Argentina, Colombia ...) is not told apart "
+                            "(customary, check). Do not put a national ID number (CURP, RUT, DNI, cédula) on a CV unless a form "
                             "asks for it. Letter paper is usual in Mexico and Chile; A4 in Argentina."]),
     "BR": _region("Brazil", "BR", "pt en", "en-US", document="Currículo", letter_date="es",
                   money="pt-BR", pages=(1, 2), photo=OPTIONAL, dob=OPTIONAL, marital=OPTIONAL, nationality=OPTIONAL,
                   order=ORDER_EU, hello={"pt": "Prezados senhores,"}, bye={"pt": "Atenciosamente,"},
                   verified=frozenset({"money"}),
-                  notes=["Portuguese in Portugal (PT) differs in spelling and phrasing from Brazilian Portuguese; the "
-                         "fixed phrases of the letter are neutral, your own lines stay as you wrote them."]),
+                  notes=["Portuguese in Portugal (PT) differs in spelling and phrasing from Brazilian Portuguese: a letter here "
+                         "uses the Brazilian fixed phrases (\"Venho me candidatar\", \"trajetória\", \"idiomas\"); your "
+                         "own lines stay as you wrote them. The phrases are customary usage, not read from a named "
+                         "source: check them (customary, check)."]),
     "PT": _region("Portugal", "PT", "pt en", "en-GB", document="Curriculum vitae", letter_date="es",
                   money="pt-PT", pages=(1, 2), photo=OPTIONAL, dob=OPTIONAL, marital=LEAVE_OUT, nationality=OPTIONAL,
-                  order=ORDER_EU, hello={"pt": "Exmos. Senhores,"}, bye={"pt": "Com os melhores cumprimentos,"}),
+                  order=ORDER_EU, hello={"pt": "Exmos. Senhores,"}, bye={"pt": "Com os melhores cumprimentos,"},
+                  notes=["A letter here uses the European Portuguese fixed phrases (\"Venho candidatar-me\", \"percurso\", "
+                         "\"línguas\"); your own lines stay as you wrote them. Customary usage, not read from a named "
+                         "source (customary, check)."]),
     "IT": _region("Italy", "IT SM VA", "it en", "en-GB", document="Curriculum vitae", letter_date="dmy",
                   money="it-IT", pages=(2, 2), photo=OPTIONAL, dob=OPTIONAL, marital=LEAVE_OUT, nationality=OPTIONAL,
                   order=ORDER_EU, hello={"it": "Gentili signori,"}, bye={"it": "Cordiali saluti,"},
@@ -335,6 +343,23 @@ def get(region):
 def money_locale(region, country="", language=""):
     code = country_code(country)
     return (LANGUAGE_MONEY.get((code, language)) or COUNTRY_MONEY.get(code) or get(region)["money"])
+
+
+def letter_variant(region, language):
+    """The tag of the letter's fixed phrases for a language in a region (see letters.VARIANTS), "" for the base text.
+
+    Portuguese in Brazil is not Portuguese in Portugal, Spanish in Latin America is not Spanish in Spain, and French in
+    Canada is not French in France; an English letter in a country whose document is a resume says so."""
+    region = str(region or "").upper()
+    if language == "pt":
+        return "pt-BR" if region == "BR" else "pt-PT"
+    if language == "es":
+        return "es-419" if region == "LATAM" else "es-ES"
+    if language == "fr":
+        return "fr-CA" if region == "CA" else ""
+    if language == "en" and get(region)["document"] == "Resume":
+        return "en-resume"
+    return ""
 
 
 def spelling_tag(region, language):

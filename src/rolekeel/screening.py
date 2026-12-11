@@ -309,8 +309,8 @@ def _assess(vacancy, profile, extra):
     reasons.sort(key=lambda r: order[r[0]])
     severities = {severity for severity, _ in reasons}
     decision = BLOCKED if "block" in severities else REVIEW if "review" in severities else ELIGIBLE
-    requirements = (_as_requirements(spoken, profile, "language") + needs
-                    + _as_requirements([r for r in places + said if r[0] != "note"], profile) + whereabouts)
+    requirements = compare.tidy(_as_requirements(spoken, profile, "language") + needs
+                                + _as_requirements([r for r in places + said if r[0] != "note"], profile) + whereabouts)
     waiting = sorted({r["fact"] for r in requirements if r.get("fact") and r["mandatory"] and r["status"] == "unknown"})
     return {"waiting_on": waiting, "decision": decision, "reasons": reasons,
             "experience_gap": gap, "requirements": requirements,

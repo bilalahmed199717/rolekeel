@@ -130,6 +130,42 @@ def _script(text):
     return max(counts, key=counts.get) if counts else "LATIN"
 
 
+# countries in which a posting is mostly written in English
+_ENGLISH_PLACES = frozenset("GB IE US CA AU NZ IN PK SG AE QA KW BH OM SA ZA NG KE GH PH HK MY LK BD".split())
+
+
+def _english_place(text):
+    """True when the text names a town or country of a mostly English-writing market (Dubai, Manchester, Lagos)."""
+    from .. import area, countries
+
+    for token in dict.fromkeys(re.findall(r"\b[A-Z][a-zA-Z]{3,}(?:\s+[A-Z][a-zA-Z]+){0,2}\b", text))[:60]:
+        for part in (token, token.split()[0]):
+            if any(place[1] in _ENGLISH_PLACES for place in area.lookup(part)[:3]):
+                return True
+            if countries.lookup(part) & _ENGLISH_PLACES:
+                return True
+    return False
+
+
+def _by_vocabulary(text):
+    """The language ("english", "german", ...) a posting is written in, found from its everyday and job words and the
+    places it names, or "" when that does not settle it."""
+    from .. import wording
+
+    scores = sorted(wording._scores(text).items(), key=lambda kv: -kv[1])
+    (best, top), (_, second) = scores[0], scores[1]
+    # letters and word endings alone ("ä", "ö" in Finnish) never decide: the language's own words must be there
+    seen = {w for w in re.findall(r"[^\W\d_]+", text.casefold()) if best in wording._SHARED.get(w, ())}
+    if len(seen) < 3:
+        return ""
+    if top >= 3 and top > second * 1.3:
+        return wording.LANGUAGES[best].lower()
+    # English only: a place of an English-writing market is added evidence, and nothing else may come close
+    if best == "en" and top >= 2 and second <= top * 0.35 and _english_place(text):
+        return "english"
+    return ""
+
+
 def readability(text, levels, modules):
     """REVIEW when the posting is written in something the wording rules cannot read, or you do not list."""
     script = _script(text)
@@ -155,6 +191,13 @@ def readability(text, levels, modules):
         return [("review", f"The posting appears to be in {best.title()}; its requirements were not checked.")] if foreign else []
     if share[best] < 0.08:
         if len(words) < 25:
+            return []
+        # a list of nouns has few of the small words that tell a language: its everyday and job words and the places it
+        # names say it instead. Never a guess: two languages close together, or one word in doubt, leave it unrecognised.
+        known = _by_vocabulary(text)
+        if known:
+            if levels and levels.get(known, "none") == "none":
+                return [("review", f"The posting is written in {known.title()}, which your profile does not list.")]
             return []
         return [("review", "The language of the posting was not recognised. Check its requirements yourself.")]
     if best not in modules and best not in packed:
