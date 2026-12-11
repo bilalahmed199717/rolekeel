@@ -1,8 +1,8 @@
 name: CI
 
+# Run by hand only: automatic runs in a private repository use up paid-for minutes.
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
