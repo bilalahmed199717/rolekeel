@@ -14,8 +14,8 @@ import tomllib
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, analytics, appstate, approvals, area, boards, cache, careers, cvgen, cvimport, discovery, documents, duplicates, employers, facts, followups, forms, history,
-               mail, notify, places, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker)
+from . import (__version__, analytics, appstate, approvals, area, boards, cache, careers, catalogue, cvgen, cvimport, discovery, documents, duplicates, employers, facts, followups, forms, history,
+               mail, notify, places, postings, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker)
 from .rules import compare
 from .schema import WorkspaceError, check_profile
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
@@ -401,7 +401,7 @@ def draft_letter(ws, vacancy_id, replace=False, template=None, paper=None, langu
 
 def source_overview(ws):
     """How each source is doing, the places searched around, and employers worth following."""
-    return {**discovery.source_health(ws), "area": {**area.load(ws), "credit": list(area.CREDIT)},
+    return {**discovery.source_health(ws), "guide": catalogue.guide(ws), "area": {**area.load(ws), "credit": list(area.CREDIT)},
             "employers": employers.suggest(ws), "suggested": discovery.suggest_sources(ws)}
 
 
@@ -489,6 +489,11 @@ def add_vacancy(ws, data):
     fields = ("company", "title", "description", "country", "location", "url", "arrangement")
     vacancy = {k: _text(data.get(k, ""), k).strip() for k in fields}
     vacancy = {k: v for k, v in vacancy.items() if v}
+    for key in ("requisition_id", "employment_type"):  # carried over from an imported posting
+        if str(data.get(key) or "").strip():
+            vacancy[key] = _text(data[key], key).strip()
+    if isinstance(data.get("salary"), dict) and data["salary"]:
+        vacancy["salary"] = data["salary"]
     if vacancy.get("country"):
         vacancy["country"] = places.country_code(vacancy["country"])
     if data.get("confirm") is not True:
@@ -503,6 +508,33 @@ def add_vacancy(ws, data):
         vacancy_id = f"{base}-{number}"
     ws.add_vacancy(vacancy_id, vacancy)
     return {"id": vacancy_id}
+
+
+def read_posting(ws, body):
+    """Pasted text, a saved page's text or one page address -> the fields found, what is missing, a duplicate if any.
+    Nothing is saved; the person completes the form and adds it with add_vacancy."""
+    text = body.get("text") or ""
+    url = _text(body.get("url") or "", "address", 2000).strip()
+    found = postings.read(_text(text, "text", 5_000_000), url)
+    fields = {k: v for k, v in found["fields"].items() if k not in ("published", "expires")}
+    same = _same_stored(ws, fields) if fields.get("title") and fields.get("company") else None
+    return {**found, "fields": fields,
+            "duplicate": {k: same[k] for k in ("id", "company", "title")} if same else None}
+
+
+def discovery_guide(ws, country="", profession=""):
+    return catalogue.guide(ws, str(country or ""), str(profession or ""))
+
+
+def find_careers(ws, address, look=False):
+    """A careers page address -> the source it is. With `look`, one page of the employer's own site may be read."""
+    try:
+        found = forms.detect_source(address)
+    except WorkspaceError:
+        if not look:
+            raise
+        return employers.detect_in_page(address)
+    return {**found, "notice": employers.careers_notice(found["kind"])}
 
 
 def _same_stored(ws, vacancy):

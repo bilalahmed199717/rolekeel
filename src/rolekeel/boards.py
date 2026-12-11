@@ -275,6 +275,50 @@ def _himalayas(board, data):
         yield job
 
 
+def _mended(text):
+    """Text that was read as Latin-1 although it is UTF-8 (RemoteOK sends "Â" before spaces) -> the right text."""
+    text = str(text or "")
+    if "Â" in text or "Ã" in text:
+        try:
+            return text.encode("cp1252", "ignore").decode("utf-8", "ignore") or text
+        except (UnicodeError, ValueError):
+            return text
+    return text
+
+
+_REMOTIVE_TIME = {"full_time": "full-time", "part_time": "part-time", "internship": "internship"}
+
+
+def _remotive(board, data):
+    for item in data.get("jobs", []):
+        place = str(item.get("candidate_required_location") or "").strip()
+        job = {"title": html.unescape(str(item.get("title") or "")), "url": item.get("url"),
+               "company": html.unescape(str(item.get("company_name") or "")), "location": place or "Worldwide",
+               "description": plain_text(item.get("description")), "arrangement": "remote",
+               "requisition_id": str(item.get("id", "")), "published": _day(item.get("publication_date")),
+               "links": _links(item.get("description")),
+               "employment_type": _REMOTIVE_TIME.get(str(item.get("job_type") or ""), ""),
+               "contract_type": "contractor" if item.get("job_type") in ("contract", "freelance") else ""}
+        if place.lower() in ("", "worldwide", "anywhere"):
+            job["remote_countries"] = ["worldwide"]
+        yield job
+
+
+def _remoteok(board, data):
+    for item in data if isinstance(data, list) else []:
+        if not isinstance(item, dict) or "legal" in item or not item.get("position"):
+            continue  # the first entry is the provider's notice, not a job
+        place = _mended(item.get("location")).strip()
+        job = {"title": html.unescape(_mended(item.get("position"))), "url": item.get("url") or item.get("apply_url"),
+               "company": html.unescape(_mended(item.get("company"))), "location": place or "Worldwide",
+               "description": plain_text(_mended(item.get("description"))), "arrangement": "remote",
+               "requisition_id": str(item.get("id", "")), "published": _day(item.get("date") or item.get("epoch")),
+               "links": _links(_mended(item.get("description")))}
+        if place.lower() in ("", "worldwide", "anywhere"):
+            job["remote_countries"] = ["worldwide"]
+        yield job
+
+
 def _jobtech(board, data):
     for item in data.get("hits", []):
         if item.get("removed"):
@@ -327,7 +371,7 @@ def parse(kind, board, payload, company=""):
     parsers = {"greenhouse": _greenhouse, "lever": _lever, "lever-eu": _lever, "ashby": _ashby,
                "personio": _personio, "jobicy": _jobicy, "recruitee": _recruitee, "workable": _workable,
                "arbeitnow": _arbeitnow, "himalayas": _himalayas,
-               "jobtech": _jobtech, "teaching-vacancies": _teaching}
+               "jobtech": _jobtech, "teaching-vacancies": _teaching, "remotive": _remotive, "remoteok": _remoteok}
     try:
         jobs = list(_feed(board, payload, company) if kind == "rss" else parsers[kind](board, payload))
         found = Listing({k: v for k, v in job.items() if v not in ("", None)} for job in jobs
@@ -443,7 +487,9 @@ _URLS = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs?conte
          "jobicy": "https://jobicy.com/api/jobs?count=100&tag={}",
          "himalayas": "https://himalayas.app/jobs/api/search?q={}&sort=recent",
          "jobtech": "https://jobsearch.api.jobtechdev.se/search?q={}&limit=100&sort=pubdate-desc",
-         "teaching-vacancies": "https://teaching-vacancies.service.gov.uk/api/v1/jobs.json"}
+         "teaching-vacancies": "https://teaching-vacancies.service.gov.uk/api/v1/jobs.json",
+         "remotive": "https://remotive.com/api/remote-jobs",
+         "remoteok": "https://remoteok.com/api"}
 _SINGLE = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs/{}",
            "lever": "https://api.lever.co/v0/postings/{}/{}",
            "lever-eu": "https://api.eu.lever.co/v0/postings/{}/{}"}
@@ -451,17 +497,19 @@ _SINGLE = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs/{}"
 COMPLETE = ("greenhouse", "lever", "lever-eu", "ashby", "personio")
 # recruitee and workable boards were read live, but nothing says their lists are whole, so absence there closes nothing
 LIVE = COMPLETE + ("rss", "jobicy", "arbeitnow", "himalayas", "recruitee", "workable", "jobtech",
-                   "teaching-vacancies")  # presence confirms the vacancy is open
+                   "teaching-vacancies", "remotive", "remoteok")  # presence confirms the vacancy is open
 # Documented for the employer's own careers site, or not clearly for third-party programs (docs/SOURCES.md): read when
 # the user adds one, never offered as a source. "rss" stands for the Teamtailor feeds found in listings.
 UNCLEAR = ("greenhouse", "lever", "lever-eu", "ashby", "personio", "recruitee", "workable", "rss")
 # Seconds between two readings of a source. Jobicy's API notes ask to start a synchronization no more than once an hour.
 # Arbeitnow names no figure we know of: its whole list is dozens of requests and it answers 429 when asked too much, so
 # the quarter of an hour is our own caution.
-LEAST_SECONDS = {"jobicy": 3600, "arbeitnow": 900}
+# Remotive asks for no more than 4 reads a day (its API notice), RemoteOK names no figure: an hour is our caution.
+LEAST_SECONDS = {"jobicy": 3600, "arbeitnow": 900, "remotive": 21600, "remoteok": 3600}
 # Sources that ask to be named and linked: shown next to their vacancies.
 CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("Jobicy", "https://jobicy.com"),
-          "himalayas": ("Himalayas", "https://himalayas.app"),
+          "himalayas": ("Himalayas", "https://himalayas.app"), "remotive": ("Remotive", "https://remotive.com"),
+          "remoteok": ("Remote OK", "https://remoteok.com"),
           "teaching-vacancies": ("Teaching Vacancies. Contains public sector information licensed under the "
                                  "Open Government Licence v3.0", "https://teaching-vacancies.service.gov.uk"),
           "nhs-jobs": ("NHS Jobs", "https://www.jobs.nhs.uk")}

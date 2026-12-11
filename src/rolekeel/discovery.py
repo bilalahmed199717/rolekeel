@@ -29,7 +29,7 @@ STALE_AFTER_DAYS = 3
 SHRUNK_DAYS = 3
 KEPT_LEFT_OUT = 100  # postings per source that can still be taken in after a filter left them out
 NEW_DAYS, RECENT_DAYS, OLD_AFTER_DAYS = 3, 14, 30
-WINDOWS = ("arbeitnow", "jobicy", "himalayas", "rss", "jobtech", "teaching-vacancies",
+WINDOWS = ("arbeitnow", "jobicy", "himalayas", "rss", "jobtech", "teaching-vacancies", "remotive", "remoteok",
            "nhs-jobs")  # only the newest entries are listed
 LANE_KEYS = ("name", "titles", "exclude_titles")
 SOURCE_KEYS = ("kind", "board", "match", "limit", "lane", "company", "anywhere")
@@ -1183,9 +1183,14 @@ def suggest_sources(ws, limit=8):
         found += [("himalayas", t, f"remote jobs, searched for {t}") for t in wanted
                   if asked or occupations.families(t) & _REMOTE_WORK
                   and not occupations.families(t) & _ON_THE_SPOT][:3]
+        if any(k == "himalayas" for k, _, _ in found):  # whole lists, filtered here by your titles
+            found += [("remotive", "all", "remote jobs, a small list read at most every 6 hours; it asks to be named "
+                                          "and linked, which Rolekeel does"),
+                      ("remoteok", "all", "remote jobs, read at most hourly; it asks to be named and linked, which "
+                                          "Rolekeel does")]
     used = {(s["kind"], s["board"].casefold()) for s in sources}
     # these read one list whatever the board says
-    whole = {s["kind"] for s in sources if s["kind"] in ("arbeitnow", "teaching-vacancies")}
+    whole = {s["kind"] for s in sources if s["kind"] in ("arbeitnow", "teaching-vacancies", "remotive", "remoteok")}
     return [{"kind": k, "board": b, "because": why} for k, b, why in found
             if (k, b.casefold()) not in used and k not in whole][:limit]
 

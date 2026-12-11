@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import (__version__, analytics, approvals, boards, cvgen, cvimport, datafolder, demo, desktop, discovery, duplicates, facts, forms, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
-from . import appstate, careers, followups, notify, recovery, sandbox
+from . import appstate, careers, catalogue, followups, notify, recovery, sandbox
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
 
 
@@ -196,6 +196,69 @@ def command_sources(args):
             out(f"    failing     : {health['failures']} day(s) in a row - {health.get('last_error', '')}")
         if health.get("empty_runs"):
             out(f"    nothing new : {health['empty_runs']} day(s) in a row")
+
+
+def command_guide(args):
+    """Where to look for work in your country and profession, including what no program may read for you."""
+    ws = Workspace.open(args.workspace)
+    guide = catalogue.guide(ws, args.country or "", args.profession or "")
+    where = ", ".join(guide["countries"]) or "no country chosen yet (set one in your profile, or use --country)"
+    out(f"Countries: {where}.  Professions: {', '.join(catalogue.GROUPS[g][0] if g in catalogue.GROUPS else g for g in guide['groups']) or 'any'}.")
+    if guide["automatic"]:
+        out("\nRolekeel can read for you (add under Sources):")
+        for item in guide["automatic"]:
+            out(f"  {item['kind']} {item['board']}: {item['because']}")
+    else:
+        out("\nNo automatic source fits your country and profession. The pages below are opened by you.")
+    catalogue.render(guide["sections"], out)
+    out("\nWhat to do:")
+    for number, step in enumerate(guide["steps"], 1):
+        out(f"  {number}. {step}")
+    out("\nDates show when each address was last checked; 'answered' means a plain request to that page worked, not that "
+        "the site suits you. Nothing here is requested while you use Rolekeel.")
+
+
+def command_links(args):
+    found = catalogue.links(args.country or "", args.profession or "")
+    for entry in found:
+        out(f"{entry['name']} ({entry['kind']}; {', '.join(entry['countries'])}; {' '.join(entry['professions'])})")
+        out(f"  {entry['url']}\n  {entry['note']} [checked {entry.get('checked', '?')}: {entry['status_text']}]")
+    out(f"\n{len(found)} link(s).")
+
+
+def command_posting(args):
+    """Read a vacancy from pasted text, a saved page or a page address, and optionally add it."""
+    ws = Workspace.open(args.workspace)
+    text = ""
+    if args.file == "-":
+        text = sys.stdin.read()
+    elif args.file:
+        text = storage.read_user_text(sandbox.check(args.file, "That file"))
+    found = service.read_posting(ws, {"text": text, "url": args.url or ""})
+    fields = found["fields"]
+    out(f"Read as {'schema.org JobPosting data' if found['source'] == 'json-ld' else 'plain text'} ({found['how']}).")
+    for key in ("company", "title", "location", "country", "arrangement", "employment_type", "salary", "url"):
+        if fields.get(key):
+            out(f"  {key:<16}: {fields[key]}")
+    out(f"  description     : {len(fields.get('description', ''))} characters")
+    if found["several"]:
+        out(f"  the page holds {len(found['several'])} more posting(s): {'; '.join(found['several'][:5])}")
+    for key in ("company", "title"):
+        if getattr(args, key):
+            fields[key] = getattr(args, key)
+    missing = [k for k in ("company", "title", "description") if not fields.get(k)]
+    if found["duplicate"]:
+        d = found["duplicate"]
+        out(f"  looks like       : {d['id']} ({d['company']} | {d['title']}) is already stored")
+    if not args.add:
+        out("Nothing was added. Add --add (and --company/--title when missing) to add it.")
+        return 1 if missing else 0
+    if missing:
+        raise WorkspaceError("Still missing: " + ", ".join(missing) + ". Give --company and --title.")
+    if found["duplicate"] and not args.yes:
+        raise WorkspaceError("That looks like a vacancy you already have. Add --yes to add a second entry.")
+    result = service.add_vacancy(ws, {**fields, "confirm": True})
+    out(f"Added vacancies/{result['id']}.json")
 
 
 def command_verify(args):
@@ -717,6 +780,16 @@ def parser():
         (("--replace",), {"action": "store_true"}), (("--letter",), {"action": "store_true"}),
         (("--template",), {"choices": cvgen.TEMPLATES}), (("--paper",), {"choices": cvgen.PAPERS}),
         (("--language",), {"choices": ("en", "de"), "help": "language of the draft; from the posting if left out"}))
+    add("guide", command_guide, "where to look for work in your country and profession, with public pages to open yourself",
+        (("--country",), {"help": "two-letter code or name; default: from your profile"}),
+        (("--profession",), {"help": "for example nurse, electrician, teacher; default: from your job titles"}))
+    add("links", command_links, "list the maintained discovery links (public pages you open yourself)",
+        (("--country",), {}), (("--profession",), {}))
+    add("posting", command_posting, "read a vacancy from pasted text, a saved page or a page address",
+        (("file",), {"nargs": "?", "help": "a text or saved page file, or - for standard input"}),
+        (("--url",), {"help": "https address of the page; read once, only if robots.txt allows"}),
+        (("--add",), {"action": "store_true"}), (("--yes",), {"action": "store_true", "help": "add although it looks stored"}),
+        (("--company",), {}), (("--title",), {}))
     add("careers", command_careers, "which directions fit your facts, and what would open more postings")
     add("skills", command_skills, "which skills postings ask for that you do not list", lane)
     add("mail", command_mail, "suggest outcomes from e-mail (read-only, changes nothing)",

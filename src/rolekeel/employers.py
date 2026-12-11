@@ -14,7 +14,7 @@ from .duplicates import canonical_company, employer_match
 from .schema import WorkspaceError
 
 AGGREGATORS = ("arbeitnow", "jobicy", "himalayas", "rss", "file", "jobtech", "teaching-vacancies",
-               "nhs-jobs")  # other kinds are one employer's own page
+               "nhs-jobs", "remotive", "remoteok")  # other kinds are one employer's own page
 _ADDRESS = re.compile(r"https://[^\s\"'<>()\[\]]+")
 _MOST = 500
 _BOARD_WORDS = re.compile(r"^(?:join|careers?|jobs?)(?=.{3})|(?<=.{3})(?:careers?|jobs?)$")
@@ -141,3 +141,50 @@ def suggest(ws, limit=15):
         result.append(item)
     result.sort(key=lambda r: (-len(r["your_skills"]), -r["matching"], not (r["careers"] or r["website"]), r["company"].casefold()))
     return result[:limit]
+
+
+# ----------------------------------------------------------------------------------------- a careers page of your own
+_SUPPORTED_NOTE = {
+    "greenhouse": "Greenhouse", "lever": "Lever", "lever-eu": "Lever", "ashby": "Ashby", "personio": "Personio",
+    "recruitee": "Recruitee", "workable": "Workable", "rss": "a feed"}
+_FEED = re.compile(r"<link\b[^>]*type=[\"']application/(?:rss|atom)\+xml[\"'][^>]*>", re.I)
+
+
+def careers_notice(kind):
+    """What to show when the person adds a careers page of this kind (docs/SOURCES.md, tier C)."""
+    if kind in boards.UNCLEAR:
+        return ("This provider documents its job list for the employer's own careers page and does not say that other "
+                "programs may read it. Rolekeel reads it only because you added it, makes one request per search and "
+                "stays away where a robots.txt asks it to. Remove the source if you doubt that the employer is "
+                "happy with it.")
+    return ""
+
+
+def detect_in_page(address, get=None):
+    """An employer's own careers page (not a known hiring-system address) -> {"kind", "board", "address", "notice"}.
+
+    Reads that one page, only over https and only when its robots.txt allows it, and looks for the address of a
+    hiring system it links to or embeds, or an RSS feed it announces. Nothing else is requested."""
+    from . import postings
+    from .forms import detect_source
+
+    page = postings.fetch_page(address, get)
+    base = str(address).strip()
+    candidates = [urllib.parse.urljoin(base, h) for h in re.findall(r"""(?:href|src|data-src)\s*=\s*["']([^"']+)""", page, re.I)]
+    candidates += [urllib.parse.urljoin(base, m.group(1)) for tag in _FEED.findall(page)
+                   for m in [re.search(r"href=[\"']([^\"']+)", tag)] if m]
+    for candidate in dict.fromkeys(candidates):
+        if not candidate.startswith("https://"):
+            continue
+        try:
+            found = detect_source(candidate)
+        except (WorkspaceError, ValueError):
+            continue
+        if found["kind"] in AGGREGATORS and found["kind"] != "rss":
+            continue
+        return {**found, "address": candidate, "notice": careers_notice(found["kind"]), "found_in_page": True}
+    pages = len(postings.from_jsonld(page))
+    raise WorkspaceError("That page does not link to a hiring system Rolekeel can read"
+                         + (f" (it does contain {pages} job posting{'s' if pages != 1 else ''}: use Import a posting)"
+                            if pages else "")
+                         + ". Open the jobs you like and paste them under Vacancies, Add a job, Import a posting.")

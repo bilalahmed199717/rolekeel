@@ -723,9 +723,32 @@ function addJobForm(open) {
     arrangement: select([["", "Not said"], ["onsite", "On site"], ["hybrid", "Hybrid"], ["remote", "Remote"]], ""),
     description: el("textarea", { rows: "9", required: true }),
   };
+  let carried = {}; // salary, kind of employment and reference number read from a posting's data
+  const pasted = el("textarea", { rows: "5", "aria-label": "Posting text or page source", placeholder: "Paste the posting's text, or the page's source" });
+  const pageFile = el("input", { type: "file", accept: ".html,.htm,.txt,.md", "aria-label": "A saved page or text file" });
+  const pageAddress = input({ type: "url", placeholder: "https://", "aria-label": "Address of the posting" });
+  const readNote = muted("");
+  const readIt = actionButton("Read it", async () => {
+    let text = pasted.value;
+    if (!text.trim() && pageFile.files[0]) text = await readUtf8(pageFile.files[0]);
+    const url = pageAddress.value.trim();
+    if (!text.trim() && url && !await ask("Rolekeel will open that one page, once, and only if the site's robots.txt allows it. Opening it yourself and pasting the text needs no request. Open it now?", "Open the page")) return;
+    const found = await api("/api/vacancy/read", { text, url });
+    for (const key of Object.keys(f)) if (found.fields[key]) f[key].value = found.fields[key];
+    carried = Object.fromEntries(["salary", "employment_type", "requisition_id"].filter((k) => found.fields[k]).map((k) => [k, found.fields[k]]));
+    readNote.textContent = (found.source === "json-ld" ? "Read from the page's structured job data. " : "Read as plain text; check every field. ")
+      + (found.missing.length ? "Still to fill in: " + found.missing.join(", ") + ". " : "")
+      + (found.several.length ? "The page holds " + plural(found.several.length, "more posting") + ": " + found.several.slice(0, 3).join("; ") + ". " : "")
+      + (found.duplicate ? "It looks like a job you already have: " + found.duplicate.title + ", " + found.duplicate.company + "." : "");
+  }, null, "Reading");
+  const importer = el("details", null, el("summary", { text: "Import a posting from text, a saved page or an address" }),
+    muted("Rolekeel looks for the job data many employers publish in the page (schema.org JobPosting). Without it, it takes the text. You check and complete the form below, then add the job."),
+    el("div", { class: "fields" }, field("Pasted text or page source", pasted, "", "full"),
+      field("Or a saved page or text file", pageFile), field("Or an address you have open in your browser", pageAddress, "Optional, and the least private way: pasting needs no request.")),
+    el("div", { class: "row" }, readIt), readNote);
   const dirty = () => [f.company, f.title, f.description].some((n) => n.value.trim());
   const body = form("Add job", async () => {
-    const values = Object.fromEntries(Object.entries(f).map(([k, node]) => [k, node.value.trim()]));
+    const values = { ...Object.fromEntries(Object.entries(f).map(([k, node]) => [k, node.value.trim()])), ...carried };
     let result = await api("/api/vacancy/add", values);
     if (result.duplicate) {
       const d = result.duplicate;
@@ -737,13 +760,13 @@ function addJobForm(open) {
     }
     dirtyChecks = [];
     go(vacancyRoute(result.id));
-  }, el("div", { class: "fields" },
+  }, [importer, el("div", { class: "fields" },
     field("Company", f.company), field("Job title", f.title),
     field("Posting address", f.url, "Used to find the posting again and to detect duplicates."),
     field("Location", f.location, "City or free text, as the posting says it."),
     field("Country", f.country, "Name or two-letter code. Leave empty if unknown."),
     field("Arrangement", f.arrangement),
-    field("Description", f.description, "Paste the whole posting. Requirements are read from this text.", "full")));
+    field("Description", f.description, "Paste the whole posting. Requirements are read from this text.", "full"))]);
   return { node: el("details", { class: "card", open }, el("summary", { text: "Add a job" }), body), dirty };
 }
 
@@ -2004,6 +2027,17 @@ async function welcomeScreen({ onDirty }) {
   const germany = el("input", { type: "checkbox" }); // off until you tick it yourself
   const arbeitnow = sources.terms.arbeitnow;
   const sourcesDirty = () => !!address.value.trim();
+  const guideBox = el("div", { class: "stack" });
+  let guideLoaded = false;
+  const loadGuide = async () => { // your answers so far decide the country and the profession
+    if (guideLoaded) return;
+    guideLoaded = true;
+    try {
+      guideBox.replaceChildren(el("h3", { text: "Where to look by hand" }),
+        muted("Public pages to open in your browser, for your country and kind of work. Paste a posting you like under Vacancies, Add a job, Import a posting."),
+        ...guideNodes(await api("/api/sources/guide")));
+    } catch (error) { guideLoaded = false; }
+  };
   onDirty(sourcesDirty);
 
   const steps = [
@@ -2021,6 +2055,7 @@ async function welcomeScreen({ onDirty }) {
         field("An employer's careers page", address, "Optional. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds.", "full")),
       el("label", { class: "check" }, germany, " Optional, off unless you tick it: also read Arbeitnow's public list of jobs in Germany. Ticking it says you have read the terms below."),
       muted(arbeitnow.text), termsLinks(arbeitnow),
+      guideBox,
       muted(sources.sources.length ? "You already have " + plural(sources.sources.length, "source") + "; they stay." : "You can add and remove sources later. Check a site's terms before you add it.")]],
   ];
 
@@ -2041,7 +2076,11 @@ async function welcomeScreen({ onDirty }) {
   }, { class: "primary" }, "Saving");
   const saveSources = async () => {
     const list_ = sources.sources.slice();
-    if (address.value.trim()) list_.push(await api("/api/sources/detect", { address: address.value.trim() }));
+    if (address.value.trim()) {
+      const found = await detectAddress(address.value.trim());
+      if (found.notice && !await ask(found.notice, "Add it")) return;
+      list_.push(found);
+    }
     if (germany.checked && !list_.some((s) => s.kind === "arbeitnow" && s.board === "germany")) list_.push({ kind: "arbeitnow", board: "germany" });
     const lanes = sources.lanes.slice();
     const wanted = lines(titles.value);
@@ -2071,6 +2110,7 @@ async function welcomeScreen({ onDirty }) {
     panels.forEach((panel, i) => { panel.hidden = i !== at; });
     title.textContent = "Step " + (at + 1) + " of " + steps.length + ": " + steps[at][0];
     progress.value = at + 1;
+    if (at === steps.length - 1) loadGuide();
     back.disabled = at === 0;
     // after the button has put its own label back
     setTimeout(() => { next.textContent = at === steps.length - 1 ? "Finish and find jobs" : "Next"; }, 0);
@@ -2125,10 +2165,23 @@ async function profileScreen({ overview, onDirty }) {
 }
 
 /* ------------------------------------------------------------------------------------------------ Sources */
-const WHOLE_BOARDS = { arbeitnow: "germany", "teaching-vacancies": "england" }; // one list, whatever is typed
+/* An address is first recognised offline. An employer's own website may be looked at once, after you say yes. */
+async function detectAddress(address) {
+  try {
+    return await api("/api/sources/detect", { address });
+  } catch (error) {
+    if (/^http:/i.test(address) || !/not a careers page/.test(error.message)) throw error;
+    if (!await ask("Rolekeel does not know that address. It can open that one page, once, and look for the hiring system the employer uses, only if the site's robots.txt allows it. Look at the page?", "Look at the page")) throw error;
+    return await api("/api/sources/detect", { address, look: true });
+  }
+}
+
+const WHOLE_BOARDS = { arbeitnow: "germany", "teaching-vacancies": "england", remotive: "all", remoteok: "all" }; // one list, whatever is typed
 const COMPANY_BOARD = ["Company name in its careers address", "For example the last part of jobs.lever.co/companyname."];
 const BOARD_LABELS = {
   rss: ["Feed address", "Starts with https://"],
+  remotive: ["Board", "Leave it as all. Remote jobs, delayed by a day, read at most every 6 hours; filtered here by your titles."],
+  remoteok: ["Board", "Leave it as all. Remote jobs, read at most hourly; filtered here by your titles."],
   jobicy: ["Search word", "For example: data. Remote jobs; up to 5 pages of 100 per search."],
   arbeitnow: ["Board", "Leave it as germany. Read slowly, at most 14 pages a search; a later search goes on where it stopped."],
   himalayas: ["Search words", "For example: data analyst. Remote jobs; the newest 20 per search."],
@@ -2266,6 +2319,35 @@ function employerCard(overview, follow) {
       [e.company, el("div", { class: "muted wrap", text: e.titles.slice(0, 3).join(" · ") })], String(e.openings), String(e.matching),
       e.careers ? el("button", { type: "button", text: "Add as source", "aria-label": "Add " + e.company + " as a source",
         onclick: () => follow({ kind: e.careers.kind, board: e.careers.board, company: e.company }) }) : e.website ? safeLink(e.website, "Open careers page") : "address not known"])));
+}
+
+/* Where to look by hand, by country and profession: a maintained list of public pages, none of them requested here. */
+function guideNodes(guide) {
+  const out = [];
+  if (guide.automatic.length) out.push(muted("Rolekeel can read for you: " + guide.automatic.map((a) => a.kind + (a.board ? " (" + a.board + ")" : "")).join(", ") + ". See \"Sources you could add\"."));
+  else out.push(muted("No automatic source fits this country and profession. That is normal for health, teaching, trades and public sector work: the pages below are the way in."));
+  for (const section of guide.sections) {
+    out.push(el("h3", { text: (section.country || "Any country") + ": " + section.label }));
+    if (section.no_national_page) out.push(list(section.self_help));
+    out.push(list(section.links.map((e) => [safeLink(e.url, e.name), " (" + e.kind + "). " + e.note + " Checked " + (e.checked || "never") + ": " + e.status_text + "."])));
+    out.push(el("p", { class: "muted", text: "Employers to look for" }), list(section.employers.map(([kind, where]) => kind + ". " + where)));
+  }
+  out.push(el("ol", null, guide.steps.map((step) => el("li", { class: "wrap", text: step }))));
+  return out;
+}
+
+function guideCard(overview) {
+  if (!overview?.guide) return null;
+  const country = input({ placeholder: "GB or United Kingdom", "aria-label": "Country" });
+  const profession = input({ placeholder: "nurse, electrician, teacher...", "aria-label": "Profession" });
+  const box = el("div", null, guideNodes(overview.guide));
+  const show = actionButton("Show", async () => {
+    const q = new URLSearchParams({ country: country.value.trim(), profession: profession.value.trim() });
+    box.replaceChildren(...guideNodes(await api("/api/sources/guide?" + q)));
+  }, null, "Looking");
+  return card("Where to look by hand",
+    muted("For work no program may read for you. These are public pages to open in your browser; none is requested by Rolekeel. Each shows when its address was last checked. Defaults come from your countries and job titles."),
+    el("div", { class: "row" }, country, profession, show), box);
 }
 
 function suggestedCard(overview, follow, off) {
@@ -2462,13 +2544,13 @@ async function sourcesScreen(ctx) {
   const address = input({ placeholder: "https://jobs.lever.co/companyname", spellcheck: "false", disabled: off });
   const paste = form("Add from address", async () => {
     if (!address.value.trim()) throw new Error("Paste the address of a careers page first.");
-    const found = await api("/api/sources/detect", { address: address.value.trim() });
+    const found = await detectAddress(address.value.trim());
     const row = addRow(found);
     address.value = "";
-    message("Added to the list below. Press \"Save sources\" to keep it.");
+    message("Added to the list below. Press \"Save sources\" to keep it." + (found.notice ? " " + found.notice : ""));
     row.scrollIntoView({ block: "nearest" });
   }, el("div", { class: "fields" }, field("Careers page address", address,
-    "Open an employer's list of jobs in your browser and copy the address. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds.", "full")),
+    "Open an employer's list of jobs in your browser and copy the address. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds. For an employer's own website Rolekeel can look once at that page for the system behind it.", "full")),
   { disabled: off });
   const kind = select(data.kinds.map((k) => [k.kind, k.label]), data.kinds[0].kind, { "aria-label": "Type of source to add" });
   keepFields(ctx, "add", { address, kind });
@@ -2519,6 +2601,7 @@ async function sourcesScreen(ctx) {
       muted("UK health service jobs are not read automatically. Search them on the NHS Jobs website and add the ones you want under Vacancies."),
       safeLink("https://www.jobs.nhs.uk", "Open the NHS Jobs website")),
     healthCard(health),
+    guideCard(health),
     card("Your sources", none, sourceBox, el("div", { class: "row" }, saveButton())),
     suggestedCard(health && { ...health, kinds: data.kinds }, (item) => {
       addRow(item).scrollIntoView({ block: "nearest" });

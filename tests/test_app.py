@@ -260,7 +260,9 @@ class Forms(Served):
 
     def test_sources_are_added_from_a_pasted_address_and_removed(self):
         status, found = self.post("/api/sources/detect", address="https://boards.greenhouse.io/examplecorp/jobs/1")
-        self.assertEqual((status, found), (200, {"kind": "greenhouse", "board": "examplecorp"}))
+        self.assertEqual(status, 200)
+        self.assertIn("one request per search", found.pop("notice"))  # the terms notice for this kind of page
+        self.assertEqual(found, {"kind": "greenhouse", "board": "examplecorp"})
         self.assertEqual(self.post("/api/sources/detect", address="https://www.linkedin.com/jobs")[0], 400)
         lanes = [{"name": "main", "titles": ["analyst"]}]
         self.assertEqual(self.post("/api/sources/form", sources=[found], lanes=lanes)[0], 200)
@@ -270,6 +272,14 @@ class Forms(Served):
         self.assertEqual(self.get("/api/sources/form")["sources"], [found])
         self.assertEqual(self.post("/api/sources/form", sources=[], lanes=[])[0], 200)
         self.assertEqual(self.get("/api/sources/form")["sources"], [])
+
+    def test_a_posting_is_read_and_the_guide_answers_without_any_request(self):
+        status, found = self.post("/api/vacancy/read", text="Company: Example School\nTeacher of Maths\nTeach maths.")
+        self.assertEqual((status, found["fields"]["title"], found["missing"]), (200, "Teacher of Maths", []))
+        self.assertEqual(self.post("/api/vacancy/read", text="")[0], 400)
+        guide = self.get("/api/sources/guide?country=IE&profession=nurse")
+        self.assertIn("nmbi", [e["id"] for e in guide["sections"][0]["links"]])
+        self.assertIn("guide", self.get("/api/sources/overview"))
 
     def test_facts_are_saved_from_a_form_and_a_bad_one_changes_nothing(self):
         fact = {"kind": "skill", "name": 'SQL "reporting"', "status": "confirmed", "details": ["weekly report"]}

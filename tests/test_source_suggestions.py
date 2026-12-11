@@ -83,7 +83,7 @@ class Suggestions(unittest.TestCase):
 
     def test_remote_boards_are_not_suggested_for_work_on_the_spot(self):
         self.assertEqual(self.suggest("nurse"), [])
-        self.assertEqual(self.suggest("data analyst"), ["himalayas"])
+        self.assertEqual(self.suggest("data analyst"), ["himalayas", "remotive", "remoteok"])
 
     def test_students_are_also_offered_their_field(self):
         found = [s["title"] for s in titles.suggest({"skills": ["marketing"], "employment_types": ["internship"]})]

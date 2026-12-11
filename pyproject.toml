@@ -43,4 +43,4 @@ version = { attr = "rolekeel.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-rolekeel = ["legal/*.txt", "webui/*.html", "webui/*.css", "webui/*.js", "demo_data/*.toml", "demo_data/*.json", "demo_data/*.txt", "demo_data/vacancies/*.json", "demo_data/documents/*/*.md"]
+rolekeel = ["legal/*.txt", "webui/*.html", "webui/*.css", "webui/*.js", "data/*.json", "demo_data/*.toml", "demo_data/*.json", "demo_data/*.txt", "demo_data/vacancies/*.json", "demo_data/documents/*/*.md"]
