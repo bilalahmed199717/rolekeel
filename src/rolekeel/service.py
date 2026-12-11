@@ -149,6 +149,19 @@ def _ledger(ws, vacancy_id):
         return []
 
 
+def _sent(ws, vacancy_id):
+    """`approvals.sent` with names within the vacancy's own folder; None while there is nothing to compare."""
+    try:
+        found = approvals.sent(ws, vacancy_id)
+    except (WorkspaceError, OSError, ValueError):
+        return None
+    if found is None:
+        return None
+    short = lambda path: path.removeprefix(f"documents/{vacancy_id}/")
+    return {"known": found["known"], "marks": {short(p): m for p, m in found["marks"].items()},
+            "missing": [short(p) for p in found["missing"]]}
+
+
 def vacancy_detail(ws, vacancy_id):
     vacancy = ws.vacancy(vacancy_id)
     package = approvals.review(ws, vacancy_id)
@@ -178,7 +191,7 @@ def vacancy_detail(ws, vacancy_id):
         "questions": [_named(text, names) for _, text in package["conditions"]],
         "approved": any(r.get("kind") == "approval" and r.get("digest") == package["digest"]
                         and (ws.is_demo or not r.get("simulated")) for r in ledger),
-        "submitted": any(r.get("kind") == "submitted" for r in ledger),
+        "submitted": any(r.get("kind") == "submitted" for r in ledger), "sent": _sent(ws, vacancy_id),
         "status": (record or {}).get("status", ""), "history": (record or {}).get("history", []),
         "applied_on": tracker.applied_date(record or {}), "corrections": (record or {}).get("corrections", []),
         "advice": storage.read_json(assessment) if assessment.is_file() else None,
@@ -194,7 +207,7 @@ def answer_requirement(ws, vacancy_id, kind, sentence, answer):
     key = compare.answer_key(kind, sentence, vacancy.get("company"))
     if answer not in ("", *compare.ANSWERS):
         raise WorkspaceError("Answer yes, partly or no.")
-    if answer and not any(item.get("answerable") and (item["type"], compare.sentence_key(item["quote"])) == key[:2]
+    if answer and not any(item.get("answerable") and (item["type"], compare.sentence_key(item.get("ask") or item["quote"])) == key[:2]
                           for item in screening.assess(vacancy, profile)["requirements"]):
         raise WorkspaceError("That is not an open requirement of this vacancy.")
     kept = [a for a in profile.get("confirmed", [])
@@ -239,7 +252,7 @@ def approval_review(ws, vacancy_id):
             note = "; ".join(gaps)
         except (documents.Unreadable, documents.NotChecked) as error:
             text, note = "", str(error) or "This file cannot be shown here. Open it to read it."
-        previews.append({"name": path.name, "text": text[:_PREVIEW], "cut": len(text) > _PREVIEW, "note": note})
+        previews.append({"name": path.relative_to(ws.documents / vacancy_id).as_posix(), "text": text[:_PREVIEW], "cut": len(text) > _PREVIEW, "note": note})
     ledger = _ledger(ws, vacancy_id)
     vacancy = package["vacancy"]
     return {"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"], "url": vacancy.get("url", ""),
@@ -249,7 +262,7 @@ def approval_review(ws, vacancy_id):
             "minimum_answer": approvals.MINIMUM_ANSWER,
             "approved": any(r.get("kind") == "approval" and r.get("digest") == package["digest"]
                             and (ws.is_demo or not r.get("simulated")) for r in ledger),
-            "submitted": any(r.get("kind") == "submitted" for r in ledger)}
+            "submitted": any(r.get("kind") == "submitted" for r in ledger), "sent": _sent(ws, vacancy_id)}
 
 
 def check_approval(ws, vacancy_id, body):
@@ -497,7 +510,8 @@ def remove_document(ws, vacancy_id, name):
                   if p.relative_to(ws.documents / vacancy_id).as_posix() == name), None)
     if found is None:
         raise WorkspaceError("That document is not there.")
-    if any(r.get("kind") == "submitted" and r.get("vacancy") == vacancy_id for r in approvals.ledger(ws)):
+    sent = approvals.sent(ws, vacancy_id)
+    if sent and sent["marks"].get(ws.relative(found)) != "added":  # one added since is no part of what you sent
         raise WorkspaceError("A submission is recorded for this vacancy: its documents are the record of what you sent.")
     folder = ws.root / "removed" / vacancy_id
     folder.mkdir(parents=True, exist_ok=True)
@@ -689,7 +703,8 @@ def import_history(ws, name, content, dry_run, skip_invalid=False, expected=None
         except (WorkspaceError, ValueError) as error:  # name what you chose, not the temporary copy
             raise WorkspaceError(str(error).replace(path.name, Path(name.replace("\\", "/")).name))
     return {"added": [{k: e.get(k, "") for k in ("company", "title", "status", "applied_on")} for e in result["added"]],
-            "skipped": result["skipped"], "errors": result["errors"], "backup": result["backup"]}
+            "skipped": result["skipped"], "errors": result["errors"], "assumed": len(result["assumed"]),
+            "backup": result["backup"]}
 
 
 def undo_import(ws):

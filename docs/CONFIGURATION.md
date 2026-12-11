@@ -224,7 +224,7 @@ your profile already shows.
 
 Two more answers are given beside the decision and never change it: **relevance** (is it your occupation; senior titles
 and other fields count here) and **competitiveness** (strong, fair, weak or unknown, from experience, qualifications and
-wished-for requirements).
+wished-for requirements). It is never "strong" while something required is not known or not met.
 
 Salaries are compared only in the same currency and period. There is no currency conversion.
 
@@ -441,7 +441,8 @@ says how many. Your own country and `work_authorisation` always count, and anyth
 
 `rolekeel import-history applications.csv --dry-run` previews; without `--dry-run` it imports; `--undo` takes the latest
 import back. Required columns: `company`, `title`, `status` (`seen`, `applied`, `assessment`, `interview`, `offer`,
-`rejected`, `withdrawn`). Optional: `applied_on`, `status_on` (`YYYY-MM-DD` or `03.09.2026`; a slash date that reads two ways is refused), `furthest_stage`, `url`,
+`rejected`, `withdrawn`). A row with no status but an `applied_on` date is taken as `applied`, and the preview says so;
+notes are not read for a status. On the command line such rows also need `--assume-applied`. Optional: `applied_on`, `status_on` (`YYYY-MM-DD` or `03.09.2026`; a slash date that reads two ways is refused), `furthest_stage`, `url`,
 `requisition_id`, `location`, `country`, `source`, `category`, `cv_variant`, `note`. Leave unknown values empty. One
 invalid row stops the whole import (in the window you can instead leave out the rows the preview lists). Imported records are history, not approvals or new submissions.
 

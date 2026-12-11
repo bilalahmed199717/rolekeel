@@ -96,6 +96,11 @@ def soft(sentence, part):
 BOARD_FOOTER = re.compile(r"\bfind\s+(?:more\s+)?[a-z]+[- ]speaking\s+jobs\b[^.\n<]*", re.I)
 
 
+def level_name(level):
+    """A language level as it is written in a sentence: "B2", but "native level" and "none"."""
+    return "native level" if level == "native" else level if level == "none" else level.upper()
+
+
 def language_key(name):
     """"Brazilian Portuguese" and "Filipino" are compared as the language they name."""
     words = str(name).lower().split()

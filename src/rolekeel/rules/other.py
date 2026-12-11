@@ -7,7 +7,7 @@ import re
 import unicodedata
 from collections import Counter
 
-from .common import ALIASES, LANGUAGE_CUE, NAMES, PREFERRED, STRONG, clause, sentences, soft
+from .common import ALIASES, LANGUAGE_CUE, NAMES, PREFERRED, STRONG, clause, level_name, sentences, soft
 
 # Language names as German postings write them. Only the bare form ("Französisch", "Französischkenntnisse"):
 # "französische Küche" is not a language demand.
@@ -97,7 +97,7 @@ def reasons(text, levels, covered):
                     and _plain_demand(language, sentence, clause(sentence, match)):
                 known = any(language in c and any(levels.get(o, "none") != "none" for o in c - {language}) for c in choices)
                 if not known:
-                    have = f"your profile says {mine.upper()}" if mine != "none" else "your profile does not list it"
+                    have = f"your profile says {level_name(mine)}" if mine != "none" else "your profile does not list it"
                     found.append(("block", f'{language.title()} is required and {have}: "{written[:160]}"'))
                     continue
             if language in covered or mine in ("c2", "native"):
@@ -107,7 +107,7 @@ def reasons(text, levels, covered):
             if soft(sentence, clause(sentence, match)) or _wished_aside(language, sentence) or known_alternative:
                 found.append(("note", f'{language.title()} is mentioned but does not look required: "{written[:160]}"'))
             else:
-                have = f"your profile says {mine.upper()}" if mine != "none" else "your profile does not list it"
+                have = f"your profile says {level_name(mine)}" if mine != "none" else "your profile does not list it"
                 found.append(("review", f'{language.title()} appears to be required and {have}: "{written[:160]}"'))
     found.sort(key=lambda item: ("block", "review", "note").index(item[0]))
     return found[:4]

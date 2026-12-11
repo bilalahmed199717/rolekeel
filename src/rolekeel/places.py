@@ -4,6 +4,7 @@ Deliberately cautious: anything not recognised, a region ("Europe", "EMEA") or "
 is kept. A name used in several countries counts for all of them.
 """
 import re
+import urllib.parse
 
 from .location import expand
 from .rules.stated import COUNTRIES
@@ -142,6 +143,32 @@ def outside(job, wanted):
     if str(job.get("arrangement") or "").lower() != "remote" and job.get("country"):
         found.add(code(job["country"]))
     return bool(found) and not found & wanted
+
+
+# Arbeitnow names no country, but a posting says where it was published: the address of its national site, or its own
+# line "Find more English Speaking Jobs in United Kingdom on Arbeitnow". arbeitnow.com says nothing either way.
+_ARBEITNOW_SITES = {"arbeitnow.co.uk": "GB", "arbeitnow.nl": "NL", "arbeitnow.ch": "CH"}
+_ARBEITNOW_LINE = re.compile(r"\bJobs in (?:the )?([A-Z][A-Za-z ]{2,30}?) on Arbeitnow\b")
+
+
+def with_source_country(job):
+    """The job with the country its source shows, where it records none. Unchanged when the source shows none, or when
+    what it shows disagrees with itself or with the countries the location line names."""
+    if job.get("country"):
+        return job
+    try:
+        host = (urllib.parse.urlsplit(str(job.get("url") or "")).hostname or "").removeprefix("www.")
+    except ValueError:
+        return job
+    if host != "arbeitnow.com" and host not in _ARBEITNOW_SITES:
+        return job
+    shown = {_ARBEITNOW_SITES.get(host)}
+    shown |= {COUNTRIES.get(name.lower()) for name in _ARBEITNOW_LINE.findall(str(job.get("description") or ""))}
+    shown.discard(None)
+    here = named(job.get("location"))
+    if len(shown) != 1 or here and not shown & here:
+        return job
+    return {**job, "country": shown.pop()}
 
 
 def country_code(text):

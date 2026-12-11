@@ -200,13 +200,16 @@ def _workable(board, data):
 
 
 def _arbeitnow(board, data):
+    from .places import with_source_country
+
     for item in data.get("data", []):
-        yield {"title": item.get("title"), "url": item.get("url"), "company": item.get("company_name"),
-               "location": item.get("location") or "", "description": plain_text(item.get("description")),
-               "arrangement": "remote" if item.get("remote") else "",
-               "requisition_id": str(item.get("slug") or ""), "published": _day(item.get("created_at")),
-               "links": _links(item.get("description")),
-               "employment_type": _employment(*(item.get("job_types") or []))}
+        yield with_source_country(
+            {"title": item.get("title"), "url": item.get("url"), "company": item.get("company_name"),
+             "location": item.get("location") or "", "description": plain_text(item.get("description")),
+             "arrangement": "remote" if item.get("remote") else "",
+             "requisition_id": str(item.get("slug") or ""), "published": _day(item.get("created_at")),
+             "links": _links(item.get("description")),
+             "employment_type": _employment(*(item.get("job_types") or []))})
 
 
 def _local(element):

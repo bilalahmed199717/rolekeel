@@ -448,6 +448,21 @@ def _stored(ws, found=None):
     return found
 
 
+def outside_search(ws):
+    """-> says of a stored (vacancy, discovery entry) whether a new reading would leave it out for its country. Only for
+    Arbeitnow, whose postings were once all stored without one; a job you took in by hand stays."""
+    target = targeting(ws)
+    sources = {source_key(s): s for s in configuration(ws)[0]}
+
+    def check(vacancy, entry):
+        key = str(entry.get("source") or "")
+        if not key.startswith("arbeitnow:") or entry.get("kept_on"):
+            return False
+        return places.outside(vacancy, _where(ws, sources.get(key, {"kind": "arbeitnow"}), target)[0])
+
+    return check
+
+
 def _wanted_countries(ws):
     try:
         return places.searched(ws.profile())

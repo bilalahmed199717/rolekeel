@@ -23,7 +23,7 @@ from . import boards, cache, competitiveness, location, preferences, relevance, 
 from .rules import compare, sections, stated
 from .rules.compare import POLICIES, policy_of  # noqa: F401  (part of the public interface)
 from .rules import experience as experience_rules
-from .rules.common import PREFERRED, RANK, language_key, sentences
+from .rules.common import PREFERRED, RANK, language_key, level_name, sentences
 from .rules.english import classify_english  # noqa: F401  (part of the public interface)
 from .rules.german import classify_german  # noqa: F401
 
@@ -38,7 +38,7 @@ def _listed_languages(vacancy, levels):
             severity = "block" if levels else "review"
             found.append((severity, f"{name.title()} {needed.upper()} is required and your profile has none."))
         elif RANK[mine] < RANK[needed]:
-            found.append(("block", f"{name.title()} {needed.upper()} is required; your profile says {mine.upper()}."))
+            found.append(("block", f"{name.title()} {needed.upper()} is required; your profile says {level_name(mine)}."))
     return found
 
 
@@ -82,8 +82,9 @@ def experience(vacancy, profile):
     return _experience(compare.requirements(vacancy, profile), profile)[0]
 
 
-def _listed(vacancy, profile):
-    """-> (findings, requirements) for the lists written into the vacancy file itself.
+def _listed(vacancy, profile, read=()):
+    """-> (findings, requirements) for the lists written into the vacancy file itself. A listed qualification that a
+    line of the posting (`read`) already asks for is that requirement, not a second one.
 
     A listed skill you lack is "unmet" when your lists are complete, and otherwise "unknown"."""
     found = []
@@ -92,7 +93,9 @@ def _listed(vacancy, profile):
     for q in vacancy.get("required_qualifications", []):
         if q.casefold() in held:
             found.append(_item("certification", True, "met", q, "your qualifications show it"))
-        else:
+        elif not any(r["type"] == "certification" and r["mandatory"] and not re.search(r"\bor\b|\boder\b", r["quote"])
+                     and f" {compare.sentence_key(q)} " in f" {compare.sentence_key(r.get('ask') or r['quote'])} "
+                     for r in read):
             found.append({**_item("certification", True, "unknown", q,
                                   f"a required qualification is not in your profile: {q}"), "fact": "qualifications"})
 
@@ -109,10 +112,13 @@ def _listed(vacancy, profile):
                           "fact": "background.experience"})
     policy = policy_of(profile)
     reasons = []
-    for kind, label in (("certification", "Required qualifications"), ("skill", "Required skills")):
+    for kind, label in (("certification", ""), ("skill", "Required skills")):
         open_items = [r for r in found if r["type"] == kind and r["status"] != "met"]
         levels = [compare.severity(r, policy) for r in open_items]
-        if open_items:
+        if kind == "certification":  # each its own open point, with its own answer
+            reasons += [(level, f"Required qualifications not in your profile: {r['quote']}")
+                        for level, r in zip(levels, open_items)]
+        elif open_items:
             level = min(levels, key=("block", "review", "note").index)
             reasons.append((level, f"{label} not in your profile: " + ", ".join(r["quote"] for r in open_items)))
     return reasons, found
@@ -161,7 +167,7 @@ def _as_requirements(findings, profile, kind=""):
 def _background(vacancy, profile):
     """-> (findings, requirements, years of experience you are short)."""
     typed = compare.requirements(vacancy, profile)
-    listed, asked = _listed(vacancy, profile)
+    listed, asked = _listed(vacancy, profile, typed)
     experienced, gap = _experience(typed, profile)
     return experienced + listed + compare.findings(typed, profile), typed + asked, gap
 

@@ -101,6 +101,9 @@ def clean(row, today=None):
             raise ValueError(f"the columns '{given[name]}' and '{key}' both give the {name} and differ")
         if text:
             given[name], item[name] = key, text
+    assumed = not item["status"] and bool(item["applied_on"]) and not item["status_on"]
+    if assumed:  # a day you applied says you applied; the preview says that this was taken
+        item["status"] = "applied"
     for name in REQUIRED:
         if not item[name]:
             raise ValueError(f"'{name}' is empty")
@@ -116,6 +119,7 @@ def clean(row, today=None):
         raise ValueError("status_on is earlier than applied_on")
     if item["status"] == "seen" and (item["applied_on"] or item["furthest_stage"]):
         raise ValueError("status 'seen' means you did not apply, so it has no applied_on or furthest_stage")
+    item["assumed"] = assumed
     item["country"] = places.country_code(item["country"])
     if item["country"] and not is_country_code(item["country"]):
         raise ValueError(f"country '{item['country']}' is not a country name or two-letter code")
@@ -156,11 +160,13 @@ def _already(entry, existing):
     return None
 
 
-def run(ws, path, dry_run=False, today=None, skip_invalid=False, expected=None):
+def run(ws, path, dry_run=False, today=None, skip_invalid=False, expected=None, assume_applied=False):
     """-> {"added": [...], "skipped": [(row number, reason)], "errors": [(row number, reason)], "backup": name}.
 
     All or nothing: if any row is invalid, nothing is written, unless `skip_invalid` says to leave those rows out.
-    `expected` is {"added": count, "errors": count} as previewed; when the result would differ, nothing is written."""
+    `expected` is {"added": count, "errors": count} as previewed; when the result would differ, nothing is written.
+    A row with a date applied and no status counts as applied ("assumed" lists those rows); it is written only after a
+    preview (`expected`) or with `assume_applied`."""
     if skip_invalid and not dry_run and expected is None:
         raise WorkspaceError("Preview first: rows are left out only as the preview showed.")
     today = today or date.today()
@@ -170,7 +176,7 @@ def run(ws, path, dry_run=False, today=None, skip_invalid=False, expected=None):
             items.append((number, clean(row, today)))
         except ValueError as error:
             errors.append((number, str(error)))
-    result = {"added": [], "skipped": [], "errors": errors, "backup": ""}
+    result = {"added": [], "skipped": [], "errors": errors, "assumed": [], "backup": ""}
     with storage.locked(ws.tracker_path):
         data = tracker.records(ws)
         if data is None:
@@ -187,6 +193,11 @@ def run(ws, path, dry_run=False, today=None, skip_invalid=False, expected=None):
                 continue
             known.append(entry)
             result["added"].append(entry)
+            if item["assumed"]:
+                result["assumed"].append(number)
+        if result["assumed"] and not (dry_run or assume_applied or expected is not None):
+            raise WorkspaceError(f"{len(result['assumed'])} row(s) have a date applied and no status. Preview them with "
+                                 "--dry-run, then add --assume-applied to record them as applied. Nothing was imported.")
         if expected is not None and not dry_run and (
                 expected.get("added") != len(result["added"]) or expected.get("errors") != len(errors)):
             raise WorkspaceError("The result would differ from the preview, so nothing was imported. Preview again.")
