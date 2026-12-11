@@ -20,7 +20,7 @@ import re
 import threading
 
 from . import boards, cache, competitiveness, location, preferences, relevance, rules
-from .rules import compare, sections, stated
+from .rules import compare, geography, sections, stated
 from .rules.compare import POLICIES, policy_of  # noqa: F401  (part of the public interface)
 from .rules import experience as experience_rules
 from .rules.common import PREFERRED, RANK, language_key, level_name, sentences
@@ -271,6 +271,7 @@ def _assess(vacancy, profile, extra, titles):
     spoken = rules.language_reasons(text, levels) + _listed_languages(vacancy, levels)
     places = location.reasons(vacancy, profile)
     said = stated.reasons(vacancy, profile)
+    where, whereabouts = geography.findings(vacancy, profile)
     reasons = (preferences.exclusions(vacancy, profile)
                + spoken
                + background
@@ -281,6 +282,7 @@ def _assess(vacancy, profile, extra, titles):
                + _role(vacancy, profile)
                + preferences.own_rules(vacancy, profile)
                + said
+               + where
                + [("review" if severity == "block" else severity, text) for severity, text in extra])
     # a "yes" settles that line only: what the rules did not read is still unchecked, so it never makes a job ELIGIBLE
     if any(r.get("answered") == "yes" and r["mandatory"] for r in needs) and not any(s in ("block", "review") for s, _ in reasons):
@@ -291,7 +293,7 @@ def _assess(vacancy, profile, extra, titles):
     severities = {severity for severity, _ in reasons}
     decision = BLOCKED if "block" in severities else REVIEW if "review" in severities else ELIGIBLE
     requirements = (_as_requirements(spoken, profile, "language") + needs
-                    + _as_requirements([r for r in places + said if r[0] != "note"], profile))
+                    + _as_requirements([r for r in places + said if r[0] != "note"], profile) + whereabouts)
     waiting = sorted({r["fact"] for r in requirements if r.get("fact") and r["mandatory"] and r["status"] == "unknown"})
     return {"waiting_on": waiting, "decision": decision, "reasons": reasons, "relevance": _relevance(vacancy, profile, titles),
             "experience_gap": gap, "requirements": requirements,

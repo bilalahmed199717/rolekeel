@@ -142,6 +142,7 @@ Any `block` reason gives `BLOCKED`, otherwise any `review` reason gives `REVIEW`
 | Remote without saying from where, or an undefined region in `remote_countries` (including `EU` or `EMEA`: define it) | review |
 | Remote only from elsewhere, and you might relocate | review |
 | Remote, and your profile does not confirm you may work where you live | review |
+| The posting plainly limits residence or remote work to places without yours, and `relocate = "no"`, with the sentence quoted | block |
 | A language demand the rules can only half read, or a posting the rules cannot read | review |
 | Citizenship or security-clearance wording | review |
 | A time zone or working hours of an office are named, or the right to work in a country you did not list is asked | review or note |
@@ -153,6 +154,16 @@ Any `block` reason gives `BLOCKED`, otherwise any `review` reason gives `REVIEW`
 | Right to work required where you would need sponsorship that is not offered | block |
 | A test score above yours, plainly required (none listed: review) | block |
 | Citizenship, right to work or residence wording that cannot be settled | review |
+
+"Remote" is not "remote worldwide". Where the job is, from where it may be done (worldwide, named countries or a
+region such as the EU, EEA or EMEA, or not stated), where applicants must live and whose right to work is asked are read
+separately, in English and German (`rules/geography.py`). Only plain wording blocks; a wish restricts nobody; what a
+posting does not state stays a question.
+
+Your search is a separate matter from eligibility. When you name `[search]` (or `[target]`) countries, a posting from a
+source is not imported, or not shortlisted if already stored, when it is plainly limited to other countries, or is listed
+in another country and does not say it may be done from yours. It is shown with the reason under "Left out by your
+filters"; one you add from there, or by hand, stays.
 
 Requirements are read from the posting once and typed: enrolment, degree level, study field, experience years,
 experience area, skill, licence, certification, residence and hours. Each is compared with your facts and is `met`,
@@ -342,7 +353,7 @@ Postings that your titles, lanes, `match`, arrangements, employment types or a s
 silently lost. Each run counts them by title, and the last reading of each source keeps up to 100 of them (those closest
 to what you search first) in `left_out.json` in your workspace. `discovery.left_out(workspace)` lists them and
 `discovery.keep(workspace, ids)` imports the ones you pick, without asking the source again. Postings outside your
-countries or radius are only counted.
+countries are listed too, each with the reason; those outside your radius are only counted.
 
 #### Which sources earn their place
 

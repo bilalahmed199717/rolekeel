@@ -2178,18 +2178,24 @@ const LEFT_WHY = { title: "title not wanted", lane: "title not in your direction
 
 /* What the last search held back, so that nothing is lost without your seeing it. */
 function leftOutCard(found) {
-  if (!found || !(found.titles?.length || found.suggested?.length)) return null;
+  if (!found || !(found.titles?.length || found.suggested?.length || found.elsewhere?.length)) return null;
   const rows = (found.titles || []).slice(0, 40);
   const take = (row) => row.ids.length ? actionButton("Add", async () => {
     const result = await api("/api/discovery/keep", { ids: row.ids });
     await changed(plural(result.added.length, "job", "jobs") + " added to your vacancies.");
   }, { class: "quiet", "aria-label": "Add " + row.title }) : "";
+  const away = (found.elsewhere || []).slice(0, 40);
   return card("Left out by your filters",
-    muted("From the last reading of your sources: " + plural(found.total, "posting", "postings") + " held back. Add any you want, or widen your titles above. Jobs in other countries or too far away are not listed."),
+    muted("From the last reading of your sources: " + plural(found.total, "posting", "postings") + " held back. Add any you want, or widen your titles above. Jobs too far away are not listed."),
     rows.length ? table(["Title", "Why", "Count", ""], rows.map((row) => [
       [el("div", { class: "wrap", text: plain(row.title) }), row.close ? badge("close", "close to your search", "warn") : null,
         el("div", { class: "muted wrap", text: plain(row.companies.slice(0, 3).join(" · ")) })],
       LEFT_WHY[row.why] || row.why, String(row.count), take(row)])) : null,
+    away.length ? [el("h3", { text: "Outside the countries you search (" + found.elsewhere.length + ")" }),
+      table(["Job", "Why", ""], away.map((row) => [
+        [el("div", { class: "wrap", text: plain(row.title) }), el("div", { class: "muted wrap", text: plain(row.company) })],
+        el("div", { class: "wrap muted", text: plain(row.reason) }),
+        row.stored ? "" : take({ title: row.title, ids: [row.id] })]))] : null,
     found.suggested?.length ? [el("h3", { text: "Titles you could also search for" }),
       list(found.suggested.map((s) => s.title + " (" + plain(s.because) + ")"))] : null);
 }

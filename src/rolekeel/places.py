@@ -6,7 +6,6 @@ is kept. A name used in several countries counts for all of them.
 import re
 import urllib.parse
 
-from .location import expand
 from .rules.stated import COUNTRIES
 from .schema import code
 
@@ -124,6 +123,8 @@ def remote_includes(line, country):
 
 def searched(profile):
     """-> the countries you want postings from, or an empty set when you did not say (or said anywhere)."""
+    from .location import expand  # it uses this module
+
     chosen = profile.get("search", {}).get("countries", [])
     countries, _, worldwide = expand(chosen, profile.get("regions", {}))
     if worldwide or not countries:
@@ -147,7 +148,8 @@ def outside(job, wanted):
 
 # Arbeitnow names no country, but a posting says where it was published: the address of its national site, or its own
 # line "Find more English Speaking Jobs in United Kingdom on Arbeitnow". arbeitnow.com says nothing either way.
-_ARBEITNOW_SITES = {"arbeitnow.co.uk": "GB", "arbeitnow.nl": "NL", "arbeitnow.ch": "CH"}
+_ARBEITNOW_SITES = {"arbeitnow.co.uk": "GB", "arbeitnow.nl": "NL", "arbeitnow.ch": "CH",
+                    "arbeitnow.fr": "FR"}
 _ARBEITNOW_LINE = re.compile(r"\bJobs in (?:the )?([A-Z][A-Za-z ]{2,30}?) on Arbeitnow\b")
 
 

@@ -6,7 +6,7 @@ states where you may work, and anything the profile and the posting do not settl
 """
 import re
 
-from .rules import document, needs, sections, stated, wording
+from .rules import document, geography, needs, sections, stated, wording
 from .schema import GROUP_CODES, code, is_country_code
 
 WORLDWIDE = ("worldwide", "anywhere", "global")
@@ -186,7 +186,13 @@ def reasons(vacancy, profile):
 
             line = str(vacancy.get("location") or "")[:80]
             limit = places.restriction(line)
-            if places.remote_includes(line, residence):
+            said = geography.scope(vacancy)
+            if said == geography.WORLD or said and residence in said:
+                eligible_place = True
+                found.append(("note", "Remote; the posting says it may be done from where you live."))
+            elif said:
+                pass  # limited elsewhere: said with its sentence by `geography`
+            elif places.remote_includes(line, residence):
                 eligible_place = True
                 found.append(("note", f'Remote; its location "{line}" includes where you live.'))
             elif residence and residence in places.named(line):  # a country or city, not just a region such as EMEA

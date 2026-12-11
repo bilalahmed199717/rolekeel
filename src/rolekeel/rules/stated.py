@@ -1,5 +1,6 @@
-"""Requirements a posting states about the person: where they live, their right to work, test scores, degrees and
-citizenship (English and German wording). Degrees and enrolment are typed requirements (`needs`, `compare`).
+"""Requirements a posting states about the person: time zone, hiring list, test scores and citizenship (English and
+German wording). Where they live and their right to work are read by `geography`; degrees and enrolment are typed
+requirements (`needs`, `compare`).
 
 As everywhere: block only on plain wording that your profile demonstrably does not meet. Anything with a "not", an
 "or", an "equivalent" or a "preferred" around it goes to a person. No law is encoded; place names are only names.
@@ -28,27 +29,12 @@ NATIONALITIES = {
     "german": "DE", "french": "FR", "dutch": "NL", "swiss": "CH", "indian": "IN", "swedish": "SE", "italian": "IT",
     "spanish": "ES", "polish": "PL", "irish": "IE",
 }
-_PLACE = "(" + "|".join(sorted((re.escape(n) for n in COUNTRIES), key=len, reverse=True)) + r")(?!\w)"
-_THE = r"(?:the\s+)?"
-_RESIDE = re.compile(
-    rf"\b(?:must|need to|needs to|have to|has to|should|required to)\s+(?:currently\s+)?(?:be\s+)?(?:physically\s+)?"
-    rf"(?:based|located|living|resident|residing|live|reside)\s+(?:in|within)\s+{_THE}{_PLACE}|"
-    rf"\b(?:only\s+(?:open|available)\s+to|open\s+only\s+to)\s+(?:candidates|applicants|people|residents)\s+"
-    rf"(?:based\s+|living\s+|residing\s+|located\s+)?(?:in|within|of)\s+{_THE}{_PLACE}|"
-    rf"\b(?:candidates|applicants)\s+must\s+be\s+(?:{_THE}{_PLACE})[- ]based|"
-    rf"\b{_PLACE}[- ]based\s+(?:candidates|applicants)\s+only", re.I)
-_TIMEZONE = re.compile(r"\btime[- ]?zones?\b|\b(?:CET|CEST|GMT|UTC|EST|PST|IST|CST|EMEA|APAC)\b[^.;]{0,40}\b(?:hours|overlap)\b|"
-                       r"\b(?:US|European|UK)\s+(?:business|working|office)\s+hours\b", re.I)
-_RIGHT = re.compile(
-    rf"\b(?:must|need to|needs to|have to|has to|required to|requires?)\b[^.;]{{0,40}}?\b(?:right|authori[sz](?:ed|ation)|"
-    rf"permission|eligib(?:le|ility)|permit)\s+(?:to\s+)?(?:live\s+and\s+)?work\s+"
-    rf"(?:(?:full[- ]time|part[- ]time|permanently|legally)\s+)?in\s+{_THE}{_PLACE}|"
-    rf"\b(?:right|authori[sz]ation|permission)\s+to\s+work\s+in\s+{_THE}{_PLACE}\s+(?:is\s+)?(?:required|essential|mandatory)",
-    re.I)
 _CITIZEN = re.compile(
     r"\b(?:must|only|required to)\b[^.;]{0,30}?\b(?:be\s+)?(?:a\s+|an\s+)?(" + "|".join(map(re.escape, NATIONALITIES)) +
     r")\s+(?:citizens?|nationals?)\b", re.I)
 
+_TIMEZONE = re.compile(r"\btime[- ]?zones?\b|\b(?:CET|CEST|GMT|UTC|EST|PST|IST|CST|EMEA|APAC)\b[^.;]{0,40}\b(?:hours|overlap)\b|"
+                       r"\b(?:US|European|UK)\s+(?:business|working|office)\s+hours\b", re.I)
 _ACROSS = re.compile(r"\bacross\b[^.;]{0,40}\btime[- ]?zones?\b", re.I)
 _EUROPEAN_ZONE = re.compile(r"\b(?:CET|CEST|European?)\b")
 _FAR_ZONE = re.compile(r"\b(?:US|PST|EST|CST|PT|ET|APAC|IST|American|Pacific|Eastern)\b")
@@ -93,19 +79,6 @@ def _undot(text):
     return text
 
 
-_MORE_PLACES = re.compile(rf"\s*(?:,\s*(?:and\s+|or\s+)?|and\s+|or\s+|&\s*|/\s*){_THE}{_PLACE}", re.I)
-
-
-def _places(sentence, match):
-    """The country matched, and every further one listed after it."""
-    found = {COUNTRIES[next(g for g in match.groups() if g).lower()]}
-    position = match.end()
-    while more := _MORE_PLACES.match(sentence, position):
-        found.add(COUNTRIES[more.group(1).lower()])
-        position = more.end()
-    return found
-
-
 def named_countries(text):
     """Every country named in a text; the short forms ("US", "UK") only in capitals."""
     found = set()
@@ -126,8 +99,6 @@ def reasons(vacancy, profile):
     home = profile.get("location", {})
     residence = str(home.get("country", "")).upper().replace("UK", "GB")
     relocate = str(home.get("relocate", "")).lower()
-    authorised = {str(c).upper().replace("UK", "GB") for c in profile.get("work_authorisation", [])}
-    sponsored = {str(c).upper().replace("UK", "GB") for c in profile.get("needs_sponsorship", [])}
     citizen = {str(c).upper().replace("UK", "GB") for c in profile.get("citizenships", [])}
     scores = {str(k).lower(): v for k, v in profile.get("test_scores", {}).items()}
     from .. import places  # it reads COUNTRIES from this module
@@ -136,16 +107,7 @@ def reasons(vacancy, profile):
     for sentence in sentences(_undot(text)):
         short = sentence[:150]
 
-        match = _RESIDE.search(sentence)
-        if match:
-            places = _places(sentence, match)
-            if residence not in places:
-                named = ", ".join(sorted(places))
-                if residence and relocate == "no" and _plain(sentence):
-                    found.append(("block", f'Applicants must live in {named}; you live in {residence}: "{short}"'))
-                else:
-                    found.append(("review", f'Applicants are expected to live in {named}: "{short}"'))
-        elif _TIMEZONE.search(sentence):
+        if _TIMEZONE.search(sentence):
             # helping people "across" several zones describes the work; a European zone suits a European residence
             fits = (_ACROSS.search(sentence)
                     or (places.included(sentence, residence)
@@ -161,17 +123,6 @@ def reasons(vacancy, profile):
                 clear = relocate == "no" and not places.names_region(rest)
                 found.append(("block" if clear else "review",
                               f'The employer hires only in listed countries, without yours: "{short}"'))
-
-        match = _RIGHT.search(sentence)
-        if match and not _places(sentence, match) & authorised:
-            code = COUNTRIES[next(g for g in match.groups() if g).lower()]
-            offered = vacancy.get("sponsorship") == "offered" or re.search(r"\bsponsor", text, re.I) and not re.search(r"\b(?:no|not|cannot|unable)\b[^.;]{0,40}sponsor",
-                                                                            text, re.I)
-            if code in sponsored and _plain(sentence) and not offered:
-                found.append(("block", f'The right to work in {code} is required and you would need sponsorship: "{short}"'))
-            else:
-                found.append(("review", f'The right to work in {code} is asked: "{short}"'))
-
 
         match = _CITIZEN.search(sentence)
         if match:
