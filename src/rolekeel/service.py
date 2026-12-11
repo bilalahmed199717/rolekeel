@@ -100,8 +100,24 @@ def overview(ws):
     }
 
 
+def _apply_standing(ws, items):
+    """A question you answered once for every posting is answered for a posting that asks it later. -> True if any."""
+    done = False
+    for group in shortlist.confirmations(items, ws.profile()):
+        if group["kind"] == "requirement" and group["answered"] in compare.ANSWERS:
+            for member in group["members"]:
+                try:
+                    answer_requirement(ws, member["id"], member["type"], member["ask"], group["answered"])
+                    done = True
+                except WorkspaceError:
+                    pass
+    return done
+
+
 def daily_list(ws, lane=None, limit=25):
     items, left_out = shortlist.build(ws, lane=lane or None)
+    if _apply_standing(ws, items):
+        items, left_out = shortlist.build(ws, lane=lane or None)
     state = discovery.load(ws)["vacancies"]
     names = _record_names(ws)
     for item in items:
@@ -110,8 +126,46 @@ def daily_list(ws, lane=None, limit=25):
         item["credit"] = _credit(entry.get("source", ""))
         item["checkable"] = discovery.checkable(entry)
         item["uncertain"] = [_named(text, names) for text in item["uncertain"]]
+    profile = ws.profile()
+    shown = [i for i in items if i["grade"] < shortlist.ASIDE]
     return {"items": items[:limit], "total": len(items), "left_out": left_out,
+            "buckets": {name: sum(i["bucket"] == name for i in items) for name in shortlist.BUCKETS},
+            "confirmations": shortlist.confirmations(items, profile)[:12],
+            "noisy_sources": sorted({i["source"] for i in items if i["noisy"]}),
+            "worth_reading": len(shown),
             "lanes": [lane_["name"] for lane_ in lanes_of(ws)]}
+
+
+def answer_group(ws, group_id, answer):
+    """One answer to a question that several postings ask: kept for each of them, and for the postings that ask it later
+    (as a [[confirmed]] entry for "(all employers)"). "employment:KIND" says whether you would take that kind of work."""
+    if answer not in ("yes", "no", "partly"):
+        raise WorkspaceError("Answer yes, partly or no.")
+    items, _ = shortlist.build(ws)
+    found = next((g for g in shortlist.confirmations(items, ws.profile()) if g["id"] == group_id), None)
+    if not found:
+        raise WorkspaceError("That question is not open any more.")
+    if group_id.startswith("employment:"):
+        if answer == "partly":
+            raise WorkspaceError("Answer yes or no.")
+        kind = group_id.split(":", 1)[1]
+        values = setup_values(ws)
+        wanted = [t for t in values["employment_types"] if t != kind]
+        if answer == "yes":
+            wanted.append(kind)
+            save_setup(ws, {"employment_types": wanted})
+        else:
+            for vacancy_id in found["ids"]:
+                discovery.dismiss(ws, vacancy_id, f"{shortlist.GROUP_DISMISSAL} {kind} work")
+        return {"settled": len(found["ids"])}
+    for member in found["members"]:
+        answer_requirement(ws, member["id"], member["type"], member["ask"], answer)
+    profile = ws.profile()
+    kept = [a for a in profile.get("confirmed", []) if not (a.get("employer") == shortlist.STANDING
+                                                           and a.get("sentence") == group_id)]
+    kept.append({"employer": shortlist.STANDING, "type": "standing", "sentence": group_id, "answer": answer})
+    save_profile_text(ws, _with_answers(storage.read_user_text(ws.profile_path), kept))
+    return {"settled": len(found["ids"])}
 
 
 def _credit(source):

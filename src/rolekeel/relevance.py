@@ -37,6 +37,61 @@ SENIOR = re.compile(r"\b(?:senior|sr\.?|staff|lead|principal|head of|director|ma
 _JUNIOR = re.compile(r"junior|trainee|werkstudent|working student|praktik|\bintern(?:ship)?\b|assist|studentische|"
                      r"ausbildung|apprentice|graduate|entry[- ]level", re.I)
 
+# What kind of place in the work a title names. Only words that name a place in the work, never a field, so that the
+# same rule serves a teacher, a nurse and a developer. A title that matches none of them is a practitioner's.
+SUPPORT, PRACTITIONER, TRAINEE, LEAD = "support", "practitioner", "trainee", "lead"
+_SUPPORT_ROLE = re.compile(r"\bassistant\b|\baide\b|\bhelper\b|\bauxiliary\b|\battendant\b|\bclerk\b|\bsupervisor\b|"
+                           r"\bsupport worker\b|\bpractitioner\b|hilfskraft|helfer|assistenz|assistent\w*|biträde|"
+                           r"medhjälpare|\boperative\b", re.I)
+_TRAINEE_ROLE = re.compile(r"\bintern(?:ship)?\b|\btrainee\b|\bapprentice(?:ship)?\b|\blearner\b|praktik|werkstudent|"
+                           r"working student|ausbildung|\bazubi\b|graduate (?:scheme|programme|program)|studentmedarbetare|"
+                           r"studentjobb|\bjunior\b|entry[- ]level|lärling|\bamanuens", re.I)
+_LEAD_ROLE = re.compile(r"\bhead of\b|\bheadteacher\b|\bdirector\b|\bdeputy head\b|\bassistant head\b|\bvp\b|\bchief\b|"
+                        r"\bsuperintendent\b|\bprincipal\b|\blead\b|\bmanager(?:in)? of\b|leiter(?:in)?\b|\bleitung\b|"
+                        r"\bsenior manager\b|\bteam lead|\bansvarig\b", re.I)
+
+
+def role_of(title):
+    """-> support | practitioner | trainee | lead, from the words of a title that name a place in the work."""
+    title = occupations.clean_title(title)
+    if _TRAINEE_ROLE.search(title) and not _LEAD_ROLE.search(title):
+        return TRAINEE
+    if _LEAD_ROLE.search(title) and not re.search(r"\bassistant (?:to|director)\b", title, re.I):
+        return LEAD
+    if _SUPPORT_ROLE.search(title):
+        return SUPPORT
+    return PRACTITIONER
+
+
+def wanted_role(titles):
+    """The place in the work your own titles name: the one they all agree on, else "" (nothing is then compared)."""
+    found = {role_of(t) for t in titles if str(t).strip()}
+    return found.pop() if len(found) == 1 else ""
+
+
+def _stem(word):
+    return re.sub(r"[^\w]", "", word.casefold())
+
+
+_LONG_WORD = 8      # a word this long carries one meaning in any language that builds words by compounding
+_SHARED_STEM = 7    # letters that two such words must begin with in common
+
+
+def shares_stem(titles, title):
+    """-> the title you look for whose long word starts like a different long word of this title ("redovisningsekonom"
+    and "redovisningskonsult"), or None. Only for a title in a language Rolekeel has no field words for: for one it can
+    read, a shared English word ("engineer") says nothing."""
+    if occupations.families(title):
+        return None  # a title Rolekeel can read is judged by what it says, never by letters it shares
+    have = [_stem(w) for w in _words(title) if len(w) >= _LONG_WORD]
+    for target in titles:
+        for mine in (_stem(w) for w in _words(target) if len(w) >= _LONG_WORD):
+            if any(mine != theirs and mine[:_SHARED_STEM] == theirs[:_SHARED_STEM] and mine[:_SHARED_STEM].isalpha()
+                   for theirs in have):
+                return target
+    return None
+
+
 def profile_families(profile, titles=()):
     """-> (your families, families you only have a little experience in)."""
     background = profile.get("background") or {}
@@ -104,13 +159,32 @@ def kind_mismatch(vacancy, profile):
         return "a student job or internship, which your profile does not ask for"
     if wished & _PLACED and "full-time" not in wished and not kinds & (_PLACED | {"part-time"}):
         return "it names no student job, internship or part-time, which your profile asks for"
+    stated = kinds & {"full-time", "part-time"}
+    if stated and not stated & wished and not (kinds & {"temporary"} and "temporary" in wished):
+        return f"{' / '.join(sorted(stated))} work; your profile lists {', '.join(sorted(wished))}"
+    return ""
+
+
+TRAINEE_FROM_YEARS = 3  # from this many years a trainee or entry-level title is a step down
+
+
+def role_gap(title, profile, titles=()):
+    """-> why the title names another place in the work than yours, or "". Never a reason to block or to ask."""
+    theirs, wished = role_of(title), wanted_role(titles)
+    years = profile.get("years_experience")
+    if wished == PRACTITIONER and theirs == SUPPORT:
+        return "a support role; the titles you look for are not"
+    if wished == SUPPORT and theirs == PRACTITIONER:
+        return "a role of the qualified practitioner; the titles you look for are support roles"
+    if theirs == TRAINEE and wished != TRAINEE and years is not None and float(years) >= TRAINEE_FROM_YEARS:
+        return f"a trainee or entry-level role; you have {float(years):g} years"
     return ""
 
 
 def relevance(vacancy, profile, titles=()):
     """-> {"level": on|adjacent|unrelated|unknown, "score": 0-100, "reasons": [short strings],
     "seniority": entry|mid|senior|executive, "seniority_gap": years, "fields": [the posting's families], "share": 0-1,
-    "other_kind": text or ""}.
+    "other_kind": text or "", "role": support|practitioner|trainee|lead, "role_gap": text or ""}.
 
     "share" and "other_kind" only order the shortlist (shortlist.priority); they do not change the level."""
     title = str(vacancy.get("title") or "")
@@ -119,6 +193,7 @@ def relevance(vacancy, profile, titles=()):
     mentioned = [s.strip() for s in profile.get("skills", []) if len(s.strip()) > 1 and _mentions(s.strip(), text)]
     specific = [s for s in mentioned if s.casefold() not in _GENERIC_SKILLS]
     wanted = _target(titles, title)
+    stemmed = None if wanted else shares_stem(titles, title)
 
     theirs, source = occupations.families(title), "title"
     role = _ROLE_WORD.search(title)
@@ -134,6 +209,9 @@ def relevance(vacancy, profile, titles=()):
     if wanted:
         level = ON
         reasons.append(f"title you are looking for: {wanted}")
+    elif stemmed:
+        level = ON
+        reasons.append(f"its title starts like one you look for: {stemmed}")
     elif role and mine and not theirs:
         level = ADJACENT
         reasons.append("a general role title; the posting names no field clearly")
@@ -167,4 +245,5 @@ def relevance(vacancy, profile, titles=()):
     if other_kind:
         reasons.append(other_kind)
     return {"level": level, "score": max(0, min(100, score)), "reasons": reasons, "seniority": rank,
-            "seniority_gap": gap, "fields": sorted(theirs), "share": field_share(text, mine), "other_kind": other_kind}
+            "seniority_gap": gap, "fields": sorted(theirs), "share": field_share(text, mine), "other_kind": other_kind,
+            "role": role_of(title), "role_gap": role_gap(title, profile, titles), "title_match": bool(wanted or stemmed)}
