@@ -21,6 +21,16 @@ RULES = {
     "phone number": re.compile(r"(?<![\w.])\+\d{1,3}[ -]?\d{2,5}[ -]?\d{5,}(?!\d)"),
     "internal record id": re.compile(r"\b[JH]\d{2,3}\b"),
 }
+# Third-party licence authors' addresses, printed in upstream licence notices that must be reproduced verbatim.
+# Exact (file path, address) pairs only, each checked against the upstream notice on 2026-12-11:
+# zlib https://zlib.net/zlib_license.html; pypdf https://github.com/py-pdf/pypdf/blob/main/LICENSE;
+# bzip2 https://github.com/libarchive/bzip2/blob/master/COPYING (mirror of the upstream licence text).
+# Never add a whole file or directory here; an unlisted address in the same file is still reported.
+_NOTICES = "src/rolekeel/legal/THIRD_PARTY_NOTICES.txt"
+ALLOWED_EMAILS = frozenset(
+    {(f, a) for f in ("scripts/windows/licences/zlib.txt", _NOTICES)
+     for a in ("jloup@gzip.org", "madler@alumni.caltech.edu")}
+    | {(_NOTICES, a) for a in ("kulkarni.ashish@gmail.com", "switham_github@mac-guyver.com", "jseward@acm.org")})
 ALLOWED_PHONES = {"+4930000000", "+491701234567"}  # documented fictional numbers
 FORBIDDEN_NAMES = re.compile(r"(^|/)(approvals\.jsonl|.*token.*\.json|.*credentials.*\.json|\.env)$|\.(pdf|docx|eml|pem|key)$")
 
@@ -69,6 +79,8 @@ def scan(path):
         for match in rule.finditer(text):
             value = match.group(0)
             if label == "e-mail address" and value.lower().rstrip(".").endswith(SAFE_DOMAINS):
+                continue
+            if label == "e-mail address" and (name, value) in ALLOWED_EMAILS:
                 continue
             if label == "phone number" and re.sub(r"[ -]", "", value) in ALLOWED_PHONES:
                 continue

@@ -2,6 +2,10 @@
 
 ## 0.2.0 (unreleased, development)
 
+Licensing (draft, not legally reviewed): work added after commit `8e7b8e3` is not offered under the MIT Licence. An
+About screen shows the draft Rolekeel licence (PolyForm Noncommercial 1.0.0 plus additional terms, not approved, not in
+force), the earlier MIT text and the third-party notices, and the Windows package ships them. The package no longer picks up Universal C Runtime files from the build machine.
+
 Fixes after testing:
 
 - An Arbeitnow posting from its UK, Dutch or Swiss site (or one that says "Jobs in ... on Arbeitnow") records that

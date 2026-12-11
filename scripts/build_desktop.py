@@ -24,7 +24,7 @@ VERSION_INFO = """VSVersionInfo(
     StringStruct('CompanyName', 'Bilal Ahmed Khanzada'), StringStruct('FileDescription', 'Rolekeel'),
     StringStruct('FileVersion', '{version}'), StringStruct('ProductName', 'Rolekeel'),
     StringStruct('OriginalFilename', '{name}'), StringStruct('ProductVersion', '{version}'),
-    StringStruct('LegalCopyright', 'MIT licence')])]),
+    StringStruct('LegalCopyright', 'Copyright (c) 2026 Bilal Ahmed Khanzada. See the licences folder.')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])])
 """
 SPEC = """# written by scripts/build_desktop.py
@@ -36,6 +36,11 @@ common = dict(pathex=[r'{src}'], datas=collect_data_files('rolekeel'),
               excludes=['tkinter', 'PIL', 'setuptools', 'pip'])
 window = Analysis([r'{start}'], **common)
 console = Analysis([r'{console}'], **common)
+# Windows 10 and later bring the Universal C Runtime. Without this, PyInstaller copies it from whatever program happens
+# to be first on the build machine's PATH (a Java kit, for one).
+for analysis in (window, console):
+    analysis.binaries = [b for b in analysis.binaries
+                         if not (b[0].lower().startswith('api-ms-win-') or b[0].lower() == 'ucrtbase.dll')]
 window_exe = EXE(PYZ(window.pure), window.scripts, [], exclude_binaries=True, name='Rolekeel', console=False,
                  icon=r'{icon}', version=r'{window_info}', upx=False)
 console_exe = EXE(PYZ(console.pure), console.scripts, [], exclude_binaries=True, name='rolekeel-cli', console=True,
@@ -66,10 +71,15 @@ def find_iscc():
 
 
 def licences(folder):
-    """The licence of Python and of every bundled library travels with the program."""
+    """The licence of Rolekeel, of Python and of every bundled library travels with the program."""
     from importlib.metadata import distribution
     folder.mkdir(parents=True, exist_ok=True)
-    shutil.copy(REPO / "LICENSE", folder / "Rolekeel.txt")
+    legal = REPO / "src" / "rolekeel" / "legal"
+    # the installer's licence page: the DRAFT additional terms followed by the unchanged PolyForm text
+    (folder / "Rolekeel.txt").write_text(
+        (legal / "LICENCE-DRAFT.txt").read_text(encoding="utf-8").rstrip() + "\n\n" + "=" * 78 + "\n\n"
+        + (legal / "POLYFORM-NONCOMMERCIAL-1.0.0.txt").read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+    shutil.copy(legal / "MIT-earlier-versions.txt", folder / "Rolekeel-earlier-versions-MIT.txt")
     shutil.copy(Path(sys.base_prefix) / "LICENSE.txt", folder / "Python.txt")
     for name in ("pywebview", "pythonnet", "clr-loader", "bottle", "proxy-tools", "typing-extensions", "cffi",
                  "pycparser", "pypdf", "phonenumbers", "pyinstaller"):
@@ -84,6 +94,17 @@ def licences(folder):
         (folder / f"{name}.txt").write_text(head + body, encoding="utf-8")
     for text in sorted((REPO / "scripts" / "windows" / "licences").glob("*.txt")):  # parts that come with no package
         shutil.copy(text, folder / text.name)
+
+
+def notices(folder):
+    """All third-party licence texts of `folder` (filled by `licences`) as one document."""
+    parts = ["THIRD-PARTY NOTICES\n\nThe Windows desktop package of Rolekeel contains the components below. Each keeps "
+             "its own licence;\nthe Rolekeel licence does not limit them. Made by scripts/build_desktop.py."]
+    for path in sorted(folder.glob("*.txt"), key=lambda p: p.name.lower()):
+        if not path.name.startswith("Rolekeel"):
+            text = path.read_text(encoding="utf-8", errors="replace").replace("\f", "").strip()
+            parts.append(f"{'=' * 78}\n{path.stem}\n{'=' * 78}\n\n{text}")
+    return "\n\n".join(parts) + "\n"
 
 
 def source_stamp():
@@ -124,6 +145,9 @@ def build(output=REPO / "dist"):
     shutil.copy(icon, app / "rolekeel.ico")
     (app / "build.stamp").write_text(source_stamp(), encoding="utf-8")
     licences(app / "licences")
+    text = notices(app / "licences")
+    (app / "THIRD_PARTY_NOTICES.txt").write_text(text, encoding="utf-8")
+    (app / "_internal" / "rolekeel" / "legal" / "THIRD_PARTY_NOTICES.txt").write_text(text, encoding="utf-8")  # About
     return app
 
 

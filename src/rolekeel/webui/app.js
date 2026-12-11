@@ -251,7 +251,19 @@ const SCREENS = [
   { id: "profile", title: "Profile", render: profileScreen },
   { id: "sources", title: "Sources", render: sourcesScreen },
   { id: "data", title: "Your data", render: dataScreen },
+  { id: "about", title: "About", render: aboutScreen },
 ];
+
+/* ------------------------------------------------------------------------------------------------ About */
+/* The licence texts, as text only. Nothing here asks for acceptance or restricts the program. */
+async function aboutScreen(ctx) {
+  const about = await api("/api/about");
+  return [heading("About"), card("Rolekeel " + ctx.overview.version,
+    el("p", { class: "wrap", text: "Copyright (c) 2026 Bilal Ahmed Khanzada, for the parts in which copyright exists and is held by him." }),
+    el("p", { class: "wrap", text: about.status })),
+  ...about.documents.map((doc) => card(null, el("details", {}, el("summary", { text: doc.title }),
+    el("pre", { class: "wrap", text: doc.text }))))];
+}
 
 const state = {
   lane: "", skillLane: "", template: "classic", paper: "", language: "", limit: 25, rows: 200,

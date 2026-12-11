@@ -1,6 +1,21 @@
 # Contributing
 
-Issues and pull requests are welcome.
+Issues are welcome.
+
+## Rights in contributions (draft, not legally reviewed)
+
+Rolekeel is no longer offered under the MIT Licence for new work (see [LICENSING.md](LICENSING.md)). **A pull request
+is not merged until its author has agreed to a written rights grant.** The intended terms, still to be reviewed by a
+lawyer:
+
+- you keep your copyright;
+- you grant Bilal Ahmed Khanzada a worldwide, perpetual, irrevocable, royalty-free, transferable and sublicensable
+  right to use, change and distribute your contribution for every purpose and under any terms, including commercial and
+  exclusive ones;
+- you confirm that you wrote it, or may grant these rights (including your employer's permission where needed), and
+  you say which AI tools produced parts of it.
+
+Opening a pull request does not by itself agree to this. Please open an issue before writing code.
 
 ## Setup
 
