@@ -4,7 +4,8 @@ Real styles (Title, Heading 1, Heading 2, List Bullet), real list numbering, one
 boxes, columns, headers or images. The same blocks always give the same bytes.
 
 A block is (kind, text) or (kind, text, right): kind is "name", "contact", "heading", "entry", "bullet", "text",
-"body" (a letter paragraph) or "subject"; `right` is set at the right margin of the same line (a period), or on the
+"org" (the employer under a job), "body" (a letter paragraph), "dateline", "recipient", "subject", "closing",
+"signature" or "enclosure"; `right` is set at the right margin of the same line (a period), or on the
 next line when the two would not fit beside each other.
 """
 import io
@@ -28,7 +29,9 @@ _PACKAGE = "http://schemas.openxmlformats.org/package/2006"
 _OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 _TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml"
 _STYLES = {"name": "Title", "contact": "Subtitle", "heading": "Heading1", "entry": "Heading2", "bullet": "ListBullet",
-           "text": "Normal", "body": "BodyText", "subject": "Heading2"}
+           "text": "Normal", "body": "BodyText", "subject": "Subject", "org": "Organisation", "dateline": "Date",
+           "recipient": "Recipient", "closing": "Closing", "signature": "Signature", "enclosure": "Enclosure"}
+_MARKED = re.compile(r"(\[Your own words[^\]]*\])")  # highlighted, so that it cannot be overlooked
 SHARED_LINE = 70  # characters; a right tab after a longer heading can push the period off the page
 
 
@@ -40,15 +43,24 @@ def _text(text):
     return f'<w:t xml:space="preserve">{_clean(text)}</w:t>'
 
 
-def _paragraph(block):
+def _paragraph(block, spaced=False):
     kind, text, right = (*block, "")[:3]
     if right and len(text) + len(right) > SHARED_LINE:
         return _paragraph((kind, text)) + _paragraph(("text", right))
-    runs = f"<w:r>{_text(text)}</w:r>"
+    yellow = '<w:rPr><w:highlight w:val="yellow"/></w:rPr>'
+    runs = "".join(f"<w:r>{yellow if n % 2 else ''}{_text(part)}</w:r>"
+                   for n, part in enumerate(_MARKED.split(text)) if part)
     if right:
         plain = '<w:rPr><w:b w:val="0"/></w:rPr>'
         runs += f"<w:r>{plain}<w:tab/></w:r><w:r>{plain}{_text(right)}</w:r>"
-    return f'<w:p><w:pPr><w:pStyle w:val="{_STYLES[kind]}"/></w:pPr>{runs}</w:p>'
+    gap = '<w:spacing w:before="160"/>' if spaced else ""
+    return f'<w:p><w:pPr><w:pStyle w:val="{_STYLES[kind]}"/>{gap}</w:pPr>{runs}</w:p>'
+
+
+def _body(blocks):
+    """The paragraphs; a letter paragraph that follows a list gets the space the list's last line does not give."""
+    after = [None, *(b[0] for b in blocks)]
+    return "".join(_paragraph(block, before == "bullet" and block[0] == "body") for before, block in zip(after, blocks))
 
 
 def _style(key, name, paragraph="", run="", based="Normal"):
@@ -81,6 +93,13 @@ def _styles(look, width, language=""):
             + _style("BodyText", "Body Text", '<w:spacing w:after="160"/>')
             + _style("ListBullet", "List Bullet",
                      '<w:numPr><w:numId w:val="1"/></w:numPr><w:spacing w:after="20"/>')
+            + _style("Organisation", "Organisation", '<w:keepNext/><w:spacing w:after="30"/>')
+            + _style("Date", "Date", '<w:spacing w:before="120" w:after="120"/><w:jc w:val="right"/>')
+            + _style("Recipient", "Recipient", '<w:spacing w:after="0"/>')
+            + _style("Subject", "Subject", '<w:keepNext/><w:spacing w:before="360" w:after="240"/>', "<w:b/>")
+            + _style("Closing", "Closing", '<w:keepNext/><w:spacing w:before="120" w:after="600"/>')
+            + _style("Signature", "Signature", '<w:keepNext/>')
+            + _style("Enclosure", "Enclosure", '<w:spacing w:before="240"/>', '<w:sz w:val="19"/>')
             + "</w:styles>")
 
 
@@ -119,7 +138,7 @@ def document(blocks, template="classic", paper="a4", title="", language=""):
         "word/styles.xml": _styles(look, width - 2 * MARGIN, language),
         "word/numbering.xml": _NUMBERING,
         "word/document.xml":
-            f'{_HEAD}<w:document xmlns:w="{_W}"><w:body>{"".join(map(_paragraph, blocks))}'
+            f'{_HEAD}<w:document xmlns:w="{_W}"><w:body>{_body(blocks)}'
             f'<w:sectPr><w:pgSz w:w="{width}" w:h="{height}"/><w:pgMar w:top="{MARGIN}" w:right="{MARGIN}" '
             f'w:bottom="{MARGIN}" w:left="{MARGIN}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>'
             '</w:body></w:document>',

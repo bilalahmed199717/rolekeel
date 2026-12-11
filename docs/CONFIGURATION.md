@@ -431,6 +431,41 @@ For a CV draft, facts may also use `kind = "summary"`, `organisation`, `start`, 
 sentences in your own words, used as written). `rolekeel facts --start` writes a first file from your profile, and
 `rolekeel cv <id>` builds `documents/<id>/cv-draft.docx` from verified and confirmed facts only.
 
+### Wording in German and English
+
+Nothing is translated. Where a fact reads differently in the other language, record that wording too:
+
+```toml
+[[fact]]
+kind = "employment"
+name = "Registered Nurse"
+status = "confirmed"
+start = "2022-10"
+details = ["Carried out wound care as prescribed."]
+name_de = "Pflegefachfrau"          # also: name_en, organisation_de, organisation_en
+details_de = ["Wundversorgung nach ärztlicher Anordnung."]   # also: details_en
+```
+
+Language names, levels such as "native", and country names are the only words put into the other language for you.
+A line that exists only in the other language is left as it is in a CV, with a note, and is not quoted in a letter,
+which gets a marked place instead.
+
+### Filling in facts from a CV you have
+
+`rolekeel facts --import my-cv.docx` (or "Fill in from a CV you already have" under CV in the window) reads a Word,
+PDF or text CV in English or German and proposes facts, each with the lines it was read from. Reading stores nothing.
+You confirm one fact at a time; it is added as `confirmed`, never `verified`. Contact details are not taken over, and
+lines that cannot be placed are listed. PDF needs the optional reader. Check every proposal: unusual layouts (columns,
+text boxes) can be read in the wrong order or not at all.
+
+### The cover letter
+
+`rolekeel cv <id> --letter` writes a German or English letter from your facts: subject, salutation without a gender
+("Guten Tag," / "Dear Hiring Team,"), the lines of up to three jobs or projects that match the posting, your latest
+education, qualifications and languages. A skill is named only when a quoted line shows it. An English line that starts
+with a past tense gets "I" in front; nothing else is reworded. Why you want this job is a highlighted place for your own
+words, and the package cannot be approved until no such place is left.
+
 ## Search countries
 
 With `[search] countries` set, a posting whose location clearly names only other countries is not imported; the run

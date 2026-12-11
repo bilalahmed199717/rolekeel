@@ -8,7 +8,7 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, analytics, approvals, boards, cvgen, datafolder, demo, desktop, discovery, duplicates, facts, forms, history, mail,
+from . import (__version__, analytics, approvals, boards, cvgen, cvimport, datafolder, demo, desktop, discovery, duplicates, facts, forms, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
 from . import appstate, careers, followups, notify, recovery, sandbox
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
@@ -456,6 +456,8 @@ def command_facts(args):
         count = facts.starter(ws)
         out(f"facts.toml created with {count} item(s) from your profile. Add your jobs, studies and projects.")
         return
+    if args.import_cv:
+        return import_cv(ws, args.import_cv)
     items = facts.load(ws)
     if not items:
         out("No facts.toml. It is optional; see docs/CONFIGURATION.md.")
@@ -467,6 +469,37 @@ def command_facts(args):
     for item in items:
         evidence = f"  [{item['evidence']}]" if item.get("evidence") else ""
         out(f"  {item['status']:<11} {item['kind']:<13} {item['name']}{evidence}")
+
+
+def import_cv(ws, name):
+    """Propose facts from a CV file and add those you accept, one at a time."""
+    path = sandbox.check(name, "That CV")
+    result = cvimport.from_file(ws, path.name, path.read_bytes())
+    asking, added = sys.stdin.isatty(), 0
+    for proposal in result["proposals"]:
+        fact = proposal["fact"]
+        period = " - ".join(x for x in (fact.get("start", ""), fact.get("end", "")) if x)
+        out(f"\n{fact['kind']}: " + ", ".join(x for x in (fact["name"], fact.get("organisation", ""), period) if x))
+        for line in fact.get("details", []):
+            out(f"    - {line}")
+        out("  read from: " + " / ".join(proposal["source"]))
+        for doubt in proposal["doubts"]:
+            out(f"  check: {doubt}")
+        if proposal["known"]:
+            out("  already in your facts")
+        elif asking:
+            try:
+                reply = input("  Is this correct? Add it to your facts? [y/N] ")
+            except EOFError:  # no one is there to answer
+                asking = False
+                continue
+            if reply.strip().lower() in ("y", "yes", "j", "ja"):
+                cvimport.add(ws, fact)
+                added += 1
+    if result["unplaced"]:
+        out("\nNot used (add by hand if it matters): " + " | ".join(result["unplaced"]))
+    out(f"\n{added} fact(s) added." if asking or added else
+        "\nNothing was added: confirming needs you at a terminal, or use the window (CV).")
 
 
 def command_list(args):
@@ -717,7 +750,8 @@ def parser():
         (("--provider",), {"choices": ["ollama", "openai"], "default": "ollama"}), (("--model",), {"required": True}),
         (("--base-url",), {}), (("--allow-remote",), {"action": "store_true"}), reqs)
     add("facts", command_facts, "show your fact registry, or what of it a vacancy mentions", (("id",), {"nargs": "?"}),
-        (("--start",), {"action": "store_true", "help": "create facts.toml from your profile"}))
+        (("--start",), {"action": "store_true", "help": "create facts.toml from your profile"}),
+        (("--import",), {"dest": "import_cv", "metavar": "CV", "help": "propose facts from a .docx, .pdf or .txt CV"}))
     add("review", command_review, "show the application package and its checks", vid)
     add("approve", command_approve, "approve a reviewed package (a person, at a terminal)", vid)
     add("submitted", command_submitted, "record that YOU submitted an approved application", vid, note,
