@@ -2,7 +2,7 @@
 import functools
 import re
 
-from .common import LANGUAGE_CUE, NAMES, NEGATED, PREFERRED, RANK, cefr_for, clause, sentences
+from .common import LANGUAGE_CUE, NAMES, NEGATED, PREFERRED, RANK, cefr_for, clause, level_name, sentences
 
 LANGUAGE = "german"
 STOPWORDS = frozenset("und der die das mit für ist sind wir du sie ein eine bei von zu im auf deine unser werden "
@@ -175,24 +175,24 @@ def reasons(text, level):
         native = re.search(r"\bnative\b|muttersprach", evidence, re.I)
         if native and RANK["none"] < RANK[level] <= RANK["c1"] and re.search(r"\b(?:muss|must|zwingend|mandatory)\b",
                                                                            evidence, re.I):
-            return [("block", f'A native speaker is required and your profile says {level.upper()}: "{evidence}"')]
+            return [("block", f'A native speaker is required and your profile says {level_name(level)}: "{evidence}"')]
         if level not in ("none", "native") and native:
-            return [("review", f'A native speaker may be asked for; your profile says {level.upper()}: "{evidence}"')]
+            return [("review", f'A native speaker may be asked for; your profile says {level_name(level)}: "{evidence}"')]
         if level == "none":
             return [("block", f'German is required and your profile has none: "{evidence}"')]
         if needed is not None and RANK[level] >= needed:
-            return [("note", f'German requirement is covered by your {level.upper()}: "{evidence}"')]
+            return [("note", f'German requirement is covered by your {level_name(level)}: "{evidence}"')]
         # "fluent", "good" or B1 and up is unmet with only the basics; a nearer gap is for you to judge
         if needed is not None and needed >= RANK["b1"] and RANK[level] <= RANK["a2"] and RANK[level] < needed:
-            return [("block", f'German is required above your {level.upper()}: "{evidence}"')]
+            return [("block", f'German is required above your {level_name(level)}: "{evidence}"')]
         if explicit is not None and RANK[level] < explicit:
             # a plainly required level above yours is unmet
-            return [("block", f'German {_name(explicit)} is required and your profile says {level.upper()}: "{evidence}"')]
+            return [("block", f'German {_name(explicit)} is required and your profile says {level_name(level)}: "{evidence}"')]
         if RANK[level] >= RANK["c1"]:
-            return [("note", f'German is required; your profile says {level.upper()}: "{evidence}"')]
-        return [("review", f'German is required; check your {level.upper()} is enough: "{evidence}"')]
+            return [("note", f'German is required; your profile says {level_name(level)}: "{evidence}"')]
+        return [("review", f'German is required; check your {level_name(level)} is enough: "{evidence}"')]
     if status == "ambiguous" and level in ("c2", "native"):
-        return [("note", f'German is mentioned; your {level.upper()} covers whatever is meant: "{evidence}"')]
+        return [("note", f'German is mentioned; your {level_name(level)} covers whatever is meant: "{evidence}"')]
     if status == "ambiguous":
         return [("review", f'German is mentioned but the requirement is unclear: "{evidence}"')]
     if status == "preferred":

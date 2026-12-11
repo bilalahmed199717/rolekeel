@@ -55,7 +55,7 @@ def satisfied(vacancy, profile):
     for name, needed in (vacancy.get("required_languages") or {}).items():
         have = levels.get(name.lower(), "NONE")
         if screening.RANK[have.lower()] >= screening.RANK[str(needed).lower()]:
-            found.append(f"{name.title()} {str(needed).upper()} (you: {have})")
+            found.append(f"{name.title()} {str(needed).upper()} (you: {screening.level_name(have.lower())})")
     held = {str(s).casefold() for s in profile.get("skills", [])}
     required = [s for s in vacancy.get("required_skills", []) if s.casefold() in held]
     if required:
@@ -116,14 +116,18 @@ def build(ws, today=None, lane=None):
     seen_before = None if history is None else duplicates.Index(history)
     left_out = {"already handled": 0, "dismissed": 0, "closed": 0, "blocked": 0, "applied before": 0, "unreadable": 0}
     items = []
+    try:
+        outside = discovery.outside_search(ws)
+    except (WorkspaceError, ValueError):  # an unreadable sources.toml is reported where it is read
+        outside = lambda vacancy, entry: False
     with cache.opened(ws) as store:
         assess = lambda vacancy: screening.assess(vacancy, profile, titles=titles, store=store)
-        _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before)
+        _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before, outside)
     items.sort(key=lambda item: item["order"])
     return items, {k: v for k, v in left_out.items() if v}
 
 
-def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before):
+def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before, outside):
     for vacancy_id in ws.vacancy_ids():
         try:
             vacancy = ws.vacancy(vacancy_id)
@@ -138,6 +142,9 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
             continue
         if entry.get("dismissed"):
             left_out["dismissed"] += 1
+            continue
+        if outside(vacancy, entry):
+            left_out["outside your countries"] = left_out.get("outside your countries", 0) + 1
             continue
         verification = discovery.verification(entry, today)
         if verification == discovery.CLOSED:

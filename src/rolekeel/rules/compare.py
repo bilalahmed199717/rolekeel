@@ -435,6 +435,10 @@ def requirements(vacancy, profile):
         if outcome is None:
             continue
         item = {"type": need["type"], "mandatory": need["mandatory"], "status": "", "quote": need["quote"], "why": ""}
+        # what an answer is about: the line, and which of its requirements where it holds several
+        about = f"{need['quote']} [{need['part']}]" if need.get("part") else need["quote"]
+        if need.get("part"):
+            item["ask"] = about
         if need["type"] == "experience_years":
             item["years"] = need["years"]
         if isinstance(outcome, dict):  # the number turned out to be a question of the area itself
@@ -447,7 +451,7 @@ def requirements(vacancy, profile):
         # your own answer settles what the facts left open; it never overrides what they already show
         if item["status"] in (UNKNOWN, TRANSFERABLE):
             item["answerable"] = True
-            given = answered.get(answer_key(item["type"], need["quote"], vacancy.get("company")))
+            given = answered.get(answer_key(item["type"], about, vacancy.get("company")))
             if given in ANSWERS:
                 item["status"], item["why"] = ANSWERS[given]
                 item["answered"] = given
@@ -466,20 +470,16 @@ def policy_of(profile):
 
 
 def findings(found, profile):
-    """-> [(severity, text)]: one line per severity and type for what is asked and not met.
+    """-> [(severity, text)]: one line, and so one open point, per requirement asked and not met.
 
     Years of experience are worded by `screening`; every severity comes from `severity`."""
     policy = policy_of(profile)
-    grouped = {}
+    out = []
     for item in found:
         if item["type"] == "experience_years":
             continue
         level = severity(item, policy)
         if level:
-            grouped.setdefault((level, item["type"]), []).append(item)
-    out = []
-    for (level, kind), items in grouped.items():
-        why = items[0]["why"]
-        more = f" (and {len(items) - 1} more)" if len(items) > 1 else ""
-        out.append((level, f'{why[0].upper()}{why[1:]}: "{items[0]["quote"][:150]}"{more}'))
-    return out
+            why = item["why"]
+            out.append((level, f'{why[0].upper()}{why[1:]}: "{item["quote"][:150]}"'))
+    return list(dict.fromkeys(out))

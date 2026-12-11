@@ -135,7 +135,9 @@ class Workspace:
             if not str(data.get(field) or "").strip():
                 raise WorkspaceError(f"{path.name}: a vacancy needs a non-empty '{field}'.")
         data["id"] = vacancy_id
-        return data
+        from .places import with_source_country  # places reads rules that read this module
+
+        return with_source_country(data)  # read, never written back: an approval covers the file's bytes
 
     def vacancy_ids(self):
         return sorted(p.stem for p in self.vacancies.glob("*.json") if ID_PATTERN.match(p.stem))

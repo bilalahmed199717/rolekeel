@@ -13,11 +13,13 @@ Limit: this is a guard rail against mistakes and over-eager assistants, not a se
 write access to your workspace could edit the ledger.
 """
 import hashlib
+import itertools
 from datetime import datetime, timezone
 
 from . import discovery, documents, duplicates, requirements, screening, storage, tracker
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, WorkspaceError
 
+_MOST_TRIED = 10  # documents: up to about a thousand combinations
 MINIMUM_ANSWER = 8  # characters: "ok" or "yes" is not an account of what was checked
 
 
@@ -25,9 +27,11 @@ def condition_key(text):
     return hashlib.sha256(text.encode()).hexdigest()[:8]
 
 
-def digest(ws, vacancy_id, conditions=()):
+def digest(ws, vacancy_id, conditions=(), docs=None):
+    """`docs`: only these of the vacancy's documents, to ask what an earlier package held."""
     sha = hashlib.sha256()
-    files = [ws.vacancies / f"{ws.check_id(vacancy_id)}.json", ws.profile_path, *documents.folder_files(ws, vacancy_id)]
+    files = [ws.vacancies / f"{ws.check_id(vacancy_id)}.json", ws.profile_path,
+             *(documents.folder_files(ws, vacancy_id) if docs is None else docs)]
     if ws.facts_path.exists():
         files.insert(2, ws.facts_path)
     for path in files:
@@ -37,6 +41,46 @@ def digest(ws, vacancy_id, conditions=()):
     for text in sorted(conditions):
         sha.update(f"condition\0{text}\0".encode())
     return sha.hexdigest()
+
+
+def document_digests(ws, vacancy_id):
+    """{path in the data folder: sha256} of the vacancy's documents as they are now."""
+    return {ws.relative(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in documents.folder_files(ws, vacancy_id)}
+
+
+def _approved_then(ws, vacancy_id, approval, wanted):
+    """For an approval that recorded only the package: the documents stored now that, taken together, still give its
+    digest -> their paths, or None. Nothing matches once the vacancy, profile, facts or one of those documents changed."""
+    files = documents.folder_files(ws, vacancy_id)
+    questions = [str(a.get("question")) for a in approval.get("answers", [])]
+    sizes = range(len(files), 0, -1) if len(files) <= _MOST_TRIED else (len(files),)
+    for size in sizes:
+        for some in itertools.combinations(files, size):
+            if digest(ws, vacancy_id, questions, some) == wanted:
+                return [ws.relative(p) for p in some]
+    return None
+
+
+def sent(ws, vacancy_id):
+    """What you sent, against the documents stored now -> None while no submission is recorded, else
+    {"known": bool, "marks": {path: "approved" | "changed" | "added"}, "missing": [path]}. Not known (and no marks) for
+    an approval that recorded only the whole package, once that no longer matches."""
+    mine = [r for r in ledger(ws) if r.get("vacancy") == vacancy_id]
+    done = next((r for r in mine if r.get("kind") == "submitted"), None)
+    if done is None:
+        return None
+    approval = next((r for r in reversed(mine) if r.get("kind") == "approval" and r.get("digest") == done.get("digest")), {})
+    now = document_digests(ws, vacancy_id)
+    approved = done.get("files") or approval.get("files")
+    if not isinstance(approved, dict):
+        approved = _approved_then(ws, vacancy_id, approval, done.get("digest"))
+        if approved is None:
+            return {"known": False, "marks": {}, "missing": []}
+        approved = {path: now[path] for path in approved}
+    return {"known": True,
+            "marks": {path: "added" if path not in approved else "approved" if approved[path] == sha else "changed"
+                      for path, sha in now.items()},
+            "missing": sorted(set(approved) - set(now))}
 
 
 def approval_line(vacancy_id, package_digest):
@@ -106,7 +150,11 @@ def approve(ws, vacancy_id, typed_line, *, answers=None, simulated=False, via="t
                              "Nothing was approved.")
     if typed_line.strip() != package["line"]:
         raise WorkspaceError("The approval line does not match this package. Nothing was approved.")
+    files = document_digests(ws, vacancy_id)
+    if digest(ws, vacancy_id, [text for _, text in package["conditions"]]) != package["digest"]:
+        raise WorkspaceError("The package changed while it was being approved. Nothing was approved.")
     record = {"kind": "approval", "vacancy": vacancy_id, "digest": package["digest"], "simulated": simulated, "via": via,
+              "files": files,
               "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     if package["conditions"]:
         record["answers"] = [{"question": text, "answer": str(answers[key]).strip()}
@@ -135,4 +183,5 @@ def record_submitted(ws, vacancy_id, note="", cv_variant="", on=""):
         tracker.save(ws, vacancy, "applied", note, on=on,
                      extra={"source": found.get("source", ""), "category": found.get("lane", ""), "cv_variant": cv_variant})
         storage.append_jsonl(ws.approvals_path, {"kind": "submitted", "vacancy": vacancy_id, "digest": current,
+                             **({"files": valid[-1]["files"]} if "files" in valid[-1] else {}),
                              "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})

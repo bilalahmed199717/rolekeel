@@ -1,7 +1,7 @@
 """English requirement wording, in English or German postings."""
 import re
 
-from .common import BOARD_FOOTER, DOUBT, LEVEL_WORD, NAMES, NEGATED, PREFERRED, RANK, cefr_for, clause, sentences, soft
+from .common import BOARD_FOOTER, DOUBT, LEVEL_WORD, NAMES, NEGATED, PREFERRED, RANK, cefr_for, clause, level_name, sentences, soft
 
 LANGUAGE = "english"
 STOPWORDS = frozenset("the and you with for our are is will your we of to in a an be as on this have or".split())
@@ -78,7 +78,7 @@ def reasons(text, level):
     if level == "a2" or level == "a1":
         solid = _solid(text)
         if solid and status != "native":
-            return [("block", f'Good English is required and your profile says {level.upper()}: "{solid}"')]
+            return [("block", f'Good English is required and your profile says {level_name(level)}: "{solid}"')]
     if status == "native" and level != "native":
         return [("block", f'Native English is required: "{evidence}"')]
     if status == "unclear" and level not in ("c2", "native"):
@@ -91,9 +91,9 @@ def reasons(text, level):
         if level == "none":
             return [("block", f'English is required and your profile has none: "{evidence}"')]
         if explicit is not None and explicit >= RANK["b2"] and RANK[level] <= RANK["a2"]:
-            return [("block", f'English is required above your {level.upper()}: "{evidence}"')]
+            return [("block", f'English is required above your {level_name(level)}: "{evidence}"')]
         if RANK[level] < needed:
-            return [("review", f'Asks for more English than your profile states ({level.upper()}): "{evidence}"')]
+            return [("review", f'Asks for more English than your profile states ({level_name(level)}): "{evidence}"')]
     if status == "not_demanding" and level == "none" and not PREFERRED.search(evidence) and not NEGATED.search(evidence):
         return [("review", f'English is mentioned and your profile has none: "{evidence}"')]
     return []

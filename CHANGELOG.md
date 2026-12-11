@@ -4,6 +4,14 @@
 
 Fixes after testing:
 
+- An Arbeitnow posting from its UK, Dutch or Swiss site (or one that says "Jobs in ... on Arbeitnow") records that
+  country. Already stored ones are judged with it, and the shortlist leaves out those outside the countries you search.
+- History import takes a row with a date applied and no status as applied, and the preview says so (command line:
+  `--assume-applied`).
+- After "I submitted it", documents added or changed since the approval are marked; added ones can be removed. A package
+  approved with an earlier build and changed since cannot be told apart per file, and the window says that.
+- Every required qualification has its own line, open point and answer.
+- Application strength is not "strong" while something required is not known or unmet.
 - Dismiss, "I saw it", adding a left-out job and "Check now" no longer answer "busy" while sources are being read; what
   you do meanwhile is kept. Large readings are merged faster.
 - A new choice, "Only my job titles" (`only_my_titles` in `[target]`, off by default), imports nothing beyond your titles.

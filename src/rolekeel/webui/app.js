@@ -825,7 +825,7 @@ async function vacancyScreen(ctx) {
   if (d.credit) out.push(creditLine(d.credit));
   if (d.dismissed) {
     out.push(el("section", { class: "card caution" },
-      el("p", { class: "wrap", text: "Dismissed (" + d.dismissed + "). It is kept but not shortlisted." }),
+      el("p", { class: "wrap", text: "Dismissed" + (d.dismissed === "dismissed" ? "" : " (" + d.dismissed + ")") + ". It is kept but not shortlisted." }),
       el("div", { class: "row" }, actionButton("Show it again", async () => {
         await api("/api/vacancy/restore", { id });
         await changed("The vacancy is shortlisted again.");
@@ -846,17 +846,25 @@ async function vacancyScreen(ctx) {
   });
 
   const STATES = { met: ["you have it", "good"], unmet: ["not met", "bad"], unknown: ["not known", "warn"], transferable: ["close to yours", "warn"] };
+  const lines = [...new Set((d.requirements || []).map((r) => r.quote))];
+  const rows = lines.flatMap((line) => d.requirements.filter((r) => r.quote === line));
+  const line = (r, i) => {
+    if (!r.quote) return r.type.replaceAll("_", " ");
+    const part = r.ask ? r.ask.slice(r.quote.length).trim() : "";
+    if (i && rows[i - 1].quote === r.quote) return "Same line, " + (part || "also read as " + r.type.replaceAll("_", " "));
+    return plain(r.quote) + (part ? " " + part : "");
+  };
   const asked = (d.requirements || []).length ? card("What the posting asks",
     muted("Read from the posting by fixed rules, which can miss or misread a line. Check the posting itself."),
-    table(["Asked", "Needed?", "You", "Why", "Do you meet it?"], d.requirements.map((r) => {
+    table(["Asked", "Needed?", "You", "Why", "Do you meet it?"], rows.map((r, i) => {
       const [text, kind] = STATES[r.status] || [r.status, ""];
       const answer = (value, label) => actionButton(label, async () => {
-        await api("/api/vacancy/answer", { id, type: r.type, sentence: r.quote, answer: value });
+        await api("/api/vacancy/answer", { id, type: r.type, sentence: r.ask || r.quote, answer: value });
         await changed(value ? "Kept your answer." : "Answer removed.");
       });
       const choice = r.answered ? answer("", "Undo")
         : r.answerable && r.mandatory && r.quote ? el("div", { class: "row" }, answer("yes", "Yes"), answer("partly", "Only related"), answer("no", "No, nothing like it")) : "";
-      return [el("div", { class: "wrap", text: r.quote ? plain(r.quote) : r.type.replaceAll("_", " ") }),
+      return [el("div", { class: "wrap", text: line(r, i) }),
         r.mandatory ? "required" : "preferred", badge(text, text, kind), el("div", { class: "wrap muted", text: plain(r.why) }), choice];
     }))) : null;
   const strength = d.competitiveness;
@@ -899,9 +907,12 @@ async function vacancyScreen(ctx) {
   const checks = d.documents;
   const document_ = (path) => {
     const name = path.slice(("documents/" + id + "/").length);
-    return [name, " ", d.submitted ? null : actionButton("Remove", async () => {
+    const mark = (d.sent && d.sent.marks[name]) || "";
+    return [name, " ", mark ? badge(SENT[mark][0], SENT[mark][0], SENT[mark][1]) : null, " ",
+      d.submitted && mark !== "added" ? null : actionButton("Remove", async () => {
       if (!await ask("Remove " + name + " from this application? It is moved to removed/" + id + "/ in your data folder, "
-        + "not deleted. An approval of this package no longer counts.", "Remove")) return;
+        + "not deleted. " + (d.submitted ? "It was added after your approval, so what you sent stays as it is."
+          : "An approval of this package no longer counts."), "Remove")) return;
       const r = await api("/api/vacancy/document/remove", { id, name });
       forgetDrafts(id);
       await changed("Removed from this application. It is kept as " + r.moved_to + ".");
@@ -909,6 +920,7 @@ async function vacancyScreen(ctx) {
   };
   out.push(card("Documents",
     d.files.length ? list(d.files.map(document_)) : muted("No documents yet. Add at least your CV, or draft one below."),
+    d.sent ? sentNote(d.sent) : null,
     checks.problems.length && d.files.length ? [el("h3", { text: "Problems" }), list(plainAll(checks.problems))] : null,
     checks.unchecked.length ? [el("h3", { text: "Not checked (you confirm these when approving)" }), list(plainAll(checks.unchecked))] : null,
     checks.warnings.length ? [el("h3", { text: "Warnings" }), list(plainAll(checks.warnings))] : null,
@@ -1057,6 +1069,14 @@ function editForm(ctx, id, v) {
 }
 
 /* ------------------------------------------------------------------------------------------------ Review and approve */
+const SENT = { approved: ["approved and sent", "good"], changed: ["changed since approval", "bad"], added: ["added after approval", "warn"] };
+
+function sentNote(sent) {
+  if (!sent.known) return el("p", { class: "banner", text: "This approval recorded the package as a whole, and it has changed since. "
+    + "Which of these documents you approved cannot be told; some may have been added or changed afterwards." });
+  return sent.missing.length ? el("p", { class: "banner", text: "Approved and sent, but no longer here: " + sent.missing.join(", ") }) : null;
+}
+
 /* One deliberate screen. The button is not part of a form, so Enter in a field approves nothing. */
 async function reviewScreen(ctx) {
   const { arg: id, onDirty } = ctx;
@@ -1130,16 +1150,20 @@ async function reviewScreen(ctx) {
   const documentView = (doc) => {
     const pair = Array.isArray(doc.text) ? doc.text : [doc.text, []];
     const text = String(pair[0] || "");
-    return el("details", { class: "doc", open: true }, el("summary", { class: "wrap", text: doc.name }),
+    const mark = (r.sent && r.sent.marks[doc.name]) || "";
+    return el("details", { class: "doc", open: true }, el("summary", { class: "wrap" }, doc.name, " ",
+      mark ? badge(SENT[mark][0], SENT[mark][0], SENT[mark][1]) : null),
+      mark === "changed" ? el("p", { text: "This is the file as it is now, not the text you approved." }) : null,
       doc.note ? el("p", { text: unread(doc) }) : null,
       (pair[1] || []).length ? list(pair[1].map((gap) => plain(gap) + " (open the file to read that part)")) : null,
       text ? el("div", { class: "pre command", tabindex: "0", text }) : null,
       doc.cut ? muted("Only the beginning is shown. Open the folder to read the rest.") : null);
   };
 
+  const later = (doc) => !!r.sent && r.sent.marks[doc.name] === "added";
   const out = [el("div", null, link(vacancyRoute(id), "Back to the vacancy")),
     heading(r.submitted ? "Application package" : "Review and approve", badge(r.decision)),
-    r.submitted ? muted("The documents and the posting as they are stored now.") : el("section", { class: "card hint" },
+    r.submitted ? muted("The posting as it is stored now. Each document says whether it is the one you approved.") : el("section", { class: "card hint" },
       el("p", null, el("strong", { text: "Rolekeel sends nothing." }),
         " Approving records that you have checked exactly this package. You then send the application yourself on the employer's site.")),
     card("The vacancy",
@@ -1148,7 +1172,9 @@ async function reviewScreen(ctx) {
         ["Notes", d.reasons.length ? list(d.reasons.map(([, text]) => plain(text))) : null]]),
       el("details", null, el("summary", { text: "Description" }), el("div", { class: "pre", tabindex: "0", text: v.description || "" }))),
     card("Documents in this package",
-      r.documents.length ? r.documents.map(documentView) : muted("No documents yet."),
+      r.sent ? sentNote(r.sent) : null,
+      r.documents.filter((doc) => !later(doc)).length ? r.documents.filter((doc) => !later(doc)).map(documentView) : muted("No documents yet."),
+      r.documents.some(later) ? [el("h3", { text: "Added after approval (not part of what you sent)" }), r.documents.filter(later).map(documentView)] : null,
       el("div", { class: "row" }, folderButton(id),
         el("button", { type: "button", class: "quiet", text: "Read the documents again", onclick: refresh, disabled: waiting })))];
 
@@ -1319,7 +1345,7 @@ function showOutcomePanel(panel, application, suggestion, recorded) {
 /* ------------------------------------------------------------------------------------------------ Applications */
 const COLUMN_HELP = [
   ["company", "required"], ["title", "required: the job title"],
-  ["status", "required: seen, applied, assessment, interview, offer, rejected or withdrawn"],
+  ["status", "seen, applied, assessment, interview, offer, rejected or withdrawn; may be left out where applied_on is given"],
   ["applied_on", "day you applied, 2026-09-03 or 03.09.2026"], ["status_on", "day of the current status, written the same way"],
   ["furthest_stage", "applied, assessment, interview or offer"], ["url", "posting address"],
   ["requisition_id", "the employer's job number"], ["location", "city or free text"], ["country", "name or two-letter code"],
@@ -1334,6 +1360,8 @@ function importResult(r) {
       text: "Preview: " + plural(r.added.length, "record") + " would be added, " + r.skipped.length + " skipped as already recorded"
         + (r.errors.length ? ", " + plural(r.errors.length, "row") + " invalid and left out. Correct them first, or import only the good rows." : "."),
     }),
+    r.assumed ? el("p", { class: "banner", text: plural(r.assumed, "row") + " with a date applied and no status will be recorded as applied. "
+      + "Notes are not read for a status: if one was rejected or went further, add a status column first." }) : null,
     r.errors.length ? [el("h3", { text: "Errors" }), rows(r.errors)] : null,
     r.skipped.length ? [el("h3", { text: "Skipped" }), rows(r.skipped)] : null,
     r.added.length ? table(["Company", "Title", "Status", "Applied on"], r.added.slice(0, 200).map((a) => [a.company, a.title, badge(a.status), a.applied_on])) : null,

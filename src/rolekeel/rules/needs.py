@@ -370,6 +370,7 @@ _NAMED = (
                r"(?:\s+in\s+(?P<name>[\w&]+(?:\s+(?!is\b|or\b|are\b|would\b)[\w&]+){0,3}))?)"),
     re.compile(r"\b(?P<name>(?:[A-Z]{3,}(?:\s*[/,]\s*|\s+(?:or|oder)\s+))*(?!IT\b|UK\b|US\b|EU\b)[A-Z]{3,})(?:[- ]qualified\b|\s+(?i:qualification|diploma|membership)\b)"),
 )
+_CERTIFICATE_SUBJECT = re.compile(r"\blevel\s*\d\s+(?:[\w&]+\s+)?(?:diploma|certificate|qualification|award)\s+in\b", re.I)
 # training the employer offers, or that you only need to be ready for
 _NOT_BROUGHT = re.compile(r"\bwir (?:bieten|ermöglichen|unterstützen|fördern|finanzieren|übernehmen)|\bmöglichkeit|\bangebot|"
                           r"\bbereitschaft\b|\binteresse an\b|\bwe offer\b|\bwe(?:\s+will|\s+can|(?:'|’)ll)\s+(?:offer|support|fund|pay|sponsor)|\bfunded\b|"
@@ -378,7 +379,7 @@ _NOT_BROUGHT = re.compile(r"\bwir (?:bieten|ermöglichen|unterstützen|fördern|
 
 def _trainings(part):
     """-> [{"label", "words": text whose words a qualification of yours must hold, "level"}]."""
-    found = {}
+    found = []
     for pattern in _NAMED:
         for match in pattern.finditer(part):
             groups = match.groupdict()
@@ -387,9 +388,13 @@ def _trainings(part):
             around = clause(part, match)  # an offer or a "no" elsewhere in the sentence cancels nothing
             if not words and level is None or _NOT_BROUGHT.search(around) or NEGATED.search(around):
                 continue
-            key = level if level is not None else words.casefold()
-            found.setdefault(key, {"label": match.group(0).strip(), "words": words, "level": level})
-    return list(found.values())
+            # two patterns read "CIPD Level 7 qualification" once with its body and once without: one requirement
+            start, end = match.span()
+            if any(level == other["level"] and (start < b and a < end or words.casefold() == other["words"].casefold()
+                                                and (words or level is not None)) for other, a, b in found):
+                continue
+            found.append(({"label": match.group(0).strip(), "words": words, "level": level}, start, end))
+    return [training for training, _, _ in found]
 
 
 def _documents(text, part):
@@ -398,6 +403,12 @@ def _documents(text, part):
             yield "licence", {"name": name}
     match = _PROFESSION.search(part)
     trainings = _trainings(part)
+    # two named qualifications are two requirements, each answered by itself; "X or Y" stays one
+    apart = len(trainings) > 1 and not re.search(r"\bor\b|\boder\b", part, re.I)
+    if apart:
+        for training in trainings:
+            yield "certification", {"name": part, "field": "", "training": [training], "part": training["label"]}
+        trainings = []
     more = {"training": trainings} if trainings else {}
     if not match and _EXAMINED_NURSE.search(part):
         yield "certification", {"name": "pflege", "field": "health", **more}
@@ -407,7 +418,7 @@ def _documents(text, part):
                                 **more}
     elif trainings:
         yield "certification", {"name": part, "field": "", **more}
-    elif _CERTIFICATE.search(part) and not _NOT_ASKED_CERTIFICATE.search(part) \
+    elif not apart and _CERTIFICATE.search(part) and not _NOT_ASKED_CERTIFICATE.search(part) \
             and not any(p.search(part) for p in _LICENCES.values()):
         yield "certification", {"name": part, "field": ""}
 
@@ -448,7 +459,7 @@ def _read(title, description):
     found, seen = [], set()
 
     def add(kind, quote, mandatory, data):
-        key = (kind, quote, mandatory)
+        key = (kind, quote, mandatory, data.get("part"))
         if key not in seen:
             seen.add(key)
             found.append({"type": kind, "mandatory": mandatory, "quote": quote, **data})
@@ -460,6 +471,9 @@ def _read(title, description):
     for text, part, mandatory in candidates(description):
         studies = [(k, d) for k, d in _studies(text, part, student_role)
                    if not (apprenticeship and k == "degree_level")]
+        # "CIPD Level 7 Diploma in Human Resource Management" is one certificate, not also a degree subject
+        if _CERTIFICATE_SUBJECT.search(part) and not any(k == "degree_level" for k, _ in studies):
+            studies = [(k, d) for k, d in studies if k != "study_field"]
         areas = list(_areas(text, part))
         # what is already read as experience, study or a certificate is not asked a second time as a skill
         skills = [(k, d) for k, d in _skills(part) if not (d.get("free") and (areas or studies))]

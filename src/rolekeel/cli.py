@@ -275,7 +275,11 @@ def command_import_history(args):
         return 0
     if not args.file:
         raise WorkspaceError("Give a .csv or .json file, or --undo.")
-    result = history.run(ws, args.file, dry_run=args.dry_run)
+    result = history.run(ws, args.file, dry_run=args.dry_run, assume_applied=args.assume_applied)
+    if result["assumed"]:
+        out(f"{len(result['assumed'])} row(s) have a date applied and no status: taken as applied "
+            f"(rows {', '.join(map(str, result['assumed'][:20]))}{', ...' if len(result['assumed']) > 20 else ''}). "
+            "Notes are not read for a status.")
     for number, reason in result["errors"]:
         out(f"row {number}: ERROR {reason}")
     for number, reason in result["skipped"]:
@@ -709,7 +713,8 @@ def parser():
     add("tracker", command_tracker, "show the application tracker")
     add("import-history", command_import_history, "import past applications from CSV or JSON",
         (("file",), {"nargs": "?"}), (("--dry-run",), {"action": "store_true", "help": "preview only"}),
-        (("--undo",), {"action": "store_true", "help": "take back the latest import"}))
+        (("--undo",), {"action": "store_true", "help": "take back the latest import"}),
+        (("--assume-applied",), {"action": "store_true", "help": "record rows with a date and no status as applied"}))
     add("follow-up", command_follow_up, "which applications to look at again (nothing is sent)", (("id",), {"nargs": "?"}),
         (("--stop",), {"action": "store_true", "help": "never remind about this one"}),
         (("--resume",), {"action": "store_true", "help": "remind again"}),
