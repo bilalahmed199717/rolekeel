@@ -1,8 +1,9 @@
 """The daily shortlist: which stored vacancies deserve your time first, and why.
 
-The order is fixed and visible: roles in another field go last; then eligibility, a listing that names only other
-countries, doubt about having applied before, whether the vacancy was checked as open, your lane priority, and one fit
-number (see `priority`: how close the role is to your field, how much of the posting's wording is of your field, years
+The order is fixed and visible: roles in another field go last; then a listing that names only other countries; then
+how close the role is: your field before a neighbouring or unrecognised one, and a title far above your years after
+both; then eligibility, doubt about having applied before, whether the vacancy was checked as open, your lane
+priority, and one fit number (see `priority`: how close the role is to your field, how much of the posting's wording is of your field, years
 you are short, the title's seniority, another kind of job than you asked for, competitiveness), then skills of yours the posting mentions, open questions, age. None of this is a probability of
 success, and a model's advice never changes the order.
 """
@@ -96,6 +97,15 @@ def target_titles(ws):
 YEAR_POINTS = 8         # per year of experience the posting asks for and you lack, at most five
 TITLE_POINTS = 4        # per year you are short of what a senior or head title usually means, at most five
 COMPETITIVENESS_POINTS = {"strong": 6, "weak": -6}
+
+
+OUT_OF_REACH = 2  # years short of a senior or head title from which it comes after the roles at your level
+
+
+def tier(fit):
+    """0 your field, 1 next to it or not recognised, and 2 more when the title is far above your years. A job that
+    is open and eligible but in a neighbouring field must not stand above your own work with a question to settle."""
+    return (fit["level"] != relevance.ON) + 2 * (fit.get("seniority_gap", 0) >= OUT_OF_REACH)
 
 
 def priority(result):
@@ -196,7 +206,8 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
             why.append(f"confirmed open on {entry.get('checked_on')}")
         if age is not None:
             why.append(f"{'published' if entry.get('published') else 'first seen'} {age} day(s) ago")
-        order = (fit["level"] == relevance.UNRELATED, result["decision"] != screening.ELIGIBLE, bool(away), duplicate["decision"] == duplicates.NEEDS_REVIEW,
+        order = (fit["level"] == relevance.UNRELATED, bool(away), tier(fit), result["decision"] != screening.ELIGIBLE,
+                 duplicate["decision"] == duplicates.NEEDS_REVIEW,
                  [discovery.OPEN_NOW, discovery.OPEN_STALE, discovery.UNVERIFIED, discovery.INACCESSIBLE].index(verification),
                  lanes.get(entry.get("lane"), len(lanes)), -priority(result), -len(skills), len(questions),
                  age if age is not None else 10 ** 6, vacancy_id)
@@ -205,6 +216,8 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
                       "relevance": fit, "experience_gap": gap,
                       "why": why, "meets": satisfied(vacancy, profile), "uncertain": questions,
                       "notes": [text for severity, text in result["reasons"] if severity == "note"],
+                      "confirm": list(dict.fromkeys(r["quote"] for r in result["requirements"] if r.get("routine")
+                                                    and r["mandatory"] and r["status"] == "unknown")),
                       "next": _next_step(ws, vacancy_id, vacancy, result, verification, questions), "order": order})
 
 
@@ -219,6 +232,9 @@ def report(items, left_out, limit=5):
             lines.append("   Open     : " + text)
         if len(item["uncertain"]) > 3:
             lines.append(f"   Open     : and {len(item['uncertain']) - 3} more (rolekeel screen {item['id']})")
+        if item["confirm"]:  # listed, not decided: shifts and routine checks
+            more = f"; and {len(item['confirm']) - 3} more (rolekeel screen {item['id']})" if len(item["confirm"]) > 3 else ""
+            lines.append("   Confirm  : you can meet " + "; ".join(f'"{q[:90]}"' for q in item["confirm"][:3]) + "?" + more)
         lines.append("   Next     : " + item["next"])
     if not items:
         lines.append("Nothing to shortlist. Add vacancies (rolekeel add) or run your sources (rolekeel fetch).")

@@ -214,7 +214,7 @@ PROFILE_READ = ("authorisation_conditions", "authorisation_hours", "background",
                 "employment_types", "exclude", "languages", "location", "needs_sponsorship", "qualifications", "regions",
                 "rules", "salary", "screening", "search", "skills", "test_scores", "work_authorisation",
                 "years_experience")
-_SEEN = {}
+_SEEN = {}  # answers by their key, and under "read:" the reading they were composed from
 # one posting is read at a time: a list asked for while the background reader works waits for its answer, not repeats it
 _READING = threading.RLock()
 _relevance = relevance.relevance
@@ -236,8 +236,9 @@ def assess(vacancy, profile, extra=(), titles=(), store=None):
     which is what an approval review relies on."""
     if _relevance is relevance.relevance:  # a plugged-in judge may read anything, so it gets the whole profile
         profile = {name: profile[name] for name in PROFILE_READ if name in profile}
-    key = hashlib.sha256(json.dumps([cache.rules_version(), _relevance_version, vacancy, profile, list(extra),
-                                     list(titles)], sort_keys=True, default=str).encode()).hexdigest()
+    reading = json.dumps([cache.rules_version(), _relevance_version, vacancy, profile, list(extra)], sort_keys=True,
+                         default=str)
+    key = hashlib.sha256(f"{reading}{json.dumps(list(titles), default=str)}".encode()).hexdigest()
     found = _SEEN.get(key)
     if found is None and store is not None:
         stored = store.get(key)
@@ -248,15 +249,31 @@ def assess(vacancy, profile, extra=(), titles=(), store=None):
         with _READING:
             found = _SEEN.get(key)
             if found is None:
-                if len(_SEEN) >= 4000:
-                    _SEEN.clear()
-                found, fresh = _SEEN.setdefault(key, _assess(vacancy, profile, extra, titles)), True
+                # the lists name your job titles, a review does not; only relevance reads them, so the posting itself
+                # is not read again for that
+                kept = _remember("read:" + hashlib.sha256(reading.encode()).hexdigest(),
+                                 lambda: _assess(vacancy, profile, extra))
+                found, fresh = _remember(key, lambda: {
+                    **kept, "relevance": _relevance(vacancy, profile, titles)}), True
     if store is not None:
         (store.replace if fresh else store.put)(key, found)
     return copy.deepcopy(found)
 
 
-def _assess(vacancy, profile, extra, titles):
+# one large reading stays: the oldest answers are let go one at a time, never all at once in the middle of a list
+_MOST_SEEN = 24000
+
+
+def _remember(key, make):
+    found = _SEEN.get(key)
+    if found is None:
+        while len(_SEEN) >= _MOST_SEEN:
+            del _SEEN[next(iter(_SEEN))]
+        found = _SEEN[key] = make()
+    return found
+
+
+def _assess(vacancy, profile, extra):
     """-> {"decision", "reasons": [(severity, text)], "relevance", "experience_gap": years, "requirements",
     "competitiveness", "waiting_on": [profile.toml keys you have not given that would settle an open requirement]};
     severity: block | review | note. "relevance" says how close the role is to your field and
@@ -285,7 +302,7 @@ def _assess(vacancy, profile, extra, titles):
                + where
                + [("review" if severity == "block" else severity, text) for severity, text in extra])
     # a "yes" settles that line only: what the rules did not read is still unchecked, so it never makes a job ELIGIBLE
-    if any(r.get("answered") == "yes" and r["mandatory"] for r in needs) and not any(s in ("block", "review") for s, _ in reasons):
+    if any(r.get("answered") == "yes" and r["mandatory"] and not r.get("routine") for r in needs) and not any(s in ("block", "review") for s, _ in reasons):
         reasons.append(("review", "You answered the open points that were read. Check the posting for anything else "
                                   "it asks before you apply."))
     order = {"block": 0, "review": 1, "note": 2}
@@ -295,6 +312,6 @@ def _assess(vacancy, profile, extra, titles):
     requirements = (_as_requirements(spoken, profile, "language") + needs
                     + _as_requirements([r for r in places + said if r[0] != "note"], profile) + whereabouts)
     waiting = sorted({r["fact"] for r in requirements if r.get("fact") and r["mandatory"] and r["status"] == "unknown"})
-    return {"waiting_on": waiting, "decision": decision, "reasons": reasons, "relevance": _relevance(vacancy, profile, titles),
+    return {"waiting_on": waiting, "decision": decision, "reasons": reasons,
             "experience_gap": gap, "requirements": requirements,
             "competitiveness": competitiveness.judge(vacancy, profile, requirements, gap)}

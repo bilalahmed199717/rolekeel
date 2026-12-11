@@ -43,6 +43,8 @@ _CITY = "|".join(f"(?i:{p.pattern[_HEAD:-_TAIL]})" for p in places._PATTERNS.val
 _ONE = rf"(?:(?i:the|der|die|den|dem)\s+)?(?:{_NAME}|{_CITY})(?!\w)"
 _LIST = rf"(?P<where>{_ONE}(?:\s*(?:,|/|&|\bor\b|\band\b|\boder\b|\bund\b)\s*(?:(?i:and|or)\s+)?{_ONE})*)"
 _EVERY = re.compile(rf"(?<!\w)(?:{_NAME}|{_CITY})(?!\w)")
+# every pattern with a list of places needs one of these names, so a sentence without any is not tried against them
+_SOME_PLACE = re.compile(rf"(?:{_NAME}|{_CITY})(?!\w)")
 
 
 def _countries(text):
@@ -181,10 +183,11 @@ def _read(title, location, description):
         if negated or _NOT_ASKED.search(sentence):
             continue
         low = sentence.lower()
+        named_here = _SOME_PLACE.search(sentence)
         for word, allowed in _COMPOUND:
             if word in low and _COMPOUND_REMOTE.search(sentence):
                 add("scope", allowed, sentence, not PREFERRED.search(sentence))
-        for kind, patterns in (("scope", _SCOPE), ("residency", _RESIDENCY), ("right", _RIGHT)):
+        for kind, patterns in (("scope", _SCOPE), ("residency", _RESIDENCY), ("right", _RIGHT)) if named_here else ():
             for pattern in patterns:
                 match = pattern.search(sentence)
                 if not match or kind == "scope" and _FOR_A_WHILE.search(sentence):

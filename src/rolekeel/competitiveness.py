@@ -15,6 +15,8 @@ _MOST = 8
 
 def judge(vacancy, profile, requirements, experience_gap):
     """-> {"level": strong|fair|weak|unknown, "strengths": [text], "gaps": [text], "unknown": [text]}"""
+    # a routine condition you have not answered says nothing about how strong you are
+    requirements = [r for r in requirements if not (r.get("routine") and r["status"] == "unknown")]
     counted = [r for r in requirements if r["type"] in _COUNTED]
     line = lambda r: f"{r['why']}{'' if r['mandatory'] else ' (wished, not required)'}"
     strengths = [line(r) for r in counted if r["status"] == "met"]

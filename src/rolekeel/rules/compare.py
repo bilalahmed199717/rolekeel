@@ -11,7 +11,7 @@ import re
 
 from .. import occupations, places, relevance
 from ..policy import POLICIES, severity
-from . import needs
+from . import duties, needs
 from .stated import COUNTRIES, highest_degree
 
 MET, UNMET, UNKNOWN, TRANSFERABLE = "met", "unmet", "unknown", "transferable"
@@ -286,13 +286,53 @@ def _skill(need, facts):
     return UNKNOWN, f"your profile does not list {names}", "background.experience"
 
 
-def _licence(need, facts):
+_BODY = re.compile(r"\b(?:nmc|gmc|hcpc|gphc|gdc|rcvs|qts|social work england|qualified teacher status)\b", re.I)
+# the occupations whose title in your qualifications stands for the recognition that goes with them
+_RECOGNISED = ("erzieher", "heilerziehung", "ergotherap", "physiotherap", "logopäd", "notfallsanitäter", "hebamme",
+               "kindheitspädagog", "sozialarbeit", "sozialpädagog", "medizinische technolog", "radiolog")
+# a higher licence class includes the lower one
+_COVERS = {"C1": "c1|c1e|c|ce", "C": "c|ce", "C1E": "c1e|ce", "D1": "d1|d"}
+_PART = re.compile(r"mental health|learning disabilit|children'?s|paediatric|midwi", re.I)
+
+
+def _registration(need, facts, quote):
+    held = " . ".join(_finished(facts) + (facts.licences or [])).casefold()
+    asked = quote.casefold()
+    body = _BODY.search(asked)
+    named = [w for w in _RECOGNISED if w in asked]
+    if "pädagogisch" in asked:  # "a recognised training in education": any of its occupations
+        named += ["erzieher", "heilerziehung", "kindheitspädagog", "sozialpädagog"]
+    nurse = re.search(r"pflege(?:fach|kraft|beruf)|in der pflege|(?:kranken|alten)(?:pfleg|-)", asked)
+    part = _PART.search(asked)
+    if not (part and part.group().lower() not in held) and (
+            body and body.group() in held or any(w in held for w in named) or nurse and _profession("pflege", facts)):
+        return MET, "your qualifications show it"
+    # never unmet: a field of study does not show which registrations a person holds
+    return (UNKNOWN, "a professional registration or recognition is asked; your qualifications do not show it",
+            "qualifications")
+
+
+def _licence(need, facts, quote=""):
+    if need["name"] == "professional registration":
+        return _registration(need, facts, quote)
     kind = need["name"].split()[0]
+    # the same licence under its German names
+    words = ("forklift", "stapler", "flurförder") if kind == "forklift" else (kind,)
+    wanted = need.get("class")
+    if wanted:
+        held = [re.sub(r"(?<=\w)\+(?=\w)", "", x) for x in
+                (facts.licences or []) + [q.casefold() for q in facts.qualifications]]
+        covers = _COVERS.get(wanted, wanted.casefold())
+        if any(re.search(rf"\b(?:{covers})\b", x) for x in held):
+            return MET, f"you hold class {wanted}"
+        if facts.licences is not None:
+            return UNMET, f"a driving licence of class {wanted} is asked and your licences do not include it"
+        return UNKNOWN, f"a driving licence of class {wanted} is asked", "background.licences"
     if facts.licences is not None:
-        if any(kind in held or kind == "driving" and "führerschein" in held for held in facts.licences):
+        if any(any(w in held for w in words) or kind == "driving" and "führerschein" in held for held in facts.licences):
             return MET, f"you hold a {need['name']}"
         return UNMET, f"a {need['name']} is asked and you have none"
-    if kind in " ".join(facts.qualifications).casefold():
+    if any(w in " ".join(facts.qualifications).casefold() for w in words):
         return MET, f"you list a {need['name']}"
     return UNKNOWN, f"a {need['name']} is asked and your profile lists none", "background.licences"
 
@@ -337,6 +377,11 @@ def _profession(name, facts):
 
 
 def _certification(need, facts):
+    if need.get("check"):  # not having listed a check says nothing about whether you can show it
+        shown = " . ".join(facts.qualifications + (facts.licences or []))
+        if duties.shows(need["check"], shown):
+            return MET, "your qualifications show it"
+        return UNKNOWN, f"{need['check']}: have it, or be ready to get it"
     missing = [t["label"] for t in need.get("training", []) if not _holds(t, facts)]
     named = ", ".join(missing)[:120]
     if need["field"]:
@@ -379,11 +424,17 @@ def _residence(need, facts):
 
 
 def _hours(need, facts, vacancy):
+    if need.get("duty"):
+        return UNKNOWN, "shifts, weekends or fixed times are asked; confirm that you can"
     limits = [facts.profile.get("search", {}).get("max_hours_per_week"),
               facts.profile.get("authorisation_hours", {}).get(str(vacancy.get("country") or "").upper())]
     limits = [float(x) for x in limits if x]
     if not limits:
-        return None
+        wished = [str(t).lower() for t in facts.profile.get("employment_types", [])]
+        if "full-time" in wished and 35 <= need["low"] <= 41 or not wished:
+            return None
+        return {"status": UNKNOWN, "routine": True,
+                "why": f"{need['high']} hours a week are stated; confirm that this suits you"}
     most = min(limits)
     if need["low"] > most and need.get("internship"):
         return UNKNOWN, f"{need['low']} hours a week; your limit is {most:g}, which may not apply between terms"
@@ -431,7 +482,9 @@ def requirements(vacancy, profile):
             continue  # a country is judged with the other statements about who may apply
         if need["type"] == "experience_area" and need["quote"] in counted:
             continue
-        outcome = _hours(need, facts, vacancy) if need["type"] == "hours" else _COMPARE[need["type"]](need, facts)
+        outcome = (_hours(need, facts, vacancy) if need["type"] == "hours" else
+                   _licence(need, facts, need["quote"]) if need["type"] == "licence" else
+                   _COMPARE[need["type"]](need, facts))
         if outcome is None:
             continue
         item = {"type": need["type"], "mandatory": need["mandatory"], "status": "", "quote": need["quote"], "why": ""}
@@ -448,6 +501,8 @@ def requirements(vacancy, profile):
             item["status"], item["why"] = outcome[:2]
             if len(outcome) > 2:
                 item["fact"] = outcome[2]
+        if need.get("routine"):
+            item["routine"] = True
         # your own answer settles what the facts left open; it never overrides what they already show
         if item["status"] in (UNKNOWN, TRANSFERABLE):
             item["answerable"] = True

@@ -309,7 +309,7 @@ def lane_of(title, source, lanes):
 # Job titles name one wording each, and many suitable postings use another. So a title you did not type is still taken
 # when it reads as your field and the field of your titles. Titles you skip stay skipped, and why a job was taken is kept and shown.
 # `only_my_titles` in [target] turns this off.
-def by_field(job, profile, target, source, lanes):
+def by_field(job, profile, target, source, lanes, judge=fitness.relevance):
     """-> (why a posting that names none of your titles is taken after all, its lane), or ("", None)."""
     title = str(job.get("title") or "")
     open_to = [lane for lane in lanes if not source.get("lane") or lane["name"] == source["lane"]]
@@ -321,7 +321,7 @@ def by_field(job, profile, target, source, lanes):
         return "", None
     # a source bound to a lane is widened from that lane's titles, never from another lane's
     searched = [*target.get("titles", []), *(t for lane in open_to for t in lane.get("titles", []))]
-    fit = fitness.relevance(job, profile, searched)
+    fit = judge(job, profile, searched)
     near = titles.close(title, searched)
     # the field of the titles you search for, where they name one: a skill alone (Python) does not open its field
     wanted = set().union(*map(occupations.families, searched))
@@ -712,6 +712,13 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
         profile = ws.profile()
     except (WorkspaceError, OSError, ValueError):
         profile = None  # without it only your titles decide
+    judged = {}  # one listing is asked about by the widening, the order before the limit and the left-out list
+
+    def judge(job, posting_profile, searched_titles):
+        key = (id(job), tuple(searched_titles))
+        if key not in judged:
+            judged[key] = fitness.relevance(job, posting_profile, searched_titles)
+        return judged[key]
     fresh, planned = [], {}
     held = {r["job"].get("requisition_id") or r["id"]: r for r in queued}
     again = [r for number, r in held.items() if str(number) not in listed]  # what was read again is judged as read
@@ -724,7 +731,7 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
         vacancy_id = boards.slug(job)
         found_by = ""
         if wanted in title.lower() and (lane is None or off_target(job, target) == "title"):
-            found_by, other = by_field(job, profile, target, source, lanes)
+            found_by, other = by_field(job, profile, target, source, lanes, judge)
             lane = other if found_by and lane is None else lane
         if lane is None or wanted not in title.lower():
             gone = job.get("expires") and job["expires"] < today.isoformat()
@@ -762,7 +769,7 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
     fresh.sort(key=lambda f: f[0], reverse=True)  # newest first, so a limit never hides today's openings behind old ones
     # before the limit: your titles first (newest first), other fields and levels beyond you last; of what is taken
     # beyond your titles, the closest to your field first
-    fresh.sort(key=lambda f: _before_limit(f[3], f[4], profile, searched))
+    fresh.sort(key=lambda f: _before_limit(f[3], f[4], profile, searched, judge))
     if quota is None:
         quota = limit or source.get("limit") or budget(ws)["jobs"]
     queue = []
@@ -805,7 +812,7 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
             health["empty_runs"] = health.get("empty_runs", 0) + 1
     if not offline or left or abroad:
         # a reading of part of a list does not replace what was held back from the other parts
-        _remember_left_out(ws, key, source, left, searched, today, verifiable, summary, profile, abroad, partial)
+        _remember_left_out(ws, key, source, left, searched, today, verifiable, summary, profile, abroad, partial, judge)
         health.update({"left_out": summary["left_out"]})
     health["added"] = len(summary["added"])
     if not offline:
@@ -814,10 +821,10 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
     return summary
 
 
-def _before_limit(job, found_by, profile, searched):
+def _before_limit(job, found_by, profile, searched, judge=fitness.relevance):
     if profile is None:
         return (bool(found_by), False, False, 0)
-    fit = fitness.relevance(job, profile, searched)
+    fit = judge(job, profile, searched)
     return (bool(found_by), fit["level"] == fitness.UNRELATED,
             bool(occupations.seniority_gap(job.get("title"), profile.get("years_experience"))),
             -fitness.fit_points(fit) if found_by else 0)
@@ -853,14 +860,14 @@ def _left_row(source, vacancy_id, lane, job, today, verifiable):
 
 
 def _remember_left_out(ws, key, source, left, searched, today, verifiable, summary, profile=None, abroad=(),
-                       partial=False):
+                       partial=False, judge=fitness.relevance):
     """Keep what the filters (or the limit) left out of this reading, so nothing disappears without a word."""
     rows = []
     for why, vacancy_id, lane, job in left:
         title = str(job.get("title") or "")
         near = (why in ("limit", "arrangement", "employment_type") or titles.close(title, searched)
                 or bool(searched and profile is not None
-                        and fitness.relevance(job, profile, searched)["level"] == fitness.ON))
+                        and judge(job, profile, searched)["level"] == fitness.ON))
         rows.append({**_left_row(source, vacancy_id, lane, job, today, verifiable), "why": why, "close": near})
     with storage.locked(_left_out_file(ws)):
         before = _read_left_out(ws).get(key, {}) if partial else {}
@@ -1142,6 +1149,10 @@ def dismiss(ws, vacancy_id, reason=""):
 _ON_THE_SPOT = {occupations.HEALTH, occupations.EDUCATION, occupations.MECHANICAL, occupations.ELECTRICAL,
                 occupations.BUILDING, occupations.CONSTRUCTION, occupations.DRIVING, occupations.LOGISTICS,
                 occupations.HOSPITALITY, occupations.RETAIL, occupations.SECURITY}
+# work that is commonly advertised as remote: only a title that reads as one of these is offered a remote board unasked
+_REMOTE_WORK = {occupations.SOFTWARE, occupations.DATA, occupations.IT_OPS, occupations.CUSTOMER, occupations.SALES,
+                occupations.MARKETING, occupations.DESIGN, occupations.BUSINESS, occupations.OPERATIONS,
+                occupations.FINANCE, occupations.HR, occupations.OFFICE, occupations.CULTURE}
 
 
 def suggest_sources(ws, limit=8):
@@ -1164,13 +1175,14 @@ def suggest_sources(ws, limit=8):
                                               "agreement"))
     if "SE" in countries:
         found += [("jobtech", t, f"the Swedish employment service, searched for {t}") for t in wanted[:3]]
-    if "GB" in countries and any(titles.words_match(w, t) for t in wanted for w in ("teacher", "teaching assistant")):
+    if "GB" in countries and any(occupations.EDUCATION in occupations.families(t) for t in wanted):
         found.append(("teaching-vacancies", "england", "school jobs in England"))
     asked = target.get("arrangements")
     if "remote" in (asked or ["remote"]):
         # unasked, remote boards are offered only for work that is commonly done remotely, not for a ward or a workshop
         found += [("himalayas", t, f"remote jobs, searched for {t}") for t in wanted
-                  if asked or not occupations.families(t) & _ON_THE_SPOT][:3]
+                  if asked or occupations.families(t) & _REMOTE_WORK
+                  and not occupations.families(t) & _ON_THE_SPOT][:3]
     used = {(s["kind"], s["board"].casefold()) for s in sources}
     # these read one list whatever the board says
     whole = {s["kind"] for s in sources if s["kind"] in ("arbeitnow", "teaching-vacancies")}
