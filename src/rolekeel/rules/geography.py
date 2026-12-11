@@ -37,7 +37,9 @@ _NAMES = {**{n: {c} for n, c in COUNTRIES.items()}, **{n: {c} for n, c in _GERMA
 _SHORT = {"us", "usa", "uk", "uae", "eu", "eea", "ewr", "u.s", "u.k"}
 _NAME = "|".join((re.escape(n.upper()) if n in _SHORT else f"(?i:{re.escape(n)})")
                  for n in sorted(_NAMES, key=len, reverse=True))
-_CITY = "|".join(f"(?i:{p.pattern[len('(?<!\\w)(?:'):-len(')(?!\\w)')]})" for p in places._PATTERNS.values())
+# the wrapper each place pattern has, cut off here (Python 3.11 allows no backslash inside an f-string expression)
+_HEAD, _TAIL = len(r"(?<!\w)(?:"), len(r")(?!\w)")
+_CITY = "|".join(f"(?i:{p.pattern[_HEAD:-_TAIL]})" for p in places._PATTERNS.values())
 _ONE = rf"(?:(?i:the|der|die|den|dem)\s+)?(?:{_NAME}|{_CITY})(?!\w)"
 _LIST = rf"(?P<where>{_ONE}(?:\s*(?:,|/|&|\bor\b|\band\b|\boder\b|\bund\b)\s*(?:(?i:and|or)\s+)?{_ONE})*)"
 _EVERY = re.compile(rf"(?<!\w)(?:{_NAME}|{_CITY})(?!\w)")
