@@ -10,7 +10,10 @@ from . import document, experience
 from .common import wished
 
 _DUTY = re.compile(
-    r"\bshifts?\b|\bshift (?:work|pattern|system)|\brota\b|\bnights?\b(?! (?:club|market))|\bweekends?\b|\bsaturdays?\b|"
+    # "a fundamental shift in business operations" is a change, not a shift to work
+    r"(?<!fundamental )(?<!paradigm )(?<!cultural )(?<!strategic )(?<!seismic )(?<!mindset )(?<!major )(?<!significant )"
+    r"\bshifts?\b(?!\s+(?:towards?\b|away from|left\b|in (?:business|how|the way|mindset|focus|approach|thinking)))|"
+    r"nachtwache|\bdauernacht|\bshift (?:work|pattern|system)|\brota\b|\bnights?\b(?! (?:club|market))|\bweekends?\b|\bsaturdays?\b|"
     r"\bsundays?\b|\bbank holiday|\bon[- ]call\b|\bevenings?\b|\blate surger|\bterm[- ]time\b|"
     r"\w*schicht(?:\b|dienst|betrieb|system|en\b)|nachtdienst|nachtbereitschaft|wochenend|sonn- und feiertag|feiertags|"
     r"\ban feiertagen|samstag|rufbereitschaft|bereitschaftsdienst|notdienst|(?:spät|früh)(?:- und \w+)?dienst|"
@@ -112,12 +115,12 @@ def read(description):
         mandatory = sentence.section != document.PREFERRED_SECTION and not wished(text) and not _OF_USE.search(text)
         if not _NOT_A_DUTY.search(text):
             weekly = _WEEKLY.search(text)
-            if _DUTY.search(text):
-                found.append(("hours", text, mandatory, {"duty": True, "part": "duty", "routine": True}))
-            elif weekly:
+            if weekly:  # the number of hours is its own question: "permanent nights, 20 hours a week" asks both
                 number = int(re.search(r"\d{1,2}", weekly.group()).group())
                 low, high = hours_range(text, weekly.start(), number, number)
                 found.append(("hours", text, mandatory, {"low": low, "high": high, "internship": False}))
+            if _DUTY.search(text):
+                found.append(("hours", text, mandatory, {"duty": True, "part": "duty", "routine": True}))
         if _NOT_HELD.search(text) or re.match(r"(?i)benefits:", text):
             continue
         for pattern, field in _REGISTRATION:
@@ -131,10 +134,10 @@ def read(description):
         # a sentence that also names a condition of this one job is asked about that, not passed as routine
         checks = sorted((name for name, pattern in _CHECKS.items() if pattern.search(text)),
                         key=_ROUTINE_CHECKS.__contains__)
-        if checks:
-            name = checks[0]
+        for position, name in enumerate(checks):  # each check is asked and answered by itself
             found.append(("certification", text, mandatory, {"name": name, "check": name, "field": "",
-                                                             "routine": name in _ROUTINE_CHECKS}))
+                                                             "routine": name in _ROUTINE_CHECKS,
+                                                             **({"part": name} if position else {})}))
         if _CREDENTIAL.search(text) and (not checks or checks[0] in _ROUTINE_CHECKS):
             found.append(("certification", text, mandatory, {"name": text, "field": "", "part": "credential"}))
     return found

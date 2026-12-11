@@ -925,7 +925,10 @@ async function vacancyScreen(ctx) {
         await changed(value ? "Kept your answer." : "Answer removed.");
       });
       const choice = r.answered ? answer("", "Undo")
-        : r.answerable && r.mandatory && r.quote ? el("div", { class: "row" }, answer("yes", "Yes"), answer("partly", "Only related"), answer("no", "No, nothing like it")) : "";
+        : !(r.answerable && r.mandatory && r.quote) ? ""
+        // hours, shifts and routine checks: you can or you cannot, nothing is "related"
+        : r.type === "hours" || r.routine ? el("div", { class: "row" }, answer("yes", "Yes, I can"), answer("no", "No"))
+        : el("div", { class: "row" }, answer("yes", "Yes"), answer("partly", "Only related"), answer("no", "No, nothing like it"));
       return [el("div", { class: "wrap", text: line(r, i) }),
         r.mandatory ? "required" : "preferred", badge(text, text, kind), el("div", { class: "wrap muted", text: plain(r.why) }), choice];
     }))) : null;
@@ -1431,7 +1434,7 @@ function importResult(r) {
   ];
 }
 
-function importCard() {
+function historyImportCard() {
   const file = el("input", { type: "file", accept: ".csv,.json" });
   const result = el("div");
   const showResult = (r) => result.replaceChildren(el("div", null, importResult(r)));
@@ -1489,7 +1492,7 @@ async function applicationsScreen(ctx) {
       panel.scrollIntoView({ block: "nearest" });
     },
   });
-  return [heading("Applications"), importCard(), mailCard(ctx, panel, items), panel,
+  return [heading("Applications"), historyImportCard(), mailCard(ctx, panel, items), panel,
     items.length ? table(["Job", "Company", "Status", "Applied on", "Source", "Action"], items.map((a) => [
       [stored.has(a.id) ? vacancyLink(a.id, a.title) : el("span", { text: a.title }),
         a.imported ? el("div", { class: "muted", text: "imported" }) : null,
@@ -2406,7 +2409,11 @@ async function sourcesScreen(ctx) {
     const found = [];
     for (const kind of Object.keys(data.terms)) {
       if (!kinds.includes(kind) || data.sources.some((x) => x.kind === kind)) continue;
-      if (!await confirmTerms(data.terms[kind])) return null;
+      if (!await confirmTerms(data.terms[kind])) { // declined: the entry that asked for it does not stay behind
+        for (const row of [...sourceBox.children]) if (row.read().kind === kind) row.remove();
+        none.hidden = sourceBox.children.length > 0;
+        return null;
+      }
       found.push(kind);
     }
     return found;

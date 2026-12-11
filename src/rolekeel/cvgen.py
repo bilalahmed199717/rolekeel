@@ -14,7 +14,8 @@ profile-based verdict of screening, and only a person can say whether related ex
 import re
 from datetime import date
 
-from . import documents, docxwriter, facts, letters, screening, skills, wording
+from . import discovery, documents, docxwriter, facts, letters, places, screening, skills, wording
+from .rules import stated
 from .schema import WorkspaceError
 
 SECTIONS = (("summary", "Profile"), ("skill", "Skills"), ("employment", "Experience"), ("project", "Projects"),
@@ -590,6 +591,38 @@ def _entry(posting, fact, language, today, most=letters.LINES):
             "period": _period(fact, language), "gap": bool(foreign) and not usable}
 
 
+_BOARD_CUT = 80  # Himalayas cuts a longer title at this length
+
+
+def _letter_title(vacancy):
+    title = vacancy["title"]
+    cut = len(title) == _BOARD_CUT and "himalayas.app" in str(vacancy.get("url") or "")
+    shorter = re.sub(r"\s+(?:I|\||[-–—])\s+(?:fully\s+)?remote\b.*$", "", title, flags=re.I)
+    cut = cut and shorter == title
+    title = _GENDER.sub("", shorter).strip() or shorter
+    return f"{title} [Your own words: complete the job title, the job board cut it off]" if cut else title
+
+
+def _letter_place(line):
+    """The town for the address block, or "": a list of countries, a region or "Anywhere" is no address."""
+    parts = list(dict.fromkeys(p.strip() for p in line.split(",") if p.strip()))
+    if (not parts or len(parts) > 3 or len(line) > 80 or re.search(r"remote|anywhere|[;|/]", line, re.I)
+            or places.names_region(line) or len(stated.named_countries(line)) > 1
+            or parts[0].casefold() in stated.COUNTRIES):
+        return ""
+    return ", ".join(parts)
+
+
+def _letter_reference(ws, vacancy_id, vacancy):
+    """The employer's reference: one you typed in, or one the posting itself prints. A job board's own number or address
+    means nothing to the employer."""
+    reference = str(vacancy.get("requisition_id") or "").strip()
+    if not reference or "://" in reference:
+        return ""
+    fetched = discovery.load(ws)["vacancies"].get(vacancy_id, {}).get("source")
+    return "" if fetched and reference not in str(vacancy.get("description") or "") else reference
+
+
 def letter(ws, vacancy_id, today=None, language=None):
     """-> {"blocks": [...], "used": [{"section", "item", "why"}], "requirements": [...], "notes": [text]}
 
@@ -607,7 +640,7 @@ def letter(ws, vacancy_id, today=None, language=None):
     def worded(item):
         return wording.localised(item, language, posting.base)[0]["name"]
 
-    title = _GENDER.sub("", vacancy["title"]).strip() or vacancy["title"]
+    title = _letter_title(vacancy)
     work = _newest([f for f in posting.usable if f["kind"] in ("employment", "project")])
     ranked = sorted((f for f in work if posting.why(f)), key=lambda f: -posting.score(_text_of(f)))
     ranked = ranked or [f for f in work if f["kind"] == "employment"][:1]
@@ -635,8 +668,8 @@ def letter(ws, vacancy_id, today=None, language=None):
     written = letters.written_date(today, language)
     place = str(vacancy.get("location") or "")
     body, shown_skills = letters.compose(
-        language, title=title, company=vacancy["company"], place="" if re.search("remote", place, re.I) else place,
-        reference=str(vacancy.get("requisition_id") or ""),
+        language, title=title, company=vacancy["company"], place=_letter_place(place),
+        reference=_letter_reference(ws, vacancy_id, vacancy),
         date_line=f"{city}, {written}" if language == "de" and city else written, experience=experience,
         education=education, extras=[worded(f) for f in held], tongues=[worded(f) for f in tongues],
         vocabulary=posting.vocabulary, asked=posting.asked)

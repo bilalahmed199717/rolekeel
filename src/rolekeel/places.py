@@ -40,7 +40,7 @@ _PATTERNS = {country: re.compile(rf"(?<!\w)(?:{names})(?!\w)", re.I) for country
 _US_STATES = set("AL AK AZ AR CA CO CT FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH "
                  "OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC DE".split())
 _SUFFIX = re.compile(r",\s*([A-Z]{2})(?![\w-])")
-_OPEN_ENDED = re.compile(r"\b(europe|european|emea|apac|latam|dach|benelux|nordics|eu|global|worldwide|anywhere|"
+_OPEN_ENDED = re.compile(r"\b(europe|european|emea|apac|latam|americas|amer|dach|benelux|nordics|eu|global|worldwide|anywhere|"
                          r"international|multiple|various)\b", re.I)
 _FILLER = re.compile(r"\b(remote|home|hybrid|on[- ]?site|office|hq|headquarters|greater|metro|area|only|based)\b|[^\w]+", re.I)
 
@@ -50,8 +50,12 @@ def _in_part(part):
     found |= {country for country, pattern in _PATTERNS.items() if pattern.search(part)}
     for suffix in _SUFFIX.findall(part):
         if suffix in _US_STATES:
+            town = {c for c, pattern in _PATTERNS.items() if pattern.search(part)}
+            if town and suffix not in town:  # "Berlin, CT" or "Hanover, MA" is the American town
+                found -= town
+            elif suffix in COUNTRIES.values():
+                found.add(suffix)  # "Berlin, DE" is Germany, "Dover, DE" is Delaware: keep both readings
             found.add("US")
-            found.add(suffix)  # "Berlin, DE" is Germany, "Dover, DE" is Delaware: keep both readings
         elif found:
             found.add(code(suffix))
     return found
@@ -77,7 +81,9 @@ _REGIONS = {
     "europe": _EUROPE, "european union": _EUROPE, "eu": _EUROPE, "dach": {"DE", "AT", "CH"},
     "emea": _EUROPE | set("AE SA IL EG ZA NG KE MA TN JO QA KW BH OM GH".split()),
     "apac": set("IN CN JP KR SG AU NZ HK TW TH ID MY PH VN PK BD LK".split()),
-    "latam": set("AR BR CL CO MX PE UY EC CR PA DO GT".split()),
+    "latam": (latam := set("AR BR CL CO MX PE UY EC CR PA DO GT BO PY VE HN NI SV".split())),
+    "latin america": latam, "north america": {"US", "CA", "MX"},
+    "americas": {"US", "CA", *latam}, "amer": {"US", "CA", *latam},
     "nordics": {"DK", "FI", "IS", "NO", "SE"}, "benelux": {"BE", "NL", "LU"},
 }
 _REGION = re.compile(r"(?<!\w)(" + "|".join(_REGIONS) + r")(?!\w)", re.I)
