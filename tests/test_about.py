@@ -22,7 +22,7 @@ class About(unittest.TestCase):
         self.assertIn("Any noncommercial purpose is a permitted purpose.", polyform)
         self.assertIn("Permission is hereby granted, free of charge", mit)
         self.assertIn(mit.strip(), (REPO / "LICENSE").read_text(encoding="utf-8"))
-        for name in ("pywebview", "pyinstaller", "OpenSSL", "GeoNames", "InnoSetup", "zlib"):
+        for name in ("pywebview", "pyinstaller", "OpenSSL", "GeoNames", "InnoSetup", "zlib", "Unicode-CLDR"):
             self.assertIn(name, notices)
 
 

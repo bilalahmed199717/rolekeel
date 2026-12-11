@@ -987,7 +987,8 @@ async function vacancyScreen(ctx) {
   const rows = lines.flatMap((line) => d.requirements.filter((r) => r.quote === line));
   const line = (r, i) => {
     if (!r.quote) return r.type.replaceAll("_", " ");
-    const part = r.ask ? r.ask.slice(r.quote.length).trim() : "";
+    // the tag in brackets names which demand of the line this is; "duty" is a code word, so say what it means
+    const part = r.ask ? r.ask.slice(r.quote.length).trim().replace("[duty]", "(shifts, weekends or fixed times)") : "";
     if (i && rows[i - 1].quote === r.quote) return "Same line, " + (part || "also read as " + r.type.replaceAll("_", " "));
     return plain(r.quote) + (part ? " " + part : "");
   };
@@ -1844,7 +1845,7 @@ function importCard(unsaved) {
         short ? null : [field("Employer or school", f.organisation),
           field("From", f.start), field("To", f.end, "Empty means still going on."),
           field("What you did", f.details, "One line each.", "full")]),
-      muted("Read from: " + item.source.join(" / ")),
+      short ? null : muted("Read from: " + item.source.join(" / ")), // a skill or language is its own source
       item.doubts.length ? muted("Please check: " + item.doubts.join("; ")) : null,
       item.known ? muted("Your facts already hold this.") : null,
       el("div", { class: "row" }, item.known ? null : add,
@@ -2681,10 +2682,12 @@ async function sourcesScreen(ctx) {
   let budget = budgetCard(data.budget || {}, data.budget_defaults);
   const collect = () => ({ sources: [...sourceBox.children].map((row) => row.read()), lanes: lanes().map((row) => row.read()), target: target.collect(), budget: budget.collect() });
   // the sources about to be switched on that ask for a yes first; null when you say no
+  const agreed = new Set(); // kinds whose terms were already answered with yes when the source was added
   const accept = async (kinds) => {
     const found = [];
     for (const kind of Object.keys(data.terms)) {
       if (!kinds.includes(kind) || data.sources.some((x) => x.kind === kind)) continue;
+      if (agreed.has(kind)) { found.push(kind); continue; }
       if (!await confirmTerms(data.terms[kind])) { // declined: the entry that asked for it does not stay behind
         for (const row of [...sourceBox.children]) if (row.read().kind === kind) row.remove();
         none.hidden = sourceBox.children.length > 0;
@@ -2716,6 +2719,15 @@ async function sourcesScreen(ctx) {
 
   const none = muted("None yet. Add one above. You can also add single jobs by hand under Vacancies.");
   none.hidden = sourceBox.children.length > 0;
+  // the same terms dialog as on "Save sources", shown when the source is added; null when you say no
+  const addChecked = async (item) => {
+    const kind = item.kind;
+    if (data.terms[kind] && !agreed.has(kind) && !data.sources.some((x) => x.kind === kind)) {
+      if (!await confirmTerms(data.terms[kind])) return null;
+      agreed.add(kind);
+    }
+    return addRow(item);
+  };
   const addRow = (item) => {
     none.hidden = true;
     const row = sourceRow(item, data, lanes);
@@ -2727,7 +2739,8 @@ async function sourcesScreen(ctx) {
   const paste = form("Add from address", async () => {
     if (!address.value.trim()) throw new Error("Paste the address of a careers page first.");
     const found = await detectAddress(address.value.trim());
-    const row = addRow(found);
+    const row = await addChecked(found);
+    if (!row) return;
     address.value = "";
     message("Added to the list below. Press \"Save sources\" to keep it." + (found.notice ? " " + found.notice : ""));
     row.scrollIntoView({ block: "nearest" });
@@ -2778,15 +2791,17 @@ async function sourcesScreen(ctx) {
       el("p", { class: "wrap", text: data.problem }), muted("Correct it under Advanced. The form is off so that nothing gets overwritten.")) : null,
     card("Add a source", paste,
       el("div", { class: "row" }, el("span", { class: "muted", text: "Or choose a type:" }), kind,
-        el("button", { type: "button", text: "Add", "aria-label": "Add a source of the chosen type", disabled: off, onclick: () => addRow({ kind: kind.value }).focusFirst() })),
+        el("button", { type: "button", text: "Add", "aria-label": "Add a source of the chosen type", disabled: off, onclick: async () => (await addChecked({ kind: kind.value }))?.focusFirst() })),
       muted("Check a site's terms before you add it."),
       muted("UK health service jobs are not read automatically. Search them on the NHS Jobs website and add the ones you want under Vacancies."),
       safeLink("https://www.jobs.nhs.uk", "Open the NHS Jobs website")),
     healthCard(health),
     guideCard(health),
     card("Your sources", none, sourceBox, el("div", { class: "row" }, saveButton())),
-    suggestedCard(health && { ...health, kinds: data.kinds }, (item) => {
-      addRow(item).scrollIntoView({ block: "nearest" });
+    suggestedCard(health && { ...health, kinds: data.kinds }, async (item) => {
+      const row = await addChecked(item);
+      if (!row) return;
+      row.scrollIntoView({ block: "nearest" });
       message("Added to your sources. Press \"Save sources\" to keep it.");
     }, off),
     target.node,
@@ -2798,8 +2813,10 @@ async function sourcesScreen(ctx) {
       el("div", { class: "row" }, el("button", { type: "button", text: "Add a direction", disabled: off, onclick: () => { laneBox.append(laneRow({}, syncLanes)); syncLanes(); } }))),
     el("div", { class: "row save-row" }, save),
     areaCard(ctx, health?.area),
-    employerCard(health, (item) => {
-      addRow(item).scrollIntoView({ block: "nearest" });
+    employerCard(health, async (item) => {
+      const row = await addChecked(item);
+      if (!row) return;
+      row.scrollIntoView({ block: "nearest" });
       message("Added to your sources. Press \"Save sources\" to keep it.");
     }),
     scheduleCard(ctx, schedule),

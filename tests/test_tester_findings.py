@@ -41,6 +41,27 @@ class Dates(unittest.TestCase):
                 self.assertTrue(documents._wrong_phones(text, OWN, region))
 
 
+class RegistrationNumbers(unittest.TestCase):
+    """Fictional registration and licence numbers hold runs of 00 and are not telephone numbers."""
+    NUMBERS = ["Registration: NMW0001234567", "AHPRA NMW0001234567 (current)", "Reg. no 0001234567",
+               "AHPRA registration number: 0001 0012 3456", "Licence no. 0012 3456 7890", "NMC PIN 00123456",
+               "Registriernummer 0001234567", "Registered nurse, MED0001234567, Sydney", "Approbation Nr. 0012345678"]
+    PHONES = ["Tel 0049 30 23125123", "Registration NMW0001234567, Tel 0049 30 23125123", "TEL0049 30 23125123",
+              "Registration 0001234567 and phone 0049 170 9876543", "Mobile: 0061 412 345 678",
+              "AHPRA NMW0001234567\n+61 412 345 678", "Tel. +61 2 9876 5432"]
+
+    def test_a_registration_number_is_no_telephone_number(self):
+        for region in ("AU", "DE", "GB", ""):
+            for text in self.NUMBERS:
+                with self.subTest(region=region, text=text):
+                    self.assertEqual(documents._wrong_phones(text, OWN, region), [])
+
+    def test_a_wrong_telephone_number_is_still_reported(self):
+        for text in self.PHONES:
+            with self.subTest(text=text):
+                self.assertTrue(documents._wrong_phones(text, OWN, "AU"))
+
+
 class Requirements(unittest.TestCase):
     NURSE = {"qualifications": ["Gesundheits- und Krankenpflegerin (examiniert)"], "years_experience": 8,
              "languages": {"german": "native", "english": "b2"}}

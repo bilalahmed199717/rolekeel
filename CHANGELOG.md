@@ -52,6 +52,11 @@ Across occupations:
   eligible before to-be-checked.
 - A posting is read once, however many lists name it; large readings are faster. Remote job boards are only suggested
   for titles that are commonly done remotely; the school vacancies source for any education title in the UK.
+Fixes: a registration or licence number (for example "NMW0001234567") is no longer reported as a wrong phone number; the
+requirements table no longer shows "[duty]"; the CV import no longer repeats the same "Read from" line for every skill; the
+terms of a source (Arbeitnow) are asked when it is added, not only when sources are saved. The notice of the Unicode CLDR
+country names (Unicode License v3) is shipped with the other third-party notices.
+
 Licensing (draft, not legally reviewed): work added after commit `8e7b8e3` is not offered under the MIT Licence. An
 About screen shows the draft Rolekeel licence (PolyForm Noncommercial 1.0.0 plus additional terms, not approved, not in
 force), the earlier MIT text and the third-party notices, and the Windows package ships them. The package no longer picks up Universal C Runtime files from the build machine.

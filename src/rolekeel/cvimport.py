@@ -354,14 +354,14 @@ def propose(lines):
         else:
             for text, _ in mine:
                 if kind == "language":  # "German: native", "Englisch - C1": one language to a proposal
-                    items = [_language(p) for p in _split_languages(text)]
+                    items = [(_language(p), p) for p in _split_languages(text)]
                 else:
-                    items = _split(text)
-                for item in items:
+                    items = [(p, p) for p in _split(text)]
+                for item, piece in items:  # the source is the piece itself, not the whole line repeated for each
                     if len(item) > 60:
                         unplaced.append(item)
                     elif item:
-                        proposals.append(_proposal(kind, item, [text]))
+                        proposals.append(_proposal(kind, item, [piece]))
     seen, unique = set(), []
     for proposal in proposals:
         key = _key(proposal["fact"])

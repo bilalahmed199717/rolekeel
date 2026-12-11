@@ -168,11 +168,12 @@ quoted in *Cofemel*), any German case on open-source licences, and the version h
   **`refs/heads/dev/v0.2.0` at `8e7b8e3`**. So 72 commits after `v0.1.0`, up to `8e7b8e3`, are publicly readable and sit
   under an MIT `LICENSE`. This agrees with `LICENSING.md`, which says everything up to `8e7b8e3` was published under MIT.
 - The 15 commits after `8e7b8e3` are not on the public remote (the local `origin` push URL is set to a disabled value).
-  **But at HEAD, `LICENSE`, `pyproject.toml` (`license = "MIT"`), `scripts/build_desktop.py` (version resource
-  "LegalCopyright: MIT licence") and `README.md` ("Released under the MIT Licence") still say MIT, while `LICENSING.md` says
-  the later work is not offered under MIT.** Pushing HEAD as it is would publish later work under an MIT notice. Another
-  agent is changing the licence files; this mismatch must be gone before anything is pushed. The installer's licence page
-  is a copy of `LICENSE` (`build_desktop.py`, function `licences`; **VERIFIED** from code, the built output was not inspected).
+  When this was first read, `LICENSE`, `pyproject.toml`, `scripts/build_desktop.py` and `README.md` still said MIT for
+  everything. **Updated on the working branch (2026-12-11):** `LICENSE` now states that MIT covers only the code up to
+  `8e7b8e3`; `pyproject.toml`, `README.md`, `LICENSING.md` and the installer's licence page (the draft Additional Terms
+  and the unchanged PolyForm text, marked draft and not in force) say that later work is not MIT. **UNRESOLVED:** the
+  built installer was not inspected; check its licence page and the About window after the build, and before anything
+  is pushed.
 - At the time read, the repository showed no public pull requests or issues, and its contributor list began with the owner
   (I did not count further). **UNRESOLVED:** forks and copies that third parties already hold.
 - GitHub Terms of Service D.6, "Contributions Under Repository License" (**VERIFIED PROVISION**): "Whenever you add Content
