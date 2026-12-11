@@ -1,0 +1,56 @@
+name: Job source or permissions report
+description: A source's terms changed, a source blocks or forbids what Rolekeel does, or a source should be added or removed.
+labels: ["sources", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        docs/SOURCES.md records what each provider's own pages said on the day they were read. It is not legal advice.
+        Report what the provider's page says, with the address and the date you read it. Do not paste large parts of the
+        provider's text: a short quotation and the address are enough. Rolekeel only reads sources whose terms allow it.
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Provider name and the address of the page or endpoint concerned.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What are you reporting?
+      options:
+        - "Terms or robots.txt now forbid what Rolekeel does"
+        - "Terms or API changed (key needed, limits, attribution, end of service)"
+        - "SOURCES.md says something that the page does not say"
+        - "Add a source (public, documented for third-party reading)"
+        - "Remove or pause a source"
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Address of the page that says it
+    validations:
+      required: true
+  - type: input
+    id: read
+    attributes:
+      label: Date you read it
+      description: Pages change. Use the format YYYY-MM-DD.
+    validations:
+      required: true
+  - type: textarea
+    id: quote
+    attributes:
+      label: Short quotation and what you conclude
+      description: At most a sentence or two of the provider's own words.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send
+      options:
+        - label: I am not the provider's customer asking for private access; this is about public, documented terms.
+          required: true

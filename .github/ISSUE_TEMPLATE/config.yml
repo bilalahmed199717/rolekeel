@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem or leaked personal data (private)
+    url: https://github.com/bilalahmed199717/rolekeel/security/advisories/new
+    about: Do not open a public issue. Use private vulnerability reporting. See SECURITY.md.
+  - name: Suspected licence violation (private first)
+    url: https://github.com/bilalahmed199717/rolekeel/security/advisories/new
+    about: Please read docs/LICENCE-VIOLATIONS.md first. Private reporting is preferred over a public issue.
