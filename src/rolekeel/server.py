@@ -59,6 +59,7 @@ GET = {
     "/api/facts": lambda ws, q: service.facts_text(ws),
     "/api/careers": lambda ws, q: service.career_advice(ws),
     "/api/sources/overview": lambda ws, q: service.source_overview(ws),
+    "/api/sources/guide": lambda ws, q: service.discovery_guide(ws, q.get("country", ""), q.get("profession", "")),
     "/api/discovery/left-out": lambda ws, q: {**discovery.left_out(ws), "suggested": discovery.suggest_titles(ws)},
 }
 
@@ -212,7 +213,8 @@ POST = {
     "/api/follow-up": lambda ws, b: service.follow_up(ws, b.get("id"), b.get("action"), b.get("date")),
     "/api/mail/suggest": lambda ws, b: service.mail_suggestions(ws, b.get("name"), b.get("content")),
     "/api/sources/form": forms.save_sources,
-    "/api/sources/detect": lambda ws, b: forms.detect_source(b.get("address")),
+    "/api/sources/detect": lambda ws, b: service.find_careers(ws, b.get("address"), b.get("look") is True),
+    "/api/vacancy/read": service.read_posting,
     "/api/facts/form": forms.save_facts,
     "/api/facts/import": lambda ws, b: service.import_cv(ws, b.get("name"), b.get("content")),
     "/api/facts/import/add": lambda ws, b: service.add_imported_fact(ws, b.get("fact")),

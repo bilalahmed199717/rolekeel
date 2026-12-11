@@ -1,0 +1,198 @@
+"""A vacancy from something you already have: pasted text, a saved page, or one page address you open yourself.
+
+Nothing is crawled and no account is used. A page is read for schema.org JobPosting data (the JSON-LD many employers
+and boards publish, which Google's job search reads too); without it the visible text is taken and you complete what
+is missing. A page address is fetched only over https, once, and only when the site's robots.txt allows it. Pasting the
+text or saving the page yourself needs no request at all and is always the safer way.
+"""
+import html as html_lib
+import ipaddress
+import json
+import re
+import urllib.parse
+
+from . import boards, places
+from .schema import WorkspaceError
+
+_SCRIPT = re.compile(r"<script\b[^>]*type\s*=\s*[\"']?application/ld\+json[\"']?[^>]*>(.*?)</script>", re.I | re.S)
+_NOISE = re.compile(r"<(script|style|noscript|svg|head|nav|footer|form)\b.*?</\1\s*>", re.I | re.S)
+_ARRANGEMENT = {"TELECOMMUTE": "remote"}
+_PERIOD = {"YEAR": "year", "MONTH": "month", "HOUR": "hour", "WEEK": "week", "DAY": "day"}
+_LABELS = (("company", r"company|employer|organi[sz]ation|firma|arbeitgeber|hiring organi[sz]ation"),
+           ("title", r"job title|position|role|title|stelle|berufsbezeichnung"),
+           ("location", r"location|place|city|standort|ort|arbeitsort"))
+
+
+def _as_list(value):
+    return value if isinstance(value, list) else [] if value in (None, "") else [value]
+
+
+def _types(node):
+    return {str(t).lower().rsplit("/", 1)[-1] for t in _as_list(node.get("@type"))}
+
+
+def _nodes(data):
+    """Every JSON object in a JSON-LD document, @graph and lists included."""
+    if isinstance(data, list):
+        for item in data:
+            yield from _nodes(item)
+    elif isinstance(data, dict):
+        yield data
+        for value in data.values():
+            if isinstance(value, (list, dict)):
+                yield from _nodes(value)
+
+
+def _text(value):
+    return value.get("name") if isinstance(value, dict) else value
+
+
+def _place(item):
+    address = item.get("address") if isinstance(item, dict) else None
+    if isinstance(address, str):
+        return address, ""
+    address = address or {}
+    country = address.get("addressCountry")
+    country = _text(country) if isinstance(country, dict) else country
+    words = [address.get(k) for k in ("addressLocality", "addressRegion")]
+    return ", ".join(str(w) for w in words if w), str(country or "")
+
+
+def _money(pay):
+    value = (pay or {}).get("value") or {}
+    if not isinstance(value, dict):
+        value = {"value": value}
+    low, high = value.get("minValue", value.get("value")), value.get("maxValue", value.get("value"))
+    period = _PERIOD.get(str(value.get("unitText") or "").upper())
+    try:
+        low, high = float(low), float(high)
+    except (TypeError, ValueError):
+        return None
+    if low <= 0 or high < low or not period or not pay.get("currency"):
+        return None
+    number = lambda x: int(x) if x == int(x) else x  # noqa: E731
+    return {"min": number(low), "max": number(high), "currency": str(pay["currency"]).upper(), "period": period}
+
+
+def from_jsonld(page):
+    """-> [vacancy fields] for every JobPosting in the page's JSON-LD."""
+    found = []
+    for raw in _SCRIPT.findall(page):
+        raw = re.sub(r"^\s*<!--|-->\s*$", "", raw.strip())
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            continue
+        for node in _nodes(data):
+            if "jobposting" not in _types(node):
+                continue
+            where = [_place(p) for p in _as_list(node.get("jobLocation"))]
+            where = [w for w in where if w[0] or w[1]]
+            employer = node.get("hiringOrganization")
+            job = {"title": html_lib.unescape(str(node.get("title") or "")).strip(),
+                   "company": html_lib.unescape(str(_text(employer) or "")).strip(),
+                   "description": boards.plain_text(node.get("description")),
+                   "location": "; ".join(dict.fromkeys(w[0] for w in where if w[0])),
+                   "url": str(node.get("url") or ""), "requisition_id": str(_text(node.get("identifier")) or "")}
+            code = places.country_code(where[0][1]) if where and where[0][1] else ""
+            if len(code) == 2 and code.isalpha():
+                job["country"] = code
+            if str(node.get("jobLocationType") or "").upper() in _ARRANGEMENT:
+                job["arrangement"] = "remote"
+            kinds = boards.employment_kinds(" ; ".join(str(t) for t in _as_list(node.get("employmentType"))).replace("_", "-"))
+            if len(kinds) == 1:
+                job["employment_type"] = next(iter(kinds))
+            pay = _money(node.get("baseSalary"))
+            if pay:
+                job["salary"] = pay
+            job["published"], job["expires"] = boards._day(node.get("datePosted")), boards._day(node.get("validThrough"))
+            found.append({k: v for k, v in job.items() if v})
+    return found
+
+
+def _visible(page):
+    return boards.plain_text(re.sub(r"<!--.*?-->", " ", _NOISE.sub(" ", page), flags=re.S))
+
+
+def _meta(page, name):
+    for tag in re.findall(r"<meta\b[^>]*>", page, re.I):
+        if re.search(rf"(?:property|name)\s*=\s*[\"']{re.escape(name)}[\"']", tag, re.I):
+            found = re.search(r"content\s*=\s*([\"'])(.*?)\1", tag, re.I | re.S)
+            if found:
+                return html_lib.unescape(found.group(2)).strip()
+    return ""
+
+
+def from_text(text, url=""):
+    """Plain text of a posting -> the fields it states. Labelled lines ("Company: ...") are read, nothing is guessed."""
+    lines = [line.strip() for line in str(text).splitlines() if line.strip()]
+    job = {"description": "\n".join(lines)}
+    for key, names in _LABELS:
+        for line in lines[:40]:
+            found = re.match(rf"(?i)(?:{names})\s*[:\-\u2013]\s*(.{{2,120}})$", line)
+            if found:
+                job[key] = found.group(1).strip()
+                break
+    labelled = re.compile(rf"(?i)(?:{'|'.join(n for _, n in _LABELS)})\s*[:\-\u2013]")
+    first = next((line for line in lines[:5] if not labelled.match(line)), "")
+    if "title" not in job and first and len(first) <= 120 and not first.endswith((".", ":")):
+        job["title"] = first  # a posting usually opens with its title; you can correct it before adding
+    if url:
+        job["url"] = url
+    return {k: v for k, v in job.items() if v}
+
+
+def from_page(page, url=""):
+    """-> {"fields", "source": "json-ld" | "text", "several": other postings in the page}."""
+    found = from_jsonld(page)
+    if found:
+        job = {**found[0], **({"url": url} if url and not found[0].get("url") else {})}
+        return {"fields": job, "source": "json-ld", "several": [j.get("title", "") for j in found[1:]][:20]}
+    job = from_text(_visible(page), url)
+    title = _meta(page, "og:title") or (re.search(r"<title[^>]*>(.*?)</title>", page, re.I | re.S) or [None, ""])[1]
+    title = html_lib.unescape(re.sub(r"\s+", " ", title)).strip()
+    if title:
+        job["title"] = title[:200]
+    site = _meta(page, "og:site_name")
+    if site and "company" not in job:
+        job["company"] = site
+    return {"fields": job, "source": "text", "several": []}
+
+
+def looks_like_page(text):
+    return bool(re.search(r"<(html|head|body|script|div|p|h1)\b", str(text)[:200_000], re.I))
+
+
+def fetch_page(url, get=None, timeout=30):
+    """One page you name. Refused: anything but https, a local or private address, a site whose robots.txt says no."""
+    parts = urllib.parse.urlsplit(str(url or "").strip())
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or not host or "." not in host and ":" not in host:
+        raise WorkspaceError("Give the page's https address, or paste its text instead.")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None and not address.is_global or host.endswith((".local", ".localhost", ".internal")):
+        raise WorkspaceError("That address is on your own network. Paste the posting's text instead.")
+    get = get or boards.download
+    if not boards.robots_allow(parts.geturl(), timeout, get):
+        raise WorkspaceError("That site's robots.txt does not allow automated reading of this page. Open it yourself "
+                             "and paste the text, or save the page and import the file.")
+    return get(parts.geturl(), timeout).decode("utf-8", "replace")
+
+
+def read(text="", url="", page_file=None, get=None):
+    """Pasted text, the text of a saved page file, or a page address -> {"fields", "source", "several", "missing"}."""
+    text = str(text or "")
+    if not text.strip() and url:
+        text, how = fetch_page(url, get), "address"
+    else:
+        how = "pasted"
+    if not text.strip():
+        raise WorkspaceError("Paste the posting, give a saved page, or give its address.")
+    found = from_page(text, url) if looks_like_page(text) else {"fields": from_text(text, url), "source": "text",
+                                                                  "several": []}
+    found["how"] = how
+    found["missing"] = [k for k in ("company", "title", "description") if not found["fields"].get(k)]
+    return found

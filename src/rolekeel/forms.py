@@ -88,7 +88,7 @@ SOURCE_KINDS = (
     ("greenhouse", "Greenhouse careers page"), ("lever", "Lever careers page"), ("lever-eu", "Lever careers page (EU)"),
     ("ashby", "Ashby careers page"), ("personio", "Personio careers page"), ("recruitee", "Recruitee careers page (until February 2027)"),
     ("workable", "Workable careers page"), ("arbeitnow", "Arbeitnow job board (Germany)"),
-    ("jobicy", "Jobicy remote jobs"), ("himalayas", "Himalayas remote jobs"),
+    ("remotive", "Remotive remote jobs"), ("remoteok", "Remote OK remote jobs"), ("jobicy", "Jobicy remote jobs"), ("himalayas", "Himalayas remote jobs"),
     ("jobtech", "Platsbanken (Swedish Public Employment Service)"),
     ("teaching-vacancies", "Teaching Vacancies (school jobs in England)"),
     ("rss", "RSS or Atom feed"), ("file", "A file on this computer"),
@@ -142,6 +142,10 @@ def detect_source(address):
         return {"kind": "rss", "board": f"https://{host}/jobs.rss"}
     if re.search(r"(\.rss|\.xml|\.atom|/feed|/rss)/?$", parts.path, re.I) and parts.scheme == "https":
         return {"kind": "rss", "board": text}
+    if host in ("remotive.com", "www.remotive.com"):
+        return {"kind": "remotive", "board": "all"}
+    if host in ("remoteok.com", "www.remoteok.com", "remoteok.io"):
+        return {"kind": "remoteok", "board": "all"}
     if host.endswith("arbeitnow.com"):
         return {"kind": "arbeitnow", "board": "germany"}
     words = " ".join(query.get("q", [])).strip()
@@ -155,9 +159,18 @@ def detect_source(address):
     keyword = " ".join(query.get("keyword", [])).strip()
     if host in ("jobs.nhs.uk", "www.jobs.nhs.uk", "beta.jobs.nhs.uk") and 0 < len(keyword) <= 80:
         raise WorkspaceError(boards.RETIRED["nhs-jobs"].replace(", then remove this source", ""))
+    if re.fullmatch(r"(?:[a-z0-9-]+\.)?smartrecruiters\.com", host):
+        raise WorkspaceError("SmartRecruiters pages cannot be read automatically: its documentation does not say that "
+                             "outside programs may read a company's postings. Open the postings you like and use "
+                             "Import a posting.")
+    if re.search(r"myworkdayjobs|icims|taleo|bamboohr|jazz\.co|breezy\.hr|join\.com|rippling|successfactors|pinpointhq|"
+                 r"jobvite|dayforce", host):
+        raise WorkspaceError("Rolekeel cannot read this hiring system automatically. Open the postings you like and "
+                             "use Import a posting.")
     raise WorkspaceError("This address is not a careers page Rolekeel can read. Supported: Greenhouse, Lever, Ashby, "
-                         "Personio, Recruitee, Workable, Teamtailor, a Himalayas or Platsbanken search, Teaching Vacancies, or an RSS feed. You can still add single "
-                         "vacancies by hand.")
+                         "Personio, Recruitee, Workable, Teamtailor, Remotive, Remote OK, a Himalayas or Platsbanken "
+                         "search, Teaching Vacancies, or an RSS feed. For an employer's own website Rolekeel can look "
+                         "once at that page for the system behind it. Single postings can be imported.")
 
 
 def sources(ws):

@@ -1,0 +1,1273 @@
+[
+ {
+  "id": "eures",
+  "name": "EURES (EU and EEA employment network)",
+  "url": "https://eures.europa.eu/index_en",
+  "countries": [
+   "AT",
+   "BE",
+   "BG",
+   "HR",
+   "CY",
+   "CZ",
+   "DK",
+   "EE",
+   "FI",
+   "FR",
+   "DE",
+   "GR",
+   "HU",
+   "IE",
+   "IT",
+   "LV",
+   "LT",
+   "LU",
+   "MT",
+   "NL",
+   "PL",
+   "PT",
+   "RO",
+   "SK",
+   "SI",
+   "ES",
+   "SE",
+   "IS",
+   "LI",
+   "NO"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Vacancies from the public employment services of the EU and EEA, plus advice on moving to work abroad.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "reliefweb",
+  "name": "ReliefWeb jobs",
+  "url": "https://reliefweb.int/jobs",
+  "countries": [
+   "*"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "specialist job board",
+  "note": "Humanitarian, development and non-profit work worldwide.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "unjobs",
+  "name": "United Nations Careers",
+  "url": "https://careers.un.org",
+  "countries": [
+   "*"
+  ],
+  "professions": [
+   "public"
+  ],
+  "kind": "public sector jobs",
+  "note": "Posts at UN organisations.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "euraxess",
+  "name": "EURAXESS research jobs",
+  "url": "https://euraxess.ec.europa.eu/jobs/search",
+  "countries": [
+   "*"
+  ],
+  "professions": [
+   "science",
+   "education"
+  ],
+  "kind": "specialist job board",
+  "note": "Research and university posts, mostly Europe.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "jobsac",
+  "name": "jobs.ac.uk",
+  "url": "https://www.jobs.ac.uk",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "science",
+   "education"
+  ],
+  "kind": "specialist job board",
+  "note": "University, research and academic support posts in the UK.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "nhs-jobs",
+  "name": "NHS Jobs",
+  "url": "https://www.jobs.nhs.uk",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "public sector jobs",
+  "note": "The NHS in England and Wales. Open it yourself: Rolekeel does not read it.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "nhs-scot",
+  "name": "NHS Scotland recruitment",
+  "url": "https://apply.jobs.scot.nhs.uk",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "public sector jobs",
+  "note": "NHS Scotland posts.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "hsc-ni",
+  "name": "Health and Social Care Northern Ireland jobs",
+  "url": "https://jobs.hscni.net",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "public sector jobs",
+  "note": "Health and social care posts in Northern Ireland.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "civil-service",
+  "name": "Civil Service Jobs",
+  "url": "https://www.civilservicejobs.service.gov.uk",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "public",
+   "office",
+   "law"
+  ],
+  "kind": "public sector jobs",
+  "note": "Central government posts in the UK.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "find-a-job",
+  "name": "Find a job (UK government)",
+  "url": "https://www.jobs.service.gov.uk/",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "The UK public employment service's job search, all occupations.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "lgjobs",
+  "name": "Local government jobs (LGJobs)",
+  "url": "https://www.lgjobs.com",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "public",
+   "office"
+  ],
+  "kind": "public sector jobs",
+  "note": "Councils and local authorities in the UK.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "charityjob",
+  "name": "CharityJob",
+  "url": "https://www.charityjob.co.uk",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "specialist job board",
+  "note": "Charity and non-profit work in the UK.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "nmc",
+  "name": "Nursing and Midwifery Council",
+  "url": "https://www.nmc.org.uk",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Register nurses and midwives must be on to work in the UK; also its overseas application route.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "gmc",
+  "name": "General Medical Council",
+  "url": "https://www.gmc-uk.org",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Registration and licence to practise for doctors in the UK.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "hcpc",
+  "name": "Health and Care Professions Council",
+  "url": "https://www.hcpc-uk.org",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Registration for physiotherapists, radiographers, paramedics and other allied health professions.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "get-into-teaching",
+  "name": "Get Into Teaching (England)",
+  "url": "https://getintoteaching.education.gov.uk",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "association",
+  "note": "Routes into teaching in England, including for overseas teachers.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "uk-enic",
+  "name": "UK ENIC",
+  "url": "https://www.enic.org.uk",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "recognition of qualifications",
+  "note": "Compares overseas qualifications with UK ones.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "arbeitsagentur",
+  "name": "Bundesagentur fuer Arbeit, Jobsuche",
+  "url": "https://www.arbeitsagentur.de/jobsuche/",
+  "countries": [
+   "DE"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Germany's public employment service, all occupations. Rolekeel does not read it.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "interamt",
+  "name": "Interamt",
+  "url": "https://www.interamt.de",
+  "countries": [
+   "DE"
+  ],
+  "professions": [
+   "public",
+   "office",
+   "law"
+  ],
+  "kind": "public sector jobs",
+  "note": "Posts at federal, state and local public employers in Germany.",
+  "status": "error:302",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "make-it-in-germany",
+  "name": "Make it in Germany",
+  "url": "https://www.make-it-in-germany.com",
+  "countries": [
+   "DE"
+  ],
+  "professions": [
+   "any",
+   "health",
+   "trades"
+  ],
+  "kind": "public employment service",
+  "note": "Government portal for skilled workers coming to Germany: job search, visas and recognition.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "anerkennung",
+  "name": "Anerkennung in Deutschland",
+  "url": "https://www.anerkennung-in-deutschland.de",
+  "countries": [
+   "DE"
+  ],
+  "professions": [
+   "any",
+   "health",
+   "trades",
+   "education"
+  ],
+  "kind": "recognition of qualifications",
+  "note": "Find the office that recognises your foreign qualification for a regulated profession in Germany.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "kmk-zab",
+  "name": "Central Office for Foreign Education (ZAB)",
+  "url": "https://www.kmk.org/zab",
+  "countries": [
+   "DE"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "recognition of qualifications",
+  "note": "Evaluates foreign degrees; also teacher qualifications.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "usajobs",
+  "name": "USAJOBS",
+  "url": "https://www.usajobs.gov",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "public",
+   "any"
+  ],
+  "kind": "public sector jobs",
+  "note": "US federal government posts. Rolekeel does not read it: it needs a key.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "careeronestop",
+  "name": "CareerOneStop (US Department of Labor)",
+  "url": "https://www.careeronestop.org",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Job search, occupation and licence lookup by state.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "ncsbn",
+  "name": "NCSBN (nursing boards)",
+  "url": "https://www.ncsbn.org",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Nurse licensure in the US; links to each state board.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "fsmb",
+  "name": "Federation of State Medical Boards",
+  "url": "https://www.fsmb.org",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Physician licensing in the US; links to each state board.",
+  "status": "refused",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "ecfmg",
+  "name": "ECFMG",
+  "url": "https://www.ecfmg.org",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "recognition of qualifications",
+  "note": "Certification of doctors who trained outside the US.",
+  "status": "refused",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "apprenticeship-us",
+  "name": "Apprenticeship.gov",
+  "url": "https://www.apprenticeship.gov",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "trades",
+   "construction",
+   "mechanics"
+  ],
+  "kind": "public employment service",
+  "note": "Registered apprenticeships and the trades, US Department of Labor.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "nasdtec",
+  "name": "NASDTEC",
+  "url": "https://www.nasdtec.net",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "professional register",
+  "note": "Teacher certification: links to each state's rules.",
+  "status": "refused",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "jobbank",
+  "name": "Job Bank (Canada)",
+  "url": "https://www.jobbank.gc.ca",
+  "countries": [
+   "CA"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Canada's public employment service, all occupations. Rolekeel does not read it.",
+  "status": "unreachable",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "gc-jobs",
+  "name": "Government of Canada jobs",
+  "url": "https://www.canada.ca/en/services/jobs/opportunities/government.html",
+  "countries": [
+   "CA"
+  ],
+  "professions": [
+   "public"
+  ],
+  "kind": "public sector jobs",
+  "note": "Federal public service posts.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "nnas",
+  "name": "National Nursing Assessment Service",
+  "url": "https://www.nnas.ca",
+  "countries": [
+   "CA"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "recognition of qualifications",
+  "note": "Assessment of internationally educated nurses for Canada.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "red-seal",
+  "name": "Red Seal",
+  "url": "https://www.red-seal.ca",
+  "countries": [
+   "CA"
+  ],
+  "professions": [
+   "trades",
+   "construction",
+   "mechanics"
+  ],
+  "kind": "professional register",
+  "note": "Interprovincial trade certification in Canada.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "workforce-au",
+  "name": "Workforce Australia",
+  "url": "https://www.workforceaustralia.gov.au",
+  "countries": [
+   "AU"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Australia's public employment service, all occupations.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "aps-jobs",
+  "name": "APS Jobs",
+  "url": "https://www.apsjobs.gov.au",
+  "countries": [
+   "AU"
+  ],
+  "professions": [
+   "public"
+  ],
+  "kind": "public sector jobs",
+  "note": "Federal public service posts in Australia.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "ahpra",
+  "name": "Ahpra",
+  "url": "https://www.ahpra.gov.au",
+  "countries": [
+   "AU"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Registration of health professionals in Australia, including overseas applicants.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "careers-vic",
+  "name": "Victorian Government careers",
+  "url": "https://www.careers.vic.gov.au",
+  "countries": [
+   "AU"
+  ],
+  "professions": [
+   "public",
+   "health",
+   "education"
+  ],
+  "kind": "public sector jobs",
+  "note": "Public service posts in Victoria; other states have similar sites.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "nz-jobs-govt",
+  "name": "Jobs for the New Zealand government",
+  "url": "https://jobs.govt.nz",
+  "countries": [
+   "NZ"
+  ],
+  "professions": [
+   "public",
+   "health",
+   "education"
+  ],
+  "kind": "public sector jobs",
+  "note": "Public sector posts in New Zealand.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "careers-nz",
+  "name": "Careers New Zealand",
+  "url": "https://www.tahatu.govt.nz",
+  "countries": [
+   "NZ"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Occupation information, job hunting advice and links.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "nzqa",
+  "name": "NZQA",
+  "url": "https://www2.nzqa.govt.nz",
+  "countries": [
+   "NZ"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "recognition of qualifications",
+  "note": "Assesses overseas qualifications for New Zealand.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "publicjobs",
+  "name": "Publicjobs.ie",
+  "url": "https://www.publicjobs.ie",
+  "countries": [
+   "IE"
+  ],
+  "professions": [
+   "public"
+  ],
+  "kind": "public sector jobs",
+  "note": "Irish civil and public service posts.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "hse-jobs",
+  "name": "HSE jobs",
+  "url": "https://www.hse.ie/eng/staff/jobs/",
+  "countries": [
+   "IE"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "public sector jobs",
+  "note": "Health Service Executive posts in Ireland.",
+  "status": "refused",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "teaching-council",
+  "name": "Teaching Council of Ireland",
+  "url": "https://www.teachingcouncil.ie",
+  "countries": [
+   "IE"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "professional register",
+  "note": "Registration needed to teach in Irish schools.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "nmbi",
+  "name": "Nursing and Midwifery Board of Ireland",
+  "url": "https://www.nmbi.ie",
+  "countries": [
+   "IE"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Registration for nurses and midwives in Ireland.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "education-posts",
+  "name": "Education Posts",
+  "url": "https://www.educationposts.ie",
+  "countries": [
+   "IE"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "specialist job board",
+  "note": "Teaching and school posts in Ireland.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "francetravail",
+  "name": "France Travail",
+  "url": "https://www.francetravail.fr",
+  "countries": [
+   "FR"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "France's public employment service, all occupations.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "choisir-service-public",
+  "name": "Choisir le service public",
+  "url": "https://choisirleservicepublic.gouv.fr",
+  "countries": [
+   "FR"
+  ],
+  "professions": [
+   "public",
+   "health",
+   "education"
+  ],
+  "kind": "public sector jobs",
+  "note": "Public service posts in France.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "france-education-international",
+  "name": "France Education international (ENIC-NARIC)",
+  "url": "https://www.france-education-international.fr",
+  "countries": [
+   "FR"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "recognition of qualifications",
+  "note": "Comparison of foreign diplomas with French ones.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "werk-nl",
+  "name": "Werk.nl (UWV)",
+  "url": "https://www.werk.nl",
+  "countries": [
+   "NL"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "The Dutch public employment service, all occupations.",
+  "status": "error:302",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "werken-voor-nl",
+  "name": "Werken voor Nederland",
+  "url": "https://www.werkenvoornederland.nl",
+  "countries": [
+   "NL"
+  ],
+  "professions": [
+   "public"
+  ],
+  "kind": "public sector jobs",
+  "note": "Dutch central government posts.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "big-register",
+  "name": "BIG register",
+  "url": "https://www.bigregister.nl",
+  "countries": [
+   "NL"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Registration for regulated health professions in the Netherlands.",
+  "status": "unreachable",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "nuffic",
+  "name": "Nuffic",
+  "url": "https://www.nuffic.nl",
+  "countries": [
+   "NL"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "recognition of qualifications",
+  "note": "Recognition and comparison of foreign diplomas in the Netherlands.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "platsbanken",
+  "name": "Platsbanken (Arbetsformedlingen)",
+  "url": "https://arbetsformedlingen.se/platsbanken",
+  "countries": [
+   "SE"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Sweden's public employment service. Rolekeel can read it for you: add the source JobTech.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "socialstyrelsen",
+  "name": "Socialstyrelsen (legitimation)",
+  "url": "https://www.socialstyrelsen.se",
+  "countries": [
+   "SE"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Authorisation for health professionals in Sweden.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "arbeidsplassen",
+  "name": "Arbeidsplassen (NAV)",
+  "url": "https://arbeidsplassen.nav.no",
+  "countries": [
+   "NO"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Norway's public job board.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "helsedirektoratet",
+  "name": "Helsedirektoratet",
+  "url": "https://www.helsedirektoratet.no",
+  "countries": [
+   "NO"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Authorisation for health personnel in Norway.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "jobnet",
+  "name": "Jobnet",
+  "url": "https://jobnet.dk",
+  "countries": [
+   "DK"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Denmark's public job portal.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "tyomarkkinatori",
+  "name": "Tyomarkkinatori (Job Market Finland)",
+  "url": "https://tyomarkkinatori.fi",
+  "countries": [
+   "FI"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Finland's public job and training service.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "valvira",
+  "name": "Lupa- ja valvontavirasto (formerly Valvira)",
+  "url": "https://lvv.fi",
+  "countries": [
+   "FI"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Licences for health professionals in Finland.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "tootukassa",
+  "name": "Eesti Tootukassa",
+  "url": "https://www.tootukassa.ee",
+  "countries": [
+   "EE"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Estonia's public employment service.",
+  "status": "unreachable",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "nva",
+  "name": "NVA (State Employment Agency)",
+  "url": "https://www.nva.gov.lv",
+  "countries": [
+   "LV"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Latvia's public employment service.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "uzt",
+  "name": "Lithuanian Employment Service",
+  "url": "https://uzt.lt",
+  "countries": [
+   "LT"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Lithuania's public employment service.",
+  "status": "refused",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "praca-gov",
+  "name": "Praca.gov.pl",
+  "url": "https://oferty.praca.gov.pl",
+  "countries": [
+   "PL"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Poland's public job offers.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "uradprace",
+  "name": "Urad prace (Czech Labour Office)",
+  "url": "https://www.uradprace.cz",
+  "countries": [
+   "CZ"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Czech public employment service.",
+  "status": "unreachable",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "ams-jobroom",
+  "name": "AMS (Austrian public employment service)",
+  "url": "https://www.ams.at",
+  "countries": [
+   "AT"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Austria's public employment service jobs.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "job-room",
+  "name": "job-room.ch",
+  "url": "https://www.job-room.ch",
+  "countries": [
+   "CH"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Switzerland's public employment service jobs.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "vdab",
+  "name": "VDAB",
+  "url": "https://www.vdab.be",
+  "countries": [
+   "BE"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Flanders' public employment service.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "actiris",
+  "name": "Actiris",
+  "url": "https://www.actiris.brussels",
+  "countries": [
+   "BE"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Brussels' public employment service.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "iefp",
+  "name": "IEFP",
+  "url": "https://www.iefp.pt",
+  "countries": [
+   "PT"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Portugal's public employment service.",
+  "status": "unreachable",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "empleate",
+  "name": "Empleate (SEPE)",
+  "url": "https://www.empleate.gob.es",
+  "countries": [
+   "ES"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Spain's public employment portal.",
+  "status": "unreachable",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "inpa",
+  "name": "inPA",
+  "url": "https://www.inpa.gov.it",
+  "countries": [
+   "IT"
+  ],
+  "professions": [
+   "public"
+  ],
+  "kind": "public sector jobs",
+  "note": "Public competitions for Italian public administration.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "ncs-in",
+  "name": "National Career Service",
+  "url": "https://www.ncs.gov.in",
+  "countries": [
+   "IN"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "India's government job portal, all occupations.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "sg-mcf",
+  "name": "MyCareersFuture",
+  "url": "https://www.mycareersfuture.gov.sg",
+  "countries": [
+   "SG"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Singapore's government job portal.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "my-futurejobs",
+  "name": "MYFutureJobs",
+  "url": "https://myfuturejobs.gov.my",
+  "countries": [
+   "MY"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Malaysia's government job portal.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "philjobnet",
+  "name": "PhilJobNet",
+  "url": "https://philjobnet.gov.ph",
+  "countries": [
+   "PH"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Philippine public employment service portal.",
+  "status": "refused",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "hellowork",
+  "name": "Hello Work",
+  "url": "https://www.hellowork.mhlw.go.jp",
+  "countries": [
+   "JP"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Japan's public employment service (mostly Japanese).",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "work24",
+  "name": "Work24",
+  "url": "https://www.work24.go.kr",
+  "countries": [
+   "KR"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "South Korea's public employment portal (mostly Korean).",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "essa-za",
+  "name": "Employment Services of South Africa",
+  "url": "https://www.essa.labour.gov.za",
+  "countries": [
+   "ZA"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "South African Department of Employment and Labour job matching.",
+  "status": "unreachable",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "dpsa-za",
+  "name": "Public Service vacancies (DPSA)",
+  "url": "https://www.dpsa.gov.za",
+  "countries": [
+   "ZA"
+  ],
+  "professions": [
+   "public",
+   "health",
+   "education"
+  ],
+  "kind": "public sector jobs",
+  "note": "Public service vacancy circular in South Africa.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "ke-psc",
+  "name": "Public Service Commission of Kenya",
+  "url": "https://www.publicservice.go.ke",
+  "countries": [
+   "KE"
+  ],
+  "professions": [
+   "public",
+   "health",
+   "education"
+  ],
+  "kind": "public sector jobs",
+  "note": "Public service posts in Kenya.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
+  "id": "mx-empleo",
+  "name": "Servicio Nacional de Empleo (Mexico)",
+  "url": "https://www.gob.mx/stps",
+  "countries": [
+   "MX"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Mexico's labour ministry, which runs the public job service.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ }
+]

@@ -2,6 +2,18 @@
 
 ## 0.2.0 (unreleased, development)
 
+Sources, worldwide:
+
+- Two more remote job feeds with their own terms and credit lines: Remotive (read at most every 6 hours) and Remote OK.
+  The audit of further sources, what was rejected and why, is in docs/SOURCES.md.
+- A maintained catalogue of public pages to open yourself (national employment services, public sector, professional
+  registers, qualification recognition, specialist boards) for 45 countries, by profession, each with its last-checked
+  date: on the Sources screen, in the guided setup, `rolekeel guide` and `rolekeel links`.
+- Import a vacancy from pasted text, a saved page or one address (schema.org JobPosting data when present), with
+  duplicate detection: under Vacancies, Add a job, or `rolekeel posting`.
+- An employer's own website can be looked at once (after your yes, robots.txt respected) to find the hiring system
+  behind it; unsupported systems are named and point to the import.
+
 Documents:
 
 - Facts can be proposed from a CV you already have (Word, PDF or text; English or German), to be confirmed one by one

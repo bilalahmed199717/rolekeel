@@ -25,9 +25,44 @@ undocumented. C sources are read only when you add one; Rolekeel never offers th
 | Himalayas | B | `himalayas.app/jobs/api/search?q=<words>&sort=recent[&country=XX]` | [API docs](https://himalayas.app/docs/remote-jobs-api), [terms 113](https://himalayas.app/terms): commercial and personal use; apply through their link; visible source credit; do not pass jobs to other boards; remove expired jobs; keyless callers share one allowance | their link is the posting's address; named and linked in the window; closed and expired jobs are no longer listed |
 | JobTech (Platsbanken) | A | `jobsearch.api.jobtechdev.se/search?q=<words>&limit=100&sort=pubdate-desc[&offset=]`, `/ad/<id>` | [Data page](https://data.arbetsformedlingen.se/dataservice/jobsearch/): CC0, public, no key | kept |
 | Teaching Vacancies | A | `teaching-vacancies.service.gov.uk/api/v1/jobs.json`, `next` pages up to the page budget (100 entries a page) | [API terms](https://teaching-vacancies.service.gov.uk/pages/terms-and-conditions): [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/); reusers must not charge respondents a fee | credit names the licence |
+| Remotive | B | `remotive.com/api/remote-jobs` (no `search` parameter: its robots.txt disallows `/*search=`) | [API notice](https://github.com/remotive-com/remote-jobs-api), also sent in every answer: free, no key; link back to the listing and name Remotive; do not pass its jobs to other job sites; no sign-up harvesting; jobs are delayed 24 hours; "max 4 times a day", more than 2 requests a minute are blocked | one read per source per 6 hours; credit and link shown; filtered here by your titles |
+| Remote OK | B | `remoteok.com/api`, its robots.txt (allows `/`) | `legal` entry of the API answer: link back (follow) and name Remote OK as the source or API access may be suspended; no use of its logo. No rate figure stated | one read per source per hour (our caution); credit and link shown; the logo is not used |
 | NHS Jobs | retired | nothing | not clearly allowed | website link only |
 
 `file` reads a list on your computer and requests nothing.
+
+## Audit of further sources (2026-12-11)
+
+Question: which sources can be read without an account or paid plan and may be read by a free, distributed desktop
+app. Pages were read once each, no key was requested, nothing was registered. "Live" means one real request to the
+endpoint that day; "documented" means only the provider's pages were read.
+
+| Source | Result | What was read |
+|---|---|---|
+| Remotive | added, tier B | live (one request; shape and legal notice) and its GitHub README |
+| Remote OK | added, tier B | live (one request; `legal` entry and robots.txt) |
+| SmartRecruiters Posting API | **manual link only** | the API pages name an API key or OAuth and say nothing on third-party programs. One live request to a public company list answered without a key, but a list has no description (one request per posting would be needed) and no term allows it. Its careers addresses are recognised and answered with "use Import a posting" |
+| The Muse API | not added | its documentation answered 403 to the fetch; terms unread |
+| We Work Remotely feeds, Working Nomads API | not added | their pages answered 403 to the fetch; terms unread |
+| NAV Arbeidsplassen feed (Norway) | not added | the address tried answered 404; unconfirmed whether it needs a token |
+| Job Bank Canada open data | not added | the address tried answered 404; Job Bank stays a manual link |
+| Swedish open-data page (Arbetsformedlingen) | not read | 404; JobTech's own data page (above) stays the reference |
+| Bundesagentur Jobsuche, France Travail, USAJOBS, Adzuna, Jooble, EURES API and similar | rejected | each needs a key or registration, which this project does not use; pages not read. The public job pages of those services are in the link catalogue for you to open |
+| Employer pages with schema.org JobPosting data | supported one posting at a time | you paste text or a saved page, or name one address that robots.txt allows; Rolekeel does not crawl them |
+| Any hiring system not listed above (Workday, iCIMS, Taleo, BambooHR and others) | manual | recognised by address and answered with "use Import a posting" |
+
+Where no permitted automatic source exists (most health, teaching, trade, hospitality and public sector work), the
+**link catalogue** (`src/rolekeel/data/links.json`, 81 public pages in 45 countries: national employment services,
+public sector sites, professional registers, qualification recognition bodies, specialist boards) is shown on the Sources
+screen, in the guided setup and by `rolekeel guide` and `rolekeel links`. On 2026-12-11 each address was requested once
+(`scripts/check_links.py`): 66 answered; 6 refuse automatic requests (403 or similar) and 2 answer with a redirect
+that a plain request could not follow, 7 did not answer from the checking computer. Those 15 stay listed, marked as not
+confirmed. "Answered" means only that a page answered a plain request, not that it suits you or says anything about
+its terms: the entries were chosen from general knowledge of these institutions and their purpose text is ours.
+
+**What is verified live and what is documented only.** Live on 2026-12-11: Remotive and Remote OK answer in the shape
+the readers expect; the 66 catalogue addresses. Tests use fictional data shaped like those answers. Documented only
+(not requested again by us): every other row of this file as stated in its own read date.
 
 ## What each page permits (read 2026-12-11)
 
