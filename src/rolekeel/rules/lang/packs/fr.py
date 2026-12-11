@@ -108,8 +108,9 @@ DATA = {
     "not_asked": "sans|pas de|aucun",
     "forklift": "\\bcaces\\b|chariots? [ée]l[ée]vateurs?",
     "registers": [
-        (r"ordre des (?:infirmiers|m[ée]decins|pharmaciens|sages-femmes|kin[ée]sith[ée]rapeutes)|dipl[ôo]me d['’][ée]tat d['’]?"
-         r"(?:infirmi|aide-soignant|sage-femme|kin[ée]sith|[ée]ducateur)|\brpps\b|\badeli\b", "health"),
+        (r"ordre (?:national |r[ée]gional |d[ée]partemental )?des (?:infirmi\w+|m[ée]decins|pharmaciens|sages-femmes|"
+         r"kin[ée]sith[ée]rapeutes|chirurgiens-dentistes)|dipl[ôo]me d['’][ée]tat d['’]?"
+         r"(?:infirmi\w*|aide-soignant\w*|sage-femme|kin[ée]sith\w*|[ée]ducateur\w*)|\brpps\b|\badeli\b|\boni\b", "health"),
         (r"barreau|ordre des avocats|\bcapa\b", "law"),
         (r"ordre des (?:architectes|experts[- ]comptables)|carte professionnelle", ""),
     ],

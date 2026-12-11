@@ -1,0 +1,980 @@
+{
+ "profiles": {
+  "ng_nurse": {
+   "years_experience": 4,
+   "skills": [
+    "patient care"
+   ],
+   "qualifications": [
+    "BSc Nursing, University of Lagos (2018)",
+    "Registered Nurse, NMCN (Nigeria), 2019"
+   ],
+   "work_authorisation": [
+    "NG"
+   ],
+   "location": {
+    "country": "NG",
+    "city": "Lagos",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "nursing"
+    ],
+    "licences": [
+     "Nigerian driver's licence, class B"
+    ]
+   }
+  },
+  "uk_nurse": {
+   "years_experience": 5,
+   "skills": [
+    "patient care"
+   ],
+   "qualifications": [
+    "BSc Adult Nursing",
+    "NMC registered nurse, PIN 99A9999E"
+   ],
+   "work_authorisation": [
+    "GB"
+   ],
+   "location": {
+    "country": "GB",
+    "city": "Leeds",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "nursing"
+    ],
+    "licences": [
+     "Full UK driving licence"
+    ]
+   }
+  },
+  "ph_nurse": {
+   "years_experience": 3,
+   "skills": [
+    "patient care"
+   ],
+   "qualifications": [
+    "BSN, Philippines",
+    "Registered Nurse, PRC Philippines",
+    "NCLEX-RN passed 2022"
+   ],
+   "work_authorisation": [
+    "PH"
+   ],
+   "location": {
+    "country": "PH",
+    "city": "Manila",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "nursing"
+    ],
+    "licences": [
+     "Philippine driver's license"
+    ]
+   }
+  },
+  "ng_doctor": {
+   "years_experience": 6,
+   "skills": [
+    "clinical care"
+   ],
+   "qualifications": [
+    "MBBS, University of Ibadan",
+    "Full registration, MDCN (Nigeria)"
+   ],
+   "work_authorisation": [
+    "NG"
+   ],
+   "location": {
+    "country": "NG",
+    "city": "Abuja",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "medicine"
+    ],
+    "licences": [
+     "Nigerian driver's licence"
+    ]
+   }
+  },
+  "ph_teacher": {
+   "years_experience": 5,
+   "skills": [
+    "classroom teaching"
+   ],
+   "qualifications": [
+    "BSEd Mathematics",
+    "Licensed Professional Teacher, PRC Philippines"
+   ],
+   "work_authorisation": [
+    "PH"
+   ],
+   "location": {
+    "country": "PH",
+    "city": "Cebu",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "education",
+     "mathematics"
+    ],
+    "licences": [
+     "Philippine driver's license"
+    ]
+   }
+  },
+  "sa_engineer": {
+   "years_experience": 7,
+   "skills": [
+    "structural design"
+   ],
+   "qualifications": [
+    "BEng Civil Engineering, University of Pretoria",
+    "Professional Engineer (Pr Eng), ECSA"
+   ],
+   "work_authorisation": [
+    "ZA"
+   ],
+   "location": {
+    "country": "ZA",
+    "city": "Pretoria",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "civil engineering"
+    ],
+    "licences": [
+     "South African driving licence code B"
+    ]
+   }
+  },
+  "br_electrician": {
+   "years_experience": 5,
+   "skills": [
+    "industrial wiring"
+   ],
+   "qualifications": [
+    "Técnico em Eletrotécnica",
+    "Curso NR-10 (2022)",
+    "NR-35 trabalho em altura"
+   ],
+   "work_authorisation": [
+    "BR"
+   ],
+   "location": {
+    "country": "BR",
+    "city": "São Paulo",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "vocational",
+    "licences": [
+     "CNH categoria B"
+    ]
+   }
+  },
+  "de_electrician": {
+   "years_experience": 6,
+   "skills": [
+    "installation"
+   ],
+   "qualifications": [
+    "Elektroniker für Betriebstechnik (Ausbildung)",
+    "Elektrofachkraft"
+   ],
+   "work_authorisation": [
+    "DE"
+   ],
+   "location": {
+    "country": "DE",
+    "city": "Leipzig",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "vocational",
+    "licences": [
+     "Führerschein Klasse B"
+    ]
+   }
+  },
+  "ng_lawyer": {
+   "years_experience": 4,
+   "skills": [
+    "contract drafting"
+   ],
+   "qualifications": [
+    "LLB, University of Lagos",
+    "Barrister and Solicitor of the Supreme Court of Nigeria"
+   ],
+   "work_authorisation": [
+    "NG"
+   ],
+   "location": {
+    "country": "NG",
+    "city": "Lagos",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "law"
+    ],
+    "licences": [
+     "Nigerian driver's licence"
+    ]
+   }
+  },
+  "uk_social": {
+   "years_experience": 4,
+   "skills": [
+    "case management"
+   ],
+   "qualifications": [
+    "BA Social Work",
+    "Social Work England registered social worker"
+   ],
+   "work_authorisation": [
+    "GB"
+   ],
+   "location": {
+    "country": "GB",
+    "city": "Bristol",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "social work"
+    ],
+    "licences": [
+     "Full UK driving licence"
+    ]
+   }
+  },
+  "acca": {
+   "years_experience": 4,
+   "skills": [
+    "audit"
+   ],
+   "qualifications": [
+    "BSc Accounting",
+    "ACCA qualified (2021)"
+   ],
+   "work_authorisation": [
+    "GB"
+   ],
+   "location": {
+    "country": "GB",
+    "city": "Manchester",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "accounting"
+    ],
+    "licences": [
+     "Full UK driving licence"
+    ]
+   }
+  },
+  "de_pflege": {
+   "years_experience": 4,
+   "skills": [
+    "Pflege"
+   ],
+   "qualifications": [
+    "Pflegefachfrau (examiniert), Ausbildung 2019"
+   ],
+   "work_authorisation": [
+    "DE"
+   ],
+   "location": {
+    "country": "DE",
+    "city": "Hannover",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "vocational",
+    "licences": [
+     "Führerschein Klasse B"
+    ]
+   }
+  },
+  "fr_compta": {
+   "years_experience": 3,
+   "skills": [
+    "comptabilité"
+   ],
+   "qualifications": [
+    "Licence en comptabilité (Bac+3)"
+   ],
+   "work_authorisation": [
+    "FR"
+   ],
+   "location": {
+    "country": "FR",
+    "city": "Lyon",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "comptabilité"
+    ],
+    "licences": [
+     "Permis B"
+    ]
+   }
+  },
+  "ke_pharmacist": {
+   "years_experience": 3,
+   "skills": [
+    "dispensing"
+   ],
+   "qualifications": [
+    "BPharm, University of Nairobi",
+    "Registered pharmacist, Pharmacy and Poisons Board (Kenya)"
+   ],
+   "work_authorisation": [
+    "KE"
+   ],
+   "location": {
+    "country": "KE",
+    "city": "Nairobi",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "pharmacy"
+    ],
+    "licences": [
+     "Kenyan driving licence"
+    ]
+   }
+  },
+  "za_nurse": {
+   "years_experience": 5,
+   "skills": [
+    "theatre nursing"
+   ],
+   "qualifications": [
+    "BCur Nursing, University of Johannesburg",
+    "Professional Nurse, SANC (South Africa)"
+   ],
+   "work_authorisation": [
+    "ZA"
+   ],
+   "location": {
+    "country": "ZA",
+    "city": "Johannesburg",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "nursing"
+    ],
+    "licences": [
+     "South African driving licence code B"
+    ]
+   }
+  },
+  "in_dentist": {
+   "years_experience": 4,
+   "skills": [
+    "restorative dentistry"
+   ],
+   "qualifications": [
+    "BDS, India",
+    "Registered dentist, Dental Council of India"
+   ],
+   "work_authorisation": [
+    "IN"
+   ],
+   "location": {
+    "country": "IN",
+    "city": "Pune",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "dentistry"
+    ],
+    "licences": [
+     "Indian driving licence (LMV)"
+    ]
+   }
+  },
+  "ie_teacher": {
+   "years_experience": 6,
+   "skills": [
+    "teaching"
+   ],
+   "qualifications": [
+    "BEd Primary, Ireland",
+    "Registered with the Teaching Council of Ireland"
+   ],
+   "work_authorisation": [
+    "IE"
+   ],
+   "location": {
+    "country": "IE",
+    "city": "Cork",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "education"
+    ],
+    "licences": [
+     "Irish driving licence"
+    ]
+   }
+  },
+  "es_nurse": {
+   "years_experience": 5,
+   "skills": [
+    "cuidados"
+   ],
+   "qualifications": [
+    "Grado en Enfermería",
+    "Colegiada en el Colegio Oficial de Enfermería de Madrid"
+   ],
+   "work_authorisation": [
+    "ES"
+   ],
+   "location": {
+    "country": "ES",
+    "city": "Madrid",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "enfermería"
+    ],
+    "licences": [
+     "Carnet de conducir B"
+    ]
+   }
+  },
+  "br_nurse": {
+   "years_experience": 3,
+   "skills": [
+    "enfermagem"
+   ],
+   "qualifications": [
+    "Bacharelado em Enfermagem",
+    "Inscrição COREN-SP ativa"
+   ],
+   "work_authorisation": [
+    "BR"
+   ],
+   "location": {
+    "country": "BR",
+    "city": "Campinas",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "enfermagem"
+    ],
+    "licences": [
+     "Carteira de habilitação B"
+    ]
+   }
+  },
+  "au_engineer": {
+   "years_experience": 8,
+   "skills": [
+    "mechanical design"
+   ],
+   "qualifications": [
+    "BEng Mechanical, University of Melbourne",
+    "Chartered Professional Engineer (CPEng), Engineers Australia"
+   ],
+   "work_authorisation": [
+    "AU"
+   ],
+   "location": {
+    "country": "AU",
+    "city": "Melbourne",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "mechanical engineering"
+    ],
+    "licences": [
+     "Australian driver licence, car"
+    ]
+   }
+  },
+  "pk_doctor": {
+   "years_experience": 4,
+   "skills": [
+    "internal medicine"
+   ],
+   "qualifications": [
+    "MBBS, Dow University",
+    "Full registration, PMDC (Pakistan)"
+   ],
+   "work_authorisation": [
+    "PK"
+   ],
+   "location": {
+    "country": "PK",
+    "city": "Karachi",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "medicine"
+    ],
+    "licences": [
+     "Pakistani driving licence"
+    ]
+   }
+  },
+  "dev": {
+   "years_experience": 3,
+   "skills": [
+    "Python",
+    "SQL"
+   ],
+   "qualifications": [
+    "BSc Computer Science"
+   ],
+   "work_authorisation": [
+    "GB"
+   ],
+   "location": {
+    "country": "GB",
+    "city": "London",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "computer science"
+    ],
+    "licences": [
+     "Full UK driving licence"
+    ]
+   }
+  },
+  "co_engineer": {
+   "years_experience": 6,
+   "skills": [
+    "estructuras"
+   ],
+   "qualifications": [
+    "Ingeniería Civil",
+    "Matrícula profesional COPNIA"
+   ],
+   "work_authorisation": [
+    "CO"
+   ],
+   "location": {
+    "country": "CO",
+    "city": "Bogotá",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "ingeniería civil"
+    ],
+    "licences": [
+     "Pase de conducción categoría B1"
+    ]
+   }
+  },
+  "ae_teacher": {
+   "years_experience": 7,
+   "skills": [
+    "teaching"
+   ],
+   "qualifications": [
+    "B.Ed English",
+    "Teaching licence, Teaching Council of Ireland"
+   ],
+   "work_authorisation": [
+    "IE"
+   ],
+   "location": {
+    "country": "IE",
+    "city": "Galway",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "education"
+    ],
+    "licences": [
+     "Irish driving licence"
+    ]
+   }
+  }
+ },
+ "postings": [
+  {
+   "id": "g_nmc_listed",
+   "lang": "en",
+   "title": "Specialist Nurse",
+   "country": "GB",
+   "profile": "uk_nurse",
+   "description": "Requirements\n- Must hold an active NMC registration (PIN)\n- Completed an approved OSCE or NMC competence test",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "NMC",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "OSCE",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "g_nursing_licence",
+   "lang": "en",
+   "title": "Nurse, Doha",
+   "country": "QA",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- Valid QCHP licence or ability to obtain one\n- Data-flow verification of certificates",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "QCHP",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "g_teacher_licence",
+   "lang": "en",
+   "title": "Teacher, Abu Dhabi",
+   "country": "AE",
+   "profile": "ae_teacher",
+   "description": "Requirements\n- Valid teaching licence from your home country\n- Attested university degree\n- Experience teaching IB",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "teaching licence",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "Attested",
+     "s": "unknown"
+    },
+    {
+     "t": "degree_level",
+     "kw": "Attested",
+     "s": "absent"
+    }
+   ]
+  },
+  {
+   "id": "g_pe_ok",
+   "lang": "en",
+   "title": "Civil Engineer",
+   "country": "ZA",
+   "profile": "sa_engineer",
+   "description": "Requirements\n- Registration with ECSA as Professional Engineer or Professional Technologist",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "ECSA",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "g_gmc_met",
+   "lang": "en",
+   "title": "Consultant",
+   "country": "GB",
+   "profile": "ng_doctor",
+   "description": "Requirements\n- Specialist registration with the GMC",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "GMC",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "g_lawyer_ie",
+   "lang": "en",
+   "title": "Solicitor, Dublin",
+   "country": "IE",
+   "profile": "ng_lawyer",
+   "description": "Requirements\n- Qualified solicitor admitted by the Law Society of Ireland",
+   "expect": [
+    {
+     "t": "licence|certification",
+     "kw": "Law Society|solicitor",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "g_driver_c",
+   "lang": "en",
+   "title": "HGV Driver",
+   "country": "GB",
+   "profile": "uk_nurse",
+   "description": "Requirements\n- Category C1 driving licence\n- Digital tachograph card",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "C1",
+     "s": "unmet"
+    }
+   ]
+  },
+  {
+   "id": "g_driver_unknown",
+   "lang": "en",
+   "title": "Sales Representative",
+   "country": "GB",
+   "profile": "dev",
+   "description": "Requirements\n- Full UK driving licence and own car",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "driving",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "g_nolicence",
+   "lang": "en",
+   "title": "Developer",
+   "country": "GB",
+   "profile": "dev",
+   "description": "Requirements\n- Experience with licensing models for SaaS products\n- Knowledge of GPL licence terms",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "licen",
+     "s": "absent"
+    }
+   ]
+  },
+  {
+   "id": "g_es_ing",
+   "lang": "es",
+   "title": "Ingeniero civil",
+   "country": "CO",
+   "profile": "co_engineer",
+   "description": "Requisitos\n- Matrícula profesional vigente (COPNIA)\n- Licencia de conducción categoría B1",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "COPNIA",
+     "s": "met"
+    },
+    {
+     "t": "licence",
+     "kw": "conducci",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "g_pt_enf",
+   "lang": "pt",
+   "title": "Enfermeiro",
+   "country": "PT",
+   "profile": "br_nurse",
+   "description": "Requisitos\n- Cédula profissional da Ordem dos Enfermeiros\n- Registo criminal",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "Ordem dos Enfermeiros|C[eé]dula",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "criminal|Registo",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "g_it_ing",
+   "lang": "it",
+   "title": "Ingegnere",
+   "country": "IT",
+   "profile": "sa_engineer",
+   "description": "Requisiti\n- Abilitazione all'esercizio della professione\n- Patente B",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "Abilitazione",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "Patente",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "g_fr_inf2",
+   "lang": "fr",
+   "title": "Infirmier",
+   "country": "FR",
+   "profile": "es_nurse",
+   "description": "Profil recherché\n- Inscription à l'Ordre national des infirmiers\n- Permis B",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "Ordre",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "Permis",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "g_de_arzt2",
+   "lang": "de",
+   "title": "Facharzt",
+   "country": "DE",
+   "profile": "ng_doctor",
+   "description": "Anforderungen\n- Approbation und Facharztanerkennung\n- Gültige Arbeitserlaubnis",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "Approbation",
+     "s": "unknown"
+    },
+    {
+     "t": "authorisation",
+     "kw": "Arbeitserlaubnis",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "g_sv_barn",
+   "lang": "sv",
+   "title": "Barnmorska",
+   "country": "SE",
+   "profile": "uk_nurse",
+   "description": "Kvalifikationer\n- Legitimation som barnmorska\n- Körkort B",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "Legitimation",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "Körkort",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "g_pl_prawo",
+   "lang": "pl",
+   "title": "Elektryk",
+   "country": "PL",
+   "profile": "de_electrician",
+   "description": "Wymagania\n- Uprawnienia budowlane do 1 kV (SEP)\n- Prawo jazdy kat. B",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "Uprawnienia",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "jazdy",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "g_nl_ver",
+   "lang": "nl",
+   "title": "Verpleegkundige",
+   "country": "NL",
+   "profile": "uk_nurse",
+   "description": "Functie-eisen\n- Registratie in het BIG-register\n- VOG",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "BIG",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "VOG",
+     "s": "unknown"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1435 @@
+{
+ "profiles": {
+  "ng_nurse": {
+   "years_experience": 4,
+   "skills": [
+    "patient care"
+   ],
+   "qualifications": [
+    "BSc Nursing, University of Lagos (2018)",
+    "Registered Nurse, NMCN (Nigeria), 2019"
+   ],
+   "work_authorisation": [
+    "NG"
+   ],
+   "location": {
+    "country": "NG",
+    "city": "Lagos",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "nursing"
+    ],
+    "licences": [
+     "Nigerian driver's licence, class B"
+    ]
+   }
+  },
+  "uk_nurse": {
+   "years_experience": 5,
+   "skills": [
+    "patient care"
+   ],
+   "qualifications": [
+    "BSc Adult Nursing",
+    "NMC registered nurse, PIN 99A9999E"
+   ],
+   "work_authorisation": [
+    "GB"
+   ],
+   "location": {
+    "country": "GB",
+    "city": "Leeds",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "nursing"
+    ],
+    "licences": [
+     "Full UK driving licence"
+    ]
+   }
+  },
+  "ph_nurse": {
+   "years_experience": 3,
+   "skills": [
+    "patient care"
+   ],
+   "qualifications": [
+    "BSN, Philippines",
+    "Registered Nurse, PRC Philippines",
+    "NCLEX-RN passed 2022"
+   ],
+   "work_authorisation": [
+    "PH"
+   ],
+   "location": {
+    "country": "PH",
+    "city": "Manila",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "nursing"
+    ],
+    "licences": [
+     "Philippine driver's license"
+    ]
+   }
+  },
+  "ng_doctor": {
+   "years_experience": 6,
+   "skills": [
+    "clinical care"
+   ],
+   "qualifications": [
+    "MBBS, University of Ibadan",
+    "Full registration, MDCN (Nigeria)"
+   ],
+   "work_authorisation": [
+    "NG"
+   ],
+   "location": {
+    "country": "NG",
+    "city": "Abuja",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "medicine"
+    ],
+    "licences": [
+     "Nigerian driver's licence"
+    ]
+   }
+  },
+  "ph_teacher": {
+   "years_experience": 5,
+   "skills": [
+    "classroom teaching"
+   ],
+   "qualifications": [
+    "BSEd Mathematics",
+    "Licensed Professional Teacher, PRC Philippines"
+   ],
+   "work_authorisation": [
+    "PH"
+   ],
+   "location": {
+    "country": "PH",
+    "city": "Cebu",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "education",
+     "mathematics"
+    ],
+    "licences": [
+     "Philippine driver's license"
+    ]
+   }
+  },
+  "sa_engineer": {
+   "years_experience": 7,
+   "skills": [
+    "structural design"
+   ],
+   "qualifications": [
+    "BEng Civil Engineering, University of Pretoria",
+    "Professional Engineer (Pr Eng), ECSA"
+   ],
+   "work_authorisation": [
+    "ZA"
+   ],
+   "location": {
+    "country": "ZA",
+    "city": "Pretoria",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "civil engineering"
+    ],
+    "licences": [
+     "South African driving licence code B"
+    ]
+   }
+  },
+  "br_electrician": {
+   "years_experience": 5,
+   "skills": [
+    "industrial wiring"
+   ],
+   "qualifications": [
+    "Técnico em Eletrotécnica",
+    "Curso NR-10 (2022)",
+    "NR-35 trabalho em altura"
+   ],
+   "work_authorisation": [
+    "BR"
+   ],
+   "location": {
+    "country": "BR",
+    "city": "São Paulo",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "vocational",
+    "licences": [
+     "CNH categoria B"
+    ]
+   }
+  },
+  "de_electrician": {
+   "years_experience": 6,
+   "skills": [
+    "installation"
+   ],
+   "qualifications": [
+    "Elektroniker für Betriebstechnik (Ausbildung)",
+    "Elektrofachkraft"
+   ],
+   "work_authorisation": [
+    "DE"
+   ],
+   "location": {
+    "country": "DE",
+    "city": "Leipzig",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "vocational",
+    "licences": [
+     "Führerschein Klasse B"
+    ]
+   }
+  },
+  "ng_lawyer": {
+   "years_experience": 4,
+   "skills": [
+    "contract drafting"
+   ],
+   "qualifications": [
+    "LLB, University of Lagos",
+    "Barrister and Solicitor of the Supreme Court of Nigeria"
+   ],
+   "work_authorisation": [
+    "NG"
+   ],
+   "location": {
+    "country": "NG",
+    "city": "Lagos",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "law"
+    ],
+    "licences": [
+     "Nigerian driver's licence"
+    ]
+   }
+  },
+  "uk_social": {
+   "years_experience": 4,
+   "skills": [
+    "case management"
+   ],
+   "qualifications": [
+    "BA Social Work",
+    "Social Work England registered social worker"
+   ],
+   "work_authorisation": [
+    "GB"
+   ],
+   "location": {
+    "country": "GB",
+    "city": "Bristol",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "social work"
+    ],
+    "licences": [
+     "Full UK driving licence"
+    ]
+   }
+  },
+  "acca": {
+   "years_experience": 4,
+   "skills": [
+    "audit"
+   ],
+   "qualifications": [
+    "BSc Accounting",
+    "ACCA qualified (2021)"
+   ],
+   "work_authorisation": [
+    "GB"
+   ],
+   "location": {
+    "country": "GB",
+    "city": "Manchester",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "accounting"
+    ],
+    "licences": [
+     "Full UK driving licence"
+    ]
+   }
+  },
+  "de_pflege": {
+   "years_experience": 4,
+   "skills": [
+    "Pflege"
+   ],
+   "qualifications": [
+    "Pflegefachfrau (examiniert), Ausbildung 2019"
+   ],
+   "work_authorisation": [
+    "DE"
+   ],
+   "location": {
+    "country": "DE",
+    "city": "Hannover",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "vocational",
+    "licences": [
+     "Führerschein Klasse B"
+    ]
+   }
+  },
+  "fr_compta": {
+   "years_experience": 3,
+   "skills": [
+    "comptabilité"
+   ],
+   "qualifications": [
+    "Licence en comptabilité (Bac+3)"
+   ],
+   "work_authorisation": [
+    "FR"
+   ],
+   "location": {
+    "country": "FR",
+    "city": "Lyon",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "comptabilité"
+    ],
+    "licences": [
+     "Permis B"
+    ]
+   }
+  },
+  "ke_pharmacist": {
+   "years_experience": 3,
+   "skills": [
+    "dispensing"
+   ],
+   "qualifications": [
+    "BPharm, University of Nairobi",
+    "Registered pharmacist, Pharmacy and Poisons Board (Kenya)"
+   ],
+   "work_authorisation": [
+    "KE"
+   ],
+   "location": {
+    "country": "KE",
+    "city": "Nairobi",
+    "relocate": "yes"
+   },
+   "background": {
+    "student": "no",
+    "degree_level": "bachelor",
+    "study_fields": [
+     "pharmacy"
+    ],
+    "licences": [
+     "Kenyan driving licence"
+    ]
+   }
+  }
+ },
+ "postings": [
+  {
+   "id": "en_nmc",
+   "lang": "en",
+   "title": "Registered Nurse (Adult)",
+   "country": "GB",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- You must be registered with the NMC with a valid PIN\n- Successful completion of the NMC CBT and OSCE\n- Enhanced DBS check\n- Right to work in the UK\n- Bachelor's degree in nursing",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "NMC",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "CBT",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "OSCE",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "DBS",
+     "s": "unknown"
+    },
+    {
+     "t": "authorisation",
+     "kw": "right to work",
+     "s": "unknown"
+    },
+    {
+     "t": "degree_level",
+     "kw": "degree in nursing",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "en_nmbi",
+   "lang": "en",
+   "title": "Staff Nurse, Dublin",
+   "country": "IE",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- Registration with NMBI or eligibility to register with NMBI\n- Garda vetting\n- Bachelor's degree in nursing",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "NMBI",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "Garda",
+     "s": "unknown"
+    },
+    {
+     "t": "degree_level",
+     "kw": "degree",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "en_dha",
+   "lang": "en",
+   "title": "Staff Nurse, Dubai",
+   "country": "AE",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- Valid DHA licence or eligibility to obtain a DHA licence\n- Passed the DHA licensing exam\n- Current BLS certification\n- Police clearance certificate from your home country",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "DHA",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "DHA licensing exam",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "BLS",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "police",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_doh",
+   "lang": "en",
+   "title": "Registered Nurse, Abu Dhabi",
+   "country": "AE",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- DOH licence (formerly HAAD) required or eligible to obtain it\n- Degree attestation by the Ministry of Foreign Affairs",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "DOH",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "attestation",
+     "s": "unknown"
+    },
+    {
+     "t": "degree_level",
+     "kw": "attestation",
+     "s": "absent"
+    }
+   ]
+  },
+  {
+   "id": "en_nmcn",
+   "lang": "en",
+   "title": "Registered Nurse, Lagos",
+   "country": "NG",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- Current NMCN registration and annual practising licence",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "NMCN",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "en_sanc",
+   "lang": "en",
+   "title": "Professional Nurse, Johannesburg",
+   "country": "ZA",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- Registered with SANC as a professional nurse\n- South African work permit or permanent residence",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "SANC",
+     "s": "unknown"
+    },
+    {
+     "t": "authorisation",
+     "kw": "permit|residence",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_cno",
+   "lang": "en",
+   "title": "Registered Nurse, Toronto",
+   "country": "CA",
+   "profile": "ph_nurse",
+   "description": "Requirements\n- Active registration with the College of Nurses of Ontario (CNO)\n- NCLEX-RN passed\n- Vulnerable sector check",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "CNO|College of Nurses",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "NCLEX",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "vulnerable",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_ahpra",
+   "lang": "en",
+   "title": "Registered Nurse, Sydney",
+   "country": "AU",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- AHPRA registration as a nurse with the NMBA\n- National Police Check\n- Working with Children Check",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "AHPRA",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "Police Check",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "Children",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_prc",
+   "lang": "en",
+   "title": "Registered Nurse, Manila",
+   "country": "PH",
+   "profile": "ph_nurse",
+   "description": "Requirements\n- Valid PRC licence as a registered nurse\n- BLS certification",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "PRC",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "BLS",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_midwife",
+   "lang": "en",
+   "title": "Midwife",
+   "country": "GB",
+   "profile": "uk_nurse",
+   "description": "Requirements\n- NMC registered midwife with a valid PIN",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "NMC",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_khda",
+   "lang": "en",
+   "title": "Secondary Maths Teacher, Dubai",
+   "country": "AE",
+   "profile": "ph_teacher",
+   "description": "Requirements\n- Teaching licence or eligibility for a KHDA teacher licence\n- Degree attestation and certificate legalisation\n- PGCE or equivalent teaching qualification\n- Police certificate\n- Bachelor's degree in mathematics or education",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "KHDA",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "attestation",
+     "s": "unknown"
+    },
+    {
+     "t": "degree_level",
+     "kw": "attestation",
+     "s": "absent"
+    },
+    {
+     "t": "certification",
+     "kw": "PGCE",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "Police",
+     "s": "unknown"
+    },
+    {
+     "t": "degree_level",
+     "kw": "Bachelor",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "en_qts",
+   "lang": "en",
+   "title": "Primary Teacher",
+   "country": "GB",
+   "profile": "ph_teacher",
+   "description": "Requirements\n- Qualified Teacher Status (QTS)\n- Enhanced DBS\n- Right to work in the UK",
+   "expect": [
+    {
+     "t": "licence|certification",
+     "kw": "QTS",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "DBS",
+     "s": "unknown"
+    },
+    {
+     "t": "authorisation",
+     "kw": "right to work",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_tc",
+   "lang": "en",
+   "title": "Post-primary Teacher",
+   "country": "IE",
+   "profile": "ph_teacher",
+   "description": "Requirements\n- Registered with the Teaching Council of Ireland\n- Garda vetting",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "Teaching Council",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "Garda",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_gmc",
+   "lang": "en",
+   "title": "Resident Medical Officer",
+   "country": "GB",
+   "profile": "ng_doctor",
+   "description": "Requirements\n- Full GMC registration with a licence to practise\n- PLAB or UKMLA passed\n- Right to work in the UK",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "GMC",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "PLAB",
+     "s": "unknown"
+    },
+    {
+     "t": "authorisation",
+     "kw": "right to work",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_dha_doc",
+   "lang": "en",
+   "title": "General Practitioner, Dubai",
+   "country": "AE",
+   "profile": "ng_doctor",
+   "description": "Requirements\n- DHA licence or eligibility for a DHA licence\n- Attested degree and certificates (MOFA)",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "DHA",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "attest",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_mdcn",
+   "lang": "en",
+   "title": "Medical Officer, Abuja",
+   "country": "NG",
+   "profile": "ng_doctor",
+   "description": "Requirements\n- Full registration with the MDCN",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "MDCN",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "en_pe",
+   "lang": "en",
+   "title": "Structural Engineer",
+   "country": "US",
+   "profile": "sa_engineer",
+   "description": "Requirements\n- PE licence required, or eligibility to sit the PE exam within 12 months\n- Bachelor's degree in civil engineering",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "PE",
+     "s": "unknown"
+    },
+    {
+     "t": "degree_level",
+     "kw": "degree",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "en_ecsa",
+   "lang": "en",
+   "title": "Civil Engineer, Cape Town",
+   "country": "ZA",
+   "profile": "sa_engineer",
+   "description": "Requirements\n- Registered with ECSA as a Professional Engineer (Pr Eng)",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "ECSA",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "en_ceng",
+   "lang": "en",
+   "title": "Mechanical Engineer",
+   "country": "GB",
+   "profile": "sa_engineer",
+   "description": "Requirements\n- Chartered Engineer (CEng) status with IMechE or IET",
+   "expect": [
+    {
+     "t": "licence|certification",
+     "kw": "CEng|Chartered",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_electrician",
+   "lang": "en",
+   "title": "Electrician",
+   "country": "GB",
+   "profile": "de_electrician",
+   "description": "Requirements\n- Valid ECS card\n- 18th Edition (BS 7671) certificate\n- Full UK driving licence\n- NVQ Level 3 in electrical installation",
+   "expect": [
+    {
+     "t": "certification",
+     "kw": "ECS",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "18th",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "driving",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "NVQ",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_solicitor",
+   "lang": "en",
+   "title": "Commercial Solicitor",
+   "country": "GB",
+   "profile": "ng_lawyer",
+   "description": "Requirements\n- Admitted as a solicitor of England and Wales with a current SRA practising certificate",
+   "expect": [
+    {
+     "t": "licence|certification",
+     "kw": "SRA|solicitor",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_acca",
+   "lang": "en",
+   "title": "Financial Accountant",
+   "country": "GB",
+   "profile": "acca",
+   "description": "Requirements\n- ACCA, CIMA or ICAEW qualified",
+   "expect": [
+    {
+     "t": "certification",
+     "kw": "ACCA",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "en_gphc",
+   "lang": "en",
+   "title": "Pharmacist",
+   "country": "GB",
+   "profile": "ke_pharmacist",
+   "description": "Requirements\n- GPhC registration or eligibility to register with the GPhC",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "GPhC",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_swe",
+   "lang": "en",
+   "title": "Social Worker",
+   "country": "GB",
+   "profile": "uk_social",
+   "description": "Requirements\n- Registered with Social Work England",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "Social Work England",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "en_hcpc",
+   "lang": "en",
+   "title": "Physiotherapist",
+   "country": "GB",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- HCPC registration as a physiotherapist",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "HCPC",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_drive",
+   "lang": "en",
+   "title": "Delivery Driver",
+   "country": "BR",
+   "profile": "br_electrician",
+   "description": "Requirements\n- Valid driver's license class B\n- Driver's licence class C1",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "class B",
+     "s": "met"
+    },
+    {
+     "t": "licence",
+     "kw": "C1",
+     "s": "unmet"
+    }
+   ]
+  },
+  {
+   "id": "en_phv",
+   "lang": "en",
+   "title": "Private Hire Driver",
+   "country": "GB",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- Hold a valid PHV licence",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "PHV",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "en_live",
+   "lang": "en",
+   "title": "Care Assistant",
+   "country": "GB",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- Must live in UK or EU\n- Right to work in the UK or EU",
+   "expect": [
+    {
+     "t": "residence",
+     "kw": "UK or EU",
+     "s": "unknown"
+    },
+    {
+     "t": "authorisation",
+     "kw": "right to work",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "pt_cnh",
+   "lang": "pt",
+   "title": "Eletricista Industrial",
+   "country": "BR",
+   "profile": "br_electrician",
+   "description": "Requisitos\n- CNH categoria B (obrigatório)\n- NR-10 válida\n- 3 anos de experiência",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "CNH",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "NR-10",
+     "s": "met"
+    },
+    {
+     "t": "experience_years",
+     "kw": "3 anos",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "pt_ordem",
+   "lang": "pt",
+   "title": "Enfermeiro",
+   "country": "PT",
+   "profile": "ng_nurse",
+   "description": "Requisitos\n- Inscrição na Ordem dos Enfermeiros\n- Registo criminal\n- Carta de condução",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "Ordem dos Enfermeiros",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "criminal|Registo",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "condu",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "de_pflege",
+   "lang": "de",
+   "title": "Pflegefachkraft (m/w/d)",
+   "country": "DE",
+   "profile": "de_pflege",
+   "description": "Anforderungen\n- Staatlich anerkannte Pflegefachfrau oder examinierter Pflegefachmann\n- Erweitertes Führungszeugnis\n- Führerschein Klasse B",
+   "expect": [
+    {
+     "t": "licence|certification",
+     "kw": "Pflege",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "Führungszeugnis",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "Führerschein",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "de_arzt",
+   "lang": "de",
+   "title": "Assistenzarzt (m/w/d)",
+   "country": "DE",
+   "profile": "ng_doctor",
+   "description": "Anforderungen\n- Approbation als Ärztin oder Arzt\n- Deutsche Fachsprachprüfung",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "Approbation",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "Fachsprach",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "fr_inf",
+   "lang": "fr",
+   "title": "Infirmier (H/F)",
+   "country": "FR",
+   "profile": "ng_nurse",
+   "description": "Profil recherché\n- Diplôme d'État d'infirmier\n- Inscription à l'Ordre national des infirmiers (ONI)\n- Permis B exigé\n- Casier judiciaire vierge",
+   "expect": [
+    {
+     "t": "licence|certification",
+     "kw": "Diplôme d'État",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "Ordre",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "Permis",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "Casier",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "fr_bac",
+   "lang": "fr",
+   "title": "Assistant comptable (H/F)",
+   "country": "FR",
+   "profile": "fr_compta",
+   "description": "Profil recherché\n- Baccalauréat exigé\n- Permis B",
+   "expect": [
+    {
+     "t": "degree_level",
+     "kw": "Baccalauréat",
+     "s": "met"
+    },
+    {
+     "t": "licence",
+     "kw": "Permis",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "es_enf",
+   "lang": "es",
+   "title": "Enfermero/a",
+   "country": "ES",
+   "profile": "ng_nurse",
+   "description": "Requisitos\n- Colegiación en el Colegio Oficial de Enfermería\n- Homologación del título\n- Carnet de conducir B\n- Certificado de antecedentes penales",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "Colegi",
+     "s": "unknown"
+    },
+    {
+     "t": "certification",
+     "kw": "Homologaci",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "conducir",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "antecedentes",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "it_inf",
+   "lang": "it",
+   "title": "Infermiere",
+   "country": "IT",
+   "profile": "ng_nurse",
+   "description": "Requisiti\n- Iscrizione all'albo OPI\n- Patente B\n- Certificato del casellario giudiziale",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "albo",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "Patente",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "casellario",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "nl_vpk",
+   "lang": "nl",
+   "title": "Verpleegkundige",
+   "country": "NL",
+   "profile": "ng_nurse",
+   "description": "Functie-eisen\n- Registratie in het BIG-register\n- Rijbewijs B\n- Verklaring omtrent gedrag (VOG)",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "BIG",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "Rijbewijs",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "VOG|gedrag",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "pl_piel",
+   "lang": "pl",
+   "title": "Pielęgniarka",
+   "country": "PL",
+   "profile": "ng_nurse",
+   "description": "Wymagania\n- Prawo wykonywania zawodu pielęgniarki\n- Prawo jazdy kat. B\n- Zaświadczenie o niekaralności",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "Prawo wykonywania",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "jazdy",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "niekaralno",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "sv_sjuk",
+   "lang": "sv",
+   "title": "Sjuksköterska",
+   "country": "SE",
+   "profile": "ng_nurse",
+   "description": "Kvalifikationer\n- Legitimation som sjuksköterska\n- B-körkort\n- Utdrag ur belastningsregistret",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "Legitimation",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "körkort",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "belastningsregistret",
+     "s": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "mix_pt",
+   "lang": "en",
+   "title": "Industrial Electrician",
+   "country": "BR",
+   "profile": "br_electrician",
+   "description": "Requirements\n- CNH categoria B (obrigatório)\n- NR-10 válida\n- 3 anos de experiência",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "CNH",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "NR-10",
+     "s": "met"
+    },
+    {
+     "t": "experience_years",
+     "kw": "3 anos",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "pt_short",
+   "lang": "pt",
+   "title": "Eletricista",
+   "country": "BR",
+   "profile": "br_electrician",
+   "description": "Requisitos\n- CNH B\n- NR-35 em dia",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "CNH",
+     "s": "met"
+    },
+    {
+     "t": "certification",
+     "kw": "NR-35",
+     "s": "met"
+    }
+   ]
+  },
+  {
+   "id": "pt_nr33",
+   "lang": "pt",
+   "title": "Operador",
+   "country": "BR",
+   "profile": "br_electrician",
+   "description": "Requisitos\n- NR-33 válida\n- Carteira de motorista categoria D",
+   "expect": [
+    {
+     "t": "certification",
+     "kw": "NR-33",
+     "s": "unknown"
+    },
+    {
+     "t": "licence",
+     "kw": "motorista",
+     "s": "unmet"
+    }
+   ]
+  },
+  {
+   "id": "dx_cbt",
+   "lang": "en",
+   "title": "Counsellor",
+   "country": "GB",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- Training in CBT and counselling skills\n- Experience of working with young people",
+   "expect": [
+    {
+     "t": "certification",
+     "kw": "CBT",
+     "s": "absent"
+    }
+   ]
+  },
+  {
+   "id": "dx_licence",
+   "lang": "en",
+   "title": "Compliance Analyst",
+   "country": "GB",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- Experience with software licence management\n- Open-source licence compliance",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "licence",
+     "s": "absent"
+    }
+   ]
+  },
+  {
+   "id": "dx_prc",
+   "lang": "en",
+   "title": "Sourcing Analyst",
+   "country": "GB",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- Sourcing experience in the PRC",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "PRC",
+     "s": "absent"
+    }
+   ]
+  },
+  {
+   "id": "dx_cno",
+   "lang": "en",
+   "title": "Clinical Lead",
+   "country": "GB",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- Report to the CNO (Chief Nursing Officer)",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "CNO",
+     "s": "absent"
+    }
+   ]
+  },
+  {
+   "id": "dx_gmc",
+   "lang": "en",
+   "title": "Fleet Mechanic",
+   "country": "GB",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- Experience servicing GMC pickup trucks",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "GMC",
+     "s": "absent"
+    }
+   ]
+  },
+  {
+   "id": "dx_pe",
+   "lang": "en",
+   "title": "Teaching Assistant",
+   "country": "GB",
+   "profile": "ng_nurse",
+   "description": "Requirements\n- Support the PE department\n- Experience in a bar or restaurant",
+   "expect": [
+    {
+     "t": "licence",
+     "kw": "PE|bar",
+     "s": "absent"
+    }
+   ]
+  },
+  {
+   "id": "dx_lic_fr",
+   "lang": "fr",
+   "title": "Juriste",
+   "country": "FR",
+   "profile": "fr_compta",
+   "description": "Profil recherché\n- Licence en droit ou en économie",
+   "expect": [
+    {
+     "t": "degree_level",
+     "kw": "Licence",
+     "s": "met"
+    },
+    {
+     "t": "licence",
+     "kw": "Licence",
+     "s": "absent"
+    }
+   ]
+  }
+ ]
+}

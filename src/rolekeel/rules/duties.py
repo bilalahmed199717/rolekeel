@@ -6,7 +6,7 @@ profile, and nothing read here is ever taken as proof that you lack it.
 """
 import re
 
-from . import document, experience
+from . import document, experience, regulators
 from .common import wished
 
 _DUTY = re.compile(
@@ -37,18 +37,21 @@ _NOT_A_DUTY = re.compile(r"zuschl[aä]g|zulage|pauschale|\ballowances?\b|\benhan
 
 # registration or state recognition: -> the field of study it stands on
 _REGISTRATION = (
-    (re.compile(r"\b(?:NMC|GMC|HCPC|GPhC|GDC|RCVS)\b(?=[^.;]{0,60}(?i:regist|\bpin\b|licen))|"
-                r"(?i:regist\w*|\bpin\b)[^.;]{0,40}\b(?:NMC|GMC|HCPC|GPhC|GDC|RCVS)\b"), "health"),
     (re.compile(r"(?i:\bexamen\b[^.;]{0,30}pflege|\bexaminierte[rn]? (?:\w+- und )?\w*(?:pflege|kranken|alten))"), "health"),
-    (re.compile(r"\bQTS\b|\b(?i:qualified teacher status)\b"), "social sciences"),
-    (re.compile(r"\bSocial Work England\b"), "social sciences"),
     (re.compile(r"(?i:berufsurkunde|berufszulassung|berufserlaubnis|erlaubnis zum führen der berufsbezeichnung|"
                 r"staatliche[rn]? anerkennung|staatlich anerkannt\w*|anerkennung als \w+)"), ""),
 )
 _HEALTH_WORDS = re.compile(r"pflege|kranken|medizin|therap|pharma|\bnurs", re.I)
 _SOCIAL_WORDS = re.compile(r"erzieh|pädagog|sozial", re.I)
 _CHECKS = {name: re.compile(words, re.I) for name, words in {
-    "criminal record check": r"\bDBS\b|führungszeugnis(?!antr)|police (?:clearance|check)|criminal record (?:check|disclosure)|\bbackground check",
+    "criminal record check": r"\bDBS\b|führungszeugnis(?!antr)|criminal record (?:check|disclosure)|"
+                             r"\bbackground (?:check|screening)|pre-employment (?:check|screening)s?|criminal background|"
+                             r"enhanced disclosure|\bAccessNI\b|disclosure scotland|casier judiciaire|antecedentes penales",
+    "police clearance": r"\bgarda vetting\b|\bpolice (?:clearance|check)\b|\bpolice (?:clearance )?certificate\b|\bpolice (?:report|record)\b|\bnational police check\b|"
+                        r"\b(?:certificate|letter) of good conduct\b|\bgood conduct certificate\b|\bPCC\b|\bverklaring omtrent gedrag\b|"
+                        r"\bcertificado de (?:antecedentes|buena conducta)\b|\bcertificat\w* (?:penal|giudiziale)\b",
+    "children and vulnerable people check": r"working with children(?: check| card)?|\bWWCC\b|\bPVG\b|vulnerable sector|"
+                                            r"\bchild(?:ren)? protection (?:check|clearance)|\bvulnerable adults? check|\bblue card\b",
     "measles protection": r"masern|measles",
     "vaccination record": r"impfnachweis|impfschutz gegen(?! masern)|hepatitis[- ]b (?:impf|vaccin|immun)",
     "food hygiene instruction": r"infektionsschutz(?!gesetz\b)|infektionsschutzgesetz|gesundheitszeugnis|\bifsg\b|"
@@ -62,8 +65,8 @@ _CHECKS = {name: re.compile(words, re.I) for name, words in {
     "security guard instruction (§ 34a)": r"§\s*34\s*a|sachkundeprüfung",
 }.items()}
 # what nearly every new employee shows or gets on the way in; the others are conditions of one job
-_ROUTINE_CHECKS = ("criminal record check", "measles protection", "vaccination record", "food hygiene instruction",
-                   "first aid certificate")
+_ROUTINE_CHECKS = ("criminal record check", "police clearance", "children and vulnerable people check", "measles protection",
+                   "vaccination record", "food hygiene instruction", "first aid certificate")
 _ITS_PAPER = r"[\w-]*(?:\s+(?:certificat\w+|zertifikat\w*|course|training|check|clearance|disclosure))?"
 _CREDENTIAL = re.compile(r"\bmeisterbrief|facharztanerkennung|bestellfähigkeit|\bHLTA\b|\baccreditation\b[^.;]{0,20}(?:held|required)|"
                          # a special truck class on top of the basic forklift licence
@@ -75,7 +78,7 @@ _NOT_HELD = re.compile(r"\bwir (?:bieten|übernehmen die kosten für (?:deine|ih
                        r"\b(?:carry out|process\w*|prüf\w*|check applicants)\b[^.;]{0,25}(?:DBS|führungszeugnis)", re.I)
 
 
-_DRIVING = re.compile(r"(?i)\bdriv(?:ing|er'?s?)[- ]licen[cs]e\b|führerschein\b|\bfahrerlaubnis")
+_DRIVING = regulators.DRIVING
 _NO_DRIVING = re.compile(r"(?i)\b(?:no|not|kein\w*|ohne)\b|stapler|forklift")
 
 
@@ -127,13 +130,18 @@ def read(description):
                 found.append(("hours", text, mandatory, {"duty": True, "part": "duty", "routine": True}))
         if _NOT_HELD.search(text) or re.match(r"(?i)benefits:", text):
             continue
-        for pattern, field in _REGISTRATION:
-            if pattern.search(text):
-                field = field or ("health" if _HEALTH_WORDS.search(text) else
-                                  "social sciences" if _SOCIAL_WORDS.search(text) else "")
-                found.append(("licence", text, mandatory, {"name": "professional registration", "field": field}))
-                break
-        if _DRIVING.search(text) and not _NO_DRIVING.search(text):
+        mine = regulators.read(text)
+        for kind, data, _ in mine:
+            found.append((kind, text, mandatory, {**data, "typed": True}))
+        if not any(k == "licence" and d.get("name") == "professional registration" for k, d, _ in mine):
+            for pattern, field in _REGISTRATION:
+                if pattern.search(text):
+                    field = field or ("health" if _HEALTH_WORDS.search(text) else
+                                      "social sciences" if _SOCIAL_WORDS.search(text) else "")
+                    found.append(("licence", text, mandatory, {"name": "professional registration", "field": field}))
+                    break
+        if (_DRIVING.search(text) and not _NO_DRIVING.search(text)
+                and not any(k == "licence" and d.get("name") == "driving licence" for k, d, _ in mine)):
             found.append(("licence", text, mandatory, {"name": "driving licence"}))
         # a sentence that also names a condition of this one job is asked about that, not passed as routine
         checks = sorted((name for name, pattern in _CHECKS.items() if pattern.search(text)),

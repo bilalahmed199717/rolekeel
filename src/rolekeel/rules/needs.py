@@ -8,7 +8,7 @@ import functools
 import re
 
 from .. import occupations
-from . import document, duties, experience, guard, lang
+from . import document, duties, experience, guard, lang, regulators
 from .common import NEGATED, clause, wished
 from .conditions import vocabulary
 
@@ -150,7 +150,14 @@ ANY_FIELD = re.compile(r"\bany (?:field|discipline|subject|major|background)\b|\
                        r"\begal welche|fachrichtung (?:egal|ist egal)|\bany degree\b", re.I)
 
 
+def _neutral(text):
+    """A degree that is only the thing being attested ("degree attestation") or a teaching certificate that is not a
+    master's degree (PGCE) is not read as a degree asked."""
+    return regulators.PAPERWORK.sub(" attestation ", regulators.TEACHING_QUALIFICATION.sub(" PGCE ", text))
+
+
 def _studies(text, part, student_role):
+    text, part = _neutral(text), _neutral(part)
     # "a placement or a project during your studies is enough" asks for no current enrolment
     enrolled = None if re.search(r"\b(?:reicht|genügt)\b", part, re.I) else _ENROLMENT.search(part)
     if _ALONGSIDE.search(text):
@@ -342,7 +349,7 @@ def _areas(text, part):
 
 # ------------------------------------------------------------------------------------- licences, certificates, places
 _LICENCES = {
-    "driving licence": re.compile(r"\bdriv(?:ing|er'?s?|er’s)[- ]licen[cs]e\b|\bführerschein|\bfahrerlaubnis", re.I),
+    "driving licence": regulators.DRIVING,
     "forklift licence": re.compile(r"\bforklift\s+(?:licen[cs]e|certificat\w+|ticket)|\bstaplerschein|\bflurförderschein|"
                                    r"\b(?:gabel)?staplerführerschein", re.I),
 }
@@ -545,6 +552,22 @@ def _read(title, description):
     # shifts, registration and checks, wherever they stand and however briefly
     for kind, text, mandatory, data in duties.read(description):
         if text in foreign:
+            continue
+        if data.get("typed"):
+            data = {k: v for k, v in data.items() if k != "typed"}
+            if kind == "licence" and data.get("regulators") is not None:
+                # a named regulator answers for the profession's title and for an older reading of the same line
+                named = set(data["regulators"])
+                found[:] = [r for r in found if not (r["quote"] == text and (
+                    r["type"] == "certification" and (r.get("field") and not r.get("check") and not r.get("training")
+                                                      or any(named & set(regulators.codes_in(t["label"])) for t in r.get("training", ())))
+                    or r["type"] == "licence" and r.get("name") == "professional registration"))]
+            elif kind == "certification":  # a named exam, attestation or credential says more than "a certificate"
+                found[:] = [r for r in found if not (r["quote"] == text and r["type"] == "certification" and not r.get("check")
+                                                     and not r.get("training") and not r.get("field"))]
+            if data.get("name") == "driving licence":
+                data = {**data, **_vehicle(text)}
+            add(kind, text, mandatory, data)
             continue
         same = [r for r in found if r["quote"] == text and r["type"] in ("hours", "licence", "certification")]
         if kind == "hours" and any(r["type"] == "hours" for r in same) and not data.get("duty"):
