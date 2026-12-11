@@ -83,7 +83,11 @@ class Window(helpers.WorkspaceCase):
         tracker.save(self.ws, self.ws.vacancy(vacancy_id), "applied", on="2026-01-05")
         detail = service.vacancy_detail(self.ws, vacancy_id)
         self.assertFalse(detail["checkable"])
-        self.assertIn("Fjord Example, Analyst (applied", str(detail["duplicate_evidence"]))
+        # the screen never flags a vacancy against its own application; the history names it instead
+        self.assertEqual(detail["duplicate_evidence"], [])
+        self.assertEqual(detail["duplicate"], "NEW")
+        self.assertFalse(any(b.startswith("Duplicate check") for b in detail["blockers"]))
+        self.assertEqual(detail["history"][-1]["status"], "applied")
         self.assertFalse(discovery.checkable({}))
 
     def test_country_names_in_the_guided_setup(self):

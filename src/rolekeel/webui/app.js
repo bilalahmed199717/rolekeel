@@ -1853,9 +1853,10 @@ function importCard(unsaved) {
     return node;
   };
   return card("Fill in from a CV you already have",
-    muted("Word, PDF or text, in English or German. Nothing is added until you confirm it, one entry at a time. Contact details are not taken over."),
+    muted("Word, PDF or text, in English, German, French, Spanish, Portuguese, Italian or Dutch. Nothing is added until you confirm it, one entry at a time. Contact details are not taken over."),
     field("Your CV", file),
-    found ? [found.proposals.map(proposal),
+    found ? [found.warnings?.length ? [el("h3", { text: "Worth a look before you add anything" }), list(found.warnings)] : null,
+      found.proposals.map(proposal),
       found.unplaced.length ? el("details", null, el("summary", { text: "Not used from the file: " + found.unplaced.length + " lines" }), list(found.unplaced)) : null] : null);
 }
 

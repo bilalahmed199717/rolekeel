@@ -1,0 +1,219 @@
+{
+ "note": "Fictional CV lines, 8 per language and group. 'dev' was used while the detector was tuned; 'heldout' was written beforehand but its vocabulary was seen while the word lists were written; 'fresh' was written afterwards and never used for tuning.",
+ "dev": {
+  "fr": [
+   "Gestion de la caisse et accueil des clients en magasin",
+   "Encadrement d'une équipe de six personnes",
+   "Mise en place d'un nouvel outil de suivi des commandes",
+   "Rédaction des comptes rendus de réunion",
+   "Suivi des dossiers administratifs des patients",
+   "J'ai organisé des ateliers pour les élèves de CM2",
+   "Accueil téléphonique et gestion du courrier",
+   "Préparation des repas et soins d'hygiène aux résidents"
+  ],
+  "es": [
+   "Gestión de la caja y atención a los clientes en tienda",
+   "Coordinación de un equipo de seis personas",
+   "Implantación de una nueva herramienta de seguimiento de pedidos",
+   "Redacción de actas de las reuniones semanales",
+   "Control de la documentación administrativa de los pacientes",
+   "Impartí talleres de lectura para los alumnos de primaria",
+   "Atención telefónica y gestión de la correspondencia",
+   "Preparación de comidas y cuidados de higiene a los residentes"
+  ],
+  "pt": [
+   "Gestão do caixa e atendimento aos clientes na loja",
+   "Coordenação de uma equipa de seis pessoas",
+   "Implementação de uma nova ferramenta de acompanhamento de encomendas",
+   "Redação das atas das reuniões semanais",
+   "Controlo da documentação administrativa dos doentes",
+   "Dei aulas de leitura para os alunos do ensino básico",
+   "Atendimento telefónico e gestão da correspondência",
+   "Preparação de refeições e cuidados de higiene aos residentes"
+  ],
+  "it": [
+   "Gestione della cassa e accoglienza dei clienti in negozio",
+   "Coordinamento di un gruppo di sei persone",
+   "Introduzione di un nuovo strumento per il controllo degli ordini",
+   "Stesura dei verbali delle riunioni settimanali",
+   "Controllo della documentazione amministrativa dei pazienti",
+   "Ho tenuto laboratori di lettura per gli alunni della scuola primaria",
+   "Servizio telefonico e gestione della posta",
+   "Preparazione dei pasti e igiene personale degli ospiti"
+  ],
+  "nl": [
+   "Kassabeheer en ontvangst van klanten in de winkel",
+   "Aansturing van een team van zes medewerkers",
+   "Invoering van een nieuw systeem voor orderopvolging",
+   "Verslaglegging van de wekelijkse vergaderingen",
+   "Beheer van de administratieve dossiers van de patiënten",
+   "Ik gaf leesworkshops aan leerlingen van de basisschool",
+   "Telefonische ontvangst en afhandeling van de post",
+   "Bereiden van maaltijden en hulp bij de verzorging van bewoners"
+  ],
+  "de": [
+   "Kassenführung und Kundenberatung im Ladengeschäft",
+   "Leitung eines Teams von sechs Mitarbeitenden",
+   "Einführung eines neuen Systems zur Auftragsverfolgung",
+   "Erstellung der Protokolle der wöchentlichen Besprechungen",
+   "Pflege der Verwaltungsakten der Patienten",
+   "Ich habe Leseworkshops für Grundschüler durchgeführt",
+   "Telefonische Anfragen und Bearbeitung der Post",
+   "Zubereitung von Mahlzeiten und Unterstützung bei der Körperpflege der Bewohner"
+  ],
+  "en": [
+   "Managed the till and greeted customers in the shop",
+   "Led a team of six people",
+   "Introduced a new tool for tracking orders",
+   "Wrote the minutes of the weekly meetings",
+   "Kept the administrative records of the patients",
+   "Ran reading workshops for primary school pupils",
+   "Answered phone calls and sorted the post",
+   "Prepared meals and helped residents with personal care"
+  ]
+ },
+ "heldout": {
+  "fr": [
+   "Animation d'ateliers de lecture pour les enfants du quartier",
+   "Réalisation de devis et facturation auprès des clients",
+   "Participation à la formation des nouveaux collaborateurs",
+   "Contrôle de la qualité des produits avant la livraison",
+   "Coordination des plannings avec les équipes de nuit",
+   "Analyse des ventes mensuelles et présentation des résultats à la direction",
+   "Entretien des machines et respect des consignes de sécurité",
+   "Traduction de documents techniques pour le service export"
+  ],
+  "es": [
+   "Elaboración de presupuestos y facturación a los clientes",
+   "Participación en la formación de los nuevos empleados",
+   "Revisión de la calidad de los productos antes de la entrega",
+   "Coordinación de los turnos con el equipo de noche",
+   "Análisis de las ventas mensuales y presentación de resultados a la dirección",
+   "Mantenimiento de las máquinas y cumplimiento de las normas de seguridad",
+   "Traducción de documentos técnicos para el departamento de exportación",
+   "Responsable de la tienda durante los fines de semana"
+  ],
+  "pt": [
+   "Elaboração de orçamentos e faturação aos clientes",
+   "Participação na formação dos novos colaboradores",
+   "Verificação da qualidade dos produtos antes da entrega",
+   "Coordenação dos horários com a equipa da noite",
+   "Análise das vendas mensais e apresentação dos resultados à direção",
+   "Manutenção das máquinas e cumprimento das normas de segurança",
+   "Tradução de documentos técnicos para o departamento de exportação",
+   "Responsável pela loja aos fins de semana"
+  ],
+  "it": [
+   "Preparazione di preventivi e fatturazione ai clienti",
+   "Partecipazione alla formazione dei nuovi collaboratori",
+   "Verifica della qualità dei prodotti prima della consegna",
+   "Coordinamento dei turni con la squadra di notte",
+   "Analisi delle vendite mensili e presentazione dei risultati alla direzione",
+   "Manutenzione dei macchinari e rispetto delle norme di sicurezza",
+   "Traduzione di documenti tecnici per l'ufficio estero",
+   "Responsabile del negozio durante i fine settimana"
+  ],
+  "nl": [
+   "Opstellen van offertes en facturatie aan klanten",
+   "Meewerken aan de opleiding van nieuwe collega's",
+   "Controle van de kwaliteit van de producten voor de levering",
+   "Afstemming van de roosters met het nachtteam",
+   "Analyse van de maandelijkse verkoopcijfers en presentatie aan de directie",
+   "Onderhoud van machines en naleving van de veiligheidsvoorschriften",
+   "Vertaling van technische documenten voor de exportafdeling",
+   "Verantwoordelijk voor de winkel in het weekend"
+  ],
+  "de": [
+   "Erstellung von Angeboten und Rechnungen für die Kunden",
+   "Mitarbeit bei der Einarbeitung neuer Kollegen",
+   "Kontrolle der Produktqualität vor der Auslieferung",
+   "Abstimmung der Dienstpläne mit dem Nachtteam",
+   "Auswertung der monatlichen Verkaufszahlen und Präsentation vor der Geschäftsleitung",
+   "Wartung der Maschinen und Einhaltung der Sicherheitsvorschriften",
+   "Übersetzung technischer Unterlagen für die Exportabteilung",
+   "Verantwortlich für den Laden an den Wochenenden"
+  ],
+  "en": [
+   "Prepared quotes and invoices for customers",
+   "Helped train new colleagues during their first weeks",
+   "Checked the quality of products before delivery",
+   "Coordinated the rotas with the night team",
+   "Analysed monthly sales and presented the results to management",
+   "Maintained the machines and followed the safety rules",
+   "Translated technical documents for the export department",
+   "In charge of the shop at weekends"
+  ]
+ },
+ "fresh": {
+  "fr": [
+   "Installation de panneaux solaires chez des particuliers",
+   "Surveillance des stocks et commande des fournitures",
+   "Enseignement du français à des adultes débutants",
+   "Remplacement de la chef de cuisine pendant ses congés",
+   "Vérification des plans de chantier avec l'architecte",
+   "Service en salle et conseil sur les vins",
+   "Mise à jour du site internet de l'association",
+   "Tri et expédition des colis pour la région"
+  ],
+  "es": [
+   "Instalación de paneles solares en viviendas particulares",
+   "Control de existencias y pedido de suministros",
+   "Enseñanza de español a adultos principiantes",
+   "Sustitución de la jefa de cocina durante sus vacaciones",
+   "Comprobación de los planos de obra con el arquitecto",
+   "Servicio en sala y asesoramiento sobre vinos",
+   "Actualización de la página web de la asociación",
+   "Clasificación y envío de paquetes para la región"
+  ],
+  "pt": [
+   "Instalação de painéis solares em casas particulares",
+   "Controlo de existências e encomenda de materiais",
+   "Ensino de português a adultos principiantes",
+   "Substituição da chefe de cozinha durante as férias",
+   "Verificação das plantas da obra com o arquiteto",
+   "Serviço de sala e aconselhamento sobre vinhos",
+   "Atualização do sítio web da associação",
+   "Triagem e expedição de encomendas para a região"
+  ],
+  "it": [
+   "Installazione di pannelli solari presso abitazioni private",
+   "Controllo delle scorte e ordine dei materiali",
+   "Insegnamento dell'italiano ad adulti principianti",
+   "Sostituzione della capocuoca durante le ferie",
+   "Verifica dei disegni del cantiere con l'architetto",
+   "Servizio in sala e consulenza sui vini",
+   "Aggiornamento del sito web dell'associazione",
+   "Smistamento e spedizione dei pacchi per la regione"
+  ],
+  "nl": [
+   "Plaatsing van zonnepanelen bij particulieren",
+   "Bewaking van de voorraad en bestelling van benodigdheden",
+   "Les geven aan volwassenen die Nederlands leren",
+   "Vervanging van de chef-kok tijdens zijn vakantie",
+   "Controle van de bouwtekeningen samen met de architect",
+   "Bediening in het restaurant en advies over wijnen",
+   "Bijwerken van de website van de vereniging",
+   "Sorteren en verzenden van pakketten voor de regio"
+  ],
+  "de": [
+   "Montage von Solaranlagen bei Privatkunden",
+   "Überwachung des Lagerbestands und Bestellung von Material",
+   "Deutschunterricht für erwachsene Anfänger",
+   "Vertretung der Küchenchefin während ihres Urlaubs",
+   "Prüfung der Baupläne gemeinsam mit dem Architekten",
+   "Service im Restaurant und Weinberatung",
+   "Pflege der Internetseite des Vereins",
+   "Sortieren und Versand von Paketen für die Region"
+  ],
+  "en": [
+   "Installed solar panels in private homes",
+   "Monitored stock levels and ordered supplies",
+   "Taught English to adult beginners",
+   "Covered for the head chef during holidays",
+   "Checked site drawings with the architect",
+   "Waited tables and advised guests on wine",
+   "Updated the association's website",
+   "Sorted and dispatched parcels for the region"
+  ]
+ }
+}

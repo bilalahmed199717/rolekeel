@@ -134,7 +134,7 @@ REGIONS = {
                              "follows the country (SEK, NOK, DKK, EUR); the Swedish form is the default shown."]),
     "GULF": _region("Gulf states (UAE, Saudi Arabia, Qatar, Kuwait, Bahrain, Oman)", "AE SA QA KW BH OM", "en", "en-GB",
                     money="en-AE", pages=(2, 3), photo=OPTIONAL, dob=OPTIONAL, marital=OPTIONAL, nationality=CUSTOMARY,
-                    hello={"en": "Dear Hiring Manager,"}, bye={"en": "Yours faithfully,"},
+                    hello={"en": "Dear Hiring Manager,"}, bye={"en": "Yours sincerely,"},
                     notes=["Nationality and visa or residency status (for example: employment visa, transferable) are "
                            "normally stated; Rolekeel adds them only if you record them. An Arabic version needs "
                            "right-to-left layout, which this writer does not do."]),
@@ -179,6 +179,7 @@ LANGUAGE_MONEY = {("CH", "fr"): "fr-CH", ("CH", "it"): "it-CH", ("CA", "fr"): "f
 
 PROFESSIONS = {
     "": {"label": "General", "order": None, "headings": {}},
+    "general": {"label": "General (no profession sections)", "order": None, "headings": {}},
     "tech": {"label": "Software, data and engineering", "order": ("summary", "skill", "employment", "project", "education",
              "qualification", "language", "other"), "headings": {"qualification": "Certifications"}},
     "health": {"label": "Health and care (registered or student)",
@@ -215,9 +216,70 @@ PROFESSIONS = {
                  "hint": "Record each publication as an \"other\" fact, one line each, in the citation style you use."},
 }
 REGISTRATION = re.compile(
-    r"\b(regist\w*|licen[cs]e\w*|licen[çc]a\w*|approbation|berufserlaubnis|colegiad\w*|matr[ií]cula|"
-    r"nmc|gmc|gphc|hcpc|hpcsa|ahpra|pmdc|pnc|pmc|ticket|working with children|wwcc|dbs|qts|teaching (?:licen|cert)\w*|"
-    r"red seal|security clearance|clearance|class [a-e]\b|forklift|f[üu]hrerschein|permiso de conducir)\b", re.I)
+    r"\b(regist\w*|licen[cs]\w*|licen[çc]a\w*|licenz\w*|lizenz\w*|approbation|berufserlaubnis|zulassung\w*|colegiad\w*|matr[ií]cula|"
+    r"nmc|gmc|gphc|hcpc|hpcsa|ahpra|pmdc|pnc|pmc|prc|ticket|working with children|wwcc|dbs|qts|"
+    r"teaching (?:licen|cert)\w*|teacher (?:licen|cert|regist)\w*|lpt|red seal|security clearance|clearance|"
+    r"class [a-e]\b|forklift|f[üu]hrerschein|permiso de conducir|habilita\w*|abilitazione|iscrizione|inscription|"
+    r"inscripci[oó]n|inscri[cç][aã]o|bevoegdheid|bigregistratie|board certif\w*|practising certificate|practicing certificate|"
+    r"chartered|bar admission|rn|rm|lpn|lvn|np)\b", re.I)
+# Job titles by profession, in the languages of the language packs (English, German, French, Spanish, Portuguese,
+# Italian, Dutch) and the usual titles elsewhere. A fragment may begin inside a compound ("Krankenpfleger").
+PROFESSION_TITLES = {
+    "health": r"nurs(?!ery)|midwi|enfermeir|enfermer|infirmi|infermier|krankenpfleg|pflegefach|pflegekraft|pflegehelf|gesundheits[- ]und|hebamme|sage-femme|"
+              r"matr[oó]n|parteira|ostetric|verloskundige|verpleegkundig|physician|\bdoctor\b|\bgp\b|surgeon|\barzt\b|"
+              r"[äa]rztin|m[eé]decin|m[eé]dic[oa]\b|\bmedico\b|\bartsen?\b|huisarts|dentist|zahnarzt|zahn[äa]rztin|"
+              r"tandarts|pharmac|apothek|farmac|physiotherap|physio\b|fisioterap|kin[eé]sith[eé]rap|fysiotherap|paramedic|"
+              r"sanit[äa]ter|ambulancier|radiograph|radiolog|occupational therap|ergotherap|logop[äa]d|speech (?:and language )?"
+              r"therap|caregiver|care ?worker|healthcare assistant|aide-soignant|auxiliar de enfermer|t[ée]cnico de enfermagem|"
+              r"operatore socio|zorgassistent|veterinar|v[eé]t[eé]rinaire|tierarzt|dierenarts|optic[ia]|optometr|clinical|"
+              r"klinik|cl[ií]nic|psycholog|psic[oó]log|psicolog|psychotherap",
+    "education": r"teacher|teaching|\blehrer|lehrkraft|p[äa]dagog|erzieher|dozent\b|enseignant|professeur|instituteur|"
+                 r"institutrice|[ée]ducateur|[ée]ducatrice|\bprofesor|\bprofessora\b|professor de\b|\bmaestr[oa]\b|docente|educador|"
+                 r"insegnante|leraar|lerares|onderwijzer|leerkracht|tutor|teaching assistant|kindergarten|erzieherin|"
+                 r"school counsel|headteacher|principal\b|nursery|early years|educator",
+    "trades": r"electrician|plumber|carpenter|joiner|welder|mechanic|bricklayer|plasterer|roofer|fitter|machinist|toolmaker|"
+              r"\bhvac\b|installer|forklift|\bdriver\b|chauffeur|elektriker|elektroniker|installateur|schwei[ßs]er|schlosser|"
+              r"mechaniker|mechatroniker|tischler|schreiner|zimmerer|maurer|dachdecker|monteur|fahrer|[ée]lectricien|plombier|"
+              r"soudeur|menuisier|m[ée]canicien|ma[çc]on|couvreur|conducteur|electricista|fontanero|soldador|carpintero|"
+              r"mec[áa]nico|alba[ñn]il|conductor|eletricista|canalizador|carpinteiro|mec[âa]nico|pedreiro|motorista|"
+              r"elettricista|idraulico|saldatore|falegname|meccanico|muratore|autista|elektricien|loodgieter|lasser|timmerman|"
+              r"metselaar|machine operator",
+    "tech": r"software|developer|programm|engineer|entwickl|ingenieur|informatik|d[ée]veloppeu|ing[ée]nieur|desarrollador|"
+            r"ingenier[oa]|desenvolvedor|engenheir|sviluppator|ingegnere|ontwikkelaar|data scientist|data analyst|devops|"
+            r"sysadmin|system administrator|analista de datos|data engineer|web developer|full[- ]?stack|\bqa\b|\bsre\b",
+    "creative": r"designer|graphic|illustrat|photograph|copywrit|art director|\bux\b|grafik|fotograf|graphiste|dise[ñn]ador|"
+                r"design(?:er)?\b|ontwerper|animator|video editor|videograf|art[ií]stic",
+    "public": r"civil servant|public servant|beamte|fonctionnaire|funcionari|funzionari|ambtenaar|policy officer|case officer|"
+              r"verwaltung|stadtverwaltung|municipal|council officer",
+    "academic": r"researcher|postdoc|post-doc|phd|doctoral|lecturer|\bprofessor\b|wissenschaft|forscher|chercheu|investigador|"
+                r"pesquisador|ricercatore|onderzoeker|research (?:fellow|assistant|associate)",
+}
+_TITLE_RES = {key: re.compile(pattern, re.I) for key, pattern in PROFESSION_TITLES.items()}
+# what a fact of each kind is worth as evidence of the profession
+_EVIDENCE = {"qualification": 3.0, "other": 1.0, "employment": 2.0, "education": 1.0, "project": 0.5, "summary": 0.5}
+
+
+def infer_profession(items, vacancy_title=""):
+    """The profession key that your facts point to ("health", "education", "trades", "tech", ...) or "" when they do not
+    say. Job titles count most, then licences and certificates, then studies; the posting's title only breaks a tie."""
+    scores = {}
+    for fact in items:
+        weight = _EVIDENCE.get(fact.get("kind"), 0)
+        if not weight:
+            continue
+        names = " | ".join(str(fact.get(k) or "") for k in fact if k == "name" or k.startswith("name_"))
+        for key, pattern in _TITLE_RES.items():
+            if pattern.search(names):
+                scores[key] = scores.get(key, 0) + weight
+    if not scores:
+        return ""
+    top = max(scores.values())
+    best = [k for k, v in scores.items() if v == top]
+    if top < 1:
+        return ""
+    if len(best) > 1:
+        best = [k for k in best if _TITLE_RES[k].search(str(vacancy_title))] or best
+    return best[0] if len(best) == 1 else ""
 
 
 def region_of(country):

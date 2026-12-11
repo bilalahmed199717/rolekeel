@@ -26,7 +26,7 @@ import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import storage
+from . import storage, wording
 from .rules.stated import COUNTRIES
 from .schema import WorkspaceError
 
@@ -843,14 +843,15 @@ def check_one(kind, board, requisition_id, timeout=30, get=None):
 
 def slug(job):
     """A vacancy id made of a-z, 0-9 and '-'. Names in other writing systems get a stable short code instead."""
-    words = re.findall(r"[a-z0-9]+", f"{job['company']} {job['title']}".lower())
+    folded = wording.fold(f"{job['company']} {job['title']}")  # accents come off; other alphabets are transliterated or hashed
+    words = re.findall(r"[a-z0-9]+", folded.lower())
     name = "-".join(words)[:50].strip("-")
     number = str(job.get("requisition_id", ""))
     if "/" in number or ":" in number:
         tail = hashlib.sha256(number.encode()).hexdigest()[:8]
     else:
         tail = re.sub(r"[^a-z0-9]", "", number.lower())[-8:]
-    if not name or (not tail and not f"{job['company']}{job['title']}".isascii()):
+    if not name or (not tail and not folded.isascii()):
         key = "|".join(str(job.get(k, "")) for k in ("company", "title", "location", "url"))
         name = "-".join(filter(None, [name or "job", hashlib.sha256(key.encode()).hexdigest()[:8]]))
     return name + (f"-{tail}" if tail else "")
