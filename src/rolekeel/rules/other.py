@@ -144,7 +144,9 @@ def readability(text, levels, modules):
     words = re.findall(r"[^\W\d_]+", text.lower())
     if len(words) < 4:
         return []
-    stopwords = {**{name: module.STOPWORDS for name, module in modules.items()}, **_OTHER_SETS}
+    from . import lang  # languages with a pack are read by it: their stopwords stand in for the short built-in lists
+    packed = {pack.name.lower(): pack.stopwords for pack in lang.PACKS.values()}
+    stopwords = {**{name: module.STOPWORDS for name, module in modules.items()}, **_OTHER_SETS, **packed}
     counts = Counter(words)
     share = {name: sum(counts[w] for w in items if w in counts) / len(words) for name, items in stopwords.items()}
     best = max(share, key=share.get)
@@ -155,7 +157,7 @@ def readability(text, levels, modules):
         if len(words) < 25:
             return []
         return [("review", "The language of the posting was not recognised. Check its requirements yourself.")]
-    if best not in modules:
+    if best not in modules and best not in packed:
         return [("review", f"The posting appears to be in {best.title()}. There are no wording rules for it, "
                            "so its requirements were not checked.")]
     if levels and levels.get(best, "none") == "none":

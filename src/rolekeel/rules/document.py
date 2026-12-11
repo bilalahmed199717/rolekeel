@@ -49,6 +49,15 @@ _HEADINGS = tuple((section, re.compile(pattern, re.I)) for section, pattern in (
                    r"du solltest dich bewerben|you should apply\b|(?:please )?apply if\b|you(?:'|’| wi)?ll (?:thrive|succeed)|you may be a (?:good |great )?fit)"),
 ))
 
+@functools.lru_cache(maxsize=1)
+def _all_headings():
+    """The headings of English and German, widened by the headings of every language pack."""
+    from . import lang  # a pack adds the way its language heads a section; imported late (packs read this module)
+    added = lang.headings()
+    return tuple((section, re.compile(f"(?:{pattern.pattern})|^(?:{'|'.join(added[section])})", re.I) if section in added else pattern)
+                 for section, pattern in _HEADINGS)
+
+
 _HEADING_START = re.compile(r"(?:your|our|dein\w*|ihr\w*|what|das|was|who|about|wen|wir|the ideal|du solltest|you should)\b", re.I)
 _BULLET = re.compile(r"^\s*(?:[-*•·‣▪◦►✓✔→]|\d{1,2}[.)])\s+")
 _DECORATION = re.compile(r"^[^\w]+|[^\w?!)]+$")
@@ -66,7 +75,7 @@ def _heading(line):
             words > 4 and not line.rstrip().endswith((":", "?")) and not text.isupper()
             and not _HEADING_START.match(text)):
         return None
-    for section, pattern in _HEADINGS:
+    for section, pattern in _all_headings():
         if pattern.search(text):
             return section
     # a title in capitals ends whatever came before it, even when it is not recognised

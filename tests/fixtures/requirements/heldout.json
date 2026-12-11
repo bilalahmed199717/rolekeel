@@ -1,0 +1,1355 @@
+{
+ "postings": [
+  {
+   "id": "h-en01",
+   "lang": "en",
+   "title": "Data Analyst",
+   "description": "What you bring\n- A degree in statistics, mathematics or economics\n- At least 4 years working as an analyst in e-commerce\n- Advanced English (C1) and basic German (A2)\nBonus points\n- PhD",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "mathematics and science",
+      "business"
+     ],
+     "m": true
+    },
+    {
+     "t": "years",
+     "n": 4,
+     "m": true,
+     "kw": "e-commerce"
+    },
+    {
+     "t": "language",
+     "lang": "english",
+     "cefr": "c1",
+     "m": true
+    },
+    {
+     "t": "language",
+     "lang": "german",
+     "cefr": "a2",
+     "m": true
+    },
+    {
+     "t": "degree",
+     "level": "doctorate",
+     "m": false
+    }
+   ],
+   "scenarios": [
+    {
+     "languages": {
+      "english": "b2",
+      "german": "none"
+     },
+     "decision": "NOT_BLOCKED"
+    }
+   ],
+   "areas_exact": false
+  },
+  {
+   "id": "h-en02",
+   "lang": "en",
+   "title": "Warehouse Operative",
+   "description": "Responsibilities\n- Pick, pack and load goods\nRequirements\n- Forklift licence\n- Willing to work early shifts and alternate weekends\n- Right to work in Ireland",
+   "expect": [
+    {
+     "t": "licence",
+     "name": "forklift licence",
+     "m": true
+    },
+    {
+     "t": "shifts"
+    },
+    {
+     "t": "auth"
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-en03",
+   "lang": "en",
+   "title": "Platform Engineer",
+   "description": "Requirements\n- Experience in building and running Kubernetes clusters\n- Experience in a data-driven environment\n- Experience of working with consumption-based pricing models in cloud billing\n- Knowledge of Terraform",
+   "expect": [
+    {
+     "t": "area",
+     "kw": "kubernetes clusters",
+     "m": true
+    },
+    {
+     "t": "area",
+     "kw": "pricing models",
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-en04",
+   "lang": "en",
+   "title": "Secondary School Teacher",
+   "description": "Requirements\n- Qualified Teacher Status (QTS)\n- Bachelor's degree in mathematics\n- Enhanced DBS check",
+   "expect": [
+    {
+     "t": "registration",
+     "m": true
+    },
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "mathematics and science"
+     ],
+     "m": true
+    },
+    {
+     "t": "check",
+     "name": "criminal record check",
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-en05",
+   "lang": "en",
+   "title": "Intern, Product",
+   "description": "Details\n- Internship of 6 months, 30 hours a week\n- You are a current student or have graduated within the last year",
+   "expect": [
+    {
+     "t": "hours",
+     "low": 30,
+     "high": 30
+    },
+    {
+     "t": "enrol"
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-en06",
+   "lang": "en",
+   "title": "Account Executive",
+   "description": "Requirements\n- 6 years of experience in enterprise software sales\n- MBA preferred\n- Must be a US citizen",
+   "expect": [
+    {
+     "t": "years",
+     "n": 6,
+     "m": true,
+     "kw": "software sales"
+    },
+    {
+     "t": "degree",
+     "level": "master",
+     "m": false
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-en07",
+   "lang": "en",
+   "title": "Civil Engineer",
+   "description": "Requirements\n- BE/B.Tech in Civil Engineering\n- Chartered status with the ICE is desirable\n- 3 to 5 years on infrastructure projects",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "engineering"
+     ],
+     "m": true
+    },
+    {
+     "t": "years",
+     "n": 3,
+     "m": true
+    },
+    {
+     "t": "registration",
+     "m": false
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-en08",
+   "lang": "en",
+   "title": "Customer Support",
+   "description": "Requirements\n- Fluent English; Spanish is a plus\n- Experience in e.g. Zendesk, Intercom or similar tools\n- Evening shifts, 4 days a week",
+   "expect": [
+    {
+     "t": "language",
+     "lang": "english",
+     "cefr": "c1",
+     "m": true
+    },
+    {
+     "t": "language",
+     "lang": "spanish",
+     "cefr": null,
+     "m": false
+    },
+    {
+     "t": "shifts"
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-de01",
+   "lang": "de",
+   "title": "Softwareentwickler Java",
+   "description": "Anforderungen:\n- Abgeschlossenes Studium der Informatik oder eine vergleichbare Qualifikation\n- Mindestens 4 Jahre Erfahrung in der Java-Entwicklung\n- Verhandlungssicheres Deutsch (C1) und gutes Englisch",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "computing"
+     ],
+     "m": true
+    },
+    {
+     "t": "years",
+     "n": 4,
+     "m": true,
+     "kw": "java"
+    },
+    {
+     "t": "language",
+     "lang": "german",
+     "cefr": "c1",
+     "m": true
+    }
+   ],
+   "scenarios": [
+    {
+     "languages": {
+      "german": "b1"
+     },
+     "decision": "NOT_BLOCKED"
+    },
+    {
+     "languages": {
+      "german": "none"
+     },
+     "decision": "BLOCKED"
+    }
+   ],
+   "areas_exact": false
+  },
+  {
+   "id": "h-de02",
+   "lang": "de",
+   "title": "Lagermitarbeiter",
+   "description": "Ihr Profil:\n- Staplerschein\n- Bereitschaft zur Schichtarbeit\n- Gültige Arbeitserlaubnis",
+   "expect": [
+    {
+     "t": "licence",
+     "name": "forklift licence",
+     "m": true
+    },
+    {
+     "t": "shifts"
+    },
+    {
+     "t": "auth"
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-de03",
+   "lang": "de",
+   "title": "Erzieher",
+   "description": "Qualifikation:\n- Staatlich anerkannter Erzieher\n- Erweitertes Führungszeugnis\n- Deutsch auf muttersprachlichem Niveau",
+   "expect": [
+    {
+     "t": "registration",
+     "m": true
+    },
+    {
+     "t": "check",
+     "name": "criminal record check",
+     "m": true
+    },
+    {
+     "t": "language",
+     "lang": "german",
+     "cefr": "native",
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-de04",
+   "lang": "de",
+   "title": "Praktikant Marketing",
+   "description": "Dein Profil:\n- Du studierst Marketing oder BWL\n- Etwa 20 Stunden pro Woche\n- Erfahrung in Social Media wäre schön",
+   "expect": [
+    {
+     "t": "enrol"
+    },
+    {
+     "t": "hours",
+     "low": 20,
+     "high": 20
+    },
+    {
+     "t": "area",
+     "kw": "social media",
+     "m": false
+    },
+    {
+     "t": "field",
+     "fam": [
+      "business",
+      "marketing and communication"
+     ],
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-de05",
+   "lang": "de",
+   "title": "Leiter Produktion",
+   "description": "Ihr Profil:\n- Master in Verfahrenstechnik\n- Mehrjährige Führungserfahrung in der Produktion\n- Englisch B2",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "master",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "engineering"
+     ],
+     "m": true
+    },
+    {
+     "t": "language",
+     "lang": "english",
+     "cefr": "b2",
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-fr01",
+   "lang": "fr",
+   "title": "Développeur web",
+   "description": "Compétences requises\n- Formation Bac+5 en informatique\n- Au moins 3 années d'expérience en développement web\n- Anglais technique (niveau B2)",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "master",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "computing"
+     ],
+     "m": true
+    },
+    {
+     "t": "years",
+     "n": 3,
+     "m": true,
+     "kw": "développement web"
+    },
+    {
+     "t": "language",
+     "lang": "english",
+     "cefr": "b2",
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-fr02",
+   "lang": "fr",
+   "title": "Aide-soignant",
+   "description": "Profil\n- Diplôme d'État d'aide-soignant\n- Disponible le week-end et la nuit\n- Français courant exigé",
+   "expect": [
+    {
+     "t": "registration",
+     "m": true
+    },
+    {
+     "t": "shifts"
+    },
+    {
+     "t": "language",
+     "lang": "french",
+     "cefr": "c1",
+     "m": true
+    }
+   ],
+   "scenarios": [
+    {
+     "languages": {
+      "french": "none"
+     },
+     "decision": "BLOCKED"
+    }
+   ],
+   "areas_exact": true
+  },
+  {
+   "id": "h-fr03",
+   "lang": "fr",
+   "title": "Chef de projet",
+   "description": "Votre profil\n- Diplôme d'une grande école ou Master\n- Expérience de 5 ans minimum en gestion de projet\n- La connaissance de l'allemand serait un atout",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "master",
+     "m": true
+    },
+    {
+     "t": "years",
+     "n": 5,
+     "m": true,
+     "kw": "gestion de projet"
+    },
+    {
+     "t": "language",
+     "lang": "german",
+     "cefr": null,
+     "m": false
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-fr04",
+   "lang": "fr",
+   "title": "Alternance gestionnaire",
+   "description": "Profil\n- Vous préparez une Licence ou un Master en gestion\n- Rythme : 3 jours en entreprise\n- Pas d'expérience demandée",
+   "expect": [
+    {
+     "t": "enrol"
+    },
+    {
+     "t": "field",
+     "fam": [
+      "business"
+     ],
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-fr05",
+   "lang": "fr",
+   "title": "Technicien de maintenance",
+   "description": "Profil\n- BTS ou DUT en maintenance industrielle\n- Habilitation électrique obligatoire\n- Permis B",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "vocational",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "engineering"
+     ],
+     "m": true
+    },
+    {
+     "t": "licence",
+     "name": "driving licence",
+     "m": true
+    },
+    {
+     "t": "check",
+     "name": "electrical authorisation",
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-es01",
+   "lang": "es",
+   "title": "Analista de datos",
+   "description": "Requisitos\n- Licenciatura o ingeniería en áreas afines a estadística\n- Mínimo 3 años de experiencia en análisis de datos\n- Inglés avanzado",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "mathematics and science"
+     ],
+     "m": true
+    },
+    {
+     "t": "years",
+     "n": 3,
+     "m": true,
+     "kw": "análisis de datos"
+    },
+    {
+     "t": "language",
+     "lang": "english",
+     "cefr": "c1",
+     "m": true
+    }
+   ],
+   "scenarios": [
+    {
+     "languages": {
+      "english": "none"
+     },
+     "decision": "BLOCKED"
+    }
+   ],
+   "areas_exact": true
+  },
+  {
+   "id": "h-es02",
+   "lang": "es",
+   "title": "Médico de familia",
+   "description": "Requisitos\n- Licenciado en Medicina\n- Colegiación obligatoria\n- Disponibilidad para guardias",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "health"
+     ],
+     "m": true
+    },
+    {
+     "t": "registration",
+     "m": true
+    },
+    {
+     "t": "shifts"
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-es03",
+   "lang": "es",
+   "title": "Auxiliar administrativo",
+   "description": "Requisitos\n- Bachillerato o Formación Profesional de grado medio\n- Experiencia previa en puestos similares valorable\n- Jornada de 30 horas semanales",
+   "expect": [
+    {
+     "t": "hours",
+     "low": 30,
+     "high": 30
+    },
+    {
+     "t": "area",
+     "kw": "puestos similares",
+     "m": false
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-es04",
+   "lang": "es",
+   "title": "Prácticas de ingeniería",
+   "description": "Requisitos\n- Estar matriculado en un máster universitario\n- No se pide experiencia\n- Beca de 25 horas a la semana",
+   "expect": [
+    {
+     "t": "enrol"
+    },
+    {
+     "t": "hours",
+     "low": 25,
+     "high": 25
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-es05",
+   "lang": "es",
+   "title": "Repartidor",
+   "description": "Requisitos\n- Permiso de conducir B en vigor\n- Residencia legal en España\n- Se valora experiencia en reparto",
+   "expect": [
+    {
+     "t": "licence",
+     "name": "driving licence",
+     "m": true
+    },
+    {
+     "t": "auth"
+    },
+    {
+     "t": "area",
+     "kw": "reparto",
+     "m": false
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-pt01",
+   "lang": "pt",
+   "title": "Programador",
+   "description": "Requisitos\n- Licenciatura em Engenharia Informática\n- Experiência mínima de 3 anos em desenvolvimento de software\n- Inglês fluente, alemão é uma mais-valia",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "computing",
+      "engineering"
+     ],
+     "m": true
+    },
+    {
+     "t": "years",
+     "n": 3,
+     "m": true,
+     "kw": "desenvolvimento"
+    },
+    {
+     "t": "language",
+     "lang": "english",
+     "cefr": "c1",
+     "m": true
+    },
+    {
+     "t": "language",
+     "lang": "german",
+     "cefr": null,
+     "m": false
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-pt02",
+   "lang": "pt",
+   "title": "Enfermeiro",
+   "description": "Requisitos\n- Licenciatura em Enfermagem\n- Cédula profissional da Ordem dos Enfermeiros\n- Disponibilidade para trabalho por turnos",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "health"
+     ],
+     "m": true
+    },
+    {
+     "t": "registration",
+     "m": true
+    },
+    {
+     "t": "shifts"
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-pt03",
+   "lang": "pt",
+   "title": "Motorista",
+   "description": "Requisitos\n- Carta de condução categoria C\n- CAM (Certificado de Aptidão Profissional)\n- Mínimo de 2 anos de experiência",
+   "expect": [
+    {
+     "t": "licence",
+     "name": "driving licence",
+     "m": true,
+     "cls": "C"
+    },
+    {
+     "t": "years",
+     "n": 2,
+     "m": true
+    },
+    {
+     "t": "check",
+     "name": "professional driver certificate",
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-pt04",
+   "lang": "pt",
+   "title": "Assistente comercial",
+   "description": "Requisitos\n- Ensino secundário completo\n- Domínio do português (nível C1)\n- Experiência em atendimento ao cliente é valorizada",
+   "expect": [
+    {
+     "t": "language",
+     "lang": "portuguese",
+     "cefr": "c1",
+     "m": true
+    },
+    {
+     "t": "area",
+     "kw": "atendimento ao cliente",
+     "m": false
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-it01",
+   "lang": "it",
+   "title": "Analista dati",
+   "description": "Requisiti\n- Laurea in Statistica o Matematica\n- Almeno due anni di esperienza nell'analisi dei dati\n- Ottima conoscenza dell'inglese",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "mathematics and science"
+     ],
+     "m": true
+    },
+    {
+     "t": "years",
+     "n": 2,
+     "m": true,
+     "kw": "analisi dei dati"
+    },
+    {
+     "t": "language",
+     "lang": "english",
+     "cefr": "c1",
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-it02",
+   "lang": "it",
+   "title": "Medico",
+   "description": "Requisiti\n- Laurea magistrale in Medicina e Chirurgia\n- Abilitazione all'esercizio della professione\n- Iscrizione all'Ordine dei Medici\n- Disponibilità a turni di guardia",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "master",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "health"
+     ],
+     "m": true
+    },
+    {
+     "t": "registration",
+     "m": true
+    },
+    {
+     "t": "shifts"
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-it03",
+   "lang": "it",
+   "title": "Cameriere",
+   "description": "Requisiti\n- Non è richiesta esperienza\n- Disponibilità nei weekend e la sera\n- Buona conoscenza dell'italiano",
+   "expect": [
+    {
+     "t": "shifts"
+    },
+    {
+     "t": "language",
+     "lang": "italian",
+     "cefr": null,
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-it04",
+   "lang": "it",
+   "title": "Tirocinio amministrazione",
+   "description": "Requisiti\n- Studente universitario o neolaureato\n- 20 ore settimanali\n- Gradita conoscenza del francese (B1)",
+   "expect": [
+    {
+     "t": "enrol"
+    },
+    {
+     "t": "hours",
+     "low": 20,
+     "high": 20
+    },
+    {
+     "t": "language",
+     "lang": "french",
+     "cefr": "b1",
+     "m": false
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-nl01",
+   "lang": "nl",
+   "title": "Data-analist",
+   "description": "Functie-eisen\n- Afgeronde hbo- of wo-opleiding richting statistiek of econometrie\n- Ten minste 2 jaar ervaring als data-analist\n- Vloeiend Nederlands en Engels",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "mathematics and science",
+      "business"
+     ],
+     "m": true
+    },
+    {
+     "t": "years",
+     "n": 2,
+     "m": true,
+     "kw": "data-analist"
+    },
+    {
+     "t": "language",
+     "lang": "dutch",
+     "cefr": "c1",
+     "m": true
+    },
+    {
+     "t": "language",
+     "lang": "english",
+     "cefr": "c1",
+     "m": true
+    }
+   ],
+   "scenarios": [
+    {
+     "languages": {
+      "dutch": "none",
+      "english": "c1"
+     },
+     "decision": "BLOCKED"
+    }
+   ],
+   "areas_exact": false
+  },
+  {
+   "id": "h-nl02",
+   "lang": "nl",
+   "title": "Tandarts",
+   "description": "Functie-eisen\n- Universitair diploma tandheelkunde\n- BIG-registratie als tandarts\n- Werkdagen: 3 dagen per week",
+   "expect": [
+    {
+     "t": "registration",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "health"
+     ],
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-nl03",
+   "lang": "nl",
+   "title": "Chauffeur",
+   "description": "Functie-eisen\n- Rijbewijs C en code 95\n- Minimaal 1 jaar ervaring\n- Verklaring omtrent gedrag (VOG)",
+   "expect": [
+    {
+     "t": "licence",
+     "name": "driving licence",
+     "m": true,
+     "cls": "C"
+    },
+    {
+     "t": "years",
+     "n": 1,
+     "m": true
+    },
+    {
+     "t": "check",
+     "name": "criminal record check",
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-nl04",
+   "lang": "nl",
+   "title": "Student-assistent",
+   "description": "Functie-eisen\n- Je volgt een bacheloropleiding\n- Gemiddeld 12 uur per week\n- Ervaring in het onderwijs is een pré",
+   "expect": [
+    {
+     "t": "enrol"
+    },
+    {
+     "t": "hours",
+     "low": 12,
+     "high": 12
+    },
+    {
+     "t": "area",
+     "kw": "onderwijs",
+     "m": false
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-nl05",
+   "lang": "nl",
+   "title": "Vertaler",
+   "description": "Functie-eisen\n- Master Vertalen of vergelijkbaar\n- Moedertaal Nederlands\n- Ervaring met vertaalsoftware is gewenst",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "master",
+     "m": true
+    },
+    {
+     "t": "language",
+     "lang": "dutch",
+     "cefr": "native",
+     "m": true
+    },
+    {
+     "t": "area",
+     "kw": "vertaalsoftware",
+     "m": false
+    }
+   ],
+   "scenarios": [
+    {
+     "languages": {
+      "dutch": "b2"
+     },
+     "decision": "BLOCKED"
+    }
+   ],
+   "areas_exact": false
+  },
+  {
+   "id": "h-pl01",
+   "lang": "pl",
+   "title": "Specjalista ds. kadr",
+   "description": "Wymagania\n- Wykształcenie wyższe, najlepiej kadry i płace\n- Min. 2 lata doświadczenia w kadrach i płacach\n- Język angielski komunikatywny",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "years",
+     "n": 2,
+     "m": true,
+     "kw": "kadrach"
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-pl02",
+   "lang": "pl",
+   "title": "Lekarz",
+   "description": "Wymagania\n- Ukończone jednolite studia magisterskie na kierunku lekarskim\n- Prawo wykonywania zawodu lekarza\n- Dyżury, praca w weekendy",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "master",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "health"
+     ],
+     "m": true
+    },
+    {
+     "t": "registration",
+     "m": true
+    },
+    {
+     "t": "shifts"
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-pl03",
+   "lang": "pl",
+   "title": "Magazynier",
+   "description": "Wymagania\n- Uprawnienia na wózki widłowe\n- Praca w systemie dwuzmianowym\n- Doświadczenie na podobnym stanowisku mile widziane",
+   "expect": [
+    {
+     "t": "licence",
+     "name": "forklift licence",
+     "m": true
+    },
+    {
+     "t": "shifts"
+    },
+    {
+     "t": "area",
+     "kw": "podobnym stanowisku",
+     "m": false
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-pl04",
+   "lang": "pl",
+   "title": "Staż w dziale IT",
+   "description": "Wymagania\n- Student informatyki\n- Około 20 godzin tygodniowo\n- Znajomość języka angielskiego B1",
+   "expect": [
+    {
+     "t": "enrol"
+    },
+    {
+     "t": "hours",
+     "low": 20,
+     "high": 20
+    },
+    {
+     "t": "field",
+     "fam": [
+      "computing"
+     ],
+     "m": true
+    },
+    {
+     "t": "language",
+     "lang": "english",
+     "cefr": "b1",
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-sv01",
+   "lang": "sv",
+   "title": "Controller",
+   "description": "Dina kvalifikationer\n- Examen i företagsekonomi eller liknande\n- Minst fyra års erfarenhet som controller\n- Mycket goda kunskaper i svenska och engelska",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "business"
+     ],
+     "m": true
+    },
+    {
+     "t": "years",
+     "n": 4,
+     "m": true,
+     "kw": "controller"
+    },
+    {
+     "t": "language",
+     "lang": "swedish",
+     "cefr": "c1",
+     "m": true
+    },
+    {
+     "t": "language",
+     "lang": "english",
+     "cefr": "c1",
+     "m": true
+    }
+   ],
+   "scenarios": [
+    {
+     "languages": {
+      "swedish": "none"
+     },
+     "decision": "BLOCKED"
+    }
+   ],
+   "areas_exact": false
+  },
+  {
+   "id": "h-sv02",
+   "lang": "sv",
+   "title": "Barnmorska",
+   "description": "Dina kvalifikationer\n- Barnmorskeexamen och legitimation\n- Villig att arbeta natt och helg\n- Svenska på C1-nivå",
+   "expect": [
+    {
+     "t": "registration",
+     "m": true
+    },
+    {
+     "t": "shifts"
+    },
+    {
+     "t": "language",
+     "lang": "swedish",
+     "cefr": "c1",
+     "m": true
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-sv03",
+   "lang": "sv",
+   "title": "Byggingenjör",
+   "description": "Dina kvalifikationer\n- Högskoleingenjör eller civilingenjör inom väg och vatten\n- B-körkort\n- Erfarenhet av projektering är meriterande",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "engineering"
+     ],
+     "m": true
+    },
+    {
+     "t": "licence",
+     "name": "driving licence",
+     "m": true
+    },
+    {
+     "t": "area",
+     "kw": "projektering",
+     "m": false
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": false
+  },
+  {
+   "id": "h-sv04",
+   "lang": "sv",
+   "title": "Sommarjobb",
+   "description": "Dina kvalifikationer\n- Du är minst 18 år och studerar\n- Ca 30 timmar per vecka under sommaren\n- Tidigare erfarenhet krävs inte",
+   "expect": [
+    {
+     "t": "enrol"
+    },
+    {
+     "t": "hours",
+     "low": 30,
+     "high": 30
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  },
+  {
+   "id": "h-sv05",
+   "lang": "sv",
+   "title": "Systemvetare",
+   "description": "Dina kvalifikationer\n- Kandidatexamen i systemvetenskap\n- Minst tre års erfarenhet av systemutveckling\n- Arbetstillstånd för Sverige",
+   "expect": [
+    {
+     "t": "degree",
+     "level": "bachelor",
+     "m": true
+    },
+    {
+     "t": "field",
+     "fam": [
+      "computing"
+     ],
+     "m": true
+    },
+    {
+     "t": "years",
+     "n": 3,
+     "m": true,
+     "kw": "systemutveckling"
+    },
+    {
+     "t": "auth"
+    }
+   ],
+   "scenarios": [],
+   "areas_exact": true
+  }
+ ],
+ "qualifications": [
+  {
+   "profile": {
+    "qualifications": [
+     "BE Mechanical"
+    ]
+   },
+   "need": "Diplôme d'ingénieur ou Licence exigé.",
+   "expect": "met"
+  },
+  {
+   "profile": {
+    "qualifications": [
+     "Laurea magistrale in Informatica"
+    ]
+   },
+   "need": "A master's degree is required.",
+   "expect": "met"
+  },
+  {
+   "profile": {
+    "qualifications": [
+     "M.Tech VLSI"
+    ]
+   },
+   "need": "Se requiere título universitario.",
+   "expect": "met"
+  },
+  {
+   "profile": {
+    "qualifications": [
+     "Licenciatura en Administración"
+    ]
+   },
+   "need": "Abgeschlossenes Studium erforderlich.",
+   "expect": "met"
+  },
+  {
+   "profile": {
+    "qualifications": [
+     "FSc Pre-Engineering"
+    ]
+   },
+   "need": "Bachelor's degree required.",
+   "expect": "not_unmet"
+  },
+  {
+   "profile": {
+    "qualifications": [
+     "Specialist diploma (5 year)"
+    ]
+   },
+   "need": "Master's degree required.",
+   "expect": "not_unmet"
+  },
+  {
+   "profile": {
+    "qualifications": [
+     "Diplom-Ingenieur (TU)"
+    ]
+   },
+   "need": "Master en informatique exigé.",
+   "expect": "met"
+  },
+  {
+   "profile": {
+    "qualifications": [
+     "Doktor nauk"
+    ]
+   },
+   "need": "PhD required.",
+   "expect": "not_unmet"
+  }
+ ]
+}

@@ -11,7 +11,7 @@ import re
 
 from .. import occupations, places, relevance
 from ..policy import POLICIES, severity
-from . import duties, needs
+from . import duties, guard, needs, qualifications
 from .common import NEGATED
 from .stated import COUNTRIES, highest_degree
 
@@ -39,8 +39,14 @@ class Facts:
                                      or "working-student" in [str(t).lower() for t in profile.get("employment_types", [])]):
             self.student = True
         self.level_said = "degree_level" in background
+        # the highest finished qualification on the ISCED scale, and whether every one of them was recognised: a
+        # qualification of a system this program does not know is a question, never proof that a degree is missing
+        finished = [q for q in self.qualifications if not _ONGOING.search(q)]
+        self.isced, self.all_recognised = qualifications.recognised(finished)
         # without a stated level, a degree among your qualifications shows at least that one
         held = ("none", "bachelor", "master", "doctorate")[highest_degree(profile)]
+        if held == "none" and (self.isced or 0) >= 4:
+            held = "vocational"
         self.level = DEGREE_LEVELS.index(str(background.get("degree_level", held)).lower())
         stated_fields = [str(f) for f in background.get("study_fields", [])]
         self.fields_said = "study_fields" in background
@@ -90,7 +96,7 @@ def _degree(need, facts):
     label = "vocational training" if wanted == "vocational" else f"{wanted} degree"
     if need.get("similar"):
         return TRANSFERABLE, f"a {label} or something comparable is asked; judge whether your background counts"
-    if facts.level_said or (wanted == "doctorate" and need.get("plain") and facts.qualifications):
+    if facts.level_said or (wanted == "doctorate" and need.get("plain") and facts.qualifications and facts.all_recognised):
         return UNMET, f"a completed {label} is asked and your profile shows none"
     return UNKNOWN, f"a {label} is asked; your profile does not show one", "background.degree_level"
 
@@ -173,11 +179,21 @@ def _area_status(need, facts):
     return TRANSFERABLE if {MET, TRANSFERABLE} & set(found) else UNKNOWN
 
 
+def _name(phrases, size=80):
+    """The areas of a finding as one phrase, shortened at a word and never in the middle of one."""
+    name = " / ".join(phrases)
+    if len(name) <= size:
+        return name
+    return name[:size].rsplit(" ", 1)[0].rstrip(" ,/-") + "..."
+
+
 def _experience_area(need, facts):
+    if not any(guard.plain(phrase) for phrase in need["areas"]):
+        return None  # nothing here reads as a field of work: no finding is better than a broken one
     tools = [needs.is_tool(phrase) for phrase in need["areas"]]
     # "experience with Git": a named tool is a skill, unless your profile states 0 years of it
     if all(tools) and not any(_is_zero(spellings, facts) for spellings in tools):
-        name = " / ".join(need["areas"])[:80]
+        name = _name(need["areas"])
         held = [_has_skill(spellings, facts) for spellings in tools]
         if any(held) if need.get("any_of", True) else all(held):
             return MET, f"you list {name}"
@@ -186,7 +202,7 @@ def _experience_area(need, facts):
         return {"type": "skill", "status": UNKNOWN, "why": f"your profile does not list {name}",
                 "fact": "background.experience"}
     status = _area_status(need, facts)
-    name = " / ".join(need["areas"])[:80]
+    name = _name(need["areas"])
     if status == MET:
         return MET, f"your experience covers {name}"
     if status == TRANSFERABLE:
@@ -221,7 +237,7 @@ def _experience_years(need, facts):
     enough = asked - facts.tolerance
     areas = need.get("areas")
     if areas:
-        name = " / ".join(areas)[:80]
+        name = _name(areas)
         none = {"type": "experience_area", "status": UNMET,
                 "why": f"experience in {name} is asked and your profile shows none"}
         any_of = need.get("any_of", True)

@@ -55,6 +55,10 @@ _CHECKS = {name: re.compile(words, re.I) for name, words in {
                                 r"belehrung vom gesundheitsamt",
     "first aid certificate": r"\bfirst aid\b(?=[^.;]{0,30}(?:certificat|course|training|qualif))|\b(?:paediatric|current) first aid|"
                              r"erste[- ]hilfe[- ](?:kurs|schein|nachweis|bescheinigung)",
+    "professional driver certificate": r"\bdriver (?:cpc|qualification card)\b|\bcpc\b(?=[^.;]{0,30}(?:driver|lorry|hgv|bus))|"
+                                       r"berufskraftfahrer\w*|fahrerqualifizierung\w*|\bcode ?95\b|\bykb\b|\bcqc\b|\bfimo\b|\bfco\b",
+    "electrical authorisation": r"electrical (?:safety )?(?:authori[sz]ation|certification)|elektrofachkraft|unterwiesene person|"
+                                r"habilitation [ée]lectrique",
     "security guard instruction (§ 34a)": r"§\s*34\s*a|sachkundeprüfung",
 }.items()}
 # what nearly every new employee shows or gets on the way in; the others are conditions of one job
