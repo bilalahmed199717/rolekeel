@@ -14,25 +14,49 @@ profile-based verdict of screening, and only a person can say whether related ex
 import re
 from datetime import date
 
-from . import discovery, documents, docxwriter, facts, letters, places, screening, skills, wording
+from . import conventions, discovery, documents, docxwriter, facts, letters, places, screening, skills, wording
 from .rules import stated
 from .schema import WorkspaceError
 
-SECTIONS = (("summary", "Profile"), ("skill", "Skills"), ("employment", "Experience"), ("project", "Projects"),
-            ("education", "Education"), ("qualification", "Qualifications"), ("language", "Languages"),
-            ("other", "Additional"))
-HEADINGS = {"en": dict(SECTIONS),
-            "de": {"summary": "Profil", "skill": "Kenntnisse", "employment": "Berufserfahrung", "project": "Projekte",
-                   "education": "Ausbildung", "qualification": "Zertifikate und Qualifikationen",
-                   "language": "Sprachen", "other": "Weiteres"}}
-_PRESENT = {"en": "present", "de": "heute"}
-_PROOFING = {"en": "", "de": "de-DE"}
+SECTIONS = (("personal", "Personal details"), ("summary", "Profile"), ("registration", "Registration and licences"),
+            ("skill", "Skills"), ("employment", "Experience"), ("project", "Projects"), ("education", "Education"),
+            ("qualification", "Qualifications"), ("language", "Languages"), ("other", "Additional"))
+HEADINGS = {
+    "en": dict(SECTIONS),
+    "de": {"personal": "Persönliche Daten", "summary": "Profil", "registration": "Zulassungen und Lizenzen",
+           "skill": "Kenntnisse", "employment": "Berufserfahrung", "project": "Projekte", "education": "Ausbildung",
+           "qualification": "Zertifikate und Qualifikationen", "language": "Sprachen", "other": "Weiteres"},
+    "fr": {"personal": "Informations personnelles", "summary": "Profil", "registration": "Inscriptions et autorisations d'exercer",
+           "skill": "Compétences", "employment": "Expérience professionnelle", "project": "Projets",
+           "education": "Formation", "qualification": "Certifications et qualifications", "language": "Langues",
+           "other": "Autres informations"},
+    "es": {"personal": "Datos personales", "summary": "Perfil", "registration": "Registros y licencias",
+           "skill": "Competencias", "employment": "Experiencia profesional", "project": "Proyectos",
+           "education": "Formación", "qualification": "Certificaciones y cualificaciones", "language": "Idiomas",
+           "other": "Otros datos"},
+    "pt": {"personal": "Dados pessoais", "summary": "Perfil", "registration": "Registos e licenças",
+           "skill": "Competências", "employment": "Experiência profissional", "project": "Projetos",
+           "education": "Formação", "qualification": "Certificações e qualificações", "language": "Idiomas",
+           "other": "Outras informações"},
+    "it": {"personal": "Dati personali", "summary": "Profilo", "registration": "Iscrizioni e abilitazioni",
+           "skill": "Competenze", "employment": "Esperienza professionale", "project": "Progetti",
+           "education": "Istruzione e formazione", "qualification": "Certificazioni e qualifiche", "language": "Lingue",
+           "other": "Altre informazioni"},
+    "nl": {"personal": "Persoonlijke gegevens", "summary": "Profiel", "registration": "Registraties en bevoegdheden",
+           "skill": "Vaardigheden", "employment": "Werkervaring", "project": "Projecten", "education": "Opleiding",
+           "qualification": "Certificaten en kwalificaties", "language": "Talen", "other": "Overig"}}
+_PRESENT = {"en": "present", "de": "heute", "fr": "à ce jour", "es": "actualidad", "pt": "atualidade", "it": "oggi",
+            "nl": "heden"}
 _SHORT_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-_ONGOING = ("present", "current", "ongoing", "today", "heute", "laufend")
+_ONGOING = ("present", "current", "ongoing", "today", "heute", "laufend", "à ce jour", "actuellement", "aujourd'hui",
+           "en cours", "actualidad", "actualmente", "atualidade", "atualmente", "em curso", "oggi", "in corso", "attuale",
+           "heden", "nu", "lopend")
 # "(m/w/d)" belongs to the advert, not to a letter's subject line
 _GENDER = re.compile(r"\s*\((?:(?:[mwfdx]|div)\s*[/|]\s*){1,3}(?:[mwfdx]|div|\*)\)|\s*\((?:all genders|gn)\)", re.I)
-_TONGUES = (r"english|englisch", r"german|deutsch", r"french|französisch", r"spanish|spanisch", r"dutch|niederländisch",
-            r"italian|italienisch")
+_TONGUES = (r"english|englisch|anglais|inglés|inglês|inglese|engels", r"german|deutsch|allemand|alemán|alemão|tedesco|duits",
+            r"french|französisch|français|francés|francês|francese|frans", r"spanish|spanisch|espagnol|español|espanhol|spagnolo|spaans",
+            r"dutch|niederländisch|néerlandais|neerlandés|neerlandês|olandese|nederlands",
+            r"italian|italienisch|italien|italiano|italiaans", r"portuguese|portugiesisch|portugais|portugués|português|portoghese|portugees")
 _REQUIREMENT_WORDS = frozenset("""years year experience required requirement requires least minimum must have degree
     related field certification certificate licence license full jahre erfahrung mindestens abgeschlossen
     vergleichbar""".split())
@@ -70,7 +94,7 @@ def _when(value, language):
     if not found:
         return value
     year, month = found.groups()
-    return f"{month}/{year}" if language == "de" else f"{_SHORT_MONTHS[int(month) - 1]} {year}"
+    return f"{month}/{year}" if language != "en" else f"{_SHORT_MONTHS[int(month) - 1]} {year}"
 
 
 def _period(item, language="en"):
@@ -82,7 +106,16 @@ def _period(item, language="en"):
 
 
 def language_of(text):
-    """"de" when a text is written in German, else "en". Counts ordinary words only."""
+    """The language of a posting among those a document can be written in; "en" when it does not say.
+    Counts ordinary words only."""
+    found = _german_or_english(text)
+    if found == "en":
+        other = wording.dominant(text)
+        return other if other in HEADINGS else "en"
+    return found
+
+
+def _german_or_english(text):
     words = re.findall(r"[^\W\d_]+", str(text).casefold())
     german = sum(w in _GERMAN for w in words)
     english = sum(w in _ENGLISH for w in words)
@@ -140,8 +173,8 @@ def _heading(item):
 def _text_of(item):
     # your wording in either language counts; never the organisation: an employer's name shows no skill
     return " . ".join(skills.statements({**item, "details": [
-        d for key in ("details", "details_de", "details_en") for d in item.get(key, [])],
-        "also": [*item.get("also", []), *(item[k] for k in ("name_de", "name_en") if item.get(k))]}))
+        d for key in ("details", *facts.LINE_WORDINGS) for d in item.get(key, [])],
+        "also": [*item.get("also", []), *(item[k] for k in facts.WORDINGS if k.startswith("name_") and item.get(k))]}))
 
 
 class _Posting:
@@ -160,7 +193,7 @@ class _Posting:
         for fact in (f for f in self.items if f["kind"] == "skill"):  # your other-language name of a skill
             key = next((k for k, names in self.vocabulary.items() if fact["name"] in names), None)
             if key:
-                self.vocabulary[key] += [fact[k] for k in ("name_de", "name_en")
+                self.vocabulary[key] += [fact[k] for k in facts.WORDINGS if k.startswith("name_")
                                          if fact.get(k) and fact[k] not in self.vocabulary[key]]
         self.base = wording.written_in(self.usable)
         text = "\n".join([self.vacancy["title"], self.vacancy["description"], *(f"{s}." for s in required)])
@@ -338,40 +371,131 @@ def _line(fact, names):
     return f'{label}: "{found}"' if found else label
 
 
-def _kind(item):
-    """A degree recorded as a qualification belongs under education."""
-    return "education" if item["kind"] == "qualification" and facts.is_degree(item["name"]) else item["kind"]
+def _kind(item, profession=""):
+    """A degree recorded as a qualification belongs under education; with a profession chosen, a registration or a
+    licence has a section of its own."""
+    if item["kind"] == "qualification" and facts.is_degree(item["name"]):
+        return "education"
+    if profession and item["kind"] in ("qualification", "other") and conventions.REGISTRATION.search(item["name"]):
+        return "registration"
+    return item["kind"]
 
 
-def _order(posting, chosen):
-    """-> (section kinds in the order shown, why). Profile and skills lead, languages close."""
+def _order(posting, chosen, region="INT", profession=""):
+    """-> (section kinds in the order shown, why). The region's (or profession's) order is the base; what the posting
+    asks for moves sections on top of it."""
     def named(kind):
         return {s for f in chosen.get(kind, []) for s in posting.hits(_text_of(f))}
 
-    middle, why = ["employment", "project", "education", "qualification"], []
-    if len(named("project")) > len(named("employment")):
-        middle[:2] = ["project", "employment"]
-        if chosen.get("project") and chosen.get("employment"):
-            why.append("projects come before jobs: they show more of the skills the posting names")
+    base = list(conventions.PROFESSIONS.get(profession, {}).get("order") or conventions.get(region)["order"])
+    for kind in ("registration",):
+        if kind not in base:
+            base.insert(1, kind)
+    base = ["personal", *[k for k in base if k != "personal"]]
+    why = []
+
+    def move(kind, to_front_of):
+        base.remove(kind)
+        base.insert(base.index(to_front_of), kind)
+
+    if len(named("project")) > len(named("employment")) and chosen.get("project") and chosen.get("employment"):
+        move("project", "employment")
+        why.append("projects come before jobs: they show more of the skills the posting names")
     if posting.early and chosen.get("education"):
-        middle.remove("education")
-        middle.insert(0, "education")
+        move("education", min((k for k in ("employment", "project") if k in base), key=base.index))
         why.append("education comes first: the posting is for students or early careers")
     wanted = [q.casefold() for q in posting.vacancy.get("required_qualifications", [])]
     if any(q in _text_of(f).casefold() for q in wanted for f in chosen.get("qualification", [])):
-        middle.remove("qualification")
-        middle.insert(0, "qualification")
+        first = min((k for k in ("employment", "project", "education") if k in base), key=base.index)
+        move("qualification", first)
         why.append("qualifications come first: the posting requires one you hold")
-    return ["summary", "skill", *middle, "language", "other"], why
+    if region != "INT" and not profession:
+        why.append(f"section order follows the usual one in {conventions.get(region)['label']}")
+    return base, why
+
+
+def _profession(value):
+    value = str(value or "").strip().lower()
+    if value not in conventions.PROFESSIONS:
+        raise WorkspaceError(f"Profession must be one of: {', '.join(k for k in conventions.PROFESSIONS if k) or ''}")
+    return value
+
+
+def _titles(language, region, profession):
+    """The section headings: the language's own, then (English only) the region's and the profession's wording."""
+    titles = dict(HEADINGS[language])
+    if language == "en":
+        if region == "GB":
+            titles["summary"] = "Personal profile"
+        titles.update(conventions.PROFESSIONS.get(profession, {}).get("headings", {}))
+    return titles
+
+
+def _marked(line, language, base):
+    said = wording.LANGUAGES.get(wording.guess(line) or base, "another language")
+    return (f"[Your own words (in {wording.LANGUAGES[language]}): this line is in {said}; write it yourself: "
+            f"{line.replace(']', ')')}]")
+
+
+def _to_translate(item, line, language, base, key):
+    return {"entry": _heading(item), "kind": item["kind"], "line": line, "written_in": wording.guess(line) or base,
+            "wanted": language, "field": f"{key}_{language}"}
+
+
+def _cv_blocks(name, contact, sections):
+    blocks = [("name", name), ("contact", " | ".join(contact))]
+    for title, entries in sections:
+        blocks.append(("heading", title))
+        for entry in entries:
+            if "details" in entry:  # the role and its dates on one line, the employer or school under it
+                blocks.append(("entry", entry["title"], entry.get("period", "")))
+                if entry["organisation"]:
+                    blocks.append(("org", entry["organisation"]))
+            else:
+                period = f"  ({entry['period']})" if entry.get("period") else ""
+                blocks.append(("text", entry["line"] + period))
+            blocks += [("bullet", d) for d in entry.get("details", entry.get("details_plain", []))]
+    return blocks
+
+
+def _convention(region, region_from, profession, language, chosen, sections, posting):
+    r = conventions.get(region)
+    shown = {key for key, _ in conventions.ITEMS if any(
+        re.search(rf"\b{pattern}\b", f["name"], re.I) for f in chosen.get("personal", [])
+        for pattern in _PERSONAL[key])}
+    pages = conventions.estimate_pages(_cv_blocks("", posting.contact(language), sections))
+    notes = conventions.advice(region, region_from, language, shown)
+    if pages > r["pages"][1] + 0.35:
+        notes.append(f"This CV is about {pages:.1f} pages long; {r['label']} usually expects {r['pages'][1]} at most. "
+                     "Word shows the real length: shorten it there or leave lines out of your facts.")
+    spelled = conventions.spelling_tag(region, language)
+    prof = conventions.PROFESSIONS.get(profession, {})
+    if profession and language != "en" and prof.get("headings"):
+        notes.append("Profession headings (for example \"Clinical experience\") exist in English only; this document "
+                     "keeps the standard headings of its language.")
+    if prof.get("hint"):
+        notes.append(prof["hint"])
+    return {"region": region, "label": r["label"], "chosen_from": region_from, "paper": r["paper"], "spelling": spelled,
+            "document": r["document"], "pages": list(r["pages"]), "estimated_pages": round(pages, 1),
+            "verified": sorted(r["verified"]), "sources": list(r["sources"]), "notes": notes}
+
+
+_PERSONAL = {"photo": ("photo",), "dob": ("date of birth", "born", "birth date", "geburtsdatum", "date de naissance",
+                                          "fecha de nacimiento", "data de nascimento", "data di nascita", "geboortedatum"),
+             "marital": ("marital status", "familienstand", "état civil", "estado civil", "stato civile", "burgerlijke staat"),
+             "nationality": ("nationality", "staatsangehörigkeit", "nationalité", "nacionalidad", "nacionalidade",
+                             "nazionalità", "nationaliteit")}
 
 
 def _notes(posting, chosen, rows, foreign, language):
     """What would make the next draft better. About your records only; nothing here goes into the document."""
     out = []
     if foreign:
-        other = "German" if language == "de" else "English"
+        other = wording.LANGUAGES[language]
         out.append(f"Not in {other}, and not translated for you: " + "; ".join(foreign)
-                   + f". Add the {other} wording to these facts, or change the draft before you send it.")
+                   + f". Each is replaced by a marked place, and approval waits until you have written it in {other} "
+                   "yourself (or record the wording once under \"Wording in other languages\" of that fact, or choose "
+                   "the language you wrote it in).")
     if not chosen.get("summary"):
         out.append("The CV opens without a profile text. Record a 'summary' fact in your own words to add one.")
     open_ended = [f["name"] for kind in ("employment", "project") for f in chosen.get(kind, [])
@@ -402,7 +526,7 @@ def _coverage(rows):
             "listed_only": [r["requirement"] for r in rows if r["where"] == "listed" and r["kind"] == "skill"]}
 
 
-def build(ws, vacancy_id, language=None):
+def build(ws, vacancy_id, language=None, region=None, profession=None):
     """-> {"vacancy", "name", "contact": [...], "language": "en"|"de", "sections": [(title, [entry])],
     "kinds": [kind of each section], "order_why": [text], "missing": [skill], "excluded": [fact],
     "why": [{"section", "item", "why"}], "left_out": [the same shape],
@@ -410,19 +534,23 @@ def build(ws, vacancy_id, language=None):
     "level": "required"|"named"|"nice to have", "evidence": [entry and your line]}], "conditions": see conditions(),
     "coverage": {"asked", "in_cv", "profile_only", "no_evidence", "shown_in_work", "listed_only"}, "notes": [text]}
 
-    `language` ("en" or "de") sets the headings; by default it follows the posting."""
+    `language` (a key of HEADINGS) sets the headings and the dates; by default it follows the posting. `region`
+    (a key of conventions.REGIONS or a country) sets the conventions; by default it follows the vacancy's country, then
+    your profile. `profession` (a key of conventions.PROFESSIONS) sets the section set."""
     posting = _Posting(ws, vacancy_id)
     language = str(language or posting.language).lower()
     if language not in HEADINGS:
         raise WorkspaceError(f"CV headings are available in: {', '.join(HEADINGS)}")
-    titles = HEADINGS[language]
+    region, region_from = conventions.choose(region, posting.vacancy, posting.profile)
+    profession = _profession(profession)
+    titles = _titles(language, region, profession)
     why, left_out, chosen = [], [], {}
 
     def note(rows, kind, item, reason):
         rows.append({"section": titles[kind], "item": _heading(item), "why": reason})
 
     for kind, _ in SECTIONS:
-        mine = [f for f in posting.usable if _kind(f) == kind]
+        mine = [f for f in posting.usable if _kind(f, profession) == kind]
         if kind in ("employment", "education"):
             mine = _newest(mine)
         elif kind != "language":
@@ -440,17 +568,25 @@ def build(ws, vacancy_id, language=None):
         if mine:
             chosen[kind] = mine
 
-    foreign, worded = [], {}
+    foreign, worded, translate = [], {}, []
     for kind, mine in list(chosen.items()):
         for item in mine:
             worded[id(item)], others = wording.localised(item, language, posting.base)
+            if kind == "personal":
+                continue  # a label and a value you chose; they are shown as you wrote them
             if kind == "summary" and others:  # a paragraph in the wrong language is left out rather than shown
                 note(left_out, kind, item, "it is only recorded in the other language")
                 foreign.append("your summary (left out)")
+                translate.append(_to_translate(item, item["name"], language, posting.base, "name"))
                 del chosen[kind]
-            else:
+            elif others:
+                # a line in another language is never left in the document: a marked place takes it, and approval
+                # waits until you have written that line yourself
+                worded[id(item)]["details"] = [_marked(d, language, posting.base) if d in others else d
+                                               for d in worded[id(item)]["details"]]
+                translate += [_to_translate(item, line, language, posting.base, "details") for line in others]
                 foreign += [f'"{line}"' for line in others]
-    order, order_why = _order(posting, chosen)
+    order, order_why = _order(posting, chosen, region, profession)
     sections, kinds, shown = [], [], []
     for kind in order:
         mine = chosen.get(kind, [])
@@ -467,6 +603,10 @@ def build(ws, vacancy_id, language=None):
             note(why, kind, item, reason or "recorded by you; nothing in it matches the posting")
         kinds.append(kind)
         said = [worded[id(item)] for item in mine]
+        if kind == "personal":
+            sections.append((titles[kind], [{"line": f"{f['name']}: {f['details'][0]}" if f.get("details") else f["name"]}
+                                            for f in said]))
+            continue
         if kind == "skill" or kind == "language" and not any(f.get("details") or _period(f) for f in mine):
             sections.append((titles[kind], [{"line": ", ".join(f["name"] for f in said)}]))
             continue
@@ -486,13 +626,16 @@ def build(ws, vacancy_id, language=None):
     held = skills.held(ws, posting.profile, posting.vocabulary)
     requirements = posting.requirements(shown)
     conditions = posting.conditions(shown)
+    notes = _notes(posting, chosen, requirements, foreign, language)
+    convention = _convention(region, region_from, profession, language, chosen, sections, posting)
     return {"vacancy": posting.vacancy, "name": str(posting.profile.get("name") or ""), "contact": posting.contact(language),
-            "language": language, "sections": sections, "kinds": kinds, "order_why": order_why,
+            "language": language, "region": region, "profession": profession, "translate": translate,
+            "convention": convention, "sections": sections, "kinds": kinds, "order_why": order_why,
             "missing": sorted(posting.asked - held, key=str.casefold),
             "excluded": [f["name"] for f in posting.items if f["status"] not in facts.CLAIMABLE],
             "why": why, "left_out": left_out, "requirements": requirements, "coverage": _coverage(requirements),
             "conditions": conditions,
-            "notes": _notes(posting, chosen, requirements, foreign, language)}
+            "notes": notes}
 
 
 def markdown(draft):
@@ -543,14 +686,16 @@ def report(draft):
     return lines
 
 
-def paper_for(profile):
-    """Letter where it is the usual size, otherwise A4."""
-    country = str(profile.get("location", {}).get("country", "")).upper()
+def paper_for(profile, region=""):
+    """The usual paper where the job is (see conventions); with no country anywhere, where you live."""
+    if region and region != "INT":
+        return conventions.get(region)["paper"]
+    country = conventions.country_code(profile.get("location", {}).get("country", ""))
     return "letter" if country in _LETTER_PAPER_COUNTRIES else "a4"
 
 
-def _choose(template, paper, profile):
-    template, paper = str(template or TEMPLATES[0]).lower(), str(paper or paper_for(profile)).lower()
+def _choose(template, paper, profile, region=""):
+    template, paper = str(template or TEMPLATES[0]).lower(), str(paper or paper_for(profile, region)).lower()
     if template not in TEMPLATES:
         raise WorkspaceError(f"Template must be one of: {', '.join(TEMPLATES)}")
     if paper not in PAPERS:
@@ -560,20 +705,27 @@ def _choose(template, paper, profile):
 
 def docx(draft, template="classic", paper="a4"):
     """-> the bytes of the CV as a one-column Word document."""
-    blocks = [("name", draft["name"]), ("contact", " | ".join(draft["contact"]))]
-    for title, entries in draft["sections"]:
-        blocks.append(("heading", title))
-        for entry in entries:
-            if "details" in entry:  # the role and its dates on one line, the employer or school under it
-                blocks.append(("entry", entry["title"], entry.get("period", "")))
-                if entry["organisation"]:
-                    blocks.append(("org", entry["organisation"]))
-            else:
-                period = f"  ({entry['period']})" if entry.get("period") else ""
-                blocks.append(("text", entry["line"] + period))
-            blocks += [("bullet", d) for d in entry.get("details", entry.get("details_plain", []))]
+    blocks = _cv_blocks(draft["name"], draft["contact"], draft["sections"])
     return docxwriter.document(blocks, template, paper, title=f"{draft['name']} - CV",
-                               language=_PROOFING[draft["language"]])
+                               language=conventions.spelling_tag(draft.get("region", "INT"), draft["language"]))
+
+
+def plain_text(blocks):
+    """The document as plain text for an application form's text box: no styles, one blank line between parts."""
+    out = []
+    for block in blocks:
+        kind, text = block[0], block[1]
+        if kind == "heading":
+            out += ["", text.upper()]
+        elif kind == "entry":
+            out.append(f"{text}" + (f" ({block[2]})" if len(block) > 2 and block[2] else ""))
+        elif kind == "bullet":
+            out.append(f"- {text}")
+        elif kind in ("body", "subject", "closing"):
+            out += ["", text]
+        else:
+            out.append(text)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip() + "\n"
 
 
 def _entry(posting, fact, language, today, most=letters.LINES):
@@ -623,7 +775,7 @@ def _letter_reference(ws, vacancy_id, vacancy):
     return "" if fetched and reference not in str(vacancy.get("description") or "") else reference
 
 
-def letter(ws, vacancy_id, today=None, language=None):
+def letter(ws, vacancy_id, today=None, language=None, region=None):
     """-> {"blocks": [...], "used": [{"section", "item", "why"}], "requirements": [...], "notes": [text]}
 
     See letters.py. The document check stops approval while a marked place is still there."""
@@ -632,6 +784,8 @@ def letter(ws, vacancy_id, today=None, language=None):
     name, vacancy = str(posting.profile.get("name") or ""), posting.vacancy
     if language not in letters.TEXT:
         language = language_of(vacancy.get("description", ""))
+    region, region_from = conventions.choose(region, vacancy, posting.profile)
+    reg = conventions.get(region)
     used, notes = [], []
 
     def use(item, section, reason):
@@ -665,14 +819,21 @@ def letter(ws, vacancy_id, today=None, language=None):
         tongues = []
 
     city = str(posting.profile.get("location", {}).get("city", ""))
-    written = letters.written_date(today, language)
+    style = reg["letter_date"] if language == "en" else ""
+    written = letters.written_date(today, language, style)
+    if region == "AT" and language == "de":
+        written = written.replace("Januar", "Jänner")
     place = str(vacancy.get("location") or "")
     body, shown_skills = letters.compose(
         language, title=title, company=vacancy["company"], place=_letter_place(place),
         reference=_letter_reference(ws, vacancy_id, vacancy),
-        date_line=f"{city}, {written}" if language == "de" and city else written, experience=experience,
+        date_line=(f"{city}, le {written}" if language == "fr" else f"{city}, {written}") if language != "en" and city
+        else written, experience=experience,
         education=education, extras=[worded(f) for f in held], tongues=[worded(f) for f in tongues],
-        vocabulary=posting.vocabulary, asked=posting.asked)
+        vocabulary=posting.vocabulary, asked=posting.asked,
+        overrides={k: reg[k][language] for k in ("hello", "bye") if language in reg[k]})
+    if region == "CH" and language == "de":  # Swiss German writes "ss", never "ß"
+        body = [(kind, text.replace("ß", "ss")) for kind, text in body]
     blocks = [("name", name), ("contact", " | ".join(posting.contact(language))), *body,
               ("signature", name), ("enclosure", letters.TEXT[language]["enclosure"])]
     for skill in shown_skills:
@@ -687,11 +848,14 @@ def letter(ws, vacancy_id, today=None, language=None):
     unshown = sorted(posting.asked - set(shown_skills), key=str.casefold)
     if unshown:
         notes.append("Asked for and not claimed in the letter, because no quoted line shows it: " + ", ".join(unshown))
-    if language == "de":
+    if language != "en":
         notes.append("Check job titles and degree names: they appear as you recorded them.")
+    notes += [n for n in conventions.advice(region, region_from, language) if "Letter layout" in n]
+    if reg["notes"]:
+        notes.append(reg["notes"][0])
     evidence = [f for f in posting.usable if f["kind"] == "skill" and posting.hits(_text_of(f))] + chosen + held
     return {"blocks": blocks, "used": used, "requirements": posting.requirements(evidence), "notes": notes,
-            "language": language, "blank": letters.TEXT[language]["blank"]}
+            "language": language, "region": region, "blank": letters.TEXT[language]["blank"]}
 
 
 def _save(ws, vacancy_id, filename, data, replace):
@@ -704,27 +868,29 @@ def _save(ws, vacancy_id, filename, data, replace):
     return ws.relative(target)
 
 
-def write(ws, vacancy_id, replace=False, template=None, paper=None, language=None):
+def write(ws, vacancy_id, replace=False, template=None, paper=None, language=None, region=None, profession=None):
     """Save the CV draft to documents/<id>/ and check it like any other document. Never overwrites unless asked."""
-    draft = build(ws, vacancy_id, language=language)
-    template, paper = _choose(template, paper, ws.profile())
+    draft = build(ws, vacancy_id, language=language, region=region, profession=profession)
+    template, paper = _choose(template, paper, ws.profile(), draft["region"])
     saved = _save(ws, vacancy_id, "cv-draft.docx", docx(draft, template, paper), replace)
     return {"file": saved, "preview": markdown(draft), "template": template, "paper": paper,
-            **{k: draft[k] for k in ("language", "order_why", "missing", "excluded", "why", "left_out",
+            "plain": plain_text(_cv_blocks(draft["name"], draft["contact"], draft["sections"])),
+            **{k: draft[k] for k in ("language", "region", "profession", "convention", "translate", "order_why", "missing", "excluded", "why", "left_out",
                                      "requirements", "conditions", "coverage", "notes")},
             "report": report(draft), "check": documents.check(ws, vacancy_id, ws.profile())}
 
 
-def write_letter(ws, vacancy_id, replace=False, template=None, paper=None, today=None, language=None):
+def write_letter(ws, vacancy_id, replace=False, template=None, paper=None, today=None, language=None, region=None):
     """Save the cover letter draft to documents/<id>/. Never overwrites unless asked."""
-    draft = letter(ws, vacancy_id, today=today, language=language)
-    template, paper = _choose(template, paper, ws.profile())
+    draft = letter(ws, vacancy_id, today=today, language=language, region=region)
+    template, paper = _choose(template, paper, ws.profile(), draft["region"])
     blocks = draft["blocks"]
     data = docxwriter.document(blocks, template, paper, title=f"{blocks[0][1]} - Cover letter",
-                               language=_PROOFING[draft["language"]])
+                               language=conventions.spelling_tag(draft["region"], draft["language"]))
     saved = _save(ws, vacancy_id, "cover-letter-draft.docx", data, replace)
     return {"file": saved, "preview": "\n\n".join(("- " if b[0] == "bullet" else "") + b[1] for b in blocks) + "\n",
             "template": template, "paper": paper, "used": draft["used"], "requirements": draft["requirements"],
-            "language": draft["language"], "notes": draft["notes"],
+            "language": draft["language"], "region": draft["region"], "notes": draft["notes"],
+            "plain": plain_text(blocks),
             "to_complete": [m for b in blocks for m in letters.MARKER.findall(b[1])],
             "check": documents.check(ws, vacancy_id, ws.profile())}

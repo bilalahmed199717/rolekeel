@@ -448,8 +448,9 @@ def command_data(args):
 def command_cv(args):
     ws = Workspace.open(args.workspace)
     write = cvgen.write_letter if args.letter else cvgen.write
+    more = {} if args.letter else {"profession": args.profession}
     result = write(ws, args.id, replace=args.replace, template=args.template, paper=args.paper,
-                   language=args.language)
+                   language=args.language, region=args.region, **more)
     out(f"Draft saved: {result['file']}  (built only from your facts; open it, check it, edit it)")
     for line in result.get("report", []):
         out(line)
@@ -779,7 +780,10 @@ def parser():
     add("cv", command_cv, "draft a tailored CV or cover letter from your fact registry", vid,
         (("--replace",), {"action": "store_true"}), (("--letter",), {"action": "store_true"}),
         (("--template",), {"choices": cvgen.TEMPLATES}), (("--paper",), {"choices": cvgen.PAPERS}),
-        (("--language",), {"choices": ("en", "de"), "help": "language of the draft; from the posting if left out"}))
+        (("--language",), {"choices": tuple(cvgen.HEADINGS), "help": "language of the draft; from the posting if left out"}),
+        (("--region",), {"help": "country or region whose conventions to follow (US, GB, DE, ...); from the vacancy if left out"}),
+        (("--profession",), {"choices": [k for k in cvgen.conventions.PROFESSIONS if k],
+                             "help": "section set for a profession (health, trades, education, ...)"}))
     add("guide", command_guide, "where to look for work in your country and profession, with public pages to open yourself",
         (("--country",), {"help": "two-letter code or name; default: from your profile"}),
         (("--profession",), {"help": "for example nurse, electrician, teacher; default: from your job titles"}))

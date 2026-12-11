@@ -23,6 +23,12 @@ Documents:
 - A second wording per fact in German or English (`name_de`, `details_de`, ...); language and country names follow the
   document's language.
 - The CV puts the employer under the role and no longer assembles a "Profile" line from your job titles.
+- Regional conventions as data (`conventions.py`, 21 regions: paper, dates, spelling, what is customary, section order,
+  salutation, length), chosen per application and defaulting to the vacancy's country; professions change the section
+  set; letters in English, German, French, Spanish, Portuguese, Italian and Dutch; local money formats (`money.py`).
+- A line in another language than the document is replaced by a marked place and blocks approval; Rolekeel never
+  translates. CV import reads French, Spanish, Portuguese, Italian and Dutch CVs and skips birth date, marital status
+  and ID lines. Plain-text export for application forms. `personal` facts for details you choose to include.
 Across occupations:
 
 - Shifts, weekends, on-call and fixed times, professional registration or state recognition, and checks (DBS,

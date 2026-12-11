@@ -269,7 +269,7 @@ async function aboutScreen(ctx) {
 }
 
 const state = {
-  lane: "", skillLane: "", template: "classic", paper: "", language: "", limit: 25, rows: 200,
+  lane: "", skillLane: "", template: "classic", paper: "", language: "", region: "", profession: "", limit: 25, rows: 200,
   query: { text: "", decision: "", status: "", relevance: "", freshness: "", arrangement: "", sort: "" }, started: false, drafts: new Map(),
   job: null, hideSearch: false, // the background search
   approving: "", kept: null, // an approval that is waiting, and answers kept after "No"
@@ -1319,16 +1319,26 @@ function draftCard(id, files, problems) {
   const template = select([["classic", "Classic"], ["modern", "Modern"]], state.template, {
     onchange: (e) => { state.template = e.target.value; },
   });
-  const paper = select([["", "From your country"], ["a4", "A4"], ["letter", "US Letter"]], state.paper, {
+  const paper = select([["", "From the country conventions"], ["a4", "A4"], ["letter", "US Letter"]], state.paper, {
     onchange: (e) => { state.paper = e.target.value; },
   });
-  const language = select([["", "From the posting"], ["en", "English"], ["de", "German"]], state.language, {
+  const options = state.documentOptions?.id === id ? state.documentOptions : null;
+  const language = select([["", "From the posting"], ...DOCUMENT_LANGUAGES], state.language, {
     onchange: (e) => { state.language = e.target.value; },
   });
+  const region = select([["", "From the vacancy's country" + (options ? " (" + (options.regions.find((r) => r[0] === options.default_region)?.[1] || "none set") + ")" : "")],
+    ...(options?.regions || [])], state.region, { onchange: (e) => { state.region = e.target.value; } });
+  const profession = select(options?.professions || [["", "General"]], state.profession, {
+    onchange: (e) => { state.profession = e.target.value; },
+  });
+  if (!options) api("/api/documents/options?id=" + encodeURIComponent(id)).then((o) => {
+    if (!state.documentOptions || state.documentOptions.id !== id) { state.region = ""; state.profession = ""; state.documentOptions = { ...o, id }; render(); }
+  }).catch(() => {});
   const make = (kind, noun, name, route) => actionButton(has(name) ? "Replace the " + noun.replace(/^a /, "") : "Draft " + noun, async () => {
     if (has(name) && !await ask("Overwrite " + name + "? Any edits you made in that file are lost.")) return;
     const here = stayingHere();
-    const r = await api(route, { id, replace: has(name), template: state.template, paper: state.paper, language: state.language });
+    const r = await api(route, { id, replace: has(name), template: state.template, paper: state.paper, language: state.language,
+      region: state.region, profession: state.profession });
     state.drafts.set(key(kind), r);
     if (here()) await changed("Draft saved as " + plain(r.file) + ".");
   }, null, "Drafting");
@@ -1336,6 +1346,17 @@ function draftCard(id, files, problems) {
     el("h3", { text: "Preview of " + plain(draft.file) + " as drafted" }),
     el("div", { class: "pre command", tabindex: "0", text: draft.preview }),
     draft.to_complete?.length ? [el("h3", { text: "To complete yourself" }), list(draft.to_complete)] : null,
+    draft.translate?.length ? [el("h3", { text: "Lines to write yourself in " + (DOCUMENT_LANGUAGES.find((l) => l[0] === draft.language)?.[1] || draft.language) }),
+      muted("These lines are in another language than the document. Rolekeel does not translate them for you. Open the entry under CV, add your own wording under \"Wording in other languages\", save, and draft again; or choose the language you wrote them in."),
+      list(draft.translate.map((t) => t.entry + ": \"" + t.line + "\" (written in " + (DOCUMENT_LANGUAGES.find((l) => l[0] === t.written_in)?.[1] || "another language") + ")"))] : null,
+    draft.convention ? [el("h3", { text: "Conventions: " + draft.convention.label }),
+      muted("Chosen from " + draft.convention.chosen_from + ". Paper " + draft.convention.paper.toUpperCase() + ", spelling " + draft.convention.spelling + ". Items marked \"customary, check\" are general knowledge, not read on an official page: look at a current local guide."),
+      list(draft.convention.notes)] : null,
+    draft.plain ? el("details", null, el("summary", { text: "Plain text for an application form" }),
+      el("div", { class: "pre command", tabindex: "0", text: draft.plain }),
+      el("div", { class: "row" }, actionButton("Copy the plain text", async () => {
+        await navigator.clipboard.writeText(draft.plain); message("Copied.");
+      }))) : null,
     draft.notes?.length ? [el("h3", { text: "Worth knowing" }), list(draft.notes)] : null,
     draft.coverage?.asked ? el("p", { text: "The posting names " + plural(draft.coverage.asked, "skill") + ": " + draft.coverage.in_cv
       + " in the draft, " + draft.coverage.profile_only + " only in your profile, " + draft.coverage.no_evidence + " with nothing recorded." }) : null,
@@ -1357,7 +1378,9 @@ function draftCard(id, files, problems) {
   return card("Tailored CV and cover letter",
     el("p", null, "Word files built from your recorded facts only, with what this posting names first. Edit your facts under ",
       link("cv", "CV"), "."),
-    el("div", { class: "fields" }, field("Design", template), field("Paper", paper), field("Language", language)),
+    el("div", { class: "fields" }, field("Design", template), field("Paper", paper, "Empty follows the country below."), field("Language", language),
+      field("Country conventions", region, "Date form, section order, salutation, what is customary."), field("Profession", profession, "Changes the sections of the CV (English headings).")),
+    options?.salary ? muted("Your salary minimum, written as it is in " + (options.regions.find((r) => r[0] === options.default_region)?.[1] || "that country") + ": " + options.salary + ". Nothing is added to a document.") : null,
     el("div", { class: "row" }, make("cv", "a CV", "cv-draft.docx", "/api/vacancy/cv"),
       make("letter", "a cover letter", "cover-letter-draft.docx", "/api/vacancy/letter"),
       has("cv-draft.docx") || has("cover-letter-draft.docx") ? folderButton(id) : null),
@@ -1657,7 +1680,9 @@ function careerCards(advice) {
 const KIND_LABELS = {
   summary: "Summary", education: "Education", employment: "Job", skill: "Skill", project: "Project",
   qualification: "Certificate or licence", language: "Language", other: "Other",
+  personal: "Personal detail (only if you want it on a CV)",
 };
+const DOCUMENT_LANGUAGES = [["en", "English"], ["de", "German"], ["fr", "French"], ["es", "Spanish"], ["pt", "Portuguese"], ["it", "Italian"], ["nl", "Dutch"]];
 const STATUS_LABELS = {
   verified: "Verified: a file shows it", confirmed: "Confirmed: I state it myself",
   inferred: "Inferred: not confirmed, do not claim", unsupported: "Unsupported: never claim",
@@ -1678,8 +1703,9 @@ function factEntry(item, data, open) {
     evidence: select([["", "None"], ...evidence], item.evidence || ""),
     note: input({ value: item.note || "" }),
   };
-  const wordings = ["de", "en"].map((code) => ({
+  const wordings = DOCUMENT_LANGUAGES.map(([code, label]) => ({
     code,
+    label,
     name: input({ value: item["name_" + code] || "" }),
     organisation: input({ value: item["organisation_" + code] || "" }),
     details: el("textarea", { rows: "3", value: joined(item["details_" + code]) }),
@@ -1720,12 +1746,12 @@ function factEntry(item, data, open) {
       field("Evidence file", f.evidence, "Needed for \"Verified\"."),
       field("Add an evidence file", upload, "A certificate or reference. A copy is kept on this computer."),
       field("Private note", f.note, "Never put into a CV.")),
-    el("details", null, el("summary", { text: "Wording in German or English (optional)" }),
-      muted("Nothing is translated for you. A document in German uses the German wording, one in English the English wording; fill in only the language you did not use above."),
-      wordings.map((w) => el("div", { class: "fields" },
-        field("Name in " + (w.code === "de" ? "German" : "English"), w.name),
-        field("Employer or school in " + (w.code === "de" ? "German" : "English"), w.organisation),
-        field("What you did, in " + (w.code === "de" ? "German" : "English"), w.details, "One line each.", "full")))),
+    el("details", null, el("summary", { text: "Wording in other languages (optional)" }),
+      muted("Nothing is translated for you, ever. A document in a language uses your wording in that language; fill in only the languages you write in, and only what you wrote yourself."),
+      wordings.map((w) => el("details", null, el("summary", { text: w.label }), el("div", { class: "fields" },
+        field("Name in " + w.label, w.name),
+        field("Employer or school in " + w.label, w.organisation),
+        field("What you did, in " + w.label, w.details, "One line each.", "full"))))),
     el("div", { class: "row" }, el("button", { type: "button", class: "quiet", text: "Remove this entry", onclick: () => node.remove() })));
   node.read = () => ({
     kind: f.kind.value, name: f.name.value.trim(), status: f.status.value, organisation: f.organisation.value.trim(),

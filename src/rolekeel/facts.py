@@ -15,12 +15,15 @@ import tomllib
 from . import storage
 from .schema import WorkspaceError
 
-KINDS = ("summary", "education", "employment", "skill", "project", "qualification", "language", "other")
+KINDS = ("summary", "education", "employment", "skill", "project", "qualification", "language", "other", "personal")
+# "personal": a detail that you choose to put on a CV where it is customary (a date of birth, a nationality, a
+# marital status). name is the label ("Date of birth"), details[0] the value. Nothing of the kind is ever added for you.
 STATUSES = ("verified", "confirmed", "inferred", "unsupported")
 CLAIMABLE = ("verified", "confirmed")
 # a second wording in German or English; documents in that language use it
-WORDINGS = ("name_de", "name_en", "organisation_de", "organisation_en")
-LINE_WORDINGS = ("details_de", "details_en")
+WORDING_LANGUAGES = ("de", "en", "fr", "es", "pt", "it", "nl")
+WORDINGS = tuple(f"{key}_{code}" for key in ("name", "organisation") for code in WORDING_LANGUAGES)
+LINE_WORDINGS = tuple(f"details_{code}" for code in WORDING_LANGUAGES)
 KEYS = ("kind", "name", "status", "evidence", "start", "end", "note", "also", "organisation", "details",
         *WORDINGS, *LINE_WORDINGS)
 
@@ -106,7 +109,7 @@ def starter(ws):
 
 
 def _names(item):
-    return [item["name"], *item.get("also", []), *(item[k] for k in ("name_de", "name_en") if item.get(k))]
+    return [item["name"], *item.get("also", []), *(item[k] for k in WORDINGS if k.startswith("name_") and item.get(k))]
 
 
 def not_claimable(ws):
