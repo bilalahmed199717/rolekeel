@@ -1,0 +1,171 @@
+ROLEKEEL PERSONAL USE LICENCE, version 0.1
+
+*** DRAFT - NOT LEGALLY REVIEWED ***
+
+This text is a proposal for review by a lawyer. It is not in force, it is not
+an offer, and it gives nobody any permission. Until the owner approves a final
+version, no permission to distribute the parts it is meant to cover is given.
+
+It does not affect the MIT Licence under which Rolekeel up to commit 8e7b8e3,
+including release v0.1.0, was published (section 2).
+
+
+In short (the numbered sections decide, not this summary)
+  - Free for your own job search and career. You may earn money from the job
+    you find or the work you do. No account, no subscription.
+  - Not allowed without written permission: using it for clients as a
+    recruitment or career business, selling it, hosting it for others for
+    money, white-labelling it, redistributing it commercially.
+  - Your data and your documents stay yours.
+
+
+1. Who and what
+
+1.1 "Licensor" is Bilal Ahmed Khanzada, Germany. [TO ADD: postal address and
+    contact e-mail]
+1.2 "You" are the natural person using Rolekeel.
+1.3 "Licensed Material" is those parts of a Rolekeel version that is
+    distributed with this licence in which the Licensor holds copyright or
+    another right that he can license. The Licensor does not claim that every
+    part of Rolekeel is protected by copyright, or that he is the only holder
+    of rights in it. This licence does not restrict what you may lawfully do
+    with a part that nobody holds rights in.
+
+
+2. What this licence does not cover
+
+2.1 Earlier versions. Everything contained in Rolekeel up to and including
+    commit 8e7b8e3 and release v0.1.0 was published under the MIT Licence.
+    Those permissions remain, including for the same material where it is
+    still part of a later version. Where this licence and the MIT Licence
+    differ for that material, you may rely on the MIT Licence.
+2.2 Third-party components and data keep their own licences, listed in
+    THIRD_PARTY_NOTICES.txt. Nothing here limits a right those licences give
+    you, and for those components their terms prevail.
+
+
+3. What you may do
+
+The Licensor grants you, free of charge, a non-exclusive, non-transferable
+right to:
+3.1 install and run Rolekeel on devices you control, for your Own Career
+    Purposes;
+3.2 make the copies that running, installing and backing it up require;
+3.3 change it for your own Own Career Purposes, without distributing the
+    changed version;
+3.4 pass on a complete and unchanged copy of an official Rolekeel release,
+    together with this licence and the notices, to another person, free of
+    charge and not as part of a product or service.
+    [OWNER DECISION: keep or delete 3.4]
+
+"Own Career Purposes" means your own job and training search, applications,
+career planning and career records, including looking for employment,
+self-employment or freelance work for yourself. Earning a salary, fees or
+other income from a position or work you obtain this way is expressly
+permitted, and so is using Rolekeel on a computer or during time for which an
+employer pays you, as far as your employer allows it and the use concerns your
+own career.
+
+
+4. What needs written permission
+
+Without the Licensor's prior written permission you may not, as far as the
+Licensed Material is concerned:
+4.1 use it to find, assess, place or advise candidates or clients, in
+    particular as a recruitment or staffing agency, a job placement service or
+    a paid career coaching service;
+4.2 sell, rent, lease or sublicense it, or distribute it or a changed version
+    for payment or as part of a commercial product or service;
+4.3 offer it to others as a hosted or managed service;
+4.4 offer it, or a product built from it, under another name or brand
+    (white-labelling);
+4.5 distribute a changed version.
+
+The Licensor may grant commercial licences, including exclusive ones, or
+transfer his rights, as he decides. A later licence or transfer does not take
+away a right already granted to you under this licence for a version you have
+received. [LAWYER: confirm the effect of section 33 UrhG and the wording]
+
+
+5. Your statutory rights
+
+Nothing in this licence limits a right that the law gives you and that cannot
+be excluded by contract. In particular, for computer programs under German law:
+5.1 the person entitled to use the program may make a backup copy where needed
+    to secure future use (section 69d (2) UrhG);
+5.2 may observe, study and test how it works in order to find the ideas and
+    principles behind it (section 69d (3) UrhG);
+5.3 may decompile it for interoperability under the conditions of section 69e
+    UrhG;
+5.4 may make the copies and changes needed for the intended use, including
+    correcting errors (section 69d (1) UrhG).
+Contract terms that contradict section 69d (2) or (3), or section 69e, are
+void (section 69g (2) UrhG). Consumers keep every mandatory right under the law
+of the country where they live.
+
+
+6. Your data and results
+
+The Licensor claims no right in the information you enter or in the CVs,
+letters, reports and records you create with Rolekeel, and you may use them for
+any purpose. Where such a result contains text that ships with Rolekeel (for
+example a template), you may use that text as part of the result.
+
+
+7. What Rolekeel does not do
+
+Rolekeel helps you check and keep track. It does not decide whether you are
+eligible for a job or allowed to work anywhere, it does not give legal advice,
+and its reading of a vacancy can be wrong. Read every posting and every
+document yourself before you send it. Job sources you add are third-party
+services with their own terms.
+
+
+8. Warranty and liability
+
+Rolekeel is provided free of charge.
+8.1 The Licensor is liable without limitation for damage caused
+    intentionally or by gross negligence, for injury to life, body or health
+    caused by negligence, where he has fraudulently concealed a defect or
+    given a guarantee, and wherever liability cannot be limited by law,
+    including under the Product Liability Act (Produkthaftungsgesetz).
+8.2 In all other cases the Licensor is not liable for damage caused by slight
+    negligence. This corresponds to the liability of a person who gives
+    something free of charge (sections 521, 523, 524 BGB).
+8.3 Claims for defects exist only as far as the law gives them for something
+    provided free of charge.
+8.4 Sections 8.1 to 8.3 apply equally to persons who help the Licensor perform
+    this licence.
+
+
+9. Microsoft components (Windows packages)
+
+The Windows packages contain Microsoft Distributable Code (for example the
+Visual C++ runtime) and the WebView2 loader. You may use them only as part of
+Rolekeel on Microsoft platforms. You may not change or remove Microsoft's
+copyright, trademark or patent notices, use Microsoft's trademarks to suggest
+that Microsoft endorses Rolekeel, or use that code in malicious, deceptive or
+unlawful programs. Anyone who passes Rolekeel on under section 3.4 passes on
+these conditions.
+
+
+10. End of the licence
+
+If you materially break this licence, your rights under it end. They are
+restored if you stop and remedy the breach within 30 days after you learn of
+it. Rights under the MIT Licence, third-party licences and statute are not
+affected.
+
+
+11. Changes, law
+
+11.1 This licence applies to the version of Rolekeel it was delivered with. The
+     Licensor cannot change it afterwards for that version without your
+     agreement. A later version may come with other terms.
+11.2 German law applies, excluding the UN Sales Convention. If you are a
+     consumer, mandatory protections of the country where you usually live
+     remain.
+
+
+NO ENFORCEMENT TECHNOLOGY. Rolekeel contains no activation, licence key, copy
+protection or telemetry for this licence.

@@ -23,6 +23,9 @@ Across occupations:
   eligible before to-be-checked.
 - A posting is read once, however many lists name it; large readings are faster. Remote job boards are only suggested
   for titles that are commonly done remotely; the school vacancies source for any education title in the UK.
+Licensing (draft, not legally reviewed): work added after commit `8e7b8e3` is not offered under the MIT Licence. An
+About screen shows the draft Rolekeel licence (PolyForm Noncommercial 1.0.0 plus additional terms, not approved, not in
+force), the earlier MIT text and the third-party notices, and the Windows package ships them. The package no longer picks up Universal C Runtime files from the build machine.
 
 Fixes after testing:
 

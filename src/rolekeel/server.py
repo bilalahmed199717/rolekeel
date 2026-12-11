@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from . import appstate, approvals, discovery, forms, notify, sandbox, schedule, service, storage_routes, window
+from . import appstate, approvals, discovery, forms, legal, notify, sandbox, schedule, service, storage_routes, window
 from .schema import WorkspaceError
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
@@ -43,6 +43,7 @@ def _int(value, default):
 
 GET = {
     "/api/ping": lambda ws, q: {},
+    "/api/about": lambda ws, q: legal.about(),
     "/api/overview": lambda ws, q: service.overview(ws),
     "/api/shortlist": lambda ws, q: service.daily_list(ws, q.get("lane"), _int(q.get("limit"), 25)),
     "/api/vacancies": lambda ws, q: service.vacancies(ws),

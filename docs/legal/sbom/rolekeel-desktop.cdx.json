@@ -1,0 +1,2321 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.5",
+ "version": 1,
+ "serialNumber": "urn:uuid:ec25d306-a839-56c2-b027-63b44a255471",
+ "metadata": {
+  "timestamp": "2026-12-11T00:47:23Z",
+  "component": {
+   "type": "application",
+   "name": "Rolekeel",
+   "version": "0.2.0.dev0"
+  },
+  "properties": [
+   {
+    "name": "rolekeel:build.stamp",
+    "value": "8b59d852f98b69f0d5a2667dfd8d60e1d6a0f9870d3ea1ca951797ef224629f4"
+   }
+  ]
+ },
+ "components": [
+  {
+   "type": "library",
+   "bom-ref": "bottle",
+   "name": "bottle",
+   "version": "0.13.5",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "bzip2",
+   "name": "bzip2",
+   "version": "unknown",
+   "licenses": [
+    {
+     "expression": "bzip2-1.0.6"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "cffi",
+   "name": "cffi",
+   "version": "2.1.1",
+   "licenses": [
+    {
+     "expression": "MIT-0"
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "_internal/_cffi_backend.cp311-win_amd64.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0b5c05bf3e9da14c33566d2c546fb7618ac7fc2b89365a66cfb1082ffe3d898d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "clr-loader",
+   "name": "clr-loader",
+   "version": "0.3.1",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "_internal/clr_loader/ffi/dlls/amd64/ClrLoader.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "07f62bcb1b70320f221ffb2cfc5ce6133815195f3e7cdb8d833222506188c2ac"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/clr_loader/ffi/dlls/x86/ClrLoader.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3128381d133f4ff746add70100cfef713ce2d78f2b12c02ec24ec453c5dfab0d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "cpython",
+   "name": "cpython",
+   "version": "3.11.15",
+   "licenses": [
+    {
+     "expression": "PSF-2.0"
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "_internal/_asyncio.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c4bfb5bcb17c62eaf56ef975e64608032620982e22ffafba56132fc5fa242560"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/_bz2.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7f4b304dffb1511b6fb09527251af3bcffc7051c975c9bfcedb35881375c108c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/_ctypes.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0e680b848f170b46bcf56438105e1f27a4ffef7980116e7a00d4d75c6421f151"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/_decimal.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7c4ec963b3f4f4ab99ab90ca476a498de94bf27756ec124d5910f2c7326f24f6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/_elementtree.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f5c1d8a3ed649686fdabdcbc8850e748ac0b2bf3559a1021bbfc8f6cf1b35f9d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/_hashlib.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b07c00d1a1aff73112e093e01a792076ada51bc15b9393fea6875cafdae5a290"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/_lzma.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "410d5caa8d87c78ebad8ab6751b664355b86821705be5b1a1a775e638d0812ab"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/_multiprocessing.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d7f498328487224eb9a8da1d8f17f19807a869322a41c51711d111d238c96b57"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/_overlapped.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "115b6d782672957c114a7ee63e6e14f7d227e400c280c1a55a88108d8fb7431b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/_queue.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "527504f2f57a233f7398b8744287d3dbbd9011d5232ff2014d8ab09818785f44"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/_socket.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "847d6f2aab096e9887104067387b0aff3c753862d8d635b7507be7e94e4406c3"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/_ssl.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9de3f5e2afa95be6e688698e3326b893e02e6df1f9dfc0ff21b81280176dc8c5"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/_uuid.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "6686c30d9fed855a3c8962c204cea654f22753b50004f00d2ec0326ffde7f84b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/base_library.zip",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "478f04ce7dbf2903b37a798a51612efb0795480bd1779dfdfa388f873320369b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "made by the build"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/pyexpat.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "af86e6ee6d73528c5022d010823eb40000a00a2e5f5fe9c2df1cd1410c426319"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/python311.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "79434e33ee4a548f5d5201478407531220f99b84132c9c760abb0ae60741450a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/select.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7fbd6e0eda8c2a751b5a34c3b510bd5b73b27ae236276dedaf6e1116ef355d8f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/unicodedata.pyd",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0012d5756d528593fbeb840cf14675aef1cabbf78cc749edb87a56e7538ae301"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "expat",
+   "name": "expat",
+   "version": "2.7.4",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "data",
+   "bom-ref": "geonames",
+   "name": "geonames",
+   "version": "2026-12-10",
+   "licenses": [
+    {
+     "expression": "CC-BY-4.0"
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/demo_data/places.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1f1f464e4ab19443e45d2152244f854887e04f002904faa30951d21b7857d68b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "inno-setup",
+   "name": "inno-setup",
+   "version": "6.7.3",
+   "licenses": [
+    {
+     "expression": "LicenseRef-Inno-Setup"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "libffi",
+   "name": "libffi",
+   "version": "unknown",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "_internal/libffi-8.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0eddec357e283bbc14f3f28731feac5fe802a38443a1b1566766fe94f362b47d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "liblzma",
+   "name": "liblzma",
+   "version": "unknown",
+   "licenses": [
+    {
+     "expression": "0BSD"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "libmpdec",
+   "name": "libmpdec",
+   "version": "2.5.1",
+   "licenses": [
+    {
+     "expression": "BSD-2-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "msvc-runtime",
+   "name": "msvc-runtime",
+   "version": "14.44.35211.0",
+   "licenses": [
+    {
+     "expression": "LicenseRef-Microsoft-Distributable-Code"
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "_internal/VCRUNTIME140.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "openssl",
+   "name": "openssl",
+   "version": "3.5.6",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "_internal/libcrypto-3-x64.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "96ce6573bb53df631f822045c5a92180faee3f9084e86c494b626a02f0959d03"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/libssl-3-x64.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "fd2f3f223840cb1550937ad87c9df864423eb9899f873d677a5c6e1a4e9fcc99"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "base Python installation"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "phonenumbers",
+   "name": "phonenumbers",
+   "version": "9.0.45",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "proxy-tools",
+   "name": "proxy-tools",
+   "version": "0.1.0",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pycparser",
+   "name": "pycparser",
+   "version": "3.12",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pyinstaller",
+   "name": "pyinstaller",
+   "version": "6.22.3",
+   "licenses": [
+    {
+     "expression": "GPL-2.0-or-later WITH Bootloader-exception"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pypdf",
+   "name": "pypdf",
+   "version": "7.3.1",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pythonnet",
+   "name": "pythonnet",
+   "version": "3.2.1",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "_internal/pythonnet/runtime/Python.Runtime.deps.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1df8757c717cda3d84ba1059d6c0c8d728a64013afcb2564f0edb5fe4582053f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/pythonnet/runtime/Python.Runtime.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "2ebd4492e28442ef1f1af587afe5b3a090c2ebfa220758ded4f1450f2a27f13a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/pythonnet/runtime/Python.Runtime.xml",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e4f896b8c692f79c55a766c4269c74d0bb2149a7fcef327c4eaf9faff8d28677"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pywebview",
+   "name": "pywebview",
+   "version": "6.2.1",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "_internal/webview/js/api.js",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "cb68b8bed427fa356aea26376e497552f55d91329c093c026a65230d074e2b27"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/webview/js/customize.js",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ed14d0b594266dfe3834cc8565b44a8157420432aeef4f733ab505bd6ed89b8a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/webview/js/finish.js",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "751443083dd1d2b2ef4142692f25bc4f6e04f8de4d82c455c73473700f00c8cb"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/webview/js/lib/dom_json.js",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "70fae2a8a8ebc790dc616aa7976074cedd802275c173c90ad4bf3bd14163f9c4"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/webview/js/lib/polyfill.js",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "481a08f5337a770acf49b38c2f58dd0c95f92bf9dbd92bf82b596836ea343ab5"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/webview/js/state.js",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "68ee87ec01563cbcab77a57704a32f19b47436c9d5e254bfba9675a51c132075"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/webview/lib/pywebview-android.jar",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3f9d3eeeda09ce58badbd742a981a463c067c339c8b4e70b404c00ebb4ec73a3"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/webview/lib/WebBrowserInterop.x64.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f6a646470f0e1058224a52e8e2e217501dca46939b30bfc9a5dd4dcdd43f088d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/webview/lib/WebBrowserInterop.x86.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4e527297fbea7c5a0419f3a6af307c2681787beb0bf0ef3fea849a7fd85a08dc"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "rolekeel",
+   "name": "rolekeel",
+   "version": "0.2.0.dev0",
+   "licenses": [
+    {
+     "expression": "LicenseRef-Rolekeel-Draft-PolyForm-NC-Plus AND MIT"
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/demo_data/documents/data-analyst-lumen/cover_letter.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8b642d696728330a426f078efdd05615be8a70890278f31124ed64dbaf539c64"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/demo_data/documents/data-analyst-lumen/cv.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "41cd5c1ba1be77b61e5ae93915637a071202a9bda0658630168a46a40219c8fb"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/demo_data/facts.toml",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ec0e03a1892273badf38879f12a9ab575de27519ff1a5f01e1e5feb6ad260bed"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/demo_data/profile.toml",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "424aa3a8bd8a9ff7e38a010ceceb2f7ba3284b0438d63ade88dfce3dfe84b166"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/demo_data/skills.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8585db7a3069fa5380e541b95d75bdb0086fe6a2db57ccb287193af242ec75b3"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/demo_data/template.toml",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a54201454b40b03803fa2bccf7ef89b26e75d1c7ba98fd3b5b923cfb0af321f6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/demo_data/tracker.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9766e404b8e0ee7f7d77fd4352bad03156017ee61855b163ee045e01ade4bdf0"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/demo_data/vacancies/analytics-intern-quillstone.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "583a6db10e72a75d1eea1a09ef3cb18e341e964d1e583a5696e66efa40e8df98"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/demo_data/vacancies/bi-developer-brightmoor.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "620a7fcec62e64bcc1ebb33265ec701fc581ac5c1b75aff09ee4f9b10eddadf6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/demo_data/vacancies/data-analyst-lumen.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "eb536fe57cd6a305d30884726db7429f149ee17c393e0abd4400bdd1f7fb089b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/demo_data/vacancies/ops-analyst-tidewell.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "416bd91bcc38f5749d9450ebc0893b7c845a434be66497f18a5156d2ed4d0278"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/demo_data/vacancies/reporting-nordwind.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "2892ddaf5445e615637a8dc936d12fd2555c0d62a34c72b40edb2897cf5c06af"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/webui/app.css",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4811dd2c1b3dae6160e29a28132572c6d3d6a708f60c2da9749af05e3298d36c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/webui/app.js",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "47e65e29574b4cc4e6d4e931439db0b21b1045891bb01bd86081b99d88fd018a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/rolekeel/webui/index.html",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3fa081966e2b4bb2450f93d9557c49cafe33271cdf22abf2668ad1523bbcaeee"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "repository source"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "build.stamp",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "52102f64166569d56f048515c0c723dcb4b0b890aae9c45cffbfe44f61817656"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/bottle.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0fe4561fd0d785702b679d8b9b640eb74043227e2a48f40764ecd55ddf4f89de"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/cffi.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "09f300308d477161b41a5f6406a03248ecc5441448ecbf9d271503a2edf3013a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/clr-loader.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b3ebcdff3e7ef238a50f38f8ff7edffc2bb1912f99b70ccd74bb923051faf856"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/expat.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "801939b76fddb7ef8932cd8351a37d7b1a919ba9fa63fb9e3ef77211ed3f0451"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/libffi.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "17b64dc60f3b6897a60f971e288b973f655c2edcdf08b25f3c3dd5549857881c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/liblzma.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "17d338b7095bd92cc17e2917397d0cbbac603e37839deafa70106dcf455e0606"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/libmpdec.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "fb0624fe0d791520d9405db63ba77e366f4af645cd6be60c7e585973ecbb01ad"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/Microsoft-WebView2-SDK.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7d22768a087b4c5fd7cdee584c9f95d01599790b2e94bfc600ecda15b4e44f33"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/OpenSSL.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7b43cc729ef78b1aaa8b0d04e9a4a384dd65c529f9cc4339efb97e86e5deaf7b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/phonenumbers.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "2757a9975c7175674fc65ebbddb955122d1aa4904d6850d2b17345534f7cd986"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/proxy-tools-MIT.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e91117a7750cea69b06b28bfcc171bcf48360b8995e55a41cc8a5b31a8ec510d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/proxy-tools.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a571218ecded7951cd04a2af758ef80b47d09fb47c675cff98349fc2dc951f4e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/pycparser.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "fe786cf52c069f8638d5bfe7c2f47385dfc068892ccb5f7aff55ae7f9e0417f6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/pyinstaller.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4c5b9864569e60a50dc771e82834d468d1c5b14303a77246f5e9bfa9a0abcc2a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/pypdf.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3a0c77d08cf68314d1c275ba75326ed14939b8512935126b16914cfc1bcf1d2d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/Python.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "886a0ead2d89030ee62dbff52b04e47ab91998341295bb9c56fb952b4e081c7a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/pythonnet.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e14c825dae723baa1ba28d2ee8eae59c056bb0b19990bec284e56b93563c74e5"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/pywebview.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e41a3c4e5d5c468268fbe15a65b8d65c7ad780a823f5e0ba4997af3e73c39cc7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/Rolekeel.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "019576de6311248244bfbdef5a0d0e8fa5b1e10271d7ef8693d814b7327351bf"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "licences/typing-extensions.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8608289b5f077b5b02da4f7700ca3bc2fe08687e12cf045c277fc7b4f35105d9"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "rolekeel-cli.exe",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7f074da8a981004b45e396ae2e3818cf75c5b3293256a2c53de6ccaede343169"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "made by the build"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "Rolekeel.exe",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a1d16952287eb2c4410943deefec1e65665a2c7814a57994c0cde151e926f2b8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "made by the build"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "rolekeel.ico",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "981cf2750d7207db42084ee74a01bb117fa46db37fe50fb58fce55289c78180b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "added after collection"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "typing-extensions",
+   "name": "typing-extensions",
+   "version": "4.16.0",
+   "licenses": [
+    {
+     "expression": "PSF-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "webview2-sdk",
+   "name": "webview2-sdk",
+   "version": "1.0.3856.49",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "_internal/webview/lib/Microsoft.Web.WebView2.Core.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8219a3135436c147f8eb02fb831e99596103eebc18b6d7b794ca93f4c67018a2"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/webview/lib/Microsoft.Web.WebView2.WinForms.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c48f8d729dc531288d2c53a6241effe7922ed1b947850b2442008a945c098c48"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/webview/lib/runtimes/win-arm64/native/WebView2Loader.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0937030efc718f3da77c5e0978fb5046e381d0bb7b01acaad31a535a1b588a33"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/webview/lib/runtimes/win-x64/native/WebView2Loader.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "eb5335edeaa6f2122c044e82aab2351dc8c9b4e0fe5e578c71922fb61be285e7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/webview/lib/runtimes/win-x86/native/WebView2Loader.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "04814b2c59314c6452d61b821a4a3a5c5f8e8577b55b985f6a7a4b59f8907ec5"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "build environment package"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "windows-ucrt",
+   "name": "windows-ucrt",
+   "version": "10.0.26100.1742 (WinBuild.160101.0800)",
+   "licenses": [
+    {
+     "expression": "LicenseRef-Microsoft-Distributable-Code"
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-console-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "88ace577a9c51061cb7d1a36babbbefa48212fadc838ffde98fdfff60de18386"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-datetime-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1bd81dfd19204b44662510d9054852fb77c9f25c1088d647881c9b976cc16818"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-debug-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "591358eb4d1531e9563ee0813e4301c552ce364c912ce684d16576eabf195dc3"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-errorhandling-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d56ce7b1cd76108ad6c137326ec694a14c99d48c3d7b0ace8c3ff4d9bcee3ce8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-fibers-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "91d249d7bc0e38ef6bcb17158b1fdc6dd8888dc086615c9b8b750b87e52a5fb3"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-fibers-l1-1-1.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "fc9d86cec621383eab636ebc87ddd3f5c19a3cb2a33d97be112c051d0b275429"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-file-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1ca895aba4e7435563a6b43e85eba67a0f8c74aa6a6a94d0fc48fa35535e2585"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-file-l1-2-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4cadbc0c39da7c6722206fdcebd670abe5b8d261e7b041dd94f9397a89d1990d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-file-l2-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "93c624b366ba16c643fc8933070a26f03b073ad0cf7f80173266d67536c61989"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-handle-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "39095f59c41d76ec81bb2723d646fde4c148e7cc3402f4980d2ade95cb9c84f9"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-heap-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8f105771b236dbcb859de271f0a6822ce1cb79c36988dd42c9e3f6f55c5f7eb9"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-interlocked-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "53b25e753ca785bf8b695d89dde5818a318890211dc992a89146f16658f0b606"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-kernel32-legacy-l1-1-1.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a9b13a1cd1b8c19b0c6b4afcd5bb0dd29c0e2288231ac9e6db8510094ce68ba6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-libraryloader-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7f39ba298b41e4963047341288cab36b6a241835ee11ba4ad70f44dacd40906c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-localization-l1-2-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "6ee44dd0d8510dc024c9f7c79b1b9fa88c987b26b6beb6653ddd11751c34e5dc"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-memory-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0512a35316ec9180437f86696a84c5c06a7e4e82e050055a656e5bf9fca206f9"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-namedpipe-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c05f1fffe3b5a2738ea54ce9485cca026fb9635f982626fba1e1dcc531897273"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-processenvironment-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c4eca98c3c67b6395d5b005b00ac1eb0318b86b23aa71035a44c2b1602befba9"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-processthreads-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "5ccb89e93d67bc3288d4e84649c5346e66e15e3d7cd65d989daf3f4cb584be9a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-processthreads-l1-1-1.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4ad565a8ba3ef0ea8ab87221ad11f83ee0bc844ce236607958406663b407333e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-profile-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7809160932f44e59b021699f5bc68799eb7293ee1fa926d6fcca3c3445302e61"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-rtlsupport-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9dc1e91e71c7c054854bd1487cb4e6946d82c9f463430f1c4e8d1471005172b1"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-string-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "60fc31d2a0c634412f529dba76af3b9bf991352877c6dae528186d3935704cfd"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-synch-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3a72b4f29f39a265d32ad12f0ce15dbf60129c840e10d84d427829ede45e78ad"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-synch-l1-2-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "efc1e4460984a73cf47a3def033af1c8f3b1dbc1a56cd27781d3aacf3e3330cb"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-sysinfo-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b203d862ddef1dd62bf623fc866c7f7a9c317c1c2ae30d1f52cb41f955b5698e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-sysinfo-l1-2-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "2703635d835396afd0f138d7c73751afe7e33a24f4225d08c1690b0a371932c0"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-timezone-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "33f4fddc181066fce06b2227bded813f95e94ed1f3d785e982c6b6b56c510c57"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-core-util-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "6eda016742a6171205a387a14b3c0b331841567740376f56768f8c151724207d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-crt-conio-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b762061b688aae679afe788904d2c9970f74a7dac98f3b42463d08f25e483d3f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-crt-convert-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ebb2ae5535a64f65daeab8235585114fc9dd2cf1a49f5852d446250b998b6ae4"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-crt-environment-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "17d63275d00bdd8670422b95bd264c532998e0a1b041079e54fce4b6b7a55819"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-crt-filesystem-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9a9e2a65a281644e368d0f272b95ba5f6b445d1c35910d06056c5ebeb77402db"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-crt-heap-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "bab9ac3ec83e380ae51e4295ef3bf2c738627812d3a49d1e713661abbc8dc57a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-crt-locale-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "bd14c67ea28e21d6257ad780a37122c9b5773f69e693f5db6bffaee4d839526e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-crt-math-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "606d66d82db562ea7979179d06486a0f94d079941d26b80a1e2c49d29959df6f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-crt-process-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f6156b1020380ec4f0e48577ebedaaef5fb1ab1f337d8b4e72e6a33a7567a9cc"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-crt-runtime-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c5902934d026d7e15fbe9917d474f3322846a41a25e66f4b2b1f758801879f4b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-crt-stdio-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a9c5a153d8c0286f9b41a2b1c65854ad9e6471b8755b7de87bae4470e60bcab6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-crt-string-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "25b8f83a7767211b11132775a0e27a45aa4ec8ab4e6572599f9c172ae3606b40"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-crt-time-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7c7f6393f06de11750adb09cc5698ae55cd9fb27b2e51e207286feb1b5b2b156"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/api-ms-win-crt-utility-l1-1-0.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d8ba5f17b9ffcbf3aeaf3fa1da226832d2fa90f81acce0cd669464e76ce434ac"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "_internal/ucrtbase.dll",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "2e5fb14b7bf8540278f3614a12f0226e56a7cc9e64b81cbd976c6fcf2f71cbfb"
+      }
+     ],
+     "properties": [
+      {
+       "name": "rolekeel:origin",
+       "value": "OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "zlib",
+   "name": "zlib",
+   "version": "1.3.1",
+   "licenses": [
+    {
+     "expression": "Zlib"
+    }
+   ]
+  }
+ ]
+}

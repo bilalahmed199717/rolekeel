@@ -1,0 +1,10 @@
+GeoNames place data (file rolekeel/demo_data/places.txt)
+
+Data from GeoNames (https://www.geonames.org, https://download.geonames.org/export/dump/),
+licensed under the Creative Commons Attribution 4.0 International Licence (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+Full legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Changed for Rolekeel: reduced to places of 15,000 people or more, to name, country,
+position and some spellings, plus names of countries and regions
+(scripts/build_places.py). GeoNames provides the data "as is", without warranty.

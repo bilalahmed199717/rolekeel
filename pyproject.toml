@@ -8,11 +8,14 @@ dynamic = ["version"]
 description = "Configurable, privacy-first, provider-independent employment toolkit with human approval built in."
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
-license-files = ["LICENSE"]
+# DRAFT, not legally reviewed, not in force: work after commit 8e7b8e3 is NOT MIT; the proposed terms are PolyForm
+# Noncommercial 1.0.0 plus additional terms (src/rolekeel/legal/). Earlier code is MIT. See LICENSING.md.
+license = "LicenseRef-Rolekeel-Draft-PolyForm-NC-Plus AND MIT"
+license-files = ["LICENSE", "LICENSING.md", "src/rolekeel/legal/*.txt"]
 authors = [{ name = "Bilal Ahmed Khanzada" }]
 keywords = ["job-search", "applications", "privacy", "human-in-the-loop", "ai-agents"]
 classifiers = [
+    "Private :: Do Not Upload",
     "Environment :: Console",
     "Programming Language :: Python :: 3",
     "Development Status :: 3 - Alpha",
@@ -40,4 +43,4 @@ version = { attr = "rolekeel.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-rolekeel = ["webui/*.html", "webui/*.css", "webui/*.js", "demo_data/*.toml", "demo_data/*.json", "demo_data/*.txt", "demo_data/vacancies/*.json", "demo_data/documents/*/*.md"]
+rolekeel = ["legal/*.txt", "webui/*.html", "webui/*.css", "webui/*.js", "demo_data/*.toml", "demo_data/*.json", "demo_data/*.txt", "demo_data/vacancies/*.json", "demo_data/documents/*/*.md"]

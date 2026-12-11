@@ -1,0 +1,15 @@
+name: A requirement was read wrongly
+description: A vacancy was shown eligible, blocked or for review and should not have been.
+labels: [screening]
+body:
+  - type: markdown
+    attributes:
+      value: "**Public page.** Rewrite the requirement in your own words. Do not copy the posting or name the employer."
+  - type: textarea
+    id: wording
+    attributes: {label: The requirement (rewritten) and its language}
+    validations: {required: true}
+  - type: textarea
+    id: result
+    attributes: {label: What Rolekeel showed and what it should show}
+    validations: {required: true}

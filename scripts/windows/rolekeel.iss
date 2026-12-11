@@ -30,6 +30,8 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
+; the DRAFT Rolekeel licence (PolyForm Noncommercial + additional terms), marked not legally reviewed and not in force:
+; not for publication in this state
 LicenseFile={#Source}\licences\Rolekeel.txt
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\Rolekeel.exe
