@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from . import appstate, approvals, boards, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
+from . import appstate, approvals, boards, storage, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
 from .schema import WorkspaceError
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
@@ -76,7 +76,7 @@ class Job:
     def __init__(self):
         self.lock = threading.Lock()
         self.state = {"running": False, "done": 0, "total": 0, "current": "", "sources": [], "error": "", "count": 0,
-                      "cancelling": False, "phase": ""}
+                      "cancelling": False, "phase": "", "folder": "", "stopped": False, "kept": 0}
 
     def snapshot(self):
         with self.lock:
@@ -101,7 +101,7 @@ class Job:
             if self.state["running"]:
                 return
             self.state.update(running=True, done=0, total=len(configuration[0]), current="", sources=[], error="",
-                              count=0, cancelling=False, phase="reading")
+                              count=0, cancelling=False, phase="reading", folder="", stopped=False, kept=0)
         boards.WATCH["stop"].clear()
         boards.WATCH["count"] = lambda n: self.update(count=n)
 
@@ -115,12 +115,16 @@ class Job:
                     for summary in found:
                         summary["titles"] = {i: f"{v['title']}, {v['company']}"
                                              for i in summary.get("added", []) for v in [ws.vacancy(i)]}
-                self.update(sources=found, done=len(configuration[0]))
+                asked = boards.WATCH["stop"].is_set() and (len(found) < len(configuration[0])
+                                                           or any(s.get("stopped") for s in found))
+                self.update(sources=found, done=len(configuration[0]), stopped=asked,
+                            kept=sum(s.get("listed", 0) for s in found if "resting_until" not in s))
                 self.update(current="reading the new postings")
                 with contextlib.suppress(Exception):  # only a head start: the lists read whatever is missing
                     service.daily_list(ws)
-            except (WorkspaceError, PermissionError, ValueError) as error:
-                self.update(error=str(error))
+            except (WorkspaceError, OSError, ValueError) as error:
+                self.update(error=storage.describe(ws.root, error),
+                            folder=str(ws.root) if storage.is_folder_error(error) else "")
             except Exception as error:  # the window must not spin for ever
                 report(f"{type(error).__name__}: {error}")
                 self.update(error="The run stopped unexpectedly. Nothing already saved is lost.")
@@ -352,12 +356,20 @@ class Handler(BaseHTTPRequestHandler):
     def _run(self, action):
         try:
             result = action()
-        except PermissionError as error:  # another run holds the workspace
-            return self._send(409, {"error": str(error)})
+        except OSError as error:
+            if storage.is_folder_error(error):  # the data folder refuses: one clear message, with the real folder
+                root = self.server.workspace.root
+                return self._send(403, {"error": storage.describe(root, error), "folder": str(root)})
+            if isinstance(error, PermissionError):  # another run holds the workspace
+                return self._send(409, {"error": str(error)})
+            if isinstance(error, WorkspaceError):
+                return self._send(400, {"error": str(error)})
+            if isinstance(error, FileNotFoundError):
+                return self._send(404, {"error": "That file does not exist."})
+            self.server.report(f"{type(error).__name__}: {error}")
+            return self._send(500, {"error": "Something went wrong. If this repeats, close Rolekeel and start it again."})
         except (WorkspaceError, ValueError) as error:
             return self._send(400, {"error": str(error)})
-        except FileNotFoundError:
-            return self._send(404, {"error": "That file does not exist."})
         except Exception as error:  # the window must say something
             self.server.report(f"{type(error).__name__}: {error}")
             return self._send(500, {"error": "Something went wrong. If this repeats, close Rolekeel and start it again."})

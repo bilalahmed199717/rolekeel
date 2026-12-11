@@ -36,12 +36,80 @@ def parse_xml(data):
 class NotWritable(WorkspaceError, OSError):
     """The data folder refuses a write. The text says where and why, and what to do. Also an OSError, so callers that
     already treat a failed write as one keep working."""
+    folder = reason = ""
+
+
+def _reason(error):
+    return (getattr(error, "reason", None) or getattr(error, "strerror", None) or str(error)
+            or type(error).__name__).rstrip(". ")
+
+
+def folder_message(folder, error):
+    """The one message for a data folder that refuses reading or writing: its real path, the reason, what to do."""
+    return (f"Rolekeel cannot write to the data folder {folder}: {_reason(error)}. "
+            "Choose another folder or fix its permissions.")
 
 
 def not_writable(folder, error):
-    reason = (getattr(error, "strerror", None) or str(error) or type(error).__name__).rstrip(". ")
-    return NotWritable(f"Rolekeel cannot write to the data folder {folder}: {reason}. "
-                       "Choose another folder or fix its permissions.")
+    caught = NotWritable(folder_message(folder, error))
+    caught.folder, caught.reason = str(folder), _reason(error)
+    return caught
+
+
+# What was last found out about each data folder: "" = usable, else the message. A probe makes one small file and
+# removes it again; it runs when a window starts, again at most every PROBE_EVERY seconds, and at every look while the
+# folder is known to be refusing. Opening a screen itself writes nothing.
+_FOLDER = {}
+_PROBED = {}
+PROBE_EVERY = 20.0
+_MISSING = (FileNotFoundError, NotADirectoryError)
+
+
+def is_folder_error(error):
+    """A refusal of the operating system (not a message that Rolekeel wrote itself, which has no error number)."""
+    return isinstance(error, NotWritable) or (isinstance(error, OSError) and error.errno is not None
+                                              and not isinstance(error, _MISSING))
+
+
+def require_readable(root):
+    """Raises NotWritable when the data folder cannot be listed: nothing in it can be shown then."""
+    try:
+        os.listdir(root)
+    except _MISSING:
+        return
+    except OSError as error:
+        _FOLDER[str(root)] = folder_message(root, error)
+        raise not_writable(root, error)
+
+
+def folder_problem(root):
+    """-> "" when the data folder can be written, else the message for the person."""
+    key = str(root)
+    if _FOLDER.get(key) == "" and time.monotonic() - _PROBED.get(key, 0) < PROBE_EVERY:
+        return ""
+    _PROBED[key] = time.monotonic()
+    try:
+        require_readable(root)
+        fd, probe = _temp_file(root, ".rolekeel-write-test.")
+        os.close(fd)
+        os.unlink(probe)
+    except NotWritable as error:
+        _FOLDER[key] = str(error)
+        return str(error)
+    except OSError as error:
+        _FOLDER[key] = folder_message(root, error)
+        return _FOLDER[key]
+    _FOLDER[key] = ""
+    return ""
+
+
+def describe(root, error):
+    """The words for any error: a folder that refuses becomes the one clear message (and is remembered as refusing);
+    anything else is its own text."""
+    if is_folder_error(error):
+        _FOLDER[str(root)] = folder_message(root, error)
+        return _FOLDER[str(root)]
+    return str(error)
 
 
 # the names of the temporary files this module makes: <file>.<8 random characters>.tmp

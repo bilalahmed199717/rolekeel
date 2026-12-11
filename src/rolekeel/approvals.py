@@ -23,6 +23,23 @@ _MOST_TRIED = 10  # documents: up to about a thousand combinations
 MINIMUM_ANSWER = 8  # characters: "ok" or "yes" is not an account of what was checked
 
 
+UNDERSTOOD = "I understand this may exclude me."
+# a "No" to one of these is allowed, once you have said that you understand what it means
+LEGAL_BARS = ("authorisation", "residence")
+
+
+def acknowledged_bars(eligibility):
+    """-> [(the blocking line, the open point that replaces it)] for your own "No" to a legal requirement (right to work,
+    residence). They stop nothing once you say that you understand them; until then the package is not approvable."""
+    found = []
+    for item in eligibility.get("requirements", []):
+        if item.get("answered") == "no" and item.get("type") in LEGAL_BARS and item.get("quote"):
+            point = f'You answered No to a legal requirement (right to work or residence): "{item["quote"][:150]}"'
+            found += [(text, point) for severity, text in eligibility["reasons"]
+                      if severity == "block" and text.endswith(f'"{item["quote"][:150]}"')]
+    return found
+
+
 def condition_key(text):
     return hashlib.sha256(text.encode()).hexdigest()[:8]
 
@@ -108,8 +125,9 @@ def review(ws, vacancy_id):
         blockers.append("profile.toml still describes the fictional demo person. Replace it with your own facts.")
     if str(profile.get("name") or "").strip() in ("", PLACEHOLDER_NAME):
         blockers.append("profile.toml has not been filled in yet.")
+    bars = acknowledged_bars(eligibility)
     if eligibility["decision"] == screening.BLOCKED:
-        blockers += [text for severity, text in eligibility["reasons"] if severity == "block"]
+        blockers += [text for severity, text in eligibility["reasons"] if severity == "block" and text not in dict(bars)]
     if duplicate["decision"] in duplicates.BLOCKING:
         blockers.append(f"Duplicate check: {duplicate['decision']}.")
     if tracker.records(ws) is None:
@@ -121,7 +139,7 @@ def review(ws, vacancy_id):
     if storage.damaged(ws.root / "discovery.json"):
         blockers.append("discovery.json is damaged, so it cannot be known whether this vacancy is recorded as closed. "
                         "Recover it first.")
-    conditions = [text for severity, text in eligibility["reasons"] if severity == "review"]
+    conditions = [text for severity, text in eligibility["reasons"] if severity == "review"] + [point for _, point in bars]
     if duplicate["decision"] == duplicates.NEEDS_REVIEW:
         seen = ", ".join(f"{e[0]} ({e[2]})" for e in duplicate["evidence"]) or duplicate.get("note", "")
         conditions.append(f"You may have applied to this before: {seen}.")
@@ -132,6 +150,7 @@ def review(ws, vacancy_id):
     return {"vacancy": vacancy, "eligibility": eligibility, "duplicate": duplicate, "documents": docs,
             "files": [ws.relative(p) for p in documents.folder_files(ws, vacancy_id)], "blockers": blockers,
             "conditions": [(condition_key(text), text) for text in conditions],
+            "legal_bars": [condition_key(point) for _, point in bars],
             "digest": package_digest, "line": approval_line(vacancy_id, package_digest)}
 
 
@@ -148,6 +167,11 @@ def approve(ws, vacancy_id, typed_line, *, answers=None, simulated=False, via="t
     if unanswered:
         raise WorkspaceError(f"{len(unanswered)} open question(s) are not answered, starting with: {unanswered[0]} "
                              "Nothing was approved.")
+    for key in package["legal_bars"]:
+        if UNDERSTOOD not in str(answers.get(key, "")):
+            raise WorkspaceError("You answered No to a legal requirement (right to work or residence). Say that you "
+                                 f"understand it may exclude you ({UNDERSTOOD}), or change the answer. "
+                                 "Nothing was approved.")
     if typed_line.strip() != package["line"]:
         raise WorkspaceError("The approval line does not match this package. Nothing was approved.")
     files = document_digests(ws, vacancy_id)

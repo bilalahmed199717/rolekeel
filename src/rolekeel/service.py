@@ -52,6 +52,7 @@ def statistics(ws, follow_up_days=14):
 
 
 def overview(ws):
+    storage.require_readable(ws.root)  # a folder that cannot be read is one clear message, not many raw ones
     problems = []
     try:
         profile = ws.profile()
@@ -89,7 +90,9 @@ def overview(ws):
     if not last:  # a reading that found nothing still counts as a reading
         stamps = [time.strftime("%Y-%m-%d", time.localtime(h["read_at"])) for h in state["sources"].values()
                   if isinstance(h.get("read_at"), (int, float))]
-        last = max([*stamps, (note or {}).get("at", "")[:10]], default="")
+        # a search that read nothing at all, because every source failed, is no reading
+        read_ok = note and note.get("failed", 0) < note.get("sources", 0) - note.get("resting", 0)
+        last = max([*stamps, (note or {}).get("at", "")[:10] if read_ok else ""], default="")
     try:
         choices = followups.load(ws, records or [])
     except WorkspaceError as error:
@@ -101,6 +104,7 @@ def overview(ws):
         "version": __version__, "demo": demo, "name": str(profile.get("name") or ""), "damaged": broken,
         "profile_filled": _filled(profile), "fictional": not demo and profile.get("name") in FICTIONAL_NAMES,
         "has_sources": discovery.has_sources(ws), "last_discovery": last, "last_search": note,
+        "folder_problem": storage.folder_problem(ws.root),
         "vacancies": len(ws.vacancy_ids()), "applications": stats["overall"]["applications"],
         "waiting": len(stats["pending"]), "follow_up": len(stats["follow_up"]), "problems": problems,
     }
@@ -354,7 +358,7 @@ _PREVIEW = 20_000
 
 # The open points that are a requirement of the posting get a Yes / Only related / No answer, like the rows of the vacancy
 # page; a "No" to a legal bar (right to work, residence) must say that you understand that it may exclude you.
-UNDERSTOOD = "I understand this may exclude me."
+UNDERSTOOD = approvals.UNDERSTOOD
 _QUOTE = re.compile(r'"(.*)"', re.S)
 _LEGAL = {"authorisation", "residence"}
 _LEGAL_WORDS = re.compile(r"authori[sz]ation|right to work|sponsor|visa|work permit|resident|must live|reside", re.I)
@@ -363,7 +367,8 @@ _LEGAL_WORDS = re.compile(r"authori[sz]ation|right to work|sponsor|visa|work per
 def question_kinds(package):
     """-> {condition key: {"type", "legal", "choices"}} for the open points that are a requirement of the posting."""
     open_items = [r for r in package["eligibility"].get("requirements", [])
-                  if r.get("status") in (compare.UNKNOWN, compare.TRANSFERABLE) and r.get("mandatory")]
+                  if (r.get("status") in (compare.UNKNOWN, compare.TRANSFERABLE) and r.get("mandatory"))
+                  or (r.get("answered") == "no" and r.get("type") in approvals.LEGAL_BARS)]
     found = {}
     for key, text in package["conditions"]:
         quoted = _QUOTE.search(text)
@@ -372,6 +377,9 @@ def question_kinds(package):
         if not kind:
             continue
         can = kind == "hours" or bool(item and item.get("routine"))
+        if key in package.get("legal_bars", ()):  # you already said No: all that is left is to say you understand it
+            found[key] = {"type": kind, "legal": True, "can": False, "choices": [["no", "No, I do not meet this."]]}
+            continue
         found[key] = {"type": kind, "legal": kind in _LEGAL, "can": can,
                       "choices": [["yes", "Yes, I can." if can else "Yes, I meet this."],
                                   *([] if can else [["partly", "Only related."]]),
