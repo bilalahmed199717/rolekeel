@@ -11,7 +11,11 @@ src/rolekeel/
   server.py       the window's local server (this computer only; no approve, submit or send route)
   webui/          the window's pages
   window.py       opens the window with an installed browser
-  places.py       countries named by a posting's location line
+  places.py       places a location line names; towns several countries share; regions
+  countries.py    country names in many languages, world regions with certain and arguable members
+  subdivisions.py states and provinces, as evidence for a shared town name
+  authorisation.py where you may work and on what terms (citizen, permanent, visa, sponsorship, limits)
+  picker.py       what the window's country, town and permission pickers ask the program
   cvgen.py        CV draft from recorded facts
   skills.py       skill gaps across your postings
   mail.py         read-only outcome suggestions

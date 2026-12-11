@@ -60,6 +60,15 @@ titles = []                # words or phrases, for example "sales"
 [test_scores]
 # ielts = 6.5              # also toefl, toeic, duolingo
 
+[authorisation.PT]         # one section per country where you may work, or would need sponsorship. Any country.
+# status = "visa"          # citizen | permanent | visa | sponsorship (you would need the employer to sponsor)
+# hours_per_week = 20      # limits, all optional: weekly hours, one employer, one sector, an end date.
+# employer = "Example Ltd" # A limit you do not meet, or an end date in the past, is a question for you, never a block.
+# sector = "education"
+# expires = "2027-03-31"
+# note = "renewal pending"
+# The window's "Right to work" rows write these sections; the older lists above keep working and are merged in.
+
 [authorisation_hours]      # a weekly limit of your permit. Stated hours within it give a note, with your permit
 # DE = 20                  # condition quoted, instead of a question. Leave it out if other limits matter too
 
@@ -475,6 +484,26 @@ text boxes) can be read in the wrong order or not at all.
 education, qualifications and languages. A skill is named only when a quoted line shows it. An English line that starts
 with a past tense gets "I" in front; nothing else is reworded. Why you want this job is a highlighted place for your own
 words, and the package cannot be approved until no such place is left.
+
+## Countries, towns and regions
+
+Rolekeel assumes no country. Anywhere a country is asked for you may write its name in almost any language
+("Germany", "Deutschland", "Allemagne", "德国") or its code; the window lists them as you type. The names come from
+Unicode CLDR (`demo_data/countries.txt`, built by `scripts/build_countries.py`; Unicode License v3). A name that
+fits two countries, or none, gets a question with suggestions.
+
+A town name several countries share ("Cambridge", "Birmingham", "Santiago", "Valencia") is never guessed. A state,
+province or country after it settles it ("Cambridge, MA", "Berlin, Connecticut"), as does the vacancy's recorded
+country; otherwise the question names the countries and says which of them is one where your profile lets you work. A
+town far larger than its namesakes ("London") may confirm a country but never excludes a posting. Towns come from the
+bundled GeoNames list (15,000 people or more), states from a short list for the countries where names are most shared.
+
+Remote scope is read in English, German, French, Spanish, Portuguese, Dutch and Italian, for worldwide, a country list,
+a region (EU, EEA, Europe, EMEA, MENA, GCC, ASEAN, APAC, LATAM, North America, Africa and others), where applicants must
+live, and the right to work. A region lists the members that are certainly in it and the arguable ones (is Turkey in
+"Europe"?); you are excluded only by a plain sentence that leaves you out, and an arguable member is a question. A
+wish, a negation or a condition ("ideally", "no need to live in", "si possible") restricts nobody. In `[regions]` and in
+a vacancy's `remote_countries` a region is still only what you list yourself.
 
 ## Search countries
 

@@ -2,6 +2,17 @@
 
 ## 0.2.0 (unreleased, development)
 
+Worldwide places and permission:
+
+- Countries by name in any language or by code, everywhere one is asked; towns, states and provinces give a specific
+  question when a town name is shared ("Which Cambridge: United Kingdom, Canada, United States or New Zealand?").
+- Remote scope, residence and right to work read in English, German, French, Spanish, Portuguese, Dutch and Italian;
+  regions such as GCC, ASEAN, MENA, LATAM and APAC, with arguable members as questions, never blocks.
+- Work permission per country with a status (citizen, permanent, visa, sponsorship) and optional limits: hours,
+  employer, sector, end date. The guided setup edits it as rows.
+- Removed the Germany, Austria and Switzerland special case for bare town names. One test changed with it:
+  `TownNames` in `test_window_additions` now tests `inferred_country` (no language or country is a default).
+
 Documents:
 
 - Facts can be proposed from a CV you already have (Word, PDF or text; English or German), to be confirmed one by one

@@ -1894,25 +1894,143 @@ const ARRANGEMENTS = [["onsite", "On site"], ["hybrid", "Hybrid"], ["remote", "R
 const EMPLOYMENT = [["full-time", "Full-time"], ["part-time", "Part-time"], ["internship", "Internship"],
   ["working-student", "Working student"], ["temporary", "Temporary"]];
 
+
+/* Countries, regions and towns are chosen by name, in any language; codes work too. The lists come from the program
+   itself (no online lookup). */
+let countryCache;
+const loadCountries = () => countryCache || (countryCache = api("/api/places/countries").catch(() => ({ countries: [], regions: [] })));
+let datalistNumber = 0;
+
+/* A text box that suggests country names and says what it understood ("Deutschland" -> Germany). */
+function countryBox(value, props) {
+  const options = el("datalist", { id: "countries-" + (++datalistNumber) });
+  const box = input({ ...props, value: value || "", list: options.id, autocomplete: "off" });
+  const note = el("small", { class: "muted", role: "status" });
+  loadCountries().then((d) => options.append(...d.countries.map((c) => el("option", { value: c.name, label: c.code }))));
+  let wanted = 0;
+  const check = async () => {
+    const text = box.value.trim();
+    const mine = ++wanted;
+    note.textContent = "";
+    if (!text) return;
+    const found = await api("/api/places/country?q=" + encodeURIComponent(text)).catch(() => null);
+    if (mine !== wanted || !found) return;
+    note.textContent = found.status === "ok" ? found.name + " (" + found.code + ")"
+      : found.message + (found.options.length && found.status === "unknown" ? "" : "");
+  };
+  box.addEventListener("change", check);
+  if (value) check();
+  return { node: el("div", { class: "pick" }, box, options, note), box, check };
+}
+
+/* A list of countries as removable chips; also accepts a region (EU, EMEA, GCC ...) and adds its countries. */
+function countryChips(initial, { regions } = {}) {
+  const chosen = [];
+  const row = el("div", { class: "chips" });
+  const picker = countryBox("", { placeholder: "Type a country, in any language" });
+  const message = el("small", { class: "muted", role: "status" });
+  const draw = () => {
+    row.replaceChildren(...chosen.map((c, i) => el("span", { class: "chip" }, c.label, " ",
+      el("button", { type: "button", class: "chip-x", "aria-label": "Remove " + c.label, text: "x",
+        onclick: () => { chosen.splice(i, 1); draw(); } }))));
+  };
+  const addCode = (code, label) => { if (!chosen.some((c) => c.code === code)) chosen.push({ code, label: label || code }); };
+  const addText = async (text) => {
+    text = text.trim();
+    if (!text) return;
+    const found = await api("/api/places/country?q=" + encodeURIComponent(text)).catch(() => null);
+    if (found && found.status === "ok") { addCode(found.code, found.name + " (" + found.code + ")"); message.textContent = ""; }
+    else {
+      const list = await loadCountries();
+      const region = regions && list.regions.find((r) => r.label.toLowerCase() === text.toLowerCase() || r.key === text.toLowerCase());
+      if (region) { region.members.forEach((c) => addCode(c, (list.countries.find((x) => x.code === c) || {}).name + " (" + c + ")")); message.textContent = region.label + " added: " + region.members.length + " countries. Remove any that do not apply."; }
+      else if (found) { addCode(text, text); message.textContent = found.message; if (found.status === "unknown") chosen.pop(); }
+    }
+    draw();
+  };
+  const add_ = el("button", { type: "button", text: "Add", onclick: async () => { await addText(picker.box.value); picker.box.value = ""; picker.node.querySelector("small").textContent = ""; } });
+  picker.box.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add_.click(); } });
+  const preset = regions ? el("select", { "aria-label": "Add a region" }, el("option", { value: "", text: "Add a region ..." })) : null;
+  if (preset) {
+    loadCountries().then((d) => preset.append(...d.regions.map((r) => el("option", { value: r.key, text: r.label }))));
+    preset.addEventListener("change", async () => { if (preset.value) { await addText(preset.value); preset.value = ""; } });
+  }
+  (initial || []).forEach((c) => addCode(c, c));
+  // codes shown as names once the list is known
+  loadCountries().then((d) => { chosen.forEach((c) => { const f = d.countries.find((x) => x.code === c.code); if (f) c.label = f.name + " (" + f.code + ")"; }); draw(); });
+  draw();
+  return { node: el("div", null, row, el("div", { class: "lang-row" }, picker.node, add_, preset), message),
+    values: () => chosen.map((c) => c.code), pending: () => picker.box.value.trim(), addText };
+}
+
+/* A town with its country: names a question when several countries share the town's name. */
+function townBox(value, getCountry) {
+  const options = el("datalist", { id: "towns-" + (++datalistNumber) });
+  const box = input({ value: value || "", list: options.id, autocomplete: "off" });
+  const note = el("small", { class: "muted", role: "status" });
+  let asked = 0;
+  box.addEventListener("input", async () => {
+    const mine = ++asked;
+    const found = await api("/api/places/search?q=" + encodeURIComponent(box.value.trim()) + "&country=" + encodeURIComponent(getCountry())).catch(() => null);
+    if (mine === asked && found) options.replaceChildren(...found.places.map((p) => el("option", { value: p.name, label: p.country_name })));
+  });
+  const check = async () => {
+    const mine = ++asked;
+    const found = await api("/api/places/check?city=" + encodeURIComponent(box.value.trim()) + "&country=" + encodeURIComponent(getCountry())).catch(() => null);
+    if (mine === asked && found) note.textContent = ["ambiguous", "conflict", "check"].includes(found.status) ? found.message : "";
+  };
+  box.addEventListener("change", check);
+  return { node: el("div", { class: "pick" }, box, options, note), box, check };
+}
+
+const PERMISSION = [["citizen", "I am a citizen"], ["permanent", "I am a permanent resident"], ["visa", "I hold a visa or permit"],
+  ["sponsorship", "I would need the employer to sponsor me"]];
+
+/* One row per country where you may work, or would need sponsorship, with the limits of the permission. */
+function authorisationRows(start) {
+  const rows = el("div", null);
+  const addRow = (row = {}) => {
+    const country = countryBox(row.country_name || row.country || "", { placeholder: "Country", "aria-label": "Country" });
+    const status = select(PERMISSION, row.status || "visa", { "aria-label": "Your status there" });
+    const hours = input({ type: "number", min: "0", step: "any", value: String(row.hours_per_week ?? ""), placeholder: "Hours a week", "aria-label": "Most hours a week", class: "narrow" });
+    const until = input({ type: "date", value: row.expires || "", "aria-label": "Valid until" });
+    const employer = input({ value: row.employer || "", placeholder: "Only for this employer", "aria-label": "Tied to one employer" });
+    const sector = input({ value: row.sector || "", placeholder: "Only in this sector", "aria-label": "Tied to one sector" });
+    const limits = el("div", { class: "lang-row" }, hours, until, employer, sector);
+    const node = el("div", { class: "auth-row" }, el("div", { class: "lang-row" }, country.node, status,
+      el("button", { type: "button", text: "Remove", onclick: () => node.remove() })), limits);
+    const sync = () => { limits.hidden = status.value === "citizen" || status.value === "permanent" || status.value === "sponsorship"; };
+    status.addEventListener("change", sync); sync();
+    node.read = () => ({ country: country.box.value.trim(), status: status.value, hours_per_week: hours.value, expires: until.value,
+      employer: employer.value.trim(), sector: sector.value.trim(), note: row.note || "" });
+    rows.append(node);
+  };
+  (start || []).forEach(addRow);
+  if (!rows.children.length) addRow();
+  return { node: el("div", null, rows, el("button", { type: "button", text: "Add a country", onclick: () => addRow() })),
+    values: () => [...rows.children].map((r) => r.read()).filter((r) => r.country) };
+}
+
 function guidedForm(values) {
   const f = {
     name: input({ value: values.name, required: true, autocomplete: "off" }),
     email: input({ type: "email", value: values.email, autocomplete: "off" }),
     phone: input({ value: values.phone, autocomplete: "off", placeholder: "+" }),
-    country: input({ value: values.country, placeholder: "DE or Germany" }),
-    city: input({ value: values.city }),
+    country: countryBox(values.country, { placeholder: "Germany, Deutschland, DE ...", "aria-label": "Country you live in" }),
+    city: null,
     relocate: select([["", "Not said"], ["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]], String(values.relocate || "").toLowerCase()),
-    work_authorisation: input({ value: values.work_authorisation.join(", "), placeholder: "DE, FR" }),
-    needs_sponsorship: input({ value: values.needs_sponsorship.join(", "), placeholder: "US, GB" }),
+    authorisations: authorisationRows(values.authorisations),
     years_experience: input({ type: "number", min: "0", step: "any", value: String(values.years_experience ?? "") }),
     skills: el("textarea", { rows: "7", value: values.skills.join("\n") }),
     qualifications: el("textarea", { rows: "4", value: values.qualifications.join("\n") }),
-    search_countries: input({ value: (values.search_countries || []).join(", "), placeholder: "DE, AT, NL" }),
+    search_countries: countryChips(values.search_countries, { regions: true }),
     exclude_employers: el("textarea", { rows: "3", value: (values.exclude_employers || []).join("\n") }),
     exclude_titles: el("textarea", { rows: "3", value: (values.exclude_titles || []).join("\n") }),
     screening_policy: select([["flexible", "Flexible: ask me about a missing degree or area"], ["balanced", "Balanced: exclude a missing degree or area (recommended)"],
       ["strict", "Strict: also exclude when the years are clearly short"]], values.screening_policy || "balanced"),
   };
+  f.city = townBox(values.city, () => f.country.box.value.trim());
+  f.country.box.addEventListener("change", () => f.city.check());
   const background = backgroundFields(values.background || {});
   const arrangements = checks(ARRANGEMENTS, values.arrangements);
   const employment = checks(EMPLOYMENT, values.employment_types);
@@ -1921,12 +2039,12 @@ function guidedForm(values) {
   if (!languages.children.length) languages.append(languageRow("english", ""), languageRow("german", ""));
   const collect = () => ({
     name: f.name.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(),
-    country: f.country.value.trim(), city: f.city.value.trim(), relocate: f.relocate.value,
-    work_authorisation: codes(f.work_authorisation.value), needs_sponsorship: codes(f.needs_sponsorship.value),
+    country: f.country.box.value.trim(), city: f.city.box.value.trim(), relocate: f.relocate.value,
+    authorisations: f.authorisations.values(),
     years_experience: f.years_experience.value, skills: lines(f.skills.value), qualifications: lines(f.qualifications.value),
     languages: Object.fromEntries([...languages.children].map((row) => row.read()).filter(([name, level]) => name && level)),
     // region names defined under Advanced are kept as written
-    search_countries: f.search_countries.value.split(/[,;]+/).map((x) => x.trim()).filter(Boolean).map((x) => x.length === 2 ? x.toUpperCase() : x),
+    search_countries: [...f.search_countries.values(), ...(f.search_countries.pending() ? [f.search_countries.pending()] : [])],
     arrangements: arrangements.values(), employment_types: employment.values(),
     exclude_employers: lines(f.exclude_employers.value), exclude_titles: lines(f.exclude_titles.value),
     screening_policy: f.screening_policy.value,
@@ -1939,14 +2057,12 @@ function guidedForm(values) {
       field("E-mail", f.email, "Used only to check your documents."),
       field("Phone", f.phone, "With + and the country code. Used only to check your documents."))),
     group("Where you are", el("div", { class: "fields" },
-      field("Country you live in", f.country, "Name or two-letter code, for example Germany or PK."),
-      field("City", f.city),
+      field("Country you live in", f.country.node, "Type the name in any language, or the code. Pick from the list."),
+      field("City", f.city.node, "Type the first letters. If several countries have a town of that name you are asked which."),
       field("Would you relocate?", f.relocate))),
     group("Right to work",
-      muted("Write only what is true today. Rolekeel knows no immigration law; it compares these lists with each posting. A country goes in one list, not both."),
-      el("div", { class: "fields" },
-        field("Countries where you may work now", f.work_authorisation, "Names or two-letter codes separated by commas."),
-        field("Countries where you need sponsorship", f.needs_sponsorship, "Where you could work only if the employer sponsors a visa."))),
+      muted("Write only what is true today, in any country. Rolekeel knows no immigration law and assumes none: it compares this list with each posting. Add the limits of a permit if it has any; a limit is only ever a question for you, never a refusal."),
+      f.authorisations.node),
     group("Languages",
       muted("Your level in each language: none, A1 to C2, or native. Enter \"none\" for a language you do not speak but see in postings."),
       languages,
@@ -1958,7 +2074,7 @@ function guidedForm(values) {
     group("Study, experience and licences", background.nodes),
     group("What you are looking for", muted("Tick or fill nothing where you have no preference. A job that does not fit these wishes is marked for review."),
       el("div", { class: "fields" },
-        field("Countries you want to work in", f.search_countries, "Names or two-letter codes separated by commas. Searches skip postings that are clearly elsewhere. Empty means anywhere."))),
+        field("Countries you want to work in", f.search_countries.node, "Names in any language, codes, or a region (EU, GCC, Latin America ...) to add its countries. Searches skip postings that are clearly elsewhere. Empty means anywhere."))),
     group("Kind of work place", arrangements.node),
     group("Kind of employment", employment.node),
     group("Leave out", el("div", { class: "fields" },

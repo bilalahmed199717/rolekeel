@@ -6,6 +6,7 @@ states where you may work, and anything the profile and the posting do not settl
 """
 import re
 
+from . import authorisation, countries
 from .rules import document, geography, needs, sections, stated, wording
 from .schema import GROUP_CODES, code, is_country_code
 
@@ -13,20 +14,25 @@ WORLDWIDE = ("worldwide", "anywhere", "global")
 
 
 def expand(tokens, regions):
-    """-> (country codes, names that are not defined, worldwide?)."""
+    """-> (country codes, names that are not understood, worldwide?). A token is a country in any language or a code,
+    "worldwide", or a name you defined under [regions] (yours come first). A region such as "EMEA" is never expanded
+    here, because who belongs to it is not this program's to say: define it under [regions]. (What a posting's own
+    sentence says about a region is read by `rules.geography`, with its certain and arguable members apart.)"""
     tokens = [tokens] if isinstance(tokens, str) else list(tokens or [])
-    defined = {name.lower(): [code(c) for c in members] for name, members in regions.items()}
-    countries, unknown, worldwide = set(), [], False
+    found, unknown, worldwide = set(), [], False
     for token in (str(t).strip() for t in tokens):
-        if token.lower() in WORLDWIDE:
+        if not token:
+            continue
+        kind = countries.resolve_token(token, regions)
+        if kind[0] == "worldwide":
             worldwide = True
-        elif token.lower() in defined:
-            countries.update(defined[token.lower()])
-        elif is_country_code(token):
-            countries.add(code(token))
-        elif token:
+        elif kind[0] == "country":
+            found.add(kind[1])
+        elif kind[0] == "custom":
+            found |= {code(c) for c in kind[1]}
+        else:
             unknown.append(token.upper() if code(token) in GROUP_CODES else token)
-    return countries, unknown, worldwide
+    return found, unknown, worldwide
 
 
 _HOURS = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]\d{1,2})?)(?:\s*(?:-|–|to|bis)\s*(\d{1,2}(?:[.,]\d{1,2})?))?"
@@ -83,25 +89,12 @@ def inferred_country(vacancy):
         return ""
     if not _understood(vacancy):
         return ""
-    found = places.named(line)
-    if found:
-        return next(iter(found)) if len(found) == 1 else ""
-    return _town_country(line, vacancy.get("description", ""))
-
-
-def _town_country(line, description):
-    """The country of a bare town name, from the offline place list. Used only to confirm, never to exclude: the name
-    must belong to one country only, or be a German-speaking town (its largest bearer) in a posting written in German."""
-    from . import area
-
-    found = area.lookup(line.strip())
-    if not found:
-        return ""
-    countries = {place[1] for place in found}
-    if len(countries) == 1:
-        return countries.pop()
-    german = len(re.findall(r"\b(?:und|oder|mit|für|wir|du|sie|deine|ihre)\b", description, re.I)) >= 8
-    return found[0][1] if german and found[0][1] in ("DE", "AT", "CH") else ""
+    found = places.resolve(line)
+    if found and all(one["status"] in ("resolved", "likely") for one in found):
+        lead = {one["countries"][0] for one in found}
+        if len(lead) == 1:
+            return next(iter(lead))
+    return ""
 
 
 _IN_OFFICE = re.compile(r"\bim büro\b|\boffice[- ]based\b|\bin[- ]office\b|\bin (?:our|the) (?:[\w-]+ )?office\b", re.I)
@@ -153,6 +146,7 @@ def _out_of_reach(vacancy, home, residence, arrangement):
 
 
 def reasons(vacancy, profile):
+    profile = authorisation.normalise(profile)
     home = profile.get("location", {})
     residence = code(home.get("country"))
     relocate = str(home.get("relocate", "")).lower()
@@ -168,6 +162,7 @@ def reasons(vacancy, profile):
     hours = weekly_hours(vacancy)
 
     def condition(place):
+        found.extend(authorisation.limits(profile, place, vacancy, hours))
         limit = limits.get(place)
         if limit is not None and hours is not None and hours <= limit:
             other = f" Your permit note still applies: {conditions[place]}" if place in conditions else ""
@@ -211,7 +206,8 @@ def reasons(vacancy, profile):
         elif eligible_place:
             pass
         elif unknown:
-            found.append(("review", f"Remote from {', '.join(unknown)}, which is not defined in [regions]."))
+            found.append(("review", f"Remote from {', '.join(unknown)}, which is not defined in [regions] "
+                                    "(a region is only what you list there)."))
         elif not residence:
             found.append(("review", "Remote only from certain countries; add [location] country to your profile."))
         else:
@@ -241,7 +237,24 @@ def reasons(vacancy, profile):
         found.append(("note", f'No country is recorded; its location names {residence}, where you live and may work.'))
         condition(residence)
     elif not country:
-        found.append(("review", "No country given, so work authorisation cannot be checked."))
+        from . import places
+
+        line = str(vacancy.get("location") or "")
+        asked = places.assess(line, "", profile)
+        read = [one for one in places.resolve(line) if one["countries"]]
+        if asked:
+            found.append(asked)
+        elif len(read) == 1 and read[0]["status"] in ("resolved", "likely") and not _REMOTE_CUE.search(line):
+            where = read[0]["countries"][0]
+            if where in authorised:  # the posting itself was not understood, so the line alone does not clear it
+                found.append(("review", f'No country is recorded; the location "{line[:60]}" reads as '
+                                        f"{countries.name(where)}, but nothing else in the posting could be read to confirm it."))
+            else:
+                found.append(("review", f'No country is recorded; the location "{line[:60]}" is in {countries.name(where)}, '
+                                        "where your profile does not confirm work authorisation."))
+        else:
+            found.append(("review", "No country given, so work authorisation cannot be checked."
+                          + (f' The location "{line[:60]}" is not a place I could place.' if line else "")))
     elif not is_country_code(country):
         found.append(("review", f"'{vacancy.get('country')}' is not a two-letter country code, so work authorisation "
                                 "cannot be checked."))
@@ -256,6 +269,8 @@ def reasons(vacancy, profile):
         else:
             found.append(("review", f"You need sponsorship in {country} and the posting does not clearly say it is "
                                     "offered."))
+    elif authorisation.entries(profile).get(country, {}).get("expired"):
+        found += authorisation.limits(profile, country, vacancy, hours)
     else:
         extra = " The posting says it does not sponsor." if status == "not_offered" else ""
         found.append(("review", f"Your profile does not confirm work authorisation for {country}.{extra}"))
@@ -280,6 +295,11 @@ def reasons(vacancy, profile):
             found.append((severity, f"The job is in {country}, you live in {residence} and will not relocate."))
         else:
             found.append(("note", f"The job is in {country}; you live in {residence}."))
+    if arrangement != "remote" and not is_country_code(recorded) and relocate == "no" and residence:
+        guess = inferred_country(vacancy)  # read from the location line: a question, never a block
+        if guess and guess != residence:
+            found.append(("review", f"The location puts the job in {countries.name(guess)}; you live in "
+                                    f"{countries.name(residence)} and will not relocate."))
     if arrangement != "remote" and relocate == "no" and residence and (recorded or country) == residence:
         found += _out_of_reach(vacancy, home, residence, arrangement)
     return found + wording.restrictions(vacancy.get("description", ""))

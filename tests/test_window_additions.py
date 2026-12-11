@@ -38,11 +38,17 @@ class Notification(unittest.TestCase):
 
 
 class TownNames(unittest.TestCase):
+    """The town's country is read from the place list alone: no country, language or employer is a default."""
+
+    def vacancy(self, line):
+        return {"company": "X", "title": "Analyst", "description": "About the role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a team.", "location": line}
+
     def test_a_bare_town_confirms_only_when_it_is_clear(self):
-        german = "Du bringst mit und wir bieten: für die Arbeit mit uns und deine Ideen oder ihre Wünsche. " * 2
-        self.assertEqual(location._town_country("Hamburg", german), "DE")
-        self.assertEqual(location._town_country("Nowhereville Zzz", german), "")
-        self.assertEqual(location._town_country("Birmingham", "We are looking for you."), "")
+        self.assertEqual(location.inferred_country(self.vacancy("Hamburg")), "DE")  # the only one in the list
+        self.assertEqual(location.inferred_country(self.vacancy("London")), "GB")  # by far the largest of its name
+        self.assertEqual(location.inferred_country(self.vacancy("Nowhereville Zzz")), "")
+        self.assertEqual(location.inferred_country(self.vacancy("Birmingham")), "")  # two countries of similar size
+        self.assertEqual(location.inferred_country(self.vacancy("Birmingham, AL")), "US")
 
 
 class CoverLetterBlank(unittest.TestCase):
