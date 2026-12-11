@@ -10,7 +10,7 @@ import tomllib
 from importlib import resources
 from pathlib import Path
 
-from . import sandbox, settings, storage
+from . import facts, sandbox, settings, storage
 from .schema import WorkspaceError, check_profile, check_vacancy
 
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
@@ -120,6 +120,13 @@ class Workspace:
         except UnicodeDecodeError:
             raise WorkspaceError("profile.toml is not UTF-8 text. Save it as UTF-8 and try again.")
         check_profile(data)
+        try:  # papers you recorded as facts ("Führungszeugnis vorhanden") answer the check a posting asks for
+            held = [f["name"] for f in facts.load(self) if f["status"] in facts.CLAIMABLE
+                    and f["kind"] in ("qualification", "other")]
+        except (WorkspaceError, OSError):
+            held = []  # a damaged facts.toml is reported where it is read
+        if held:
+            data["shown_facts"] = held
         return data
 
     @staticmethod

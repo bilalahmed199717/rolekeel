@@ -12,6 +12,7 @@ import re
 from .. import occupations, places, relevance
 from ..policy import POLICIES, severity
 from . import duties, needs
+from .common import NEGATED
 from .stated import COUNTRIES, highest_degree
 
 MET, UNMET, UNKNOWN, TRANSFERABLE = "met", "unmet", "unknown", "transferable"
@@ -378,7 +379,8 @@ def _profession(name, facts):
 
 def _certification(need, facts):
     if need.get("check"):  # not having listed a check says nothing about whether you can show it
-        shown = " . ".join(facts.qualifications + (facts.licences or []))
+        recorded = [str(x) for x in facts.profile.get("shown_facts", []) if not NEGATED.search(str(x))]
+        shown = " . ".join(facts.qualifications + (facts.licences or []) + recorded)
         if duties.shows(need["check"], shown):
             return MET, "your qualifications show it"
         return UNKNOWN, f"{need['check']}: have it, or be ready to get it"
@@ -423,8 +425,13 @@ def _residence(need, facts):
     return UNKNOWN, f"applicants are expected to live in or near {need['place']}"
 
 
+_NIGHTS_ONLY = re.compile(r"dauernacht|\bpermanent night|\bnights? only\b|ausschließlich[^.;]{0,20}nacht", re.I)
+
+
 def _hours(need, facts, vacancy):
     if need.get("duty"):
+        if _NIGHTS_ONLY.search(need["quote"]):
+            return UNKNOWN, "permanent night work is asked; confirm that you can"
         return UNKNOWN, "shifts, weekends or fixed times are asked; confirm that you can"
     limits = [facts.profile.get("search", {}).get("max_hours_per_week"),
               facts.profile.get("authorisation_hours", {}).get(str(vacancy.get("country") or "").upper())]
@@ -454,6 +461,8 @@ _COMPARE = {"enrolment": _enrolment, "degree_level": _degree, "study_field": _st
 ANSWERS = {"yes": (MET, "you answered that you meet this"),
            "partly": (TRANSFERABLE, "you answered that yours is only related"),
            "no": (UNMET, "you answered that you have nothing like this")}
+# hours, shifts and routine checks are things you can do or not, not things you have something similar to
+CAN_ANSWERS = {"yes": "you answered that you can", "no": "you answered that you cannot"}
 
 
 def sentence_key(text):
@@ -509,6 +518,8 @@ def requirements(vacancy, profile):
             given = answered.get(answer_key(item["type"], about, vacancy.get("company")))
             if given in ANSWERS:
                 item["status"], item["why"] = ANSWERS[given]
+                if need["type"] == "hours" or need.get("routine"):
+                    item["why"] = CAN_ANSWERS.get(given, item["why"])
                 item["answered"] = given
                 item.pop("fact", None)
         found.append(item)

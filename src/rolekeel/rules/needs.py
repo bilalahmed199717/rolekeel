@@ -286,6 +286,11 @@ _ANY_OF = re.compile(r"\bor\b|\boder\b|\bbzw\b|/|\bsuch as\b|\be\.g\b|\bz\.\s?b\
                      r"\bincluding\b|\bbeispielsweise\b|\blike\b", re.I)
 
 
+# an area never starts with a word of this kind: "experience in if you ...", "experience by applying ..."
+_NOT_FIRST = frozenset("""if so by not when that this also additional qualifications no any we you with on to of and the in
+    from for at or as is are be""".split())
+
+
 def _alternatives(area):
     """"private equity, M&A or consulting" -> the ones that name something."""
     stop = _STOP.search(area)
@@ -294,7 +299,8 @@ def _alternatives(area):
     # "a data-driven environment" is a setting, not an area of experience; "sales at a SaaS company" is sales
     parts = [_HOW_LONG.sub("", p) for p in parts]  # "in der Küche von mindestens zwei Jahren"
     parts = [_LEFTOVER.sub("", _AT_EMPLOYER.sub("", re.sub(r"^(?:an?|the)\s+", "", p, flags=re.I))) for p in parts]
-    return [p for p in parts if stems(p) and len(p.split()) <= 8 and not _SETTING.search(p)]
+    return [p for p in parts if stems(p) and len(p.split()) <= 8 and not _SETTING.search(p)
+            and p.split()[0].casefold() not in _NOT_FIRST]
 
 
 # "customer experience" is a thing a company makes, and "no experience needed" asks for none
@@ -303,9 +309,13 @@ _NOT_AN_AREA = re.compile(r"\b(?:customer|user|candidate|employee|client|guest|p
 _NONE_ASKED = re.compile(r"\bno\s+(?:[\w-]+\s+){0,4}experience\b|\bkeine?\s+(?:\w+\s+){0,3}\w*erfahrung|"
                          r"\b(?:based on|depending on|talk (?:through|about)|discuss|assess|review)\s+your\s+[\w ]{0,20}experience|"
                          r"experience (?:requirements?\s+)?(?:vary|varies)|experience (?:doesn't|does not|don't)|"
+                         r"experience in both is\b|(?:of|in) the following\b|"
                          # experience you are offered, and the founders' own, are not asked of you
                          r"erfahrung\w*\b[^.;]{0,60}\bzu sammeln\b|\bgain(?:ing)?\b[^.;]{0,30}\bexperience\b|\bfounded by\b", re.I)
 _ARTICLE = re.compile(r".*\b(?:the|a|an|your|our|their|this|to|of|and|with|have|has|bring)\b[- ]", re.I)
+
+
+_JOINING = frozenset("with on to of and the in from by for at your or".split())
 
 
 def _areas(text, part):
@@ -316,7 +326,11 @@ def _areas(text, part):
         match = pattern.search(part)
         if not match:
             continue
-        found = _alternatives(_ARTICLE.sub("", match.group("area")) if pattern.pattern.startswith("(?P<area>(?:")
+        before = pattern.pattern.startswith("(?P<area>(?:")
+        # "the way with experience", "adjusted based on experience": no area stands before the word
+        if before and match.group("area").split()[-1].casefold() in _JOINING:
+            continue
+        found = _alternatives(_ARTICLE.sub("", match.group("area")) if before
                               else match.group("area"))
         if not found or all(p.casefold() in _OFFICE for p in found):
             continue
@@ -456,12 +470,25 @@ _NOT_A_SKILL = re.compile(r"\b(?:english|german|englisch\w*|deutsch\w*|language 
                           r"communication\w*|kommunikation\w*|following|folgende\w*|pc)\b", re.I)
 
 
+# what follows names examples, up to the end of the brackets or the sentence: one of them is enough
+_EXAMPLES = re.compile(r"\be\.g\.|\bsuch as\b|\bfor example\b|\bz\.\s?b\.|\bbeispielsweise\b", re.I)
+
+
 def _skills(part):
     low = part.casefold()
-    found = [names for names, pattern, plain in _skill_patterns()
-             if any(n in low for n in plain) and pattern.search(part)]
+    found = [(names, pattern.search(part)) for names, pattern, plain in _skill_patterns() if any(n in low for n in plain)]
+    found = [(names, match.start()) for names, match in found if match]
     if found:
-        yield "skill", {"names": [n[0] for n in found], "spellings": found, "choice": bool(re.search(r"\bor\b|\boder\b|/", part, re.I))}
+        cue = _EXAMPLES.search(part)
+        start, end = cue.end() if cue else len(part), len(part)
+        if cue and part[:cue.start()].count("(") > part[:cue.start()].count(")") and ")" in part[start:]:
+            end = part.index(")", start)
+        examples = [names for names, at in found if start <= at < end]
+        asked = [names for names, at in found if not start <= at < end]
+        either = bool(re.search(r"\bor\b|\boder\b|/", part, re.I))
+        for group, choice, extra in ((asked, either, {}), (examples, True, {"part": "examples"} if asked else {})):
+            if group:
+                yield "skill", {"names": [n[0] for n in group], "spellings": group, "choice": choice, **extra}
         return
     match = _KNOWLEDGE.search(part)
     if match:
@@ -518,7 +545,8 @@ def _read(title, description):
                 data = {**data, "part": data["name"]}  # another certificate in the same sentence stays asked
                 add(kind, text, mandatory, data)
                 continue
-            found[:] = [r for r in found if not (r["quote"] == text and r["type"] == "certification")]
+            found[:] = [r for r in found
+                        if not (r["quote"] == text and r["type"] == "certification" and not r.get("check"))]
             seen.discard((kind, text, mandatory, None))
         if data.get("name") == "driving licence":
             data = {**data, **_vehicle(text)}
@@ -548,8 +576,14 @@ def _once(found):
                      if name not in seen and not covered(spellings)]
             if not pairs:
                 continue
+            if item.get("choice"):  # a choice stays whole: what was asked elsewhere may be the one of it you have
+                pairs = list(zip(item["names"], item["spellings"]))
             seen.update(name for name, _ in pairs)
             item = {**item, "names": [p[0] for p in pairs], "spellings": [p[1] for p in pairs]}
+        elif item.get("check"):  # the same check named in a second sentence is one requirement
+            if item["check"] in seen:
+                continue
+            seen.add(item["check"])
         elif item["type"] == "experience_area":
             key = tuple(sorted(a.casefold() for a in item["areas"]))
             if key in seen:

@@ -104,6 +104,7 @@ def _town_country(line, description):
     return found[0][1] if german and found[0][1] in ("DE", "AT", "CH") else ""
 
 
+_IN_OFFICE = re.compile(r"\bim büro\b|\boffice[- ]based\b|\bin[- ]office\b|\bin (?:our|the) (?:[\w-]+ )?office\b", re.I)
 FAR_KM = 100  # beyond a daily journey
 # wording that asks for you to be there; a town on the location line alone does not
 _ATTEND = re.compile(r"\bvor ort\b|\bon[- ]?site\b|\bin[- ]person\b|\boffice[- ]based\b|\bworking from (?:the )?office\b|"
@@ -200,7 +201,8 @@ def reasons(vacancy, profile):
                 found.append(("note", f'Remote; its location "{line}" includes where you live.'))
             elif (limit and residence and residence not in limit and relocate == "no"
                   # a bare place beside a "remote" flag is often just the employer's seat
-                  and any(word in line.lower() for word in ("remote", "home", "anywhere in", " only"))):
+                  and (places.names_region(line)  # a region is nobody's seat
+                       or any(word in line.lower() for word in ("remote", "home", "anywhere in", " only")))):
                 found.append(("block", f'Remote, limited to "{line}"; you live in {residence} and will not relocate.'))
             else:
                 stated = f' Its location reads "{line}".' if line else ""
@@ -272,7 +274,9 @@ def reasons(vacancy, profile):
             from . import places
 
             wanted = places.searched(profile)  # block only when your own country list rules it out as well
-            severity = "block" if arrangement in ("onsite", "hybrid") and wanted and country not in wanted else "review"
+            there = arrangement in ("onsite", "hybrid") or presence or (
+                _IN_OFFICE.search(text) and not _WORKS_AWAY.search(f"{text} {vacancy.get('location', '')}"))
+            severity = "block" if there and wanted and country not in wanted else "review"
             found.append((severity, f"The job is in {country}, you live in {residence} and will not relocate."))
         else:
             found.append(("note", f"The job is in {country}; you live in {residence}."))

@@ -212,7 +212,7 @@ def _pay(vacancy, profile):
 # your name or your contact details does not make every stored posting be read again. A test checks the list.
 PROFILE_READ = ("authorisation_conditions", "authorisation_hours", "background", "citizenships", "confirmed", "contract_types",
                 "employment_types", "exclude", "languages", "location", "needs_sponsorship", "qualifications", "regions",
-                "rules", "salary", "screening", "search", "skills", "test_scores", "work_authorisation",
+                "rules", "salary", "screening", "search", "shown_facts", "skills", "test_scores", "work_authorisation",
                 "years_experience")
 _SEEN = {}  # answers by their key, and under "read:" the reading they were composed from
 # one posting is read at a time: a list asked for while the background reader works waits for its answer, not repeats it

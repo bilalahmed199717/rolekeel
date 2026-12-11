@@ -34,7 +34,7 @@ _REGIONS = {**places._STRICT, "eea": _EEA, "european economic area": _EEA, "euro
             "ewr": _EEA, "dach-region": places._STRICT["dach"], "dach region": places._STRICT["dach"]}
 _NAMES = {**{n: {c} for n, c in COUNTRIES.items()}, **{n: {c} for n, c in _GERMAN.items()}, **_REGIONS}
 # "us", "uk" and "eu" are words too: these short names count only in capitals
-_SHORT = {"us", "usa", "uk", "uae", "eu", "eea", "ewr", "u.s", "u.k"}
+_SHORT = {"amer", "us", "usa", "uk", "uae", "eu", "eea", "ewr", "u.s", "u.k"}
 _NAME = "|".join((re.escape(n.upper()) if n in _SHORT else f"(?i:{re.escape(n)})")
                  for n in sorted(_NAMES, key=len, reverse=True))
 # the wrapper each place pattern has, cut off here (Python 3.11 allows no backslash inside an f-string expression)
@@ -111,6 +111,8 @@ _RESIDENCY = _rx(
     rf"\b{_PEOPLE}\s+(?:must|need\s+to|should|have\s+to)\s+be\s+{{L}}[- ]based",
     rf"{{L}}[- ]based\s+{_PEOPLE}(?:\s+only)?\b",
     rf"\b(?:we\s+)?(?:can\s+|are\s+able\s+to\s+)?only\s+(?:hire|employ|consider|accept)\s+(?:\w+\s+){{0,3}}?(?:{_LIVE}\s+|who\s+(?:live|reside|are\s+{_LIVE})\s+)?(?:in|within|from)\s+{{L}}",
+    rf"\b(?:for|seek(?:ing)?|looking\s+for|hir(?:e|ing)|open\s+to)\s+(?:\w+\s+)?(?:candidates|applicants|people|contractors|"
+    rf"developers|engineers)\s+(?:who\s+are\s+)?{_LIVE}\s+in\s+{{L}}",
     rf"\b(?:looking\s+for|seeking)\s+(?:someone|a\s+\w+|candidates)\s+(?:who\s+is\s+)?{_LIVE}\s+in\s+{{L}}",
     rf"\bresiden(?:cy|ce)\s+in\s+{{L}}\s+(?:is\s+)?(?:required|mandatory|essential|a\s+must)",
     rf"\byou\s+(?:live|reside|are\s+{_LIVE})\s+in\s+{{L}}",
@@ -140,6 +142,13 @@ _NOT_ASKED = re.compile(r"\bwe\s+(?:will\s+|can\s+)?(?:help|assist|support|spons
 _NEGATED = re.compile(r"\b(?:no|not|don't|doesn't|needn't)\b(?:\s+(?:need|have|required|necessary))?(?:\s+(?:to|for))?"
                       r"(?:\s+(?:you|candidates|applicants))?\s+(?:to\s+)?be\b|\bno\s+need\b|\bnot\s+(?:limited|restricted)\s+to\b|"
                       r"\b(?:regardless|irrespective)\s+of\b|\bkein\w*\s+wohnsitz\b|\bmust\s+not\b", re.I)
+
+
+# a privacy notice ("If you are located in the EEA, you have the right to ...") says nothing about who may apply
+_PRIVACY = re.compile(r"(?=.*(?:data protection|privacy (?:notice|policy|laws?)|personal (?:data|information)|\bGDPR\b|"
+                      r"\bDSGVO\b|datenschutz))(?=.*(?:\bif you\b|\brights?\b|\bwenn (?:du|sie)\b))", re.I)
+# where a salary range applies is not a limit on who may apply
+_ABOUT_PAY = re.compile(r"\bsalary\b|\bcompensation\b|\bpay (?:range|band)\b", re.I)
 
 
 # "without sponsorship" and "applicants without it cannot be considered" make a demand firmer, not softer
@@ -180,7 +189,7 @@ def _read(title, location, description):
         negated = _NEGATED.search(sentence)
         if _WORLDWIDE.search(sentence) and not _FOR_A_WHILE.search(sentence) and not negated:
             add("scope", WORLD, sentence, True)
-        if negated or _NOT_ASKED.search(sentence):
+        if negated or _NOT_ASKED.search(sentence) or _PRIVACY.search(sentence):
             continue
         low = sentence.lower()
         named_here = _SOME_PLACE.search(sentence)
@@ -194,6 +203,8 @@ def _read(title, location, description):
                     continue
                 if wish and kind != "scope":
                     continue  # a wish restricts nobody
+                if kind == "residency" and _ABOUT_PAY.search(sentence):
+                    continue
                 plain = _plain(sentence, match.span("where"))
                 if kind == "residency" and _NOUN.search(match.group(0)):
                     plain = plain and bool(re.search(r"erforderlich|voraus|zwingend|voraussetzung|required|mandatory|"
@@ -227,10 +238,18 @@ def scope(vacancy):
 
 
 def _list(countries):
-    for name, label in (("europe", "Europe"), ("emea", "EMEA"), ("eea", "the EEA"), ("eu", "the EU"), ("dach", "DACH")):
+    for name, label in (("europe", "Europe"), ("emea", "EMEA"), ("eea", "the EEA"), ("eu", "the EU"), ("dach", "DACH"),
+                        ("latam", "Latin America"), ("americas", "the Americas"), ("apac", "APAC")):
         if countries == _REGIONS[name]:
             return label
-    return ", ".join(sorted(countries))
+    # "EMEA or the Americas" by its regions, not as a long row of codes
+    labels, rest = [], set(countries)
+    for name, label in (("emea", "EMEA"), ("europe", "Europe"), ("eu", "the EU"), ("americas", "the Americas"),
+                        ("apac", "APAC")):
+        if _REGIONS[name] <= rest:
+            labels.append(label)
+            rest -= _REGIONS[name]
+    return ", ".join(labels + sorted(rest))
 
 
 def _item(kind, status, quote, why, fact=""):
@@ -324,7 +343,7 @@ def elsewhere(vacancy, wanted):
         if kind == "right" and where and plain and not where & wanted:
             return f'Asks the right to work in {_list(where)}: "{sentence[:150]}"'
     line = str(vacancy.get("location") or "")
-    named = places.named(line)
+    named = places.named(line) or places.restriction(line)  # a line of regions only ("LATAM, Canada, USA")
     if is_country_code(vacancy.get("country")):
         named.add(code(vacancy["country"]))
     # a region on the location line ("Remote, Europe") may hold your country

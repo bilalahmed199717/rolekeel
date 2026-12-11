@@ -42,11 +42,16 @@ OTHER_STOPWORDS = {
 _OTHER_SETS = {name: frozenset(words) for name, words in OTHER_STOPWORDS.items()}
 
 _ONE = rf"(?:{'|'.join(NAMES)})"
-_LIST = re.compile(rf"\b{_ONE}(?:\s*(?:,|/|\bor\b)\s*(?:(?:fluent|native|good|in)\s+)?{_ONE}\b)+", re.I)
+_LIST = re.compile(rf"\b{_ONE}(?:\s*(?:,(?:\s*or\b)?|/|\bor\b)\s*(?:(?:fluent|native|good|in)\s+)?{_ONE}\b)+", re.I)
 
 
 _QUALITY = r"(?:native|fluent|fluency in|proficient in|business[- ]fluent|excellent|perfect|c1|c2)"
 _DEMANDED = r"(?:is |are )?(?:strictly )?(?:required|mandatory|essential|a must|a prerequisite)"
+# "Bonus if fluent in ...": a wish stated first covers the whole sentence
+_WISH_FIRST = re.compile(r"\W*(?:bonus|nice[- ]to[- ]have|ideally|preferably|optional(?:ly)?|desirable|a (?:big )?plus|plus:|"
+                         r"von vorteil|wünschenswert|idealerweise)\b", re.I)
+
+
 def _wished_aside(language, sentence):
     """"Spanish (strongly preferred)": a wish written in brackets right after the language."""
     aside = re.search(rf"\b{language}\b\s*\(([^)]{{0,40}})\)", sentence, re.I)
@@ -55,7 +60,7 @@ def _wished_aside(language, sentence):
 
 def _plain_demand(language, sentence, part):
     """True when this part of the sentence, with nothing optional or open about it, asks for the language."""
-    if soft(sentence, part) or _wished_aside(language, sentence) or re.search(r"\bor\b|/|\bif\b|\bnot\b|n't\b|\bunless\b", part, re.I):
+    if _WISH_FIRST.match(sentence) or soft(sentence, part) or _wished_aside(language, sentence) or re.search(r"\bor\b|/|\bif\b|\bnot\b|n't\b|\bunless\b", part, re.I):
         return False
     return bool(re.search(rf"\b{_QUALITY}\b[^,;.]{{0,25}}?\b{language}\b|\b{language}\b\s*{_DEMANDED}|"
                           rf"\b{language}\b[^,;.]{{0,12}}\b(?:native|c1|c2)\b", part, re.I))
@@ -104,7 +109,7 @@ def reasons(text, levels, covered):
                 continue
             known_alternative = any(language in c and any(levels.get(o, "none") != "none" for o in c - {language})
                                     for c in choices)
-            if soft(sentence, clause(sentence, match)) or _wished_aside(language, sentence) or known_alternative:
+            if _WISH_FIRST.match(sentence) or soft(sentence, clause(sentence, match)) or _wished_aside(language, sentence) or known_alternative:
                 found.append(("note", f'{language.title()} is mentioned but does not look required: "{written[:160]}"'))
             else:
                 have = f"your profile says {level_name(mine)}" if mine != "none" else "your profile does not list it"
