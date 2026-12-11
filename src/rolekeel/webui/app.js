@@ -669,16 +669,45 @@ async function todayScreen(ctx) {
         el("button", { type: "button", text: "Add a job by hand", onclick: () => go("vacancies") }),
         el("button", { type: "button", text: "Manage sources", onclick: () => go("sources") }))));
   }
+  const group = (g) => {
+    const answer = (value) => async () => { await api("/api/shortlist/answer", { group: g.id, answer: value }); await refresh(); };
+    const employment = g.kind === "employment";
+    return el("li", { class: "wrap" },
+      el("strong", { text: g.question }), " ",
+      el("span", { class: "muted", text: "Settles " + plural(g.count, "posting") + (g.examples.length ? ": " + g.examples.join("; ") : "") }),
+      el("div", { class: "row" },
+        actionButton(employment ? "Yes, add it to my profile" : "Yes", answer("yes"), null, "Saving"),
+        !employment && actionButton("Partly", answer("partly"), null, "Saving"),
+        actionButton(employment ? "No, set these aside" : "No", answer("no"), null, "Saving")));
+  };
+  if (data.confirmations && data.confirmations.length) {
+    out.push(card("Answer once, settle many",
+      el("p", { class: "muted", text: "One answer is remembered for these postings and for later ones that ask the same." }),
+      el("ul", null, data.confirmations.map(group))));
+  }
+  if (data.noisy_sources && data.noisy_sources.length) {
+    out.push(el("p", { class: "muted", text: "Most of what " + data.noisy_sources.join(", ")
+      + " gave does not fit you; only its best are shown above the line. The sources, not your profile, are the limit here." }));
+  }
+  const reasons = (item) => {
+    const why = item.reasons_plain || { for: [], against: [] };
+    return [["For it", why.for.length ? list(plainAll(why.for)) : null],
+            ["To weigh", why.against.length ? list(plainAll(why.against)) : null]];
+  };
+  let lastBucket = "";
+  const asideRows = [];
   for (const item of data.items) {
-    out.push(el("article", { class: "card" },
+    const card_ = el("article", { class: "card" },
       el("div", { class: "row spread" },
         el("div", null, el("h2", null, vacancyLink(item.id, item.title)), el("div", { class: "muted wrap", text: item.company }), creditLine(item.credit)),
         el("div", { class: "row" }, el("span", { class: "muted", text: RELEVANCE[item.relevance?.level] || "" }), badge(item.decision), badge(item.verification))),
       facts([
-        ["Why", item.why.length ? item.why.join("; ").replace(/\blane '/g, "direction '") : "nothing in the records speaks for it yet"],
-        ["Confirmed", item.meets.length ? list(item.meets) : "nothing positively confirmed"],
-        ["Open points", item.uncertain.length ? list(plainAll(item.uncertain)) : "none"],
-        ["Notes", item.notes.length ? list(plainAll(item.notes)) : null],
+        ...reasons(item),
+        ["Confirmed", item.meets.length ? list(item.meets) : null],
+        ["Only you can settle", item.questions_by_kind?.answer?.length ? list(plainAll(item.questions_by_kind.answer)) : null],
+        ["Notes about the posting", item.questions_by_kind && (item.questions_by_kind.check.length || item.questions_by_kind.verify.length)
+          ? list(plainAll([...item.questions_by_kind.check, ...item.questions_by_kind.verify])) : null],
+        ["Also listed at", item.also_listed && item.also_listed.length ? list(item.also_listed.map((x) => x.source || x.id)) : null],
         ["Next step", nextStep(item)],
       ]),
       el("div", { class: "row" },
@@ -686,7 +715,18 @@ async function todayScreen(ctx) {
           type: "button", text: "Open vacancy", "aria-label": "Open vacancy: " + item.title + ", " + item.company,
           onclick: () => go(vacancyRoute(item.id)),
         }),
-        safeLink(item.url, "Open posting"))));
+        safeLink(item.url, "Open posting")));
+    if (item.bucket === "set aside") { asideRows.push(card_); continue; }
+    if (item.bucket !== lastBucket) {
+      lastBucket = item.bucket;
+      out.push(el("h3", { text: item.bucket[0].toUpperCase() + item.bucket.slice(1) + " (" + (data.buckets[item.bucket] ?? "") + ")" }));
+    }
+    out.push(card_);
+  }
+  if (asideRows.length) {
+    out.push(el("details", null,
+      el("summary", { text: "Set aside (" + asideRows.length + "): another field, far above or below you, or from a source that mostly misses" }),
+      asideRows));
   }
   if (data.total > data.items.length && state.limit < 500) {
     out.push(el("button", {

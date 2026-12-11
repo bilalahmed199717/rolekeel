@@ -1,11 +1,16 @@
 """The daily shortlist: which stored vacancies deserve your time first, and why.
 
-The order is fixed and visible: roles in another field go last; then a listing that names only other countries; then
-how close the role is: your field before a neighbouring or unrecognised one, and a title far above your years after
-both; then eligibility, doubt about having applied before, whether the vacancy was checked as open, your lane
-priority, and one fit number (see `priority`: how close the role is to your field, how much of the posting's wording is of your field, years
-you are short, the title's seniority, another kind of job than you asked for, competitiveness), then skills of yours the posting mentions, open questions, age. None of this is a probability of
-success, and a model's advice never changes the order.
+The order is fixed and visible. First comes how well the role fits you (`reach`): your field before a neighbouring or
+unrecognised one, and within it the roles that also match your place in the work (a teacher is not shown assistants
+first), your level (nothing asking years you do not have, nothing far below the years you do have), the kind of job you
+listed, and a place you could reach. Only then comes what must still be answered: a posting that asks you nothing goes
+before one that asks something, and a note about the posting itself ("the language was not recognised", "nobody checked
+that it is open") is not a question. Then eligibility, doubt about having applied before, your lane priority, one fit
+number (see `priority`), skills of yours the posting mentions, age. Postings that are the same job listed twice are
+shown once. None of this is a probability of success, and a model's advice never changes the order.
+
+What you chose earlier moves a posting by one step at most: like one you applied to, it comes a step up; like one you
+dismissed, a step down. The reason is always written beside it.
 """
 import re
 from datetime import date
@@ -117,6 +122,126 @@ def priority(result):
             + COMPETITIVENESS_POINTS.get((result.get("competitiveness") or {}).get("level"), 0))
 
 
+# ------------------------------------------------------------------------------------------------------ how well it fits
+BEST, WORTH, STRETCH, ASIDE = 0, 1, 2, 3
+BUCKETS = ("best matches", "worth a look", "a stretch", "set aside")
+_VERIFY = re.compile(r"Nobody has checked|Last confirmed open|could not be read at the last check", re.I)
+_CHECK = re.compile(r"language of the posting was not recognised|appears to be in [\w ]+\. There are no wording rules|"
+                    r"Only the start of the advert", re.I)
+_KM = re.compile(r"about (\d[\d,.]*) km from you", re.I)
+_EMPLOYMENT_TYPE = re.compile(r"Employment type '([\w -]+)' is not one you listed", re.I)
+
+
+def question_kind(text):
+    """"verify" (a state of the posting: nobody checked it is open), "check" (a note that only you can follow up: the
+    posting's language is not read) or "answer" (something you can answer, once)."""
+    return "verify" if _VERIFY.search(text) else "check" if _CHECK.search(text) else "answer"
+
+
+def km_away(questions):
+    found = [float(m.group(1).replace(",", "")) for q in questions for m in [_KM.search(q)] if m]
+    return max(found) if found else None
+
+
+NEAR_ENOUGH_KM = 100
+
+
+def reach(result, profile, questions):
+    """-> (grade 0-3, for, against): how well this fits your field, your place in the work, your level, the kind of job
+    you listed and where you live. 0 fits; 1 fits with one thing to weigh; 2 a stretch; 3 another field. It orders and
+    explains; it never excludes."""
+    fit = result["relevance"]
+    level = fit["level"]
+    points = {relevance.ON: 0, relevance.ADJACENT: 1, relevance.UNKNOWN: 1, relevance.UNRELATED: 3}[level]
+    weigh, years = [], profile.get("years_experience")
+    mine = f"{float(years):g} year(s)" if years is not None else "your years"
+    if fit.get("role_gap"):
+        weigh.append((1, fit["role_gap"]))
+    if fit.get("other_kind"):
+        weigh.append((1, fit["other_kind"]))
+    gap = result["experience_gap"]
+    if gap >= 4:
+        weigh.append((2, f"asks about {gap:g} years more than you have"))
+    elif gap >= 2:
+        weigh.append((1, f"asks about {gap:g} years more than you have"))
+    seniority_gap = fit.get("seniority_gap", 0)
+    if seniority_gap >= OUT_OF_REACH:
+        weigh.append((2, f"a {fit['seniority']} title; you have {mine}"))
+    elif seniority_gap > 0:
+        weigh.append((1, f"a {fit['seniority']} title; you have {mine}"))
+    km = km_away(questions)
+    if km and km >= NEAR_ENOUGH_KM and str(profile.get("location", {}).get("relocate", "")) == "no":
+        weigh.append((1, f"about {km:g} km from you, and you will not move"))
+    total = points + sum(p for p, _ in weigh)
+    grade = ASIDE if level == relevance.UNRELATED else BEST if total == 0 else WORTH if total == 1 else STRETCH if total <= 3 else ASIDE
+    good = []
+    if fit.get("title_match"):
+        good.append("its title matches one you look for")
+    if level == relevance.ON:
+        field = ", ".join(fit.get("fields", [])[:2])
+        good.append("in your field" + (f" ({field})" if field else ""))
+    elif level == relevance.ADJACENT:
+        good.append("next to your field")
+    elif level == relevance.UNKNOWN:
+        good.append("its field could not be read; judged by your own words only")
+    else:
+        good.append("in another field")
+    return grade, good, [text for _, text in weigh]
+
+
+def _words(title):
+    return {w for w in relevance._words(title) if len(w) >= 4}
+
+
+def _similar(title, others):
+    """The title in `others` that shares at least half the words, else None."""
+    mine = _words(title)
+    best, found = 0.0, None
+    for other in others:
+        theirs = _words(other)
+        shared = mine & theirs
+        score = len(shared) / max(1, len(mine | theirs))
+        if shared and score >= 0.5 and (len(shared) >= 2 or mine == theirs) and score > best:
+            best, found = score, other
+    return found
+
+
+def taste(ws, state, history):
+    """-> (titles you applied to, titles you dismissed): what you chose, in your own records."""
+    applied, dismissed = [], []
+    for record in history or []:
+        if record.get("status") in ("applied", "assessment", "interview", "offer"):
+            try:
+                applied.append(ws.vacancy(record.get("id"))["title"])
+            except (WorkspaceError, ValueError, TypeError):
+                if record.get("title"):
+                    applied.append(str(record["title"]))
+    for vacancy_id, entry in state["vacancies"].items():
+        if entry.get("dismissed") and not str(entry["dismissed"]).startswith(GROUP_DISMISSAL):
+            try:
+                dismissed.append(ws.vacancy(vacancy_id)["title"])
+            except (WorkspaceError, ValueError):
+                pass
+    return applied, dismissed
+
+
+def _same_posting(item):
+    """Two listings of one job (another source, another id) have the same employer, title and town."""
+    town = re.split(r"[,;/(]", str(item["location"]))[0]
+    return (duplicates._fold(item["company"]).strip(), " ".join(re.findall(r"\w+", duplicates._fold(item["title"]))),
+            duplicates._fold(town).strip())
+
+
+def _order(item):
+    parts = item["_parts"]
+    return (item["grade"], parts["away"], parts["named"], parts["asks"], parts["decision"], parts["review"],
+            parts["verification"], parts["lane"], parts["priority"], parts["skills"], parts["questions"], parts["age"], item["id"])
+
+
+QUIET_BELOW = 0.2   # a source of which at most this share of the postings fits you well is noisy
+QUIET_FROM = 6      # ...once it has given at least this many postings
+
+
 def build(ws, today=None, lane=None):
     """-> (ordered items, counts of what was left out and why)."""
     today = today or date.today()
@@ -133,8 +258,65 @@ def build(ws, today=None, lane=None):
     with cache.opened(ws) as store:
         assess = lambda vacancy: screening.assess(vacancy, profile, titles=titles, store=store)
         _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before, outside)
+    _choices(ws, state, history, items)
+    _collapse(items, left_out)
+    _quiet(items)
+    for item in items:
+        item["bucket"] = BUCKETS[item["grade"]]
+        item["order"] = _order(item)
+        del item["_parts"]
     items.sort(key=lambda item: item["order"])
     return items, {k: v for k, v in left_out.items() if v}
+
+
+def _choices(ws, state, history, items):
+    """What you applied to and what you dismissed moves a similar posting one step."""
+    applied, dismissed = taste(ws, state, history)
+    if not (applied or dismissed):
+        return
+    for item in items:
+        if item["grade"] >= ASIDE:
+            continue
+        liked, disliked = _similar(item["title"], applied), _similar(item["title"], dismissed)
+        if liked and not disliked and item["grade"] > BEST:
+            item["grade"] -= 1
+            item["reasons_plain"]["for"].append(f'similar to a job you applied to: "{liked}"')
+        elif disliked and not liked:
+            item["grade"] += 1
+            item["reasons_plain"]["against"].append(f'similar to a job you dismissed: "{disliked}"')
+
+
+def _collapse(items, left_out):
+    """The same job listed by two sources, or twice by one, is shown once; the others are named on it."""
+    items.sort(key=lambda item: (item["grade"], item["id"]))
+    first = {}
+    for item in list(items):
+        key = _same_posting(item)
+        if not key[0] or not key[1]:
+            continue
+        if key in first:
+            kept = first[key]
+            kept["also_listed"].append({"id": item["id"], "source": item["source"], "url": item["url"]})
+            items.remove(item)
+            left_out["same job listed again"] = left_out.get("same job listed again", 0) + 1
+        else:
+            first[key] = item
+
+
+def _quiet(items):
+    """A source whose postings mostly do not fit you does not get the benefit of the doubt: what it gives beyond the
+    ones that fit well is set aside (and counted), not shown as if it were a recommendation."""
+    by_source = {}
+    for item in items:
+        by_source.setdefault(item["source"], []).append(item)
+    for source, rows in by_source.items():
+        good = sum(1 for r in rows if r["grade"] <= WORTH)
+        if len(rows) >= QUIET_FROM and good <= QUIET_BELOW * len(rows):
+            for r in rows:
+                r["noisy"] = True
+                if r["grade"] == STRETCH:
+                    r["grade"] = ASIDE
+                    r["reasons_plain"]["against"].append("this source mostly gives postings that do not fit you")
 
 
 def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before, outside):
@@ -206,19 +388,120 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
             why.append(f"confirmed open on {entry.get('checked_on')}")
         if age is not None:
             why.append(f"{'published' if entry.get('published') else 'first seen'} {age} day(s) ago")
-        order = (fit["level"] == relevance.UNRELATED, bool(away), tier(fit), result["decision"] != screening.ELIGIBLE,
-                 duplicate["decision"] == duplicates.NEEDS_REVIEW,
-                 [discovery.OPEN_NOW, discovery.OPEN_STALE, discovery.UNVERIFIED, discovery.INACCESSIBLE].index(verification),
-                 lanes.get(entry.get("lane"), len(lanes)), -priority(result), -len(skills), len(questions),
-                 age if age is not None else 10 ** 6, vacancy_id)
+        kinds = [question_kind(text) for text in questions]
+        grade, good, weigh = reach(result, profile, questions)
+        if skills:
+            good.append("mentions your skills: " + ", ".join(skills[:5]))
+        if strength == "strong":
+            good.append("a strong application is possible")
+        elif strength == "weak":
+            weigh.append("a weak application: " + "; ".join((result["competitiveness"].get("gaps") or [""])[:2]).strip("; "))
+        if away:
+            grade = min(grade + 1, STRETCH) if grade < ASIDE else grade
+            weigh.append(f"names {', '.join(away)}, not where you live or may work")
+        asks = sum(kind == "answer" for kind in kinds)
+        if asks:
+            weigh.append(f"asks you {asks} question(s)")
+        if verification in (discovery.OPEN_NOW, discovery.OPEN_STALE):
+            good.append(f"confirmed open on {entry.get('checked_on')}")
+        parts = {"unrelated": fit["level"] == relevance.UNRELATED, "named": not fit.get("title_match"), "away": bool(away), "asks": asks > 0,
+                 "decision": result["decision"] != screening.ELIGIBLE,
+                 "review": duplicate["decision"] == duplicates.NEEDS_REVIEW, "priority": -priority(result),
+                 "verification": [discovery.OPEN_NOW, discovery.OPEN_STALE, discovery.UNVERIFIED,
+                                  discovery.INACCESSIBLE].index(verification),
+                 "lane": lanes.get(entry.get("lane"), len(lanes)), "skills": -len(skills), "questions": len(questions),
+                 "age": age if age is not None else 10 ** 6}
+        wanted = [r for r in result["requirements"] if r.get("answerable") and r["mandatory"]
+                  and r["status"] in ("unknown", "transferable")]
         items.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"],
-                      "url": vacancy.get("url", ""), "decision": result["decision"], "verification": verification,
-                      "relevance": fit, "experience_gap": gap,
-                      "why": why, "meets": satisfied(vacancy, profile), "uncertain": questions,
+                      "location": vacancy.get("location", ""), "url": vacancy.get("url", ""),
+                      "decision": result["decision"], "verification": verification, "relevance": fit,
+                      "experience_gap": gap, "why": why, "meets": satisfied(vacancy, profile), "uncertain": questions,
                       "notes": [text for severity, text in result["reasons"] if severity == "note"],
                       "confirm": list(dict.fromkeys(r["quote"] for r in result["requirements"] if r.get("routine")
                                                     and r["mandatory"] and r["status"] == "unknown")),
-                      "next": _next_step(ws, vacancy_id, vacancy, result, verification, questions), "order": order})
+                      "next": _next_step(ws, vacancy_id, vacancy, result, verification, questions),
+                      "grade": grade, "reasons_plain": {"for": good, "against": weigh},
+                      "questions_by_kind": {k: [q for q, kind in zip(questions, kinds) if kind == k]
+                                            for k in ("answer", "check", "verify")},
+                      "open_requirements": [{"type": r["type"], "ask": r.get("ask") or r["quote"], "why": r["why"]}
+                                            for r in wanted],
+                      "source": entry.get("source", ""), "also_listed": [], "noisy": False, "_parts": parts})
+
+
+# ------------------------------------------------------------------------------------------- one list of confirmations
+# Routine checks that employers write in many ways and that you answer the same way each time. The words are those of
+# the checks themselves, in the languages the bundled sources publish in; a sentence that names none is grouped only
+# with identical ones.
+_CONCEPTS = (
+    ("background-check", "Are you willing to have a background or criminal-record check?",
+     r"\bdbs\b|disclosure and barring|criminal record|background check|police (?:check|clearance|record)|"
+     r"führungszeugnis|belastningsregister|utdrag ur|casier judiciaire|antecedentes penales|good conduct|"
+     r"safer recruitment|safeguarding check"),
+    ("shifts", "Can you work shifts, evenings, nights or weekends when the job asks?",
+     r"\bshift|schicht|night|evening|weekend|wochenend|bereitschaft|on[- ]call|kväll|helg|nattarbete|nocna|zmian"),
+    ("term-time", "Are term-time or reduced-weeks hours acceptable?", r"term[- ]?time|weeks (?:per|a|of the) year|school hours"),
+    ("travel", "Can you travel for work when the job asks?", r"\btravel|reisebereitschaft|dienstreise|resor\b"),
+    ("driving", "Do you hold a driving licence you may use for this?", r"driving licen|driver'?s licen|führerschein|körkort|prawo jazdy|carnet"),
+    ("health", "Can you show the health or vaccination proof some employers ask?", r"vaccin|immunis|impf|masern|health check|occupational health"),
+)
+
+
+def concept_of(text):
+    for key, question, pattern in _CONCEPTS:
+        if re.search(pattern, str(text), re.I):
+            return key, question
+    return None
+
+
+def confirmations(items, profile=None):
+    """-> groups of questions that one answer settles for several postings, largest first. A group names the question
+    once, how many postings it settles and which; answering "yes" or "no" is stored once (see service.answer_group)."""
+    groups = {}
+
+    def group(key, question, kind):
+        return groups.setdefault(key, {"id": key, "question": question, "kind": kind, "ids": [], "members": [],
+                                       "examples": []})
+
+    for item in items:
+        if item.get("grade", 0) >= ASIDE:
+            continue
+        for text in item["questions_by_kind"]["answer"]:
+            found = _EMPLOYMENT_TYPE.search(text)
+            if found:
+                kind = found.group(1).lower()
+                entry = group(f"employment:{kind}", f"Would you take {kind} work?", "employment")
+                entry["ids"].append(item["id"])
+        for need in item["open_requirements"]:
+            concept = concept_of(need["ask"])
+            if need["type"] == "licence" and not (concept and concept[0] == "driving"):
+                # a licence or professional registration decides a whole profession: asked first, even for one posting
+                key = "licence:" + " ".join(re.findall(r"\w+", need["ask"].casefold()))[:120]
+                entry = group(key, need["ask"][:160], "registration")
+            elif concept:
+                entry = group(f"concept:{concept[0]}", concept[1], "requirement")
+            else:
+                key = "sentence:" + " ".join(re.findall(r"\w+", need["ask"].casefold()))[:120]
+                entry = group(key, need["ask"][:160], "requirement")
+            entry["ids"].append(item["id"])
+            entry["members"].append({"id": item["id"], "type": need["type"], "ask": need["ask"]})
+            if len(entry["examples"]) < 3 and need["ask"][:140] not in entry["examples"]:
+                entry["examples"].append(need["ask"][:140])
+    standing = {(a["type"], a["sentence"]): a["answer"] for a in (profile or {}).get("confirmed", [])
+                if a.get("employer") == STANDING}
+    found = []
+    for entry in groups.values():
+        entry["ids"] = list(dict.fromkeys(entry["ids"]))
+        entry["count"] = len(entry["ids"])
+        if entry["kind"] == "requirement" and entry["id"].startswith("sentence:") and entry["count"] < 2:
+            continue  # said once, by one employer: it stays with that posting
+        entry["answered"] = standing.get(("standing", entry["id"]), "")
+        found.append(entry)
+    return sorted(found, key=lambda e: (e["kind"] != "registration", -e["count"], e["id"]))
+
+
+GROUP_DISMISSAL = "you would not take"  # why a posting was set aside by an answer to a group: not a choice about its title
+STANDING = "(all employers)"  # the employer of an answer that holds for every posting that asks the same
 
 
 def report(items, left_out, limit=5):
