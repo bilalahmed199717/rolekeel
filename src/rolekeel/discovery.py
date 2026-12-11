@@ -616,10 +616,11 @@ def _save_waiting(ws, key, rows):
 
 
 def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, match=None, meanwhile=(), quota=None,
-             drain=False):
+             drain=False, cancelled=lambda: False):
     """Merge one reading into `state` and import what is new. `meanwhile`: vacancies whose state you (or a check) set
     while the source was being read; that is newer than the reading and stays. `drain`: nothing was read; only the
-    postings that were waiting are taken in."""
+    postings that were waiting are taken in. `cancelled()`: you stopped the search. Whatever has not been compared yet
+    waits, read and kept, for the next search; nothing is downloaded again."""
     target = targeting(ws)
     key, signature = source_key(source), _signature(source, lanes, target)
     countries, near = _where(ws, source, target)
@@ -631,7 +632,8 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
     offline = drain or bool(error)  # nothing new was read, so only what was waiting can be taken in
     summary = {"source": key, "error": "", "listed": 0, "matching": 0, "added": [], "duplicate": 0, "waiting": 0,
                "closed": 0, "elsewhere": 0, "out_of_area": 0, "expired": 0, "skipped": [],
-               "off_target": 0, "off_target_why": {}, "left_out": 0, "left_out_titles": [], "by_field": 0}
+               "off_target": 0, "off_target_why": {}, "left_out": 0, "left_out_titles": [], "by_field": 0,
+               "stopped": False}
     left, abroad, searched = [], [], search_titles(ws, lanes=lanes)
     repeated_today = health.get("last_run") == today.isoformat()
     if not drain:
@@ -725,7 +727,18 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
     since = {boards.slug(r["job"]): r["seen_on"] for r in queued}
     if complete and jobs and not shrunk:
         again = []  # a whole board that no longer lists them: they are gone
-    for job in [*jobs, *(r["job"] for r in again)]:
+    queue, todo = [], [*jobs, *(r["job"] for r in again)]
+
+    def wait(job, seen_on=None):
+        queue.append({"id": boards.slug(job), "job": job, "seen_on": (seen_on or since.get(boards.slug(job)) or today.isoformat())})
+
+    for position, job in enumerate(todo):
+        if cancelled():  # the rest of what was read is kept to be compared by the next search
+            summary["stopped"] = True
+            for later in todo[position:]:
+                wait(later)
+            summary["waiting"] += len(todo) - position
+            break
         title = str(job.get("title") or "")
         lane = lane_of(title, source, lanes)
         vacancy_id = boards.slug(job)
@@ -769,10 +782,21 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
     fresh.sort(key=lambda f: f[0], reverse=True)  # newest first, so a limit never hides today's openings behind old ones
     # before the limit: your titles first (newest first), other fields and levels beyond you last; of what is taken
     # beyond your titles, the closest to your field first
-    fresh.sort(key=lambda f: _before_limit(f[3], f[4], profile, searched, judge))
+    order = []
+    for item in fresh:
+        if cancelled():
+            break
+        order.append(_before_limit(item[3], item[4], profile, searched, judge))
+    if len(order) < len(fresh):  # stopped while comparing: what is not placed yet waits, whole
+        summary["stopped"] = True
+        for item in fresh:
+            wait(item[3])
+        summary["waiting"] += len(fresh)
+        fresh = []
+    else:
+        fresh = [fresh[i] for i in sorted(range(len(fresh)), key=order.__getitem__)]
     if quota is None:
         quota = limit or source.get("limit") or budget(ws)["jobs"]
-    queue = []
     known = duplicates.Index(stored.values())
     for _, vacancy_id, lane, job, found_by in fresh:
         record = {k: v for k, v in job.items() if k not in boards.META}
@@ -780,7 +804,8 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
             summary["duplicate"] += 1
             continue
         seen_on = date.fromisoformat(since[boards.slug(job)]) if boards.slug(job) in since else today
-        if len(summary["added"]) >= quota:
+        if len(summary["added"]) >= quota or cancelled():
+            summary["stopped"] = summary["stopped"] or cancelled()
             summary["waiting"] += 1
             queue.append({"id": vacancy_id, "job": job, "seen_on": seen_on.isoformat()})
             left.append(("limit", vacancy_id, lane, job))  # a partial listing may not show it next time
@@ -804,7 +829,7 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
         summary["by_field"] += bool(found_by)
 
     _save_waiting(ws, key, queue)
-    partial = offline or getattr(jobs, "sliced", False) or bool(health.get("resume"))
+    partial = offline or getattr(jobs, "sliced", False) or bool(health.get("resume")) or summary["stopped"]
     if not offline:
         if summary["added"] or summary["waiting"] or health.get("resume"):
             health["empty_runs"] = 0
@@ -1064,7 +1089,7 @@ def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None
         meanwhile = {i for i, e in before.items() if _checked(e) != asked.get(i)}
         _stored(ws, stored)
         summaries.append(_take_in(ws, source, lanes, state, stored, today, jobs, error, limit, match, meanwhile,
-                                  share(source, number)))
+                                  share(source, number), cancelled=cancelled))
         room -= len(summaries[-1]["added"])
         with storage.locked(path, timeout=60):  # what was read is not thrown away over a short wait
             current = load(ws, strict=True)
@@ -1081,7 +1106,8 @@ def _note_search(ws, path, summaries):
         return
     note = {"at": time.strftime("%Y-%m-%d %H:%M"), "sources": len(summaries), "read": sum(s.get("listed", 0) for s in read),
             "new": sum(len(s.get("added", [])) for s in read), "matched": sum(s.get("matching", 0) for s in read),
-            "failed": sum(1 for s in read if s.get("error")), "resting": len(summaries) - len(read)}
+            "failed": sum(1 for s in read if s.get("error")), "resting": len(summaries) - len(read),
+            **({"stopped": True} if any(s.get("stopped") for s in read) else {})}
     try:
         with storage.locked(path, timeout=60):
             current = load(ws, strict=True)

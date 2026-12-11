@@ -65,7 +65,7 @@ class Catalogue(helpers.WorkspaceCase):
         self.assertEqual(guide["automatic"], [])  # nothing automatic is claimed for a trade
 
     def test_the_guide_names_automatic_sources_only_where_they_exist(self):
-        found = catalogue.guide(self.ws, "SE", "")["automatic"]
+        found = catalogue.guide(self.ws, "SE", "any")["automatic"]  # "any": no profession is read from the profile
         self.assertEqual([i["kind"] for i in found], ["jobtech"])
         self.assertEqual(catalogue.guide(self.ws, "GB", "teacher")["automatic"][0]["kind"], "teaching-vacancies")
 

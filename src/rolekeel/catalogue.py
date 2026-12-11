@@ -118,7 +118,7 @@ def _tags(entry):
 
 
 # registers and regulators answer for one profession; the words are what a job title may say
-_KIND_ORDER = {"professional register": 0, "health authority": 1, "public sector jobs": 1, "public employment service": 2,
+_KIND_ORDER = {"professional register": 0, "education authority": 0, "health authority": 1, "public sector jobs": 1, "public employment service": 2,
                "recognition of qualifications": 3, "association": 4, "specialist job board": 5}
 
 
@@ -131,29 +131,101 @@ def _fits(entry, titles):
     return 1 if any(w in text for w in words) else -1
 
 
+def inferred(ws):
+    """The profession groups this person works in, read from what the profile and the facts say: the titles searched, the
+    jobs held, qualifications, licences and registrations. -> ([group, ...] most likely first, [the texts it was read from]).
+
+    Titles weigh most, then what was done and qualified for, then fields of study and skills. Nothing is asked."""
+    texts = []  # (text, weight)
+    try:
+        configured, lanes = discovery.configuration(ws)
+        texts += [(t, 4) for t in discovery.search_titles(ws, lanes=lanes)]
+    except WorkspaceError:
+        pass
+    try:
+        profile = ws.profile()
+    except (WorkspaceError, OSError, ValueError):
+        profile = {}
+    background = profile.get("background") if isinstance(profile.get("background"), dict) else {}
+    experience = background.get("experience") if isinstance(background.get("experience"), dict) else {}
+    texts += [(str(t), 3) for t in (*profile.get("qualifications", []), *background.get("licences", []),
+                                    *background.get("job_titles", []), *profile.get("job_titles", []))]
+    texts += [(str(t), 2) for t in (*background.get("study_fields", []), *(k for k, y in experience.items() if y))]
+    texts += [(str(t), 1) for t in profile.get("skills", [])]
+    try:
+        from . import facts
+        for fact in facts.load(ws):
+            weight = {"employment": 3, "qualification": 3, "education": 2, "skill": 1, "summary": 1}.get(fact["kind"], 0)
+            if weight and fact["status"] in facts.CLAIMABLE:
+                texts += [(fact["name"], weight), *((a, weight) for a in fact.get("also", []))]
+    except (WorkspaceError, OSError, ValueError):
+        pass
+    score, evidence = {}, []
+    abbreviations = _abbreviations()
+    for text, weight in texts:
+        text = str(text).strip()
+        if not text or len(text) > 200:
+            continue
+        found = set(group_of(text))
+        for pattern, groups in abbreviations:  # "NMC registration", "PGCE": a register names its own profession
+            if pattern.search(text):
+                found |= set(groups)
+        for group in found:
+            score[group] = score.get(group, 0) + weight
+        if found:
+            evidence.append(text)
+    if not score:
+        return [], []
+    best = max(score.values())
+    groups = [g for g, v in sorted(score.items(), key=lambda kv: (-kv[1], kv[0])) if v >= max(2, best / 2)][:3]
+    return groups, list(dict.fromkeys(evidence))[:12]
+
+
+def _abbreviations():
+    """-> [(pattern, groups)]: the initials of a register or an authority ("NMC", "KHDA") and what it covers."""
+    found = []
+    for entry in load():
+        groups = [g for g in entry["professions"] if g in GROUPS]
+        if entry["kind"] not in ("professional register", "education authority") or not groups or len(groups) > 2:
+            continue
+        name = re.sub(r"\(.*?\)", "", entry["name"])
+        initials = {m for m in re.findall(r"\(([A-Z]{3,6})\)", entry["name"])}
+        initials.add("".join(w[0] for w in re.findall(r"[A-Z][a-z]+", name)).upper())
+        for letters in initials:
+            if 3 <= len(letters) <= 6:
+                found.append((re.compile(rf"(?<![A-Za-z]){letters}(?![A-Za-z])"), groups))
+    found.append((re.compile(r"(?<![A-Za-z])(?:PGCE|QTS|QTLS)(?![A-Za-z])"), ["education"]))
+    return found
+
+
 def links(country="", profession="", titles=()):
     """-> entries for a country code (or "") and a profession group (or ""), the most specific first.
 
     Each: {id, name, url, kind, note, countries, professions, checked, status, status_text, specific}.
-    `titles` (what the person searches for) moves a register of their own profession ahead of those of others."""
+    Without a profession group the titles name it; without either, only what is for any occupation is listed: a nursing
+    board is for nurses. A register of one profession is kept out for another one (`titles` say which)."""
     code = places.country_code(country) if country else ""
     group = profession.strip().lower()
     if group and group not in GROUPS and group != "any":
         found = group_of(group)
         group = found[0] if found else ""
+    wanted = {group} if group and group != "any" else set(groups_of(titles))
     result = []
     for entry in load():
         everywhere = "*" in entry["countries"]
         if code and not everywhere and code not in entry["countries"]:
             continue
         tags = _tags(entry)
-        if group and group != "any" and not tags & {group, "any"}:
+        if not tags & (wanted | {"any"}):
             continue
         fit = _fits(entry, titles)
-        rank = (0 if group and group in tags else 1, -fit, _KIND_ORDER.get(entry["kind"], 6) if group and group in tags else 0,
+        mine = bool(tags & wanted)
+        if fit < 0 and mine and "any" not in tags:
+            continue  # a register of another profession ("nurse") is not one for this one ("physician")
+        rank = (0 if mine else 1, -fit, _KIND_ORDER.get(entry["kind"], 6) if mine else 0,
                 1 if everywhere else 0, 0 if entry["kind"] != "specialist job board" else 1)
         result.append((rank, {**entry, "status_text": STATUS.get(entry.get("status", "").split(":")[0], "not checked"),
-                              "specific": bool(group and group in tags)}))
+                              "specific": mine}))
     result.sort(key=lambda r: (r[0], r[1]["name"].casefold()))
     return [e for _, e in result]
 
@@ -269,6 +341,10 @@ def guide(ws, country="", profession="", titles_text=""):
         groups = groups_of(titles)
     else:
         groups = groups_of(titles)
+    read_from = []
+    if not groups and not profession:  # nothing was typed or searched for: what the profile and the facts say
+        groups, read_from = inferred(ws)
+        titles = titles or read_from
 
     def merged(code):
         """Every page for the country, those for the profession first (several professions: each one's pages first)."""
@@ -310,7 +386,7 @@ def guide(ws, country="", profession="", titles_text=""):
                          "links": world[:10], "employers": [], "no_national_page": False, "self_help": []})
     chosen = bool(country or profession or typed)
     named = [s[1] if s[0] == "country" else s[2] for s in scopes]
-    return {"countries": named, "groups": groups, "titles": titles[:6], "sections": sections,
+    return {"countries": named, "groups": groups, "titles": titles[:6], "sections": sections, "read_from": read_from[:6],
             "automatic": automatic(every, groups) if chosen else discovery.suggest_sources(ws), "steps": STEPS}
 
 

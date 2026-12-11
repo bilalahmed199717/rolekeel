@@ -1557,6 +1557,37 @@
   "checked": "2026-12-11"
  },
  {
+  "id": "ae-khda",
+  "name": "Knowledge and Human Development Authority (KHDA), Dubai",
+  "url": "https://www.khda.gov.ae/en",
+  "countries": [
+   "AE"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "education authority",
+  "note": "The education authority of Dubai: it regulates private schools, nurseries and higher education there, publishes school directories (private schools hire their teachers directly) and sets out teacher licensing and the schools' ratings.",
+  "status": "ok",
+  "checked": "2026-12-11",
+  "unconfirmed": "the page answered, but a plain request could not read its content, so it is not confirmed that this is the right page; open it in your browser."
+ },
+ {
+  "id": "ae-moe",
+  "name": "Ministry of Education, United Arab Emirates (MoE)",
+  "url": "https://www.moe.gov.ae/En/Pages/Home.aspx",
+  "countries": [
+   "AE"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "education authority",
+  "note": "The federal ministry for public schools in the UAE, which also issues the national teacher licence and approves private-school curricula.",
+  "status": "ok",
+  "checked": "2026-12-11"
+ },
+ {
   "id": "qa-moph",
   "name": "Ministry of Public Health, Qatar",
   "url": "https://www.moph.gov.qa/english/Pages/default.aspx",
@@ -1743,7 +1774,7 @@
  },
  {
   "id": "sg-moe",
-  "name": "Ministry of Education Singapore: careers",
+  "name": "Ministry of Education Singapore (MOE): teaching careers",
   "url": "https://www.moe.gov.sg/careers",
   "countries": [
    "SG"
@@ -1751,8 +1782,8 @@
   "professions": [
    "education"
   ],
-  "kind": "public sector jobs",
-  "note": "Teaching and education posts in Singapore's public schools.",
+  "kind": "education authority",
+  "note": "The authority that employs and posts teachers in Singapore's public schools; its careers pages list teaching and education posts.",
   "status": "ok",
   "checked": "2026-12-11"
  },

@@ -567,14 +567,29 @@ _NAMED = {"greenhouse": "Greenhouse", "lever": "Lever", "lever-eu": "Lever (EU)"
 
 def from_file(path):
     """A JSON list of vacancies from anywhere: your own export, a spreadsheet conversion, another tool."""
+    name = Path(path).name
+    how = (f"{name}: a file source must be a JSON file, a list of vacancies, each with company, title and description "
+           "(set under Sources, kind \"file\"). ")
     try:
-        data = json.loads(Path(path).expanduser().read_text(encoding="utf-8-sig"))
+        text = Path(path).expanduser().read_text(encoding="utf-8-sig")
     except FileNotFoundError:
-        raise WorkspaceError(f"Source file not found: {Path(path).name}")
-    except (OSError, ValueError) as error:
-        raise WorkspaceError(f"{Path(path).name} is not a readable JSON file: {error}")
+        raise WorkspaceError(f"Source file not found: {name}")
+    except UnicodeDecodeError:
+        raise WorkspaceError(how + "It is not text, so it was not read.")
+    except PermissionError as error:
+        raise WorkspaceError(f"{name} cannot be opened: {error.strerror or 'the system refused it'}.")
+    except OSError as error:
+        raise WorkspaceError(f"{name} cannot be read: {error.strerror or error}.")
+    try:
+        data = json.loads(text)
+    except ValueError as error:
+        shape = ("It looks like XML or an RSS feed: add it as a source of kind rss with its https address instead."
+                 if text.lstrip().startswith("<") else
+                 "It looks like a table (CSV): convert it to JSON first." if name.lower().endswith((".csv", ".tsv")) else
+                 f"It is not valid JSON ({error}).")
+        raise WorkspaceError(how + shape)
     if not (isinstance(data, list) and all(isinstance(item, dict) for item in data)):
-        raise WorkspaceError(f"{Path(path).name} must hold a JSON list of vacancies.")
+        raise WorkspaceError(how + "This file holds JSON, but not a list of vacancies.")
     return [item for item in data if item.get("company") and item.get("title") and item.get("description")]
 
 

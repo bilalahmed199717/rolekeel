@@ -82,9 +82,11 @@ def move(server, body):
     _idle(server)
     target = _picked(server, "data")
     plan = datafolder.preview(server.workspace, target)
-    what = (f"Copy {plan['files']} files to\n{plan['to']}\nand use that folder from now on?\n\n"
-            "The old folder is kept unchanged." if plan["action"] == "move" else
-            f"Use the Rolekeel data already in\n{plan['to']}?\n\nNothing is copied or deleted.")
+    what = {"move": f"Copy {plan['files']} files to\n{plan['to']}\nand use that folder from now on?\n\n"
+                    "The old folder is kept unchanged.",
+            "new": f"The current data folder cannot be read, so nothing can be copied from it. Start a new, empty data "
+                   f"folder in\n{plan['to']}\nand use it from now on?\n\nThe old folder is not touched.",
+            }.get(plan["action"], f"Use the Rolekeel data already in\n{plan['to']}?\n\nNothing is copied or deleted.")
     _confirm(server, what)
     with server.writing:
         _idle(server)

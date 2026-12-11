@@ -126,8 +126,11 @@ def unusable_data_folder():
     from . import datafolder, settings
     from .workspace import default_path
     path = default_path()
-    if datafolder.is_workspace(path):
-        return None
+    try:
+        if datafolder.is_workspace(path):
+            return None
+    except OSError:  # the folder refuses to be looked into
+        return path
     chosen = settings.load().get("workspace") or os.environ.get("ROLEKEEL_HOME")
     try:
         occupied = path.exists() and (not path.is_dir() or any(path.iterdir()))
@@ -165,10 +168,16 @@ def _choose_folder(title):
 def _ask_recovery(path):
     """-> a folder the person chose, or "" to close without changing anything."""
     import ctypes
+    from . import storage
     ok_cancel, warning, foreground = 0x1, 0x30, 0x10000
-    text = (f"Rolekeel cannot use your data folder:\n{path}\n\nIt may have been moved, or its drive is not connected. "
-            "Nothing has been changed.\n\nPress OK to choose the folder that holds your data (or a new, empty folder "
-            "to start afresh). Press Cancel to close.")
+    refused = storage.folder_problem(path) if Path(path).exists() else ""
+    if refused:  # the folder is there, but the system will not let Rolekeel use it
+        text = (f"{refused}\n\nNothing has been changed. Press OK to choose another data folder (a new, empty one "
+                "starts afresh), or Cancel to close.")
+    else:
+        text = (f"Rolekeel cannot use your data folder:\n{path}\n\nIt may have been moved, or its drive is not "
+                "connected. Nothing has been changed.\n\nPress OK to choose the folder that holds your data (or a "
+                "new, empty folder to start afresh). Press Cancel to close.")
     if ctypes.windll.user32.MessageBoxW(None, text[:1000], TITLE, ok_cancel | warning | foreground) != 1:
         return ""
     return _choose_folder("Choose your Rolekeel data folder, or a new empty folder")
@@ -193,7 +202,7 @@ def _open_workspace(ask=_ask_recovery, tell=None):
         try:
             ws = datafolder.start_at(chosen)
         except (WorkspaceError, OSError) as error:
-            (tell or shell._tell)(str(error))
+            (tell or shell._tell)(storage.describe(chosen, error))
             continue
         if os.environ.get("ROLEKEEL_HOME"):
             os.environ["ROLEKEEL_HOME"] = str(ws.root)  # for this run; the variable itself is the person's to change
@@ -293,6 +302,11 @@ def show(webview, ws):
         close(app)
 
 
+def default_path_for_message():
+    from .workspace import default_path
+    return default_path()
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv:
@@ -322,7 +336,13 @@ def main(argv=None):
             details = f"\n\nDetails: {log_file()}"
         except WorkspaceError:
             details = ""
-        shell._tell(f"Rolekeel could not start.\n\n{error}{details}")
+        from . import storage
+        try:
+            where = default_path_for_message()
+        except Exception:
+            where = ""
+        said = storage.describe(where, error) if where and storage.is_folder_error(error) else str(error)
+        shell._tell(f"Rolekeel could not start.\n\n{said}{details}")
         return 1
     return 0
 

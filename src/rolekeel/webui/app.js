@@ -111,7 +111,30 @@ function message(text, kind) {
   area.append(box);
   box.scrollIntoView({ block: "nearest" });
 }
-const fail = (error) => message(error.message || String(error), "error");
+/* The data folder refuses reading or writing: one message with the real folder, and the way out. */
+function otherDataFolderButton(then) {
+  return actionButton("Choose another data folder", async () => {
+    const r = await api("/api/storage/choose", { purpose: "data" });
+    if (!r.chosen) return;
+    message("Answer the question Rolekeel has opened on your screen.");
+    const done = await api("/api/storage/move", {});
+    $("messages").replaceChildren();
+    message("Rolekeel now uses " + done.data + ". The old folder was kept. " + (done.schedule || ""));
+    if (then) await then();
+    else await refresh();
+  }, { class: "primary" }, "Choosing");
+}
+
+function fail(error) {
+  if (!error || !error.folder) return message((error && error.message) || String(error), "error");
+  const box = el("div", { class: "message error", role: "alert" },
+    el("span", { text: error.message }), otherDataFolderButton(),
+    el("button", { type: "button", class: "quiet", text: "Close", "aria-label": "Close message", onclick: () => box.remove() }));
+  const area = $("messages");
+  for (const old of [...area.children]) if (old.textContent === box.textContent) old.remove();
+  area.append(box);
+  box.scrollIntoView({ block: "nearest" });
+}
 
 /* A yes/no question in the app's own box, "Cancel" preselected -> Promise of true or false. */
 function ask(text, yes, ...extra) {
@@ -177,7 +200,11 @@ async function api(path, body) {
   } catch (error) {
     throw new Error("Rolekeel did not answer. If it was closed, close this window and start Rolekeel again.");
   }
-  if (!response.ok) throw new Error(plain(data.error || "The request failed (" + response.status + ")."));
+  if (!response.ok) {
+    const failure = new Error(data.folder ? data.error : plain(data.error || "The request failed (" + response.status + ")."));
+    if (data.folder) failure.folder = data.folder; // the real path must reach the person as it is, never reworded
+    throw failure;
+  }
   return data;
 }
 
@@ -359,6 +386,14 @@ async function render(navigated) {
       keep: (name, take) => next.set(name, take), saved });
   } catch (error) {
     if (mine !== generation) return;
+    if (error && error.folder) { // nothing can be read from the folder: say so once, and offer the way out
+      $("banner").replaceChildren();
+      $("screen").replaceChildren(heading(screen.title),
+        empty(el("p", { class: "wrap", text: error.message }),
+          el("div", { class: "row" }, otherDataFolderButton(), el("button", { type: "button", text: "Try again", onclick: () => render(true) }))));
+      drawn = mine;
+      return;
+    }
     $("screen").replaceChildren(heading(screen.title),
       empty(el("p", { text: "This screen could not be loaded." }),
         el("button", { type: "button", text: "Try again", onclick: () => render(true) })));
@@ -449,7 +484,12 @@ function chrome(overview) {
   const damaged = overview.damaged || [];
   const named = new Set(damaged.map((d) => d.message));
   notes.push(...plainAll(overview.problems.filter((text) => !named.has(text))));
-  $("banner").replaceChildren(...notes.map((text) => el("div", { class: "banner wrap", text })), ...damaged.map(damagedBanner));
+  const refused = overview.folder_problem
+    ? [el("div", { class: "banner wrap" }, el("p", { class: "wrap", text: overview.folder_problem }),
+        el("p", { class: "wrap muted", text: "What can be read is shown; nothing can be saved until this is solved." }),
+        otherDataFolderButton())]
+    : [];
+  $("banner").replaceChildren(...refused, ...notes.map((text) => el("div", { class: "banner wrap", text })), ...damaged.map(damagedBanner));
 }
 
 /* A record of the data folder that cannot be read: say what recovering costs, and offer it. */
@@ -528,8 +568,18 @@ function refreshResults() {
 function searchFinished(job) {
   const found = job.sources.reduce((n, s) => n + (s.added ? s.added.length : 0), 0);
   const failed = job.sources.filter((s) => s.error).length;
-  if (job.error) fail(new Error(plain(job.error)));
-  else {
+  if (job.error) {
+    const failure = new Error(job.folder ? job.error : plain(job.error));
+    if (job.folder) failure.folder = job.folder;
+    fail(failure);
+  }
+  else if (job.stopped) {
+    const waiting = job.sources.reduce((n, s) => n + (s.waiting || 0), 0);
+    message("Stopped: kept " + plural(job.kept, "posting") + " read so far"
+      + (found ? ", " + plural(found, "new vacancy", "new vacancies") + " added" : "")
+      + (waiting ? ", " + waiting + " waiting for the next search" : "")
+      + ". You can start a new search at once.");
+  } else {
     message("Finished reading your sources: " + plural(found, "new vacancy", "new vacancies")
       + (failed ? ", " + plural(failed, "source") + " with an error (see Today)" : "") + ".");
   }
@@ -614,7 +664,8 @@ const STEPS_KEY = "rolekeel-steps-hidden";
 
 function stepsCard(overview) {
   if (overview.applications || overview.demo || localStorage.getItem(STEPS_KEY)) return null;
-  const done = [overview.profile_filled, overview.has_sources || overview.vacancies > 0, overview.vacancies > 0, false, false];
+  // "found" means a source was read; jobs added by hand or a read that failed do not make it so
+  const done = [overview.profile_filled, overview.has_sources || overview.vacancies > 0, Boolean(overview.last_discovery), false, false];
   const current = done.indexOf(false);
   const goButton = (text, path) => el("button", { type: "button", class: "primary", text, onclick: () => go(path) });
   const actions = [
@@ -654,12 +705,13 @@ async function todayScreen(ctx) {
     plural(overview.vacancies, "vacancy", "vacancies") + " stored · " + plural(overview.applications, "application")
     + " · " + overview.waiting + " waiting for a response · ",
     overview.follow_up ? link("insights/follow-up", overview.follow_up + " to follow up") : "0 to follow up",
-    " · sources last read: " + (overview.last_discovery || "never")));
+    " · sources last read: " + (overview.last_discovery || (overview.last_search && overview.last_search.failed
+      ? "never (the search on " + overview.last_search.at.slice(0, 10) + " could not read " + plural(overview.last_search.failed, "source") + ")" : "never"))));
   const lastJob = state.job;
   const cardShown = lastJob && !lastJob.running && !state.hideSearch && (lastJob.sources.length || lastJob.error);
   if (overview.last_search && !cardShown) {
     const n = overview.last_search;
-    out.push(el("p", { class: "muted", role: "status" }, el("strong", { text: "Last search" }), " (" + n.at + "): read " + plural(n.read, "posting")
+    out.push(el("p", { class: "muted", role: "status" }, el("strong", { text: "Last search" }), " (" + n.at + (n.stopped ? ", stopped by you" : "") + "): read " + plural(n.read, "posting")
       + ", " + n.new + " new, " + n.matched + " matched your titles"
       + (n.failed ? ", " + plural(n.failed, "source") + " could not be read" : "") + (n.resting ? ", " + plural(n.resting, "source") + " resting" : "") + "."));
   }
@@ -669,6 +721,7 @@ async function todayScreen(ctx) {
     const resting = job.sources.some((r) => r.resting_until !== undefined && !r.why); // one with a "why" stays unread
     out.push(card("Last search",
       job.error ? el("p", { text: plain(job.error) }) : null,
+      job.stopped ? el("p", { text: "Stopped by you: " + plural(job.kept, "posting") + " read so far were kept. The next search compares the rest." }) : null,
       job.sources.length ? list(job.sources.map(sourceResult)) : null,
       el("div", { class: "row" },
         resting && actionButton("Read resting sources too", () => startSearch(true), null, "Starting"),
@@ -1023,7 +1076,9 @@ async function vacancyScreen(ctx) {
         await api("/api/vacancy/answer", { id, type: r.type, sentence: r.ask || r.quote, answer: value });
         await changed(value ? "Kept your answer." : "Answer removed.");
       });
-      const choice = r.answered ? answer("", "Undo")
+      const legalNo = r.answered === "no" && ["residence", "authorisation"].includes(r.type);
+      const choice = r.answered ? [answer("", "Undo"), legalNo ? el("p", { class: "muted wrap",
+        text: "A No to a legal requirement may exclude you. You can still go on: the review page asks you to tick \"I understand this may exclude me.\"" }) : null]
         : !(r.answerable && r.mandatory && r.quote) ? ""
         // hours, shifts and routine checks: you can or you cannot, nothing is "related"
         : r.type === "hours" || r.routine ? el("div", { class: "row" }, answer("yes", "Yes, I can"), answer("no", "No"))
@@ -2569,6 +2624,8 @@ function employerCard(overview, follow) {
 /* Where to look by hand, by country and profession: a maintained list of public pages, none of them requested here. */
 function guideNodes(guide) {
   const out = [];
+  if (guide.read_from && guide.read_from.length) out.push(muted("Profession read from your profile and facts: " + guide.read_from.join(", ")
+    + ". Type another under Profession to look at a different one."));
   if (guide.automatic.length) out.push(muted("Rolekeel can read for you: " + guide.automatic.map((a) => a.kind + (a.board ? " (" + a.board + ")" : "")).join(", ") + ". See \"Sources you could add\"."));
   else out.push(muted("No automatic source fits this country and profession. That is normal for health, teaching, trades and public sector work: the pages below are the way in."));
   const line = (e) => [safeLink(e.url, e.name), " (" + e.kind + "). " + e.note + " Checked " + (e.checked || "never") + ": " + e.status_text + "."
@@ -2946,8 +3003,9 @@ async function dataScreen() {
     planBox.replaceChildren(
       el("p", { class: "wrap", text: plan.action === "use"
         ? plan.to + " already holds Rolekeel data. Nothing will be copied; Rolekeel will use it as it is."
+        : plan.action === "new" ? "The current folder cannot be read, so nothing can be copied. Rolekeel will start a new, empty data folder in " + plan.to + " and leave the old one alone."
         : plan.files + " files (" + sizeText(plan.bytes) + ") will be copied to " + plan.to + ". Every file is checked, and the old folder stays as it is." }),
-      el("div", { class: "row" }, actionButton(plan.action === "use" ? "Use this folder" : "Move my data there", async () => {
+      el("div", { class: "row" }, actionButton(plan.action === "use" ? "Use this folder" : plan.action === "new" ? "Start a new folder there" : "Move my data there", async () => {
         const done = await askServer("/api/storage/move");
         otherFolder();
         await changed("Rolekeel now uses " + done.data + ". The old folder was kept. " + (done.schedule || ""));

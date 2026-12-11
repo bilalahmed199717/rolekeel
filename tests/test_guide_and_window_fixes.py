@@ -20,8 +20,10 @@ class Guide(helpers.WorkspaceCase):
     def test_a_nurses_own_register_comes_before_the_registers_of_others(self):
         ids = [e["id"] for e in catalogue.links("GB", "nurse", ["nurse"])]
         self.assertEqual(ids[0], "nmc")
-        self.assertLess(ids.index("nmc"), ids.index("gmc"))
-        self.assertLess(ids.index("nmc"), ids.index("hcpc"))
+        # the registers of other professions are not offered to a nurse at all (the doctors' and therapists' ones)
+        self.assertNotIn("gmc", ids)
+        self.assertNotIn("hcpc", ids)
+        self.assertIn("gmc", [e["id"] for e in catalogue.links("GB", "health", ["physician"])])
 
     def test_what_is_not_tied_to_a_country_is_one_block_not_one_per_country(self):
         guide = catalogue.guide(self.ws, "Singapore, Philippines, Nigeria", "teacher")

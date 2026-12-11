@@ -66,6 +66,7 @@ def check_folder(text, current=None):
 
 
 def is_workspace(path):
+    """Does the folder hold Rolekeel data? A folder that refuses to be looked into raises OSError, which is not "no"."""
     return (Path(path) / "workspace.json").is_file()
 
 
@@ -77,8 +78,8 @@ def _check_writable(path):
     try:
         probe.write_bytes(b"x")
         probe.unlink()
-    except OSError:
-        raise WorkspaceError("You do not have permission to write in that folder.")
+    except OSError as error:
+        raise storage.not_writable(existing, error)
     return existing
 
 
@@ -127,12 +128,21 @@ def preview(ws, text):
     _refuse_override()
     target = check_folder(text, ws.root)
     existing = _check_writable(target)
-    files = list(_files(ws.root))
-    size = sum(p.stat().st_size for p, _ in files)
+    try:
+        os.listdir(ws.root)
+        files = list(_files(ws.root))
+        size = sum(p.stat().st_size for p, _ in files)
+    except OSError:  # the old folder refuses to be read: there is nothing to copy from it
+        files, size = [], 0
+        unreadable = True
+    else:
+        unreadable = False
     if is_workspace(target):
         action = "use"  # it already holds Rolekeel data: switch to it, copy nothing
     elif target.exists() and any(target.iterdir()):
         raise WorkspaceError("That folder has other files in it. Choose an empty or new folder.")
+    elif unreadable:
+        action = "new"  # an empty data folder; the old one is not touched
     else:
         action = "move"
         if shutil.disk_usage(existing).free < size * 1.2 + 50_000_000:
@@ -145,6 +155,10 @@ def switch(ws, text):
     -> the opened workspace. The old folder is left exactly as it was."""
     plan = preview(ws, text)
     target = Path(plan["to"])
+    if plan["action"] == "new":
+        new = Workspace.create(target)
+        settings.save(workspace=new.root)
+        return new
     if plan["action"] == "move":
         files, folders = [], []
         try:
