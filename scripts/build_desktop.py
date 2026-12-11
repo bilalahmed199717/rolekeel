@@ -36,6 +36,11 @@ common = dict(pathex=[r'{src}'], datas=collect_data_files('rolekeel'),
               excludes=['tkinter', 'PIL', 'setuptools', 'pip'])
 window = Analysis([r'{start}'], **common)
 console = Analysis([r'{console}'], **common)
+# Windows 10 and later bring the Universal C Runtime. Without this, PyInstaller copies it from whatever program happens
+# to be first on the build machine's PATH (a Java kit, for one).
+for analysis in (window, console):
+    analysis.binaries = [b for b in analysis.binaries
+                         if not (b[0].lower().startswith('api-ms-win-') or b[0].lower() == 'ucrtbase.dll')]
 window_exe = EXE(PYZ(window.pure), window.scripts, [], exclude_binaries=True, name='Rolekeel', console=False,
                  icon=r'{icon}', version=r'{window_info}', upx=False)
 console_exe = EXE(PYZ(console.pure), console.scripts, [], exclude_binaries=True, name='rolekeel-cli', console=True,
