@@ -11,7 +11,7 @@ import shutil
 from datetime import date, datetime
 from pathlib import Path
 
-from . import duplicates, places, storage, tracker
+from . import duplicates, places, sandbox, storage, tracker
 from .schema import WorkspaceError, is_country_code
 
 REQUIRED = ("company", "title", "status")
@@ -37,7 +37,7 @@ def _column(heading):
 
 def read_rows(path):
     """-> a list of dicts, from .csv (comma or semicolon) or .json (a list of objects)."""
-    path = Path(path).expanduser()
+    path = sandbox.check(path, "That file")
     if path.suffix.lower() == ".json":
         data = storage.read_json(path)
         if not (isinstance(data, list) and all(isinstance(row, dict) for row in data)):

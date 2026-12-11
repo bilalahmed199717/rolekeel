@@ -7,24 +7,33 @@ import json
 import os
 from pathlib import Path
 
-from . import storage
+from . import sandbox, storage
 
 KEYS = ("workspace", "export_folder")
 
 
-def folder():
+def _wanted():
     chosen = os.environ.get("ROLEKEEL_CONFIG_DIR")
     if chosen:
         return Path(chosen)
+    if sandbox.active():
+        return sandbox.root() / "config"
     if os.name == "nt" and os.environ.get("APPDATA"):
         return Path(os.environ["APPDATA"]) / "Rolekeel"
     return Path.home() / ".config" / "rolekeel"
 
 
+def folder():
+    path = _wanted()
+    sandbox.check(path, "The settings folder")
+    return path
+
+
 def load():
     """-> the settings that are readable text; a damaged file counts as no settings."""
+    path = folder() / "settings.json"  # outside the try: a refused folder is an error, not "no settings"
     try:
-        data = json.loads((folder() / "settings.json").read_text(encoding="utf-8-sig"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return {}
     if not isinstance(data, dict):

@@ -15,7 +15,7 @@ from datetime import date, timedelta
 from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
 
-from . import duplicates, tracker
+from . import duplicates, sandbox, tracker
 from .rules.common import sentences
 from .schema import WorkspaceError
 
@@ -67,7 +67,7 @@ def _message(raw):
 
 
 def read_saved(path):
-    path = Path(path).expanduser()
+    path = sandbox.check(path, "That mail file")
     if path.is_dir():
         files = sorted(path.glob("*.eml"))
     elif path.suffix.lower() == ".eml" and path.is_file():

@@ -5,7 +5,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
-from helpers import REPO, WorkspaceCase
+from helpers import REPO, WorkspaceCase, without_sandbox
 
 from rolekeel import approvals, cli, documents, duplicates, storage, tracker
 from rolekeel.workspace import Workspace, WorkspaceError
@@ -136,16 +136,17 @@ class Boundaries(WorkspaceCase):
 
     def test_personal_workspace_inside_the_source_tree_is_refused(self):
         target = REPO / "my-data-should-never-be-here"
-        with self.assertRaises(WorkspaceError):
+        with without_sandbox(), self.assertRaisesRegex(WorkspaceError, "source folder"):
             Workspace.create(target)
         self.assertFalse(target.exists())
 
     def test_demo_workspace_inside_the_source_tree_is_refused_too(self):
         target = REPO / "my-data-demo-should-never-be-here"
-        with self.assertRaises(WorkspaceError):
-            Workspace.create(target, demo=True)
-        with self.assertRaises(WorkspaceError):
-            Workspace.open(target)
+        with without_sandbox():
+            with self.assertRaisesRegex(WorkspaceError, "source folder"):
+                Workspace.create(target, demo=True)
+            with self.assertRaisesRegex(WorkspaceError, "source folder"):
+                Workspace.open(target)
         self.assertFalse(target.exists())
 
     def test_existing_data_is_never_overwritten(self):

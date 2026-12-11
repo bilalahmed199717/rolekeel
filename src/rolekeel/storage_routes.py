@@ -5,7 +5,7 @@ from a request. Changes are confirmed on screen.
 """
 from pathlib import Path
 
-from . import datafolder, recovery, schedule, settings
+from . import datafolder, recovery, sandbox, schedule, settings
 from .schema import WorkspaceError
 
 PURPOSES = {"data": "folder", "backup": "folder", "export": "folder", "restore-folder": "folder",
@@ -38,6 +38,7 @@ def choose(server, body):
     path = server.pick(PURPOSES[purpose], "")
     if not path:
         return {"chosen": "", "preview": None}
+    sandbox.check(path, "What you chose")
     preview = datafolder.preview(server.workspace, path) if purpose == "data" else None
     if purpose == "backup":
         datafolder.check_backup_folder(server.workspace, path)  # refused now, not shown as chosen

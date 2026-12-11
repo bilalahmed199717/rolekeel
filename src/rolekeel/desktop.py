@@ -15,6 +15,8 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
+from .schema import WorkspaceError
+
 APP_ID = "Rolekeel.Desktop"
 TITLE = "Rolekeel"
 _WEBVIEW2 = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
@@ -41,6 +43,9 @@ def webview2_version():
 def instance_name():
     """One window per user; a separate settings folder (tests, a second profile) counts as a separate app."""
     other = os.environ.get("ROLEKEEL_CONFIG_DIR")
+    box = os.environ.get("ROLEKEEL_SANDBOX")
+    if box:  # a sandboxed start must not bring your own window to the front instead
+        other = f"{other or ''}|{box}"
     return APP_ID + (f".{hashlib.sha256(other.casefold().encode()).hexdigest()[:8]}" if other else "")
 
 
@@ -65,14 +70,19 @@ def show_existing():
 def data_folder_for_web_view():
     """The browser engine's cache and the theme choice; neither the program folder nor the data folder."""
     from . import settings
-    if os.environ.get("ROLEKEEL_CONFIG_DIR"):
+    if _separate():
         return settings.folder() / "webview"
     return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Rolekeel" / "webview"
 
 
+def _separate():
+    """Is this start kept apart from your normal one?"""
+    return bool(os.environ.get("ROLEKEEL_CONFIG_DIR") or "ROLEKEEL_SANDBOX" in os.environ)
+
+
 def log_file():
-    return data_folder_for_web_view().parent / "rolekeel.log" if not os.environ.get("ROLEKEEL_CONFIG_DIR") \
-        else data_folder_for_web_view().parent / "logs" / "rolekeel.log"
+    folder = data_folder_for_web_view().parent
+    return folder / "logs" / "rolekeel.log" if _separate() else folder / "rolekeel.log"
 
 
 def log(text):
@@ -84,7 +94,7 @@ def log(text):
             path.replace(path.with_suffix(".old.log"))
         with open(path, "a", encoding="utf-8") as handle:
             handle.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {text}\n")
-    except OSError:
+    except (OSError, WorkspaceError):  # a refused folder: no log, and the real message still reaches you
         pass
 
 
@@ -244,7 +254,11 @@ def main(argv=None):
             show(webview, ws)
     except Exception as error:  # no console: the person has to see why nothing opened
         log("start failed\n" + traceback.format_exc())
-        shell._tell(f"Rolekeel could not start.\n\n{error}\n\nDetails: {log_file()}")
+        try:
+            details = f"\n\nDetails: {log_file()}"
+        except WorkspaceError:
+            details = ""
+        shell._tell(f"Rolekeel could not start.\n\n{error}{details}")
         return 1
     return 0
 

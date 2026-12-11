@@ -4,6 +4,7 @@ import tomllib
 import unittest
 from pathlib import Path
 
+import helpers  # noqa: F401  (every test module runs in the sandbox)
 from rolekeel import screening, service, storage
 from rolekeel.rules import compare
 from rolekeel.schema import WorkspaceError, check_profile

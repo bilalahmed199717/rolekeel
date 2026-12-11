@@ -1,20 +1,91 @@
 """Shared test setup: import the package from src/ (or the installed one) and build fictional workspaces."""
+import contextlib
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 FIXTURES = REPO / "tests" / "fixtures"
 if (REPO / "src").is_dir():
     sys.path.insert(0, str(REPO / "src"))
 
+from rolekeel import sandbox  # noqa: E402
 from rolekeel.workspace import Workspace, demo_resource  # noqa: E402
 
-# tests never read or write the real settings of whoever runs them
-_SETTINGS = tempfile.TemporaryDirectory()
-os.environ["ROLEKEEL_CONFIG_DIR"] = _SETTINGS.name
+# Every test runs in a sandbox: one temporary folder that holds its data, its settings and its temporary files.
+# The home folder is deliberately left as it is, so that anything which expands "~" is refused, not redirected.
+_ROOT = tempfile.TemporaryDirectory(prefix="rolekeel-tests-", ignore_cleanup_errors=True,
+                                    dir=os.path.realpath(tempfile.gettempdir()))  # no links or short names
+ROOT = Path(_ROOT.name).resolve()
+_REAL = sandbox._real_folders()  # noted before any test changes the environment
+os.environ[sandbox.VARIABLE] = str(ROOT)
+os.environ["TMP"] = os.environ["TEMP"] = os.environ["TMPDIR"] = tempfile.tempdir = str(ROOT)
+os.environ["ROLEKEEL_CONFIG_DIR"] = str(ROOT / "config")
+os.environ.pop("ROLEKEEL_HOME", None)
+
+strayed = []  # file operations that left the sandbox
+_CHANGES = {"os.mkdir", "os.remove", "os.rename", "os.rmdir", "os.chmod", "os.utime", "os.truncate", "shutil.rmtree"}
+_LOOKS = {"os.listdir", "os.scandir"}
+
+
+def strays(path, writing):
+    """Would touching `path` leave the sandbox? Your own Rolekeel folders may not even be read."""
+    path = os.path.abspath(os.fsdecode(path))
+    if sandbox._within(path, ROOT):
+        return False
+    if any(sandbox._within(path, real) for real in _REAL):
+        return True
+    harmless = "__pycache__" in path or path.endswith(".pyc") or os.path.basename(path).lower() in ("nul", "null")
+    return writing and not harmless
+
+
+def _watch(event, args):
+    if event == "open":
+        path, mode, flags = args
+        writing = any(c in mode for c in "wax+") if isinstance(mode, str) else bool(flags & (os.O_WRONLY | os.O_RDWR))
+    elif event in _CHANGES or event in _LOOKS:
+        path, writing = args[0], event in _CHANGES
+    else:
+        return
+    if isinstance(path, (str, bytes, os.PathLike)) and strays(path, writing):
+        strayed.append(f"{event}: {os.fsdecode(path)}")
+        raise PermissionError(f"a test tried to leave its sandbox ({event})")
+
+
+sys.addaudithook(_watch)
+
+
+def _nothing_left_the_sandbox(case):
+    found = sandbox.refused + strayed
+    sandbox.refused.clear()
+    strayed.clear()
+    if found:
+        case.fail("resolved outside the test sandbox: " + "; ".join(found))
+
+
+# every test of every module, whatever it is built on: checked last, after its own clean-ups
+_set_up = unittest.TestCase._callSetUp
+
+
+def _guarded_set_up(case):
+    sandbox.refused.clear()
+    strayed.clear()
+    case.addCleanup(_nothing_left_the_sandbox, case)
+    _set_up(case)
+
+
+unittest.TestCase._callSetUp = _guarded_set_up
+
+
+@contextlib.contextmanager
+def without_sandbox():
+    """For a test of a rule that has to hold for people, who have no sandbox. The watch on file operations stays."""
+    with mock.patch.dict(os.environ):
+        del os.environ[sandbox.VARIABLE]
+        yield
 
 
 class WorkspaceCase(unittest.TestCase):

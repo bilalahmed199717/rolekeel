@@ -10,7 +10,7 @@ import tomllib
 from importlib import resources
 from pathlib import Path
 
-from . import settings, storage
+from . import sandbox, settings, storage
 from .schema import WorkspaceError, check_profile, check_vacancy
 
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
@@ -22,7 +22,9 @@ FICTIONAL_NAMES = (DEMO_NAME, "Hamza Example", "Jordan Sample", "Priya Placehold
 
 def default_path(explicit=None):
     chosen = explicit or os.environ.get("ROLEKEEL_HOME") or settings.load().get("workspace")
-    return Path(chosen or Path.home() / ".rolekeel").expanduser().resolve()
+    if not chosen:
+        chosen = sandbox.root() / "workspace" if sandbox.active() else Path.home() / ".rolekeel"
+    return sandbox.check(chosen, "The data folder")
 
 
 def source_checkout_above(path):
@@ -59,6 +61,7 @@ def _copy_resources(source, target):
 
 class Workspace:
     def __init__(self, root):
+        sandbox.check(root, "The data folder")
         self.root = Path(root)
         self.profile_path = self.root / "profile.toml"
         self.vacancies = self.root / "vacancies"

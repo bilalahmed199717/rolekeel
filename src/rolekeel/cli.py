@@ -5,13 +5,12 @@ import json
 import os
 import re
 import sys
-import tempfile
 from datetime import date, datetime
 from pathlib import Path
 
 from . import (__version__, analytics, approvals, boards, cvgen, datafolder, demo, desktop, discovery, duplicates, facts, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
-from . import appstate, careers, followups, notify, recovery
+from . import appstate, careers, followups, notify, recovery, sandbox
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
 
 
@@ -85,13 +84,13 @@ def command_demo(args):
     if args.workspace:
         demo.run(Workspace.create(args.workspace, demo=True), out)
     else:
-        with tempfile.TemporaryDirectory(prefix="rolekeel-demo-") as folder:
+        with sandbox.temporary() as folder:
             demo.run(Workspace.create(Path(folder) / "workspace", demo=True), out)
 
 
 def command_add(args):
     ws = Workspace.open(args.workspace)
-    ws.add_vacancy(args.id, storage.read_json(Path(args.file).expanduser()))
+    ws.add_vacancy(args.id, storage.read_json(sandbox.check(args.file, "That file")))
     out(f"Added vacancies/{args.id}.json. Put your CV for it in documents/{args.id}/")
 
 
@@ -155,6 +154,7 @@ def command_fetch(args):
         sources, lanes = discovery.configuration(ws)
         if not sources:
             out(NO_SOURCES)
+    sandbox.check_sources(sources)
     summaries = discovery.run(ws, sources, lanes, everything=args.all or bool(args.kind), limit=args.limit,
                               match=args.match)
     if args.kind and summaries[0].get("error"):
@@ -241,6 +241,7 @@ def _daily(args, ws, out, found=None):
             configured = discovery.configuration(ws)
             if not configured[0]:
                 out(NO_SOURCES)
+            sandbox.check_sources(configured[0])
             results = discovery.run(ws, *configured)
             if found is not None:
                 found.extend(results)
@@ -545,7 +546,7 @@ def _store_requirements(ws, vacancy, reply, source):
 def command_import(args):
     ws = Workspace.open(args.workspace)
     vacancy = ws.vacancy(args.id)
-    reply = storage.read_user_text(Path(args.file).expanduser())
+    reply = storage.read_user_text(sandbox.check(args.file, "That file"))
     if args.requirements:
         _store_requirements(ws, vacancy, reply, "manual import")
     else:

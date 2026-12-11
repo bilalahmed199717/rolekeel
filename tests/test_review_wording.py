@@ -1,6 +1,7 @@
 """Wording found by the focused release review."""
 import unittest
 
+import helpers  # noqa: F401  (every test module runs in the sandbox)
 from rolekeel import screening
 
 

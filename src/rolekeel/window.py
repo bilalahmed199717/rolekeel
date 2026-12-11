@@ -11,6 +11,8 @@ import sys
 import webbrowser
 from pathlib import Path
 
+from . import sandbox
+
 _NAMES = ("msedge", "microsoft-edge", "google-chrome", "chrome", "chromium", "chromium-browser", "brave-browser")
 _WINDOWS = ("Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe")
 _MAC = ("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
@@ -64,6 +66,7 @@ confirm = _system_confirm if os.name == "nt" else None
 
 
 def open_folder(path):
+    sandbox.check(path, "That folder")
     if os.name == "nt":
         os.startfile(path)  # a folder inside the workspace, never a path taken from a request
         return

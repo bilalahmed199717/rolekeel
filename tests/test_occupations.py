@@ -1,6 +1,7 @@
 """Occupation families, seniority and shortlist order. All titles and profiles are made up."""
 import unittest
 
+import helpers  # noqa: F401  (every test module runs in the sandbox)
 from rolekeel import careers, occupations, relevance, shortlist
 
 MARKETING = {"years_experience": 1, "skills": ["Google Analytics"], "qualifications": ["BA Marketing"]}
