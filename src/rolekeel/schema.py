@@ -21,6 +21,7 @@ TABLES = {
     "salary": ("minimum", "currency", "period"),
     "exclude": ("employers", "industries", "titles"),
     "regions": None,                    # free names
+    "authorisation": None,              # [authorisation.XX] per country, see authorisation.py
     "authorisation_conditions": None,   # country codes
     "authorisation_hours": None,        # country codes -> weekly hour limit
     "languages": None,                  # language names
@@ -65,7 +66,10 @@ def check_list(value, what):
 def _check_countries(values, what):
     for value in values:
         if not is_country_code(value):
-            raise WorkspaceError(f"{what}: '{value}' is not a two-letter country code such as PK, US or DE.")
+            from . import places  # it reads this module
+
+            raise WorkspaceError(f"{what}: '{value}' is not a two-letter country code such as PK, US or DE. "
+                                 f"{places.country_problem(value)}".strip())
 
 
 def _known(key, known, where):
@@ -146,8 +150,11 @@ def check_profile(data):
     check_list(search.get("countries", []), "profile.toml: [search] countries")
     defined = {name.upper() for name in regions}
     for item in search.get("countries", []):
-        if not is_country_code(item) and item.upper() not in defined:
-            raise WorkspaceError(f"profile.toml: [search] countries: '{item}' is neither a two-letter code nor a name "
+        from . import countries
+
+        if not is_country_code(item) and item.upper() not in defined and not (
+                countries.lookup(item) or countries.is_worldwide(item)):
+            raise WorkspaceError(f"profile.toml: [search] countries: '{item}' is neither a country nor a name "
                                  "defined in [regions].")
     check_list(search.get("arrangements", []), "profile.toml: [search] arrangements")
     for item in search.get("arrangements", []):
@@ -166,6 +173,13 @@ def check_profile(data):
     for key in TABLES["exclude"]:
         check_list(data.get("exclude", {}).get(key, []), f"profile.toml: [exclude] {key}")
 
+    from . import authorisation
+
+    authorisation.check(data.get("authorisation", {}))
+    both = {code(c) for c in data.get("authorisation", {})} & {code(c) for c in data.get("needs_sponsorship", [])}
+    if both:
+        raise WorkspaceError(f"profile.toml: {', '.join(sorted(both))} has an [authorisation] section and is also in "
+                             "needs_sponsorship. Keep it in one place.")
     for key, text in data.get("authorisation_conditions", {}).items():
         _check_countries([key], "profile.toml: [authorisation_conditions]")
         if not isinstance(text, str):

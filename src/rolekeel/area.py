@@ -32,6 +32,9 @@ def _key(name):
     return " ".join(re.sub(r"[^\w]+", " ", text).split())
 
 
+RANK = {}  # place -> its place in the list by size (0 is the largest), filled with the gazetteer
+
+
 @lru_cache(maxsize=1)
 def _gazetteer():
     """-> {spelling: [(name, country, latitude, longitude)]}, largest place first."""
@@ -41,6 +44,7 @@ def _gazetteer():
             continue
         name, country, latitude, longitude, others = line.split(";")
         place = (name, country, float(latitude), float(longitude))
+        RANK[place] = len(RANK)  # the file lists the largest places first
         for spelling in {_key(n) for n in [name, *others.split("|")]}:
             if spelling:
                 found.setdefault(spelling, []).append(place)

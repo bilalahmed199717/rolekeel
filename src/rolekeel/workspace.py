@@ -10,7 +10,7 @@ import tomllib
 from importlib import resources
 from pathlib import Path
 
-from . import facts, sandbox, settings, storage
+from . import authorisation, facts, sandbox, settings, storage
 from .schema import WorkspaceError, check_profile, check_vacancy
 
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
@@ -127,7 +127,7 @@ class Workspace:
             held = []  # a damaged facts.toml is reported where it is read
         if held:
             data["shown_facts"] = held
-        return data
+        return authorisation.normalise(data)
 
     @staticmethod
     def check_id(vacancy_id):

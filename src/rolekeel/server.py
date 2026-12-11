@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from . import appstate, approvals, discovery, forms, legal, notify, sandbox, schedule, service, storage_routes, window
+from . import appstate, approvals, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
 from .schema import WorkspaceError
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
@@ -54,6 +54,10 @@ GET = {
     "/api/stats": lambda ws, q: service.statistics(ws),
     "/api/profile": lambda ws, q: service.profile_text(ws),
     "/api/setup": lambda ws, q: service.setup_values(ws),
+    "/api/places/countries": lambda ws, q: picker.countries_list(q.get("lang", "en")[:5]),
+    "/api/places/country": lambda ws, q: picker.find_country(q.get("q", "")[:80], q.get("lang", "en")[:5]),
+    "/api/places/search": lambda ws, q: {"places": picker.find_places(q.get("q", "")[:60], q.get("country", "")[:40])},
+    "/api/places/check": lambda ws, q: picker.check_place(q.get("city", "")[:80], q.get("country", "")[:40]),
     "/api/sources": lambda ws, q: service.sources_text(ws),
     "/api/sources/form": lambda ws, q: forms.sources(ws),
     "/api/facts/form": lambda ws, q: forms.fact_list(ws),

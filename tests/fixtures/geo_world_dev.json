@@ -1,0 +1,745 @@
+{
+ "people": {
+  "amara": {
+   "name": "Amara (Nigeria)",
+   "location": {
+    "country": "NG",
+    "city": "Lagos",
+    "relocate": "no"
+   },
+   "work_authorisation": [
+    "NG"
+   ],
+   "search": {
+    "countries": [
+     "NG",
+     "GH"
+    ]
+   }
+  },
+  "dev": {
+   "name": "Dev (India)",
+   "location": {
+    "country": "IN",
+    "city": "Pune",
+    "relocate": "maybe"
+   },
+   "work_authorisation": [
+    "IN"
+   ],
+   "needs_sponsorship": [
+    "US",
+    "GB"
+   ]
+  },
+  "lucia": {
+   "name": "Lucia (Argentina)",
+   "location": {
+    "country": "AR",
+    "city": "Buenos Aires",
+    "relocate": "no"
+   },
+   "work_authorisation": [
+    "AR",
+    "ES"
+   ],
+   "search": {
+    "countries": [
+     "AR",
+     "ES"
+    ]
+   }
+  },
+  "kenji": {
+   "name": "Kenji (Japan)",
+   "location": {
+    "country": "JP",
+    "city": "Osaka",
+    "relocate": "yes"
+   },
+   "work_authorisation": [
+    "JP"
+   ]
+  },
+  "sofia": {
+   "name": "Sofia (Brazil)",
+   "location": {
+    "country": "BR",
+    "city": "Sao Paulo",
+    "relocate": "no"
+   },
+   "citizenships": [
+    "BR",
+    "PT"
+   ]
+  },
+  "omar": {
+   "name": "Omar (Egypt)",
+   "location": {
+    "country": "EG",
+    "city": "Cairo",
+    "relocate": "no"
+   },
+   "work_authorisation": [
+    "EG"
+   ]
+  },
+  "hannah": {
+   "name": "Hannah (Germany)",
+   "location": {
+    "country": "DE",
+    "city": "Berlin",
+    "relocate": "no"
+   },
+   "work_authorisation": [
+    "DE"
+   ],
+   "search": {
+    "countries": [
+     "DE"
+    ]
+   }
+  },
+  "priya": {
+   "name": "Priya (Australia)",
+   "location": {
+    "country": "AU",
+    "city": "Sydney",
+    "relocate": "no"
+   },
+   "work_authorisation": [
+    "AU"
+   ],
+   "authorisation": {
+    "NZ": {
+     "status": "visa",
+     "expires": "2020-01-31"
+    }
+   }
+  },
+  "tomas": {
+   "name": "Tomas (Portugal)",
+   "location": {
+    "country": "PT",
+    "city": "Lisbon",
+    "relocate": "no"
+   },
+   "authorisation": {
+    "PT": {
+     "status": "visa",
+     "hours_per_week": 20,
+     "sector": "education"
+    }
+   }
+  },
+  "chen": {
+   "name": "Chen (Canada)",
+   "location": {
+    "country": "CA",
+    "city": "Toronto",
+    "relocate": "no"
+   },
+   "work_authorisation": [
+    "CA"
+   ],
+   "needs_sponsorship": [
+    "US"
+   ]
+  },
+  "imogen": {
+   "name": "Imogen (United Kingdom)",
+   "location": {
+    "country": "GB",
+    "city": "London",
+    "relocate": "no"
+   },
+   "work_authorisation": [
+    "GB"
+   ]
+  }
+ },
+ "postings": [
+  {
+   "id": "w01",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Remote role, open to candidates anywhere in the world.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "amara": "open",
+    "hannah": "open",
+    "kenji": "open"
+   }
+  },
+  {
+   "id": "w02",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Remote within Africa only.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "amara": "open",
+    "omar": "open",
+    "dev": "question",
+    "lucia": "excluded"
+   }
+  },
+  {
+   "id": "w03",
+   "location": "Remote - GCC",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Contract role. Residents of GCC states only.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "omar": "excluded",
+    "kenji": "question",
+    "amara": "excluded"
+   }
+  },
+  {
+   "id": "w04",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Open to candidates based in ASEAN countries only.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "kenji": "question",
+    "hannah": "excluded",
+    "amara": "excluded"
+   }
+  },
+  {
+   "id": "w05",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Télétravail possible uniquement depuis la France.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "excluded",
+    "sofia": "excluded",
+    "amara": "excluded"
+   }
+  },
+  {
+   "id": "w06",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Poste ouvert en télétravail partout dans le monde.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "open",
+    "sofia": "open",
+    "kenji": "open"
+   }
+  },
+  {
+   "id": "w07",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Trabajo remoto solo desde España.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "lucia": "excluded",
+    "hannah": "excluded",
+    "dev": "question"
+   }
+  },
+  {
+   "id": "w08",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Remoto en toda Latinoamérica.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "lucia": "open",
+    "sofia": "open",
+    "hannah": "excluded"
+   }
+  },
+  {
+   "id": "w09",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Trabalho remoto apenas em Portugal.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "sofia": "excluded",
+    "hannah": "excluded",
+    "amara": "excluded"
+   }
+  },
+  {
+   "id": "w10",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Você deve residir no Brasil.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "sofia": "open",
+    "lucia": "excluded",
+    "hannah": "excluded"
+   }
+  },
+  {
+   "id": "w11",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Remote werken kan alleen vanuit Nederland.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "excluded",
+    "sofia": "excluded",
+    "kenji": "question"
+   }
+  },
+  {
+   "id": "w12",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Dit is een remote functie, overal ter wereld.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "open",
+    "amara": "open"
+   }
+  },
+  {
+   "id": "w13",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Lavoro da remoto possibile solo dall'Italia.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "excluded",
+    "lucia": "excluded",
+    "dev": "question"
+   }
+  },
+  {
+   "id": "w14",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Richiesto il permesso di lavoro per l'Italia.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "excluded",
+    "lucia": "excluded",
+    "imogen": "question"
+   }
+  },
+  {
+   "id": "w15",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Remote aus ganz Deutschland möglich.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "open",
+    "sofia": "excluded",
+    "kenji": "question"
+   }
+  },
+  {
+   "id": "w16",
+   "location": "Berlin, Connecticut",
+   "country": "",
+   "arrangement": "onsite",
+   "title": "Data analyst",
+   "description": "On site, five days a week.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "excluded",
+    "dev": "question",
+    "chen": "question"
+   }
+  },
+  {
+   "id": "w17",
+   "location": "Birmingham",
+   "country": "",
+   "arrangement": "",
+   "title": "Data analyst",
+   "description": "On site role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "excluded",
+    "priya": "question",
+    "dev": "question"
+   }
+  },
+  {
+   "id": "w18",
+   "location": "Cambridge",
+   "country": "",
+   "arrangement": "",
+   "title": "Data analyst",
+   "description": "On site role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "imogen": "question",
+    "hannah": "excluded",
+    "kenji": "question"
+   }
+  },
+  {
+   "id": "w19",
+   "location": "Cambridge, MA",
+   "country": "",
+   "arrangement": "",
+   "title": "Data analyst",
+   "description": "On site role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "imogen": "question",
+    "hannah": "excluded",
+    "chen": "question"
+   }
+  },
+  {
+   "id": "w20",
+   "location": "London",
+   "country": "",
+   "arrangement": "",
+   "title": "Data analyst",
+   "description": "On site role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "imogen": "open",
+    "hannah": "excluded",
+    "priya": "question"
+   }
+  },
+  {
+   "id": "w21",
+   "location": "Valencia",
+   "country": "",
+   "arrangement": "",
+   "title": "Data analyst",
+   "description": "Trabajo presencial.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "lucia": "question",
+    "hannah": "excluded",
+    "sofia": "question"
+   }
+  },
+  {
+   "id": "w22",
+   "location": "Santiago",
+   "country": "",
+   "arrangement": "",
+   "title": "Data analyst",
+   "description": "On site role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "lucia": "excluded",
+    "sofia": "question",
+    "hannah": "excluded"
+   }
+  },
+  {
+   "id": "w23",
+   "location": "Santiago de Compostela, Spain",
+   "country": "",
+   "arrangement": "",
+   "title": "Data analyst",
+   "description": "On site role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "lucia": "question",
+    "hannah": "excluded",
+    "kenji": "question"
+   }
+  },
+  {
+   "id": "w24",
+   "location": "Remote - US",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Remote, United States only.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "chen": "excluded",
+    "dev": "question",
+    "hannah": "excluded"
+   }
+  },
+  {
+   "id": "w25",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Candidates must be based in the EU or the UK.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "open",
+    "imogen": "open",
+    "sofia": "excluded"
+   }
+  },
+  {
+   "id": "w26",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "You must have the right to work in the United States. We do not sponsor visas.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "chen": "excluded",
+    "dev": "excluded",
+    "imogen": "question"
+   }
+  },
+  {
+   "id": "w27",
+   "location": "Remote - Europe",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Remote role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "open",
+    "omar": "excluded",
+    "kenji": "question"
+   }
+  },
+  {
+   "id": "w28",
+   "location": "Remote - EMEA",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Remote role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "omar": "open",
+    "amara": "open",
+    "hannah": "open",
+    "chen": "excluded"
+   }
+  },
+  {
+   "id": "w29",
+   "location": "Remote, APAC",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Remote role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "kenji": "open",
+    "priya": "open",
+    "dev": "open",
+    "hannah": "excluded"
+   }
+  },
+  {
+   "id": "w30",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Homeoffice nur innerhalb Österreichs möglich.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "excluded",
+    "kenji": "question"
+   }
+  },
+  {
+   "id": "w31",
+   "location": "Pune, India",
+   "country": "IN",
+   "arrangement": "hybrid",
+   "title": "Data analyst",
+   "description": "Hybrid, three days a week in our Pune office.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "dev": "open",
+    "hannah": "excluded"
+   }
+  },
+  {
+   "id": "w32",
+   "location": "Lagos, Nigeria",
+   "country": "NG",
+   "arrangement": "onsite",
+   "title": "Data analyst",
+   "description": "On site role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "amara": "open",
+    "hannah": "excluded"
+   }
+  },
+  {
+   "id": "w33",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Remote. Candidates ideally based in Canada.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "question",
+    "chen": "question"
+   }
+  },
+  {
+   "id": "w34",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Vous devez résider en Belgique.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "excluded",
+    "sofia": "excluded",
+    "kenji": "question"
+   }
+  },
+  {
+   "id": "w35",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Se requiere permiso de trabajo en México.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "lucia": "excluded",
+    "hannah": "excluded"
+   }
+  },
+  {
+   "id": "w36",
+   "location": "Remote (Nigeria)",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Remote role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "amara": "open",
+    "hannah": "excluded",
+    "omar": "excluded"
+   }
+  },
+  {
+   "id": "w37",
+   "location": "Atlanta, Georgia",
+   "country": "",
+   "arrangement": "",
+   "title": "Data analyst",
+   "description": "On site role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "excluded",
+    "chen": "question"
+   }
+  },
+  {
+   "id": "w38",
+   "location": "Tbilisi, Georgia",
+   "country": "",
+   "arrangement": "",
+   "title": "Data analyst",
+   "description": "On site role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "excluded",
+    "kenji": "question"
+   }
+  },
+  {
+   "id": "w39",
+   "location": "Dubai",
+   "country": "",
+   "arrangement": "",
+   "title": "Data analyst",
+   "description": "On site role.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "omar": "question",
+    "hannah": "excluded"
+   }
+  },
+  {
+   "id": "w40",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Remote role. Candidates must live in one of the following countries: Kenya, Uganda, Tanzania.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "amara": "excluded",
+    "omar": "excluded",
+    "kenji": "question"
+   }
+  },
+  {
+   "id": "w41",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "We can only hire in countries where we have a legal entity.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "question",
+    "amara": "question"
+   }
+  },
+  {
+   "id": "w42",
+   "location": "Remote",
+   "country": "US",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Applicants must live in the same country as our office.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "excluded",
+    "chen": "excluded"
+   }
+  },
+  {
+   "id": "w43",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Wir stellen nur in Ländern ein, in denen wir eine Niederlassung haben.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "question",
+    "kenji": "question"
+   }
+  },
+  {
+   "id": "w44",
+   "location": "Remote",
+   "country": "",
+   "arrangement": "remote",
+   "title": "Data analyst",
+   "description": "Nous recrutons uniquement en Suisse.\n\nRequirements:\n- SQL\n- Reporting\n\nWe offer a good team.",
+   "expect": {
+    "hannah": "excluded",
+    "sofia": "excluded"
+   }
+  }
+ ],
+ "after_fixes": {
+  "scores": {
+   "excluded": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "given": 58,
+    "wanted": 58
+   },
+   "question": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "given": 37,
+    "wanted": 37
+   },
+   "accuracy": 1.0,
+   "cases": 122
+  },
+  "failed": [],
+  "note": "after the fixes made following the first run; not independent"
+ }
+}

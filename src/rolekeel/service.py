@@ -14,7 +14,7 @@ import tomllib
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, analytics, appstate, approvals, area, boards, cache, careers, catalogue, cvgen, cvimport, discovery, documents, duplicates, employers, facts, followups, forms, history,
+from . import (__version__, countries, analytics, appstate, approvals, area, boards, cache, careers, catalogue, cvgen, cvimport, discovery, documents, duplicates, employers, facts, followups, forms, history, picker,
                mail, notify, places, postings, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker)
 from .rules import compare
 from .schema import WorkspaceError, check_profile
@@ -697,6 +697,7 @@ def setup_values(ws):
             "years_experience": profile.get("years_experience", ""),
             **{k: profile.get(k, []) for k in SETUP_LISTS},
             "country": home.get("country", ""), "city": home.get("city", ""), "relocate": home.get("relocate", ""),
+            "authorisations": picker.authorisation_rows(profile),
             "languages": profile.get("languages", {}), "email": contact.get("email", ""),
             "phone": contact.get("phone", "")}
 
@@ -721,7 +722,10 @@ def save_setup(ws, values):
     profile["name"] = _text(values.get("name", ""), "name", 200).strip()
     values = dict(values)
     if str(values.get("country") or "").strip():
-        values["country"] = places.country_code(values["country"])
+        found = picker.find_country(values["country"])
+        if found["status"] != "ok":
+            raise WorkspaceError(f"Country you live in: {found['message']}")
+        values["country"] = found["code"]
     if values.get("years_experience") in (None, ""):
         profile.pop("years_experience", None)  # not said is not the same as none
     else:
@@ -734,8 +738,32 @@ def save_setup(ws, values):
     email = str(values.get("email") or "").strip()
     if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise WorkspaceError(f"'{email}' is not an e-mail address. Correct it, or leave it empty.")
+    rows = values.get("authorisations")
+    try:
+        current = ws.profile()
+    except WorkspaceError:
+        current = {}
+    if any(k in values and sorted(values[k]) != sorted(current.get(k, [])) for k in ("work_authorisation", "needs_sponsorship")):
+        rows = None  # the older lists were edited by the caller: they win over rows that came along unchanged
+    if rows is not None:  # the rows replace every older way of saying where you may work
+        if not isinstance(rows, list):
+            raise WorkspaceError("authorisations must be a list of rows.")
+        table, citizen = picker.authorisation_table(rows)
+        for key in ("work_authorisation", "needs_sponsorship", "authorisation_hours", "authorisation_conditions"):
+            profile.pop(key, None)
+        profile["citizenships"] = citizen
+        if table:
+            profile["authorisation"] = table
+        else:
+            profile.pop("authorisation", None)
+        values.pop("work_authorisation", None)
+        values.pop("needs_sponsorship", None)
+        profile.setdefault("work_authorisation", [])
+        profile.setdefault("needs_sponsorship", [])
     for field in SETUP_LISTS:
         items = values.get(field, [])
+        if rows is not None and field in ("work_authorisation", "needs_sponsorship"):
+            continue
         if not (isinstance(items, list) and all(isinstance(i, str) for i in items)):
             raise WorkspaceError(f"{field} must be a list.")
         profile[field] = [i.strip() for i in items if i.strip()]
@@ -760,6 +788,9 @@ def save_setup(ws, values):
         target[entry] = [i.strip() for i in items if i.strip()]
         if field == "search_countries":  # names become codes; a region you defined stays as written
             regions = {name.lower() for name in profile.get("regions", {})}
+            for i in target[entry]:
+                if i.lower() not in regions and not countries.lookup(i) and not countries.is_worldwide(i):
+                    raise WorkspaceError(f"Countries you want to work in: {places.country_problem(i)}")
             target[entry] = [i if i.lower() in regions or len(places.country_code(i)) != 2 else places.country_code(i)
                              for i in target[entry]]
     if "background" in values:
