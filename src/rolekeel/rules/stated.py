@@ -7,6 +7,7 @@ As everywhere: block only on plain wording that your profile demonstrably does n
 """
 import re
 
+from . import qualifications
 from .common import DOUBT, PREFERRED, sentences
 
 COUNTRIES = {
@@ -58,11 +59,16 @@ def highest_degree(profile):
     """The highest finished degree your qualifications name, 0 if none names one. "student", "ongoing" do not count."""
     best = 0
     for text in profile.get("qualifications", []):
-        if re.search(r"\bstudent\b|\bongoing\b|\bin progress\b|\benrolled\b|\bexpected\b|\bcandidate\b", text, re.I):
+        if re.search(r"\bstudent\b|\bongoing\b|\bin progress\b|\benrolled\b|\bexpected\b|\bcandidate\b(?! of sciences)", text, re.I):
             continue
         for level, words in _DEGREE_WORDS.items():
             if re.search(rf"(?<!\w)(?:{words})(?!\w)", text, re.I):
                 best = max(best, _LEVELS[level])
+        # a degree of any country, on the ISCED scale: Licence, Laurea, Magister, B.Tech ...
+        named = qualifications.isced(text)
+        if named:
+            best = max(best, 3 if named >= qualifications.DOCTORATE else 2 if named >= qualifications.MASTER
+                       else 1 if named >= qualifications.BACHELOR else 0)
     return best
 
 
@@ -153,6 +159,8 @@ def reasons(vacancy, profile):
                 found.append(("review", f'{label} is mentioned; your score is {mine:g}: "{short}"'))
             else:
                 found.append(("block", f'{label} is required and your score is {mine:g}: "{short}"'))
+    from . import lang  # work permits in the languages that have a pack
+    found += lang.conditions(text)
     seen, unique = set(), []
     for item in found:
         if item not in seen:

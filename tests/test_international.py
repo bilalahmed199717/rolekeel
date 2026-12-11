@@ -84,9 +84,10 @@ CASES = {
          job(country="FR", description="You are fluent in French and you will work with our customers.")),
         ("BLOCKED", "A2", job(country="JP", sponsorship="offered", required_languages={"japanese": "b2"})),
         ("BLOCKED", "German C1 is required", job(country="DE", required_languages={"german": "c1"})),
-        ("REVIEW", "appears to be in French",
-         job(country="FR", description="Nous recherchons une personne pour rejoindre notre équipe et aider les clients "
-                                       "dans une ambiance conviviale avec des outils modernes.")),
+        # French has a language pack now (rules/lang): the posting is read, so this checks a language that has none
+        ("REVIEW", "appears to be in Turkish",
+         job(country="TR", description="Müşterilere yardımcı olmak için ekibimize katılacak bir kişi arıyoruz. "
+                                       "Modern araçlarla çalışma deneyimi ve ekip ile çalışma bu iş için olarak gerekli.")),
         ("REVIEW", "Cjk script", job(country="JP", sponsorship="offered",
                                      description="カスタマーサポート担当者を募集しています。日本語での対応が必要です。経験者歓迎。")),
     ],

@@ -1,0 +1,121 @@
+"""Polish. See fr.py for the meaning of every key. Polish inflects: stems end in \\w* so that every case form matches."""
+DATA = {
+    "code": "pl",
+    "name": "Polish",
+    "stopwords": "i w na do z oraz się dla jest naszej praca doświadczenie nie że jak od po przez lub za to ich jego które który "
+                 "która są być oferujemy wymagania",
+    "languages": {
+        "english": "angielsk\\w*", "german": "niemieck\\w*", "french": "francusk\\w*", "spanish": "hiszpańsk\\w*",
+        "portuguese": "portugalsk\\w*", "italian": "włosk\\w*", "dutch": "niderlandzk\\w*|holendersk\\w*",
+        "polish": "język(?:a|u)? polsk\\w*|polsk(?:i|iego|im)\\b", "swedish": "szwedzk\\w*", "russian": "rosyjsk\\w*",
+        "turkish": "tureck\\w*", "arabic": "arabsk\\w*", "chinese": "chińsk\\w*", "japanese": "japońsk\\w*", "hindi": "hindi",
+        "urdu": "urdu",
+    },
+    "level_words": {
+        "native": "ojczyst\\w+|natywn\\w+|dwujęzyczn\\w+",
+        "c1": "biegł\\w+|płynn\\w+|bardzo dobr\\w+|doskonał\\w+|swobodn\\w+|zaawansowan\\w+",
+        "b2": "dobr\\w+|średniozaawansowan\\w+",
+        "b1": "średni\\w*|komunikatywn\\w+",
+        "a2": "podstawow\\w+|elementarn\\w+",
+    },
+    "years": {
+        "unit": "lata|lat|roku|rok",
+        "experience": "doświadczeni\\w+",
+        "numbers": {"jeden": 1, "jedna": 1, "dwa": 2, "dwóch": 2, "trzy": 3, "trzech": 3, "cztery": 4, "czterech": 4, "pięć": 5,
+                    "pięciu": 5, "sześć": 6, "siedem": 7, "osiem": 8, "dziewięć": 9, "dziesięć": 10},
+        "to": "do",
+    },
+    "minimum": "min\\.|minimum|co najmniej|przynajmniej|minimalnie|powyżej|ponad",
+    "several": "kilkuletni\\w+|wieloletni\\w+|kilka lat|bogate doświadczenie|solidne doświadczenie|znaczące doświadczenie",
+    "no_experience": "(?:bez|brak)\\s+(?:\\w+\\s+){0,2}?doświadczeni\\w+|doświadczeni\\w+\\s+nie\\s+jest\\s+(?:wymagane|konieczne)|"
+                     "nie wymagamy doświadczenia",
+    "age": "ukończon\\w+ \\d+ lat|pełnoletni",
+    "required": "wymagan\\w+|konieczn\\w+|obowiązkow\\w+|niezbędn\\w+|musisz|musi\\b|warunek|wymóg",
+    "wished": "mile widzian\\w+|będzie atutem|atutem|plusem|dodatkowym atutem|preferowan\\w+|pożądan\\w+|wskazan\\w+|opcjonaln\\w+|zaleta|"
+              "idealnie",
+    "candidate": "posiadasz|masz\\b|jesteś|szukamy|oczekujemy|studiujesz|dysponujesz|znasz",
+    "about_us": "^\\W*(?:jesteśmy|nasza (?:firma|spółka|organizacja)|od \\d+ lat|od \\d{4}|działamy)",
+    "or_words": "lub|albo|bądź|i/lub",
+    "similar": "lub (?:równoważn\\w+|podobn\\w+|pokrewn\\w+)|równoważn\\w+|pokrewn\\w+",
+    "other_route": "równoważn\\w+",
+    "any_field": "dowolny kierunek|każdy kierunek",
+    "headings": {
+        "requirements": "wymagania|oczekiwania|twój profil|nasze wymagania|czego oczekujemy|czego szukamy|kandydat|profil kandydata|"
+                        "kwalifikacje|co powinieneś|wykształcenie i doświadczenie",
+        "preferred": "mile widziane|będzie atutem|atuty|dodatkowym atutem|nice to have|zaletą",
+        "tasks": "zakres obowiązków|obowiązki|twoje zadania|zadania|opis stanowiska|czym będziesz się zajmować",
+        "benefits": "oferujemy|co oferujemy|oferta|benefity|wynagrodzenie|warunki pracy|jak aplikować",
+        "about": "o nas|kim jesteśmy|o firmie|o naszej firmie|o projekcie",
+    },
+    "degrees": [
+        (r"\blicencjat\w*|studia (?:pierwszego stopnia|licencjackie|inżynierskie)", 6),
+        (r"wykształcenie wyższe|\bwyższe\b|dyplom ukończenia studiów wyższych|\binżynier(?!i)\w*", 6, "weak"),
+        (r"\bmagister\w*|\bmgr\b|tytuł magistra|studia magisterskie|jednolite studia magisterskie|studia drugiego stopnia", 7),
+        (r"\bdoktorat\w*|\bdoktor\b|stopień doktora|\bdr hab\b", 8),
+        (r"studium policealne|szkoła policealna|\bkolegium\b", 5),
+        (r"\btechnik\b|wykształcenie zawodowe|szkoła zawodowa|technikum", 4),
+        (r"wykształcenie średnie|\bmatura\b|liceum", 3),
+    ],
+    "study_words": "wykształcenie|kierunek|kierunku|studia|dyplom",
+    "completed": "ukończon\\w+|absolwent\\w*",
+    "enrolment": "\\bstudent(?:ka|em|ów|ami)?\\b|studiujesz|jesteś studentem|na ostatnim roku",
+    "or_graduate": "lub absolwent\\w*",
+    "fields": {
+        "computing": "informatyk\\w*|programowani\\w+|systemy informacyjne|nauki o danych|cyberbezpiecze\\w+|telekomunikacj\\w+",
+        "business": "rachunkowość|ekonomi\\w+|zarządzani\\w+|finanse|finansów|administracj\\w+|kadry|kadr\\w*|handel|logistyk\\w+|bankowość|turystyk\\w+",
+        "engineering": "inżynieri\\w+|mechanik\\w+|elektryk\\w+|elektronik\\w+|budownictw\\w+|automatyk\\w+|mechatronik\\w+|budowlan\\w+|energetyk\\w+",
+        "mathematics and science": "matematyk\\w+|fizyk\\w+|chemi\\w+|biologi\\w+|statystyk\\w+|nauk\\w+ ścisł\\w+|biotechnologi\\w+|geologi\\w+",
+        "psychology": "psycholog\\w+",
+        "marketing and communication": "marketing\\w*|komunikacj\\w+|dziennikarstw\\w+|reklam\\w+|public relations",
+        "law": "\\bprawo\\b|prawnicz\\w+|\\bprawa\\b",
+        "social sciences": "nauki społeczne|socjologi\\w+|politolog\\w+|pedagogik\\w+|praca socjalna",
+        "languages and humanities": "filologi\\w+|literatur\\w+|filozofi\\w+|lingwistyk\\w+|humanistyczn\\w+",
+        "design": "\\bdesign\\b|projektowani\\w+|architektur\\w+|\\bmoda\\b",
+        "health": "lekarsk\\w+|medycyn\\w+|pielęgniarstw\\w+|zdrowi\\w+|farmacj\\w+|fizjoterapi\\w+|stomatolog\\w+",
+    },
+    "hours": {
+        "pattern": "(?<![\\d.,])(?P<low>\\d{1,2})(?:\\s*(?:-|–|do)\\s*(?P<high>\\d{1,2}))?\\s*(?:godzin\\w*|godz\\.?|h)\\s*"
+                   "(?:tygodniowo|w tygodniu|na tydzień|/tydzień)",
+        "atmost": "do|maksymalnie|max\\.?",
+    },
+    "internship": "staż\\w*|praktyk\\w+|stażyst\\w+",
+    "shifts": "system\\w* zmianow\\w+|dwuzmianow\\w+|trzyzmianow\\w+|praca zmianowa|pracy zmianowej|\\bweekend\\w*|\\bw nocy\\b|nocn\\w+|"
+              "dyżur\\w*|w niedziel\\w+|w sobot\\w+|świąt\\w*",
+    "not_a_duty": "bez (?:pracy w )?(?:weekend|nocy|zmian)|dodatek (?:za|do)|premia za",
+    "driving": "prawo jazdy",
+    "not_asked": "bez",
+    "forklift": "wózk\\w+ widłow\\w+|uprawnienia na wózki|uprawnienia UDT|\\bUDT\\b",
+    "registers": [
+        (r"prawo wykonywania zawodu|prawo do wykonywania zawodu|izba (?:lekarska|pielęgniarek|adwokacka|radców|inżynierów)|"
+         r"uprawnienia budowlane|\bpwz\b", ""),
+    ],
+    "checks": {
+        "criminal record check": "zaświadczenie o niekaralności|niekaralność|niekarany",
+        "professional driver certificate": "kwalifikacj\\w+ wstępn\\w+|kod 95|świadectwo kwalifikacji zawodowej",
+        "first aid certificate": "pierwsz\\w+ pomoc\\w*",
+    },
+    "authorisation": "zezwolenie na pracę|zezwolenie na pobyt|prawo pobytu|prawo do pracy|pozwolenie na pracę|karta pobytu|"
+                     "wiza pracownicza|prawo do wykonywania pracy",
+    "lives": "zamieszkał\\w+ w|mieszka\\w* w|zamieszkanie w",
+    "area": {
+        "intro": "w obszarze|w zakresie|w branży|w dziale|w sektorze|na stanowisku|na podobnym stanowisku|jako|w|we|na|przy|z",
+        "filler": "zawodowego|zawodowe|praktycznego|minimum|min\\.|udokumentowanego|podobnym|co najmniej|potwierdzonego",
+    },
+    "guard": {
+        "function": "i w we na do z ze oraz lub albo się jest są być to który która które jak że od po przez dla",
+        "verbs": "pracować posiadać mieć być znać obsługiwać zarządzać prowadzić wykonywać",
+        "generic": "doświadczenie doświadczenia obszar obszarze zakres zakresie stanowisko stanowisku podobne podobnym branża lata lat rok min minimum",
+    },
+    "examples": [
+        {"text": "Wymagania\n- Min. 3 lata doświadczenia w księgowości",
+         "expect": [{"type": "experience_years", "mandatory": True, "years": 3}]},
+        {"text": "Wymagania\n- Tytuł magistra inżyniera", "expect": [{"type": "degree_level", "level": "master", "mandatory": True}]},
+        {"text": "Wymagania\n- Prawo jazdy kat. C+E (wymagane)",
+         "expect": [{"type": "licence", "name": "driving licence", "class": "CE", "mandatory": True}]},
+        {"text": "Wymagania\n- Student informatyki\n- 20 godzin tygodniowo",
+         "expect": [{"type": "enrolment", "mandatory": True}, {"type": "hours", "low": 20, "high": 20}]},
+        {"text": "Wymagania\n- Praca w systemie zmianowym, w weekendy i w nocy", "expect": [{"type": "hours", "duty": True}]},
+        {"text": "Wymagania\n- Prawo wykonywania zawodu pielęgniarki", "expect": [{"type": "licence", "name": "professional registration"}]},
+        {"text": "Wymagania\n- Doktorat mile widziany", "expect": [{"type": "degree_level", "level": "doctorate", "mandatory": False}]},
+    ],
+}

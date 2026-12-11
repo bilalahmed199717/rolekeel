@@ -8,7 +8,7 @@ import functools
 import re
 
 from .. import occupations
-from . import document, duties, experience
+from . import document, duties, experience, guard, lang
 from .common import NEGATED, clause, wished
 from .conditions import vocabulary
 
@@ -89,7 +89,7 @@ BRANCHES = {name: re.compile(words, re.I) for name, words in {
 
 
 def families(text):
-    found = {name for name, pattern in FAMILIES.items() if pattern.search(text)}
+    found = {name for name, pattern in FAMILIES.items() if pattern.search(text)} | lang.families(text)
     if re.search(r"business informatics|wirtschaftsinformatik", text, re.I):
         found |= {"business", "computing"}
     return found
@@ -299,7 +299,8 @@ def _alternatives(area):
     # "a data-driven environment" is a setting, not an area of experience; "sales at a SaaS company" is sales
     parts = [_HOW_LONG.sub("", p) for p in parts]  # "in der Küche von mindestens zwei Jahren"
     parts = [_LEFTOVER.sub("", _AT_EMPLOYER.sub("", re.sub(r"^(?:an?|the)\s+", "", p, flags=re.I))) for p in parts]
-    return [p for p in parts if stems(p) and len(p.split()) <= 8 and not _SETTING.search(p)
+    parts = [guard.clean_area(p) for p in parts]  # "way", "translate", "e.g.", "working at X" name no field of work
+    return [p for p in parts if p and stems(p) and len(p.split()) <= 8 and not _SETTING.search(p)
             and p.split()[0].casefold() not in _NOT_FIRST]
 
 
@@ -511,7 +512,15 @@ def _read(title, description):
     apprenticeship = bool(re.search(r"\bausbildung\b|\bapprentice|\bazubi", title, re.I))
     if student_role:
         add("enrolment", title, True, {"or_graduate": False})
+    # sentences written in a language with a pack are read by the pack's words (rules/lang); only tool names are read here
+    foreign_items = lang.read(title, description)
+    foreign = {quote for _, quote, _, _ in foreign_items} | lang.foreign_sentences(title, description)
     for text, part, mandatory in candidates(description):
+        if text in foreign:
+            for kind, data in _skills(part):
+                if not data.get("free"):
+                    add(kind, text, mandatory, data)
+            continue
         studies = [(k, d) for k, d in _studies(text, part, student_role)
                    if not (apprenticeship and k == "degree_level")]
         # "CIPD Level 7 Diploma in Human Resource Management" is one certificate, not also a degree subject
@@ -531,8 +540,12 @@ def _read(title, description):
             low, high = duties.hours_range(part, hours.start(), low, int(hours.group(2) or low))
             add("hours", text, mandatory, {"low": low, "high": high,
                                            "internship": bool(_INTERNSHIP.search(title))})
+    for kind, quote, mandatory, data in foreign_items:
+        add(kind, quote, mandatory, dict(data))
     # shifts, registration and checks, wherever they stand and however briefly
     for kind, text, mandatory, data in duties.read(description):
+        if text in foreign:
+            continue
         same = [r for r in found if r["quote"] == text and r["type"] in ("hours", "licence", "certification")]
         if kind == "hours" and any(r["type"] == "hours" for r in same) and not data.get("duty"):
             continue  # the number of hours was read already and the sentence asks nothing else
@@ -553,6 +566,8 @@ def _read(title, description):
         add(kind, text, mandatory, data)
     # a sentence about years is read wherever it stands, by the experience rules
     for sentence, years, mandatory in experience.asked(description):
+        if sentence in foreign:
+            continue
         data = {"years": years, "plain": mandatory is True}
         if years is not None:
             tail = _TAIL.search(sentence)

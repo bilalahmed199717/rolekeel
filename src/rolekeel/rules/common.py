@@ -129,8 +129,8 @@ def clause(sentence, match):
     return sentence[start:end]
 
 
-# a full stop after these does not end a sentence: "muttersprachlich bzw. mindestens C1"
-_ABBREVIATION = re.compile(r"\b(bzw|ca|inkl|ggf|min|mind|max|vgl|sog|evtl|incl|approx)\.", re.I)
+# a full stop after these does not end a sentence: "muttersprachlich bzw. mindestens C1", "prawo jazdy kat. C"
+_ABBREVIATION = re.compile(r"\b(bzw|ca|inkl|ggf|min|mind|max|vgl|sog|evtl|incl|approx|kat|np|tzn|inż|mgr|godz|tys|nr|aprox|env|cat)\.", re.I)
 
 
 _END = re.compile(r"\.(?!(?<=\d\.)\d)|[;\n!?•·。！？]|\s[-–]\s")
