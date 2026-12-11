@@ -6,9 +6,11 @@ details are skipped: your profile already holds the ones documents are checked a
 """
 import binascii
 import base64
+import json
 import pathlib
 import re
 import zipfile
+from importlib import resources
 
 from . import documents, facts, forms, sandbox, storage, wording
 from .schema import WorkspaceError
@@ -16,60 +18,22 @@ from .schema import WorkspaceError
 TYPES = (".docx", ".pdf", ".txt", ".md")
 _LARGEST = 8_000_000
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-_HEADINGS = {
-    "summary": "summary|profile|professional summary|professional profile|about me|objective|profil|kurzprofil|über mich",
-    "employment": "experience|work experience|professional experience|employment|employment history|work history|"
-                  "career|berufserfahrung|praxiserfahrung|berufliche erfahrung|beruflicher werdegang|berufspraxis|"
-                  "berufliche stationen|praktische erfahrung",
-    "education": "education|education and training|academic background|ausbildung|studium|bildungsweg|bildung|"
-                 "schulbildung|akademischer werdegang|ausbildung und studium",
-    "project": "projects|selected projects|personal projects|projekte|projekterfahrung",
-    "qualification": "certifications|certificates|certificates and licences|licences|licenses|qualifications|courses|"
-                     "training|zertifikate|weiterbildung|weiterbildungen|fortbildungen|qualifikationen|"
-                     "zertifikate und qualifikationen|zusatzqualifikationen|führerschein",
-    "skill": "skills|technical skills|key skills|core competencies|competencies|it skills|kenntnisse|fähigkeiten|"
-             "kompetenzen|it-kenntnisse|edv-kenntnisse|fachkenntnisse|besondere kenntnisse",
-    "language": "languages|language skills|sprachen|sprachkenntnisse|fremdsprachen",
-    "skip": "hobbies|interests|hobbys|interessen|references|referenzen|personal details|personal information|contact|"
-            "persönliche daten|zur person|kontakt|ehrenamt|volunteering",
-}
-# the same sections in French, Spanish, Portuguese, Italian and Dutch
-_MORE_HEADINGS = {
-    "summary": "profil professionnel|résumé|résumé professionnel|objectif|à propos|accroche|perfil profesional|resumen|"
-               "resumen profesional|objetivo|objetivo profesional|sobre mí|perfil profissional|resumo|resumo profissional|"
-               "sobre mim|profilo|profilo professionale|sintesi|obiettivo|obiettivo professionale|chi sono|"
-               "profiel|persoonlijk profiel|samenvatting|doelstelling|over mij",
-    "employment": "expérience|expérience professionnelle|expériences professionnelles|parcours professionnel|emplois|"
-                  "experiencia|experiencia profesional|experiencia laboral|trayectoria profesional|historial laboral|"
-                  "experiência|experiência profissional|experiência de trabalho|percurso profissional|"
-                  "histórico profissional|esperienza|esperienza professionale|esperienze professionali|"
-                  "esperienza lavorativa|esperienze lavorative|percorso professionale|werkervaring|ervaring|"
-                  "relevante werkervaring|loopbaan|beroepservaring",
-    "education": "formation|formations|études|parcours académique|diplômes|formation et diplômes|éducation|"
-                 "formación académica|educación|estudios|formación y estudios|estudios realizados|formação|"
-                 "formação académica|formação acadêmica|educação|escolaridade|habilitações|habilitações literárias|"
-                 "istruzione|istruzione e formazione|studi|titoli di studio|percorso di studi|opleiding|opleidingen|"
-                 "onderwijs|studie|formación",
-    "project": "projets|projets personnels|réalisations|proyectos|proyectos personales|projetos|projectos|progetti|"
-               "progetti personali|projecten",
-    "qualification": "certifications|certificats|licences|stages|formations complémentaires|permis|certificaciones|"
-                     "certificados|cursos|licencias|cualificaciones|formación complementaria|otros cursos|certificações|"
-                     "licenças|qualificações|formação complementar|certificazioni|corsi|licenze|abilitazioni|qualifiche|"
-                     "patente|certificeringen|cursussen|diploma's|kwalificaties|rijbewijs",
-    "skill": "compétences|compétences techniques|savoir-faire|outils|competencias|habilidades|conocimientos|"
-             "conocimientos informáticos|informática|aptitudes|competências|conhecimentos|conhecimentos informáticos|"
-             "aptidões|competenze|competenze tecniche|capacità|conoscenze|competenze informatiche|vaardigheden|"
-             "competenties|kennis|computervaardigheden",
-    "language": "langues|compétences linguistiques|idiomas|lenguas|línguas|lingue|competenze linguistiche|"
-                "conoscenza delle lingue|talen|taalvaardigheid|talenkennis",
-    "skip": "centres d'intérêt|loisirs|intérêts|références|état civil|informations personnelles|coordonnées|"
-            "activités extra-professionnelles|bénévolat|intereses|aficiones|referencias|datos personales|contacto|"
-            "voluntariado|otros datos de interés|datos de interés|interesses|passatempos|referências|dados pessoais|"
-            "contato|interessi|hobby|referenze|riferimenti|dati personali|informazioni personali|contatti|volontariato|"
-            "hobby's|referenties|persoonlijke gegevens|vrijwilligerswerk",
-}
-_SECTION = {name: kind for kind, names in _HEADINGS.items() for name in names.split("|")}
-_SECTION.update({name: kind for kind, names in _MORE_HEADINGS.items() for name in names.split("|")})
+
+
+def _load_headings():
+    """-> ({heading: kind}, {kind: [words that end a heading of that kind]}) from data/cv_headings.json."""
+    data = json.loads(resources.files("rolekeel").joinpath("data", "cv_headings.json").read_text(encoding="utf-8"))
+    known = {}
+    for kind, names in data["sections"].items():
+        for name in names:
+            known.setdefault(name.casefold(), kind)
+    return known, {kind: frozenset(words) for kind, words in data["keywords"].items()}
+
+
+_SECTION, _KEYWORDS = _load_headings()
+_KEYWORD_ORDER = ("licence", "qualification", "employment", "skill", "project", "education", "summary")
+_AND = frozenset(("and", "und", "et", "y", "e", "en", "&", "e"))
+_DATED_KINDS = ("employment", "education", "project")
 _MONTH = (r"(?:jan|ene|gen|feb|fév|fev|mar|mär|mrt|apr|avr|abr|may|mai|mei|mag|jun|jui|giu|jul|lug|aug|aoû|ago|sep|"
           r"set|oct|okt|out|ott|nov|dec|déc|dez|dic)[a-zäéûô]*\.?")
 _WHEN = rf"(?:(?:\d{{1,2}}\.)?(?:0?[1-9]|1[0-2])\s?[./]\s?(?:19|20)\d\d|{_MONTH}\s(?:de\s|del\s)?(?:19|20)\d\d|(?:19|20)\d\d(?:-(?:0[1-9]|1[0-2]))?)"
@@ -205,8 +169,37 @@ def _dates(text):
     return start, end, re.sub(r"\(\s*\)", "", rest).strip(" \t|,;:–—-")
 
 
+def _plain_heading(text):
+    """A heading without numbering, decoration, a closing colon or letter case."""
+    text = str(text).replace("\u2019", "'").replace("&", " and ")
+    text = re.sub(r"^\s*(?:\d{1,2}|[ivx]{1,4})[.)]\s+", "", text.strip(), flags=re.I)
+    text = text.strip(" \t:-\u2013\u2014_=*\u2022\u00b7#|/")
+    return re.sub(r"\s+", " ", text.casefold())
+
+
 def _heading(text):
-    return _SECTION.get(re.sub(r"\s+", " ", text.casefold()).strip(" :\t").replace("&", "and").replace(" und ", " und "))
+    """The kind of section a heading opens ("employment", "licence", ...), or None. A heading is known by its whole text;
+    a short line that ends in a word such as experience, licences or certificates is taken for one of that kind."""
+    plain = _plain_heading(text)
+    if not plain or len(plain) > 60:
+        return None
+    if plain in _SECTION:
+        return _SECTION[plain]
+    words = plain.split()
+    if len(words) > 5 or re.search(r"[\d@,;.|]|https?:", plain):
+        return None
+    lead = words[:-2] if len(words) > 2 and words[-2] in _AND else []
+    for kind in _KEYWORD_ORDER:
+        names = _KEYWORDS.get(kind, ())
+        if words[-1] in names or (lead and words[-3] in names) or (len(words) > 2 and words[1] in _AND and words[0] in names):
+            return kind
+    return None
+
+
+def _unknown_heading(text):
+    """A line in capitals that is no known heading: the start of a section Rolekeel does not read."""
+    plain = str(text).strip(" :")
+    return (8 <= len(plain) <= 40 and plain.isupper() and len(plain.split()) <= 5 and not re.search(r"[\d@,;.]", plain))
 
 
 def _parts(header):
@@ -309,18 +302,85 @@ def _split(text):
     return [p for p in parts if p]
 
 
+_SUMMARY_LONG = 300  # characters: a summary is a few lines; more usually has jobs or studies in it
+
+
+def _header_start(mine, first):
+    """Where the entry whose first dated line is `first` begins: up to three short lines above it belong to it."""
+    start = first
+    while start > 0 and first - start < 3:
+        text, listed = mine[start - 1]
+        if listed or len(text) > 70 or text.endswith((".", "!", "?")) or _SENTENCE.match(text):
+            break
+        start -= 1
+    return start
+
+
+def _summary(mine):
+    """-> (the lines that are a summary, the lines after them that hold dated entries, which are not)."""
+    first = next((n for n, (text, listed) in enumerate(mine)
+                  if not listed and _dates(text) and not _SENTENCE.match(text)), None)
+    if first is None:
+        return mine, []
+    start = _header_start(mine, first)
+    return mine[:start], mine[start:]
+
+
+def _checked(proposals, warnings, where):
+    """A summary that is long or holds dates or an employer says that a heading above it was not recognised."""
+    for proposal in proposals:
+        if proposal["fact"]["kind"] != "summary":
+            continue
+        text = " ".join(proposal["source"])
+        reasons = []
+        if len(text) > _SUMMARY_LONG:
+            reasons.append(f"it is {len(text)} characters long (a summary is normally a few lines)")
+        if _RANGE.search(text) or len(re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)", text)) >= 2:
+            reasons.append("it contains dates")
+        if _ORGANISATION.search(text) and re.search(r"[A-ZÄÖÜ][\w.&-]+ (?:GmbH|AG|Ltd|Inc|LLC|S\.?L\.?|Lda|B\.V\.)", text):
+            reasons.append("it names an employer")
+        if reasons:
+            note = ("check this summary: " + "; ".join(reasons) + ". A heading above jobs or studies may not have been "
+                    "recognised. Split it: keep only the lines that describe you, and add the jobs under Experience")
+            proposal["doubts"].append(note)
+            warnings.append(f"The summary needs a look: {'; '.join(reasons)}.")
+
+
+def _qualified(text):
+    """One line of a certificate, licence or registration section -> [(name, start, end)]."""
+    period = _dates(text)
+    if period:
+        start, end, name = period
+        return [(name, start, end)] if name else []
+    single = re.search(rf"[\t(,|\u2013-]?\s*({_WHEN})\)?\s*$", text, re.I)
+    if single:
+        return [(text[:single.start()].strip(" ,|(\u2013-"), "", _month(single.group(1)))]
+    parts = [p.strip(" .") for p in re.split(r"[,;\u2022\u00b7|](?![^()]*\))", text) if p.strip(" .")]
+    if len(parts) >= 3 and all(len(p) <= 28 and len(p.split()) <= 3 for p in parts):  # "BLS, ACLS, PALS"
+        return [(p, "", "") for p in parts]
+    return [(text, "", "")]
+
+
 def propose(lines):
-    """-> {"proposals": [{"fact", "source": [lines], "doubts": [text]}], "unplaced": [lines], "language": "en"|"de"}"""
-    sections, kind, unplaced = [], None, []
+    """-> {"proposals": [{"fact", "source": [lines], "doubts": [text]}], "unplaced": [lines], "language": "en"|"de"|...,
+    "warnings": [text]}"""
+    sections, kind, unplaced, warnings = [], None, [], []
     for text, listed in lines:
         found = None if listed else _heading(text)
         inline = re.match(r"([^:]{3,40}):\s+(.+)$", text)
-        if not found and inline and _heading(inline.group(1)) in ("skill", "language"):
-            sections.append((_heading(inline.group(1)), [(inline.group(2), False)]))
+        if not found and not listed and inline and _heading(inline.group(1)) in ("skill", "language", "qualification", "licence"):
+            kind_here = _heading(inline.group(1))
+            pieces = _split(inline.group(2)) if kind_here in ("qualification", "licence") else [inline.group(2)]
+            sections.append((kind_here, [(piece, False) for piece in pieces]))
             continue
         if found:
             kind = found
             sections.append((kind, []))
+        elif kind and kind not in _DATED_KINDS and kind != "summary" and not listed and _unknown_heading(text):
+            kind = "skip"  # a section in capitals that is not known: it is listed, not mixed into the one above
+            sections.append((kind, []))
+            warnings.append(f"The heading \"{text.strip(' :')}\" is not one Rolekeel knows; what is under it is listed "
+                            "under \"Not used from the file\".")
         elif kind:
             sections[-1][1].append((text, listed))
         elif not _CONTACT.search(text):
@@ -336,21 +396,26 @@ def propose(lines):
             proposals += found
             unplaced += left
         elif kind == "summary":
-            text = " ".join(t for t, _ in mine)
-            proposals.append(_proposal("summary", text[:600], [t for t, _ in mine]))
-        elif kind == "qualification":
+            head, rest = _summary(mine)
+            if head:
+                text = " ".join(t for t, _ in head)
+                proposals.append(_proposal("summary", text[:600], [t for t, _ in head],
+                                           doubts=["shortened to 600 characters"] if len(text) > 600 else ()))
+            if rest:  # jobs or studies under a summary: a heading above them was not recognised
+                found, left = _dated("employment", rest)
+                for proposal in found:
+                    proposal["doubts"].append("found under the summary: check whether this is a job, a study or something else")
+                proposals += found
+                unplaced += left
+                warnings.append(f"{len(found)} dated entr{'y' if len(found) == 1 else 'ies'} stood under the summary, so a "
+                                "heading above them was probably not recognised. They are proposed as experience: check each one.")
+        elif kind in ("qualification", "licence"):  # certificates, licences and registrations are qualification facts
             for text, _ in mine:
-                period = _dates(text)
-                single = None if period else re.search(rf"[\t(,|–-]?\s*({_WHEN})\)?\s*$", text, re.I)
-                name, start, end = text, "", ""
-                if period:
-                    start, end, name = period
-                elif single:
-                    name, end = text[:single.start()].strip(" ,|(–-"), _month(single.group(1))
-                if name:
-                    proposals.append(_proposal("qualification", name, [text], start=start, end=end))
-                else:
+                made = [(n, a, b) for n, a, b in _qualified(text) if n]
+                if not made:
                     unplaced.append(text)
+                for name, start, end in made:
+                    proposals.append(_proposal("qualification", name, [text], start=start, end=end))
         else:
             for text, _ in mine:
                 if kind == "language":  # "German: native", "Englisch - C1": one language to a proposal
@@ -368,8 +433,10 @@ def propose(lines):
         if key not in seen:
             seen.add(key)
             unique.append(proposal)
+    _checked(unique, warnings, "")
     body = " . ".join(t for t, _ in lines)
-    return {"proposals": unique, "unplaced": list(dict.fromkeys(unplaced)), "language": wording.guess(body) or "en"}
+    return {"proposals": unique, "unplaced": list(dict.fromkeys(unplaced)), "language": wording.guess(body) or "en",
+            "warnings": list(dict.fromkeys(warnings))}
 
 
 def _language(text):

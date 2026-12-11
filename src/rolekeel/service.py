@@ -15,7 +15,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from . import (__version__, countries, analytics, appstate, approvals, area, boards, cache, careers, catalogue, cvgen, cvimport, discovery, documents, duplicates, employers, facts, followups, forms, history, picker,
-               mail, notify, places, postings, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker)
+               mail, notify, places, postings, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker, wording)
 from .rules import compare
 from .schema import WorkspaceError, check_profile
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
@@ -251,6 +251,19 @@ def stamp(ws, vacancy_id="", memo=None):
     return result
 
 
+def _against_others(ws, vacancy, vacancy_id, package):
+    """The duplicate check of the screen: against every record except this vacancy's own, so that recording your
+    application does not make the vacancy look like a second one. (Approval itself still reads the whole history.)"""
+    records = tracker.records(ws)
+    if records is None or not any(r.get("id") == vacancy_id for r in records):
+        return {**package["duplicate"], "blockers": package["blockers"]}
+    found = duplicates.check(vacancy, [r for r in records if r.get("id") != vacancy_id])
+    blockers = [b for b in package["blockers"] if not b.startswith("Duplicate check:")]
+    if found["decision"] in duplicates.BLOCKING:
+        blockers.append(f"Duplicate check: {found['decision']}.")
+    return {**found, "blockers": blockers}
+
+
 def vacancy_detail(ws, vacancy_id):
     vacancy = ws.vacancy(vacancy_id)
     package = approvals.review(ws, vacancy_id)
@@ -260,6 +273,7 @@ def vacancy_detail(ws, vacancy_id):
     assessment = ws.assessments / f"{vacancy_id}.json"
     result = screening.assess(vacancy, ws.profile(), titles=shortlist.target_titles(ws))
     names = _record_names(ws)
+    others = _against_others(ws, vacancy, vacancy_id, package)
     return {
         "vacancy": vacancy, "checkable": discovery.checkable(state),
         "relevance": result["relevance"], "requirements": result["requirements"],
@@ -269,14 +283,14 @@ def vacancy_detail(ws, vacancy_id):
         "reasons": package["eligibility"]["reasons"],
         "meets": shortlist.satisfied(vacancy, ws.profile()),
         "skills_mentioned": shortlist.skills_mentioned(vacancy, ws.profile()),
-        "duplicate": package["duplicate"]["decision"],
+        "duplicate": others["decision"],
         "duplicate_evidence": [(names.get(str(key), key), strength, basis)
-                               for key, strength, basis in package["duplicate"]["evidence"]],
+                               for key, strength, basis in others["evidence"]],
         "verification": discovery.verification(state, date.today()),
         "checked_on": state.get("checked_on", ""),
         "dismissed": state.get("dismissed", ""),
         "source": state.get("source", ""), "credit": _credit(state.get("source", "")),
-        "files": package["files"], "documents": package["documents"], "blockers": package["blockers"],
+        "files": package["files"], "documents": package["documents"], "blockers": others["blockers"],
         "digest": package["digest"],
         "questions": [_named(text, names) for _, text in package["conditions"]],
         "approved": any(r.get("kind") == "approval" and r.get("digest") == package["digest"]
@@ -460,12 +474,29 @@ def document_options(ws, vacancy_id=""):
     region, why = conventions.choose("", vacancy, ws.profile())
     region_data = conventions.get(region)
     return {"regions": [[key, r["label"]] for key, r in conventions.REGIONS.items() if key != "INT"],
-            "professions": [[key, p["label"]] for key, p in conventions.PROFESSIONS.items()],
+            "professions": _professions(ws, vacancy, conventions),
+            "inferred_profession": _inferred_profession(ws, vacancy, conventions),
             "languages": [[code, name] for code, name in wording.LANGUAGES.items()],
             "default_region": region, "default_region_from": why, "default_paper": region_data["paper"],
             "currency": conventions.CURRENCY.get(conventions.country_code(vacancy.get("country")
                                                  or ws.profile().get("location", {}).get("country")), ""),
             "salary": _salary_line(ws, region, vacancy, money, conventions)}
+
+
+def _inferred_profession(ws, vacancy, conventions):
+    try:
+        mine = [f for f in facts.load(ws) if f["status"] in facts.CLAIMABLE]
+    except (WorkspaceError, OSError):
+        return ""
+    return conventions.infer_profession(mine, (vacancy or {}).get("title", ""))
+
+
+def _professions(ws, vacancy, conventions):
+    """The choices for the Profession control. The first is "automatic": what your recorded job titles and licences say."""
+    found = _inferred_profession(ws, vacancy, conventions)
+    label = conventions.PROFESSIONS[found]["label"] if found else "General"
+    return [["", f"Automatic: {label}" + (" (from your facts)" if found else "")],
+            *[[key, p["label"]] for key, p in conventions.PROFESSIONS.items() if key]]
 
 
 def _salary_line(ws, region, vacancy, money, conventions):
@@ -581,7 +612,8 @@ def add_vacancy(ws, data):
         same = _same_stored(ws, vacancy)
         if same:
             return {"duplicate": {k: same[k] for k in ("id", "company", "title")}}
-    base = re.sub(r"[^a-z0-9]+", "-", f"{vacancy.get('company', '')} {vacancy.get('title', '')}".lower()).strip("-")[:50]
+    # letters of any alphabet keep their sound ("condomínios" is "condominios", not "condom-nios")
+    base = re.sub(r"[^a-z0-9]+", "-", wording.fold(f"{vacancy.get('company', '')} {vacancy.get('title', '')}").lower()).strip("-")[:50]
     base = base.strip("-") or f"job-{datetime.now():%Y%m%d%H%M%S}"
     vacancy_id, number = base, 1
     while (ws.vacancies / f"{vacancy_id}.json").exists():

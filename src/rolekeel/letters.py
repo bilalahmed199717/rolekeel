@@ -144,6 +144,11 @@ _ALSO_ADJECTIVES = frozenset("""assembled automated calculated configured cut de
 _OBJECT = frozenset("a an the our their its all new up over more".split())
 
 
+def _tidy(text):
+    """One full stop where a sentence's own full stop meets one that ends a name ("Acme Inc." + "." is "Acme Inc.")."""
+    return re.sub(r"(?<!\.)\.\.(?!\.)", ".", text)
+
+
 def listing(items, language):
     items = list(items)
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + TEXT[language]["and"] + items[-1]
@@ -270,4 +275,4 @@ def compose(language, *, title, company, place, reference, date_line, experience
     if paragraph:
         blocks.append(("body", " ".join(paragraph)))
     blocks += [("body", words["close"]), ("closing", words["bye"])]
-    return blocks, shown
+    return [(kind, _tidy(text) if kind in ("body", "subject") else text) for kind, text in blocks], shown

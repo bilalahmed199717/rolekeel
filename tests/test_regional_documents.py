@@ -207,7 +207,7 @@ class Drafts(WorkspaceCase):
         self.assertEqual(with_it["kinds"][0], "personal")
         self.assertTrue(any("only because you recorded it" in n for n in with_it["convention"]["notes"]))
 
-    def test_a_registration_gets_its_own_section_only_when_a_profession_is_chosen(self):
+    def test_a_registration_gets_its_own_section_whether_or_not_a_profession_is_chosen(self):
         storage.write_text(self.ws.facts_path, FACTS_IT.replace("Graphic", "Registered Nurse") + '''
 [[fact]]
 kind = "qualification"
@@ -215,7 +215,10 @@ name = "Nursing registration, number 000000 (fictional)"
 status = "confirmed"
 ''')
         ident = self.vacancy(description="We need a registered nurse with the team and the patients for the ward.", country="ZA")
-        self.assertNotIn("registration", cvgen.build(self.ws, ident, language="en")["kinds"])
+        # a recorded registration is shown in its own section even when you chose "general" (no profession sections)
+        self.assertIn("registration", cvgen.build(self.ws, ident, language="en", profession="general")["kinds"])
+        automatic = cvgen.build(self.ws, ident, language="en")
+        self.assertEqual((automatic["profession"], automatic["profession_from"].split()[0]), ("health", "inferred"))
         health = cvgen.build(self.ws, ident, language="en", profession="health")
         self.assertEqual(health["kinds"][0], "registration")  # the Italian summary is left out of an English CV
         self.assertIn("Professional registration", [title for title, _ in health["sections"]])

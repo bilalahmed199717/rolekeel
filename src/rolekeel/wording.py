@@ -4,6 +4,9 @@ Fixed names only: countries, languages, language levels. A line you wrote is use
 only when you recorded its wording in that language too (name_de, details_de, name_en, details_en, ...).
 """
 import re
+import unicodedata
+
+from . import langwords
 
 # one row per country or language: English | German | French | Spanish | Portuguese | Italian | Dutch
 _ORDER = ("en", "de", "fr", "es", "pt", "it", "nl")
@@ -61,11 +64,6 @@ _TONGUE_ROWS = (
     "fluent|fließend|courant|fluido|fluente|fluente|vloeiend")
 _TONGUES = tuple(tuple(row.split("|")) for row in _TONGUE_ROWS)
 _LEVELS = ()
-_GERMAN_WORDS = frozenset("""und der die das mit für von zu im bei auf einer eines einen ein eine je nach am aus den
-    dem als sowie ich habe zur zum über unter durch ohne pro des""".split())
-_ENGLISH_WORDS = frozenset("""the and with for of to an on by from as per about my our their that into across
-    i was were is are who has have since fully""".split())
-_ENGLISH_WORDS -= {"per"}  # "per" is far more often Italian, Dutch or Latin than English
 # first words of a CV line that can safely follow "I": unambiguous past tenses only
 PAST_VERBS = frozenset("""achieved added administered advised analysed analyzed answered assembled assisted automated
     built calculated cared carried cleaned coached completed conducted configured coordinated created cut delivered
@@ -76,56 +74,114 @@ PAST_VERBS = frozenset("""achieved added administered advised analysed analyzed 
     trained worked wrote""".split())
 
 
-# Distinct everyday words per language. A word two languages share is left out of both, so that Spanish and
-# Portuguese, Dutch and German, French and Italian stay apart.
-_STOP = {
-    "fr": "les des du une dans pour avec sur par aux qui je mon mes nous vous été sont cette ont chez être est ses leurs "
-          "également au très expérience compétences langues formation".split(),
-    "es": "los las del una con para por sus como más fue han sido años también entre sobre desde esta este "
-          "donde gestión experiencia formación idiomas estudios empresa universidad".split(),
-    "pt": "os das dos uma com pelo pela seus suas mais foi são não também entre sobre desde em anos você "
-          "gestão experiência formação competências universidade".split(),
-    "it": "il gli della delle dei degli nel nella sono stato anni anche più presso nell sulla alla alle "
-          "di ho hanno questo questa nostro nostra nostri nostre cerchiamo ed è sarà esperienza istruzione lingue università azienda competenze".split(),
-    "nl": "het een van met voor zijn niet ook bij naar door werd heb jaar over mijn onze deze ik "
-          "ervaring werkervaring opleiding talen hogeschool vaardigheden".split(),
-}
-_STOP = {code: frozenset(words) for code, words in _STOP.items()}
-_MARKS = {"es": "ñ¿¡", "pt": "ãõ", "fr": "œêèàù", "it": "ìò"}
 LANGUAGES = {"en": "English", "de": "German", "fr": "French", "es": "Spanish", "pt": "Portuguese", "it": "Italian",
              "nl": "Dutch"}
+_SHARED = {}  # word -> the languages whose lexicon holds it
+for _code, _words in langwords.LEXICON.items():
+    for _word in _words:
+        _SHARED.setdefault(_word, set()).add(_code)
+_ENDINGS = tuple((end, weights) for end, weights in langwords.ENDINGS)
 
 
 def _scores(text):
-    """-> {language: how many of its distinct everyday words the text holds}."""
-    words = re.findall(r"[^\W\d_]+", str(text).casefold())
-    found = {code: sum(w in stop for w in words) for code, stop in _STOP.items()}
-    found["de"] = sum(w in _GERMAN_WORDS for w in words) + 2 * bool(re.search(r"[äöüß]", str(text), re.I))
-    found["en"] = sum(w in _ENGLISH_WORDS for w in words) + 2 * bool(words and words[0] in PAST_VERBS) \
-        + sum(w in PAST_VERBS for w in words[1:])
-    for code, marks in _MARKS.items():
-        found[code] += bool(re.search(f"[{marks}]", str(text)))
+    """-> {language: evidence}. A word counts for the languages that have it, shared out between them (a word that
+    two lexicons hold is worth half to each); letters and word endings of one language add a little."""
+    text = str(text).casefold()
+    found = dict.fromkeys(LANGUAGES, 0.0)
+    words = re.findall(r"[^\W\d_]+", text)
+    for word in words:
+        owners = _SHARED.get(word, ())
+        for code in owners:
+            found[code] += 1 / len(owners)
+        if len(word) >= 6:
+            for end, weights in _ENDINGS:
+                if word.endswith(end):
+                    for code, weight in weights.items():
+                        found[code] += weight
+                    break
+    for letter, weights in langwords.MARKS.items():
+        count = min(text.count(letter), 2)
+        for code, weight in weights.items():
+            found[code] += weight * count
+    if words and words[0] in PAST_VERBS:
+        found["en"] += 2
+    found["en"] += sum(w in PAST_VERBS for w in words[1:])
     return found
+
+
+def _ranked(text):
+    found = sorted(_scores(text).items(), key=lambda kv: -kv[1])
+    return found[0], found[1]
 
 
 def detect(text, minimum=2):
     """The language one line is written in, or "" when it does not say. Never a default: a skill list, a name or a
-    degree title says nothing. Needs `minimum` distinct everyday words and a clear lead over the next language."""
-    found = sorted(_scores(text).items(), key=lambda kv: -kv[1])
-    (best, top), (_, second) = found[0], found[1]
-    return best if top >= minimum and top >= 1.5 * second else ""
+    degree title says nothing, and two languages that score close together say nothing either (unsure, not wrong).
+    Needs `minimum` of evidence, a clear lead over the next language and a lead of at least one word's worth."""
+    (best, top), (_, second) = _ranked(text)
+    return best if top >= minimum and top >= 1.6 * second and top - second >= 1.0 else ""
 
 
 def dominant(text):
     """The language a longer text (a posting) is mostly written in, among LANGUAGES; "" when it does not say."""
-    found = sorted(_scores(text).items(), key=lambda kv: -kv[1])
-    (best, top), (_, second) = found[0], found[1]
-    return best if top >= 3 and top > second else ""
+    (best, top), (_, second) = _ranked(text)
+    return best if top >= 3 and top > second * 1.3 else ""
+
+
+def in_language(text, code):
+    """True when the text reads at least as much as `code` as it does as any other language, or says nothing."""
+    found = _scores(text)
+    return found.get(code, 0) >= max(found.values()) * 0.7 or detect(text) in ("", code)
+
+
+# letters that do not decompose into a base letter and a mark: written out in ASCII the way a person would
+_FOLD = {"ß": "ss", "ẞ": "SS", "æ": "ae", "Æ": "AE", "œ": "oe", "Œ": "OE", "ø": "o", "Ø": "O", "đ": "d", "Đ": "D",
+         "ð": "d", "Ð": "D", "þ": "th", "Þ": "Th", "ł": "l", "Ł": "L", "ı": "i", "ĳ": "ij", "Ĳ": "IJ", "ŋ": "ng",
+         "ħ": "h", "Ħ": "H", "ŧ": "t", "ƒ": "f", "ĸ": "k", "ſ": "s"}
+_CYRILLIC = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяіїєґўљњћџ",
+                     ["a", "b", "v", "g", "d", "e", "yo", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s",
+                      "t", "u", "f", "kh", "ts", "ch", "sh", "shch", "", "y", "", "e", "yu", "ya", "i", "yi", "ye", "g",
+                      "u", "lj", "nj", "c", "dz"]))
+_GREEK = dict(zip("αβγδεζηθικλμνξοπρσςτυφχψω",
+                  ["a", "v", "g", "d", "e", "z", "i", "th", "i", "k", "l", "m", "n", "x", "o", "p", "r", "s", "s", "t",
+                   "y", "f", "ch", "ps", "o"]))
+_TABLE = {**{k: v for k, v in _FOLD.items()}, **{k: v for k, v in _CYRILLIC.items()}, **{k: v for k, v in _GREEK.items()}}
+
+
+def fold(text):
+    """The text in plain ASCII letters where a letter has an ordinary ASCII spelling: accents are taken off ("condomínios"
+    is "condominios", "Müller" is "Muller"), "ß" is "ss", "ø" is "o", Cyrillic and Greek are transliterated. A letter
+    of another writing system (Arabic, Hebrew, Indic, Chinese, Japanese, Korean) is kept as it is: it has no ASCII
+    spelling that is not a guess."""
+    def one(char):
+        low = char.lower()
+        if char in _TABLE:
+            return _TABLE[char]
+        if low in _TABLE and low != char:
+            return _TABLE[low][:1].upper() + _TABLE[low][1:]
+        return None
+
+    out = []
+    for char in unicodedata.normalize("NFC", str(text or "")):
+        found = one(char)
+        if found is None:  # an accented letter: the letter without its mark, which may itself need the table
+            parts = [c for c in unicodedata.normalize("NFKD", char) if not unicodedata.combining(c)]
+            found = "".join(one(c) if one(c) is not None else c for c in parts)
+        out.append(found)
+    return "".join(out)
 
 
 def country(code, language):
-    names = _COUNTRIES.get(str(code or "").strip().upper())
-    return names[_ORDER.index(language) if language in _ORDER else 0] if names else str(code or "")
+    """The country's name in the document's language: the table above, else the Unicode CLDR names. What names no
+    country is returned as written."""
+    text = str(code or "").strip()
+    names = _COUNTRIES.get(text.upper())
+    if names:
+        return names[_ORDER.index(language) if language in _ORDER else 0]
+    from . import countries  # imported here: it reads the workspace module, which wording must not need at import
+
+    found = countries.lookup(text)
+    return countries.name(next(iter(found)), language if language in _ORDER else "en") if len(found) == 1 else text
 
 
 def language_fact(name, language):
@@ -141,22 +197,7 @@ def language_fact(name, language):
 
 def guess(text):
     """The language ("en", "de", "fr", "es", "pt", "it", "nl") when one line says so itself, else ""."""
-    scores = _scores(text)
-    others = {c: n for c, n in scores.items() if c in _STOP}
-    other = max(others, key=others.get)
-    if others[other] >= 2 and others[other] > max(scores["de"], scores["en"]) * 1.0 \
-            and others[other] >= 1.5 * sorted(others.values())[-2]:
-        return other
-    return _guess_en_de(text)
-
-
-def _guess_en_de(text):
-    words = re.findall(r"[^\W\d_]+", str(text).casefold())
-    german = sum(w in _GERMAN_WORDS for w in words) + 2 * bool(re.search(r"[äöüß]", str(text), re.I))
-    german += sum(len(w) > 7 and w.endswith(("ung", "ungen", "keit", "iert", "schaft")) for w in words)
-    english = sum(w in _ENGLISH_WORDS for w in words) + 2 * bool(words and words[0] in PAST_VERBS)
-    english += sum(w in PAST_VERBS for w in words[1:])
-    return "de" if german > english else "en" if english > german else ""
+    return detect(text, minimum=1.5)
 
 
 def written_in(facts):
@@ -179,7 +220,16 @@ def localised(fact, language, base):
     lines = [] if fact.get(f"details_{language}") else list(out["details"])
     if fact["kind"] == "summary" and not fact.get(f"name_{language}"):
         lines.insert(0, out["name"])
-    return out, [line for line in lines if (guess(line) or base) != language]
+    return out, [line for line in lines if _elsewhere(line, language, base)]
+
+
+def _elsewhere(line, language, base):
+    """True when a line is in another language than `language`. Text already in the document's language is never
+    flagged, and a line that does not say what it is takes the language of your lines as a whole."""
+    said = guess(line)
+    if said:
+        return said != language and not in_language(line, language)
+    return base != language
 
 
 def mixed_lines(text):

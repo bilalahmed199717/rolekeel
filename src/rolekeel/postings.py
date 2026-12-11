@@ -18,9 +18,24 @@ _SCRIPT = re.compile(r"<script\b[^>]*type\s*=\s*[\"']?application/ld\+json[\"']?
 _NOISE = re.compile(r"<(script|style|noscript|svg|head|nav|footer|form)\b.*?</\1\s*>", re.I | re.S)
 _ARRANGEMENT = {"TELECOMMUTE": "remote"}
 _PERIOD = {"YEAR": "year", "MONTH": "month", "HOUR": "hour", "WEEK": "week", "DAY": "day"}
-_LABELS = (("company", r"company|employer|organi[sz]ation|firma|arbeitgeber|hiring organi[sz]ation"),
-           ("title", r"job title|position|role|title|stelle|berufsbezeichnung"),
-           ("location", r"location|place|city|standort|ort|arbeitsort"))
+# the labels a pasted posting puts in front of a field, in the seven languages Rolekeel writes documents in
+_LABELS = (("company", r"company|company name|employer|organi[sz]ation|hiring organi[sz]ation|hiring company|"
+                       r"firma|arbeitgeber|unternehmen|empresa|empleador|empresa contratante|empregador|organiza[cç][aã]o|"
+                       r"entreprise|soci[eé]t[eé]|employeur|organisme|azienda|societ[aà]|datore di lavoro|ente|"
+                       r"bedrijf|werkgever|organisatie"),
+           ("title", r"job title|position title|position|role|title|vacancy|stelle|stellenbezeichnung|stellentitel|titel|"
+                     r"berufsbezeichnung|puesto|cargo|t[ií]tulo|t[ií]tulo del puesto|vaga|poste|intitul[eé](?: du poste)?|"
+                     r"titre(?: du poste)?|posizione|ruolo|funzione|functie|functietitel|vacature"),
+           ("location", r"job location|work location|workplace|location|place of work|place|city|standort|ort|arbeitsort|"
+                        r"einsatzort|dienstort|ubicaci[oó]n|lugar de trabajo|lugar|ciudad|localiza[cç][aã]o|localidade|"
+                        r"local de trabalho|local|cidade|lieu de travail|lieu|localisation|ville|sede|luogo di lavoro|luogo|"
+                        r"citt[aà]|locatie|werklocatie|werkplek|plaats|standplaats"))
+_COLON = r"\s*[:\uff1a\-\u2013\u2014]\s*"
+# longest label first, so "job title" is not read as "title" and "place of work" not as "place"
+
+
+def _label_pattern(names):
+    return "|".join(sorted(names.split("|"), key=len, reverse=True))
 
 
 def _as_list(value):
@@ -129,11 +144,11 @@ def from_text(text, url=""):
     job = {"description": "\n".join(lines)}
     for key, names in _LABELS:
         for line in lines[:40]:
-            found = re.match(rf"(?i)(?:{names})\s*[:\-\u2013]\s*(.{{2,120}})$", line)
+            found = re.match(rf"(?i)(?:{_label_pattern(names)}){_COLON}(.{{2,120}})$", line)
             if found:
                 job[key] = found.group(1).strip()
                 break
-    labelled = re.compile(rf"(?i)(?:{'|'.join(n for _, n in _LABELS)})\s*[:\-\u2013]")
+    labelled = re.compile(rf"(?i)(?:{_label_pattern('|'.join(n for _, n in _LABELS))}){_COLON}")
     first = next((line for line in lines[:5] if not labelled.match(line)), "")
     if "title" not in job and first and len(first) <= 120 and not first.endswith((".", ":")):
         job["title"] = first  # a posting usually opens with its title; you can correct it before adding

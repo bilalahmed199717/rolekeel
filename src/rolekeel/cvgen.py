@@ -372,13 +372,25 @@ def _line(fact, names):
 
 
 def _kind(item, profession=""):
-    """A degree recorded as a qualification belongs under education; with a profession chosen, a registration or a
-    licence has a section of its own."""
+    """A degree recorded as a qualification belongs under education; a registration or a licence has a section of its
+    own whenever you recorded one, with or without a profession."""
     if item["kind"] == "qualification" and facts.is_degree(item["name"]):
         return "education"
-    if profession and item["kind"] in ("qualification", "other") and conventions.REGISTRATION.search(item["name"]):
+    if item["kind"] in ("qualification", "other") and conventions.REGISTRATION.search(item["name"]):
         return "registration"
     return item["kind"]
+
+
+def _once(items):
+    """The same entry recorded twice (an import and a hand-written one, or one registration under two kinds) shows once:
+    the one with more lines under it."""
+    best = {}
+    for item in items:
+        key = (re.sub(r"\W+", " ", item["name"].casefold()).strip(), re.sub(r"\W+", " ", str(item.get("organisation", "")).casefold()).strip())
+        if key not in best or len(item.get("details", [])) > len(best[key].get("details", [])):
+            best[key] = item
+    return [item for item in items if best[(re.sub(r"\W+", " ", item["name"].casefold()).strip(),
+                                            re.sub(r"\W+", " ", str(item.get("organisation", "")).casefold()).strip())] is item]
 
 
 def _order(posting, chosen, region="INT", profession=""):
@@ -414,11 +426,18 @@ def _order(posting, chosen, region="INT", profession=""):
     return base, why
 
 
-def _profession(value):
-    value = str(value or "").strip().lower()
+def _profession(value, items=(), title=""):
+    """-> (the profession key, where it came from). Nothing given means "from your facts": the job titles, licences and
+    studies you recorded (see conventions.infer_profession); "general" or "" is a choice of no profession sections."""
+    if value is None:
+        found = conventions.infer_profession(items, title)
+        return found, ("inferred from your job titles and licences" if found else "")
+    value = str(value).strip().lower()
+    if value == "general":
+        value = ""
     if value not in conventions.PROFESSIONS:
         raise WorkspaceError(f"Profession must be one of: {', '.join(k for k in conventions.PROFESSIONS if k) or ''}")
-    return value
+    return value, ("you chose it" if value else "")
 
 
 def _titles(language, region, profession):
@@ -542,7 +561,7 @@ def build(ws, vacancy_id, language=None, region=None, profession=None):
     if language not in HEADINGS:
         raise WorkspaceError(f"CV headings are available in: {', '.join(HEADINGS)}")
     region, region_from = conventions.choose(region, posting.vacancy, posting.profile)
-    profession = _profession(profession)
+    profession, profession_from = _profession(profession, posting.usable, posting.vacancy.get("title", ""))
     titles = _titles(language, region, profession)
     why, left_out, chosen = [], [], {}
 
@@ -551,6 +570,7 @@ def build(ws, vacancy_id, language=None, region=None, profession=None):
 
     for kind, _ in SECTIONS:
         mine = [f for f in posting.usable if _kind(f, profession) == kind]
+        mine = _once(mine)
         if kind in ("employment", "education"):
             mine = _newest(mine)
         elif kind != "language":
@@ -628,8 +648,12 @@ def build(ws, vacancy_id, language=None, region=None, profession=None):
     conditions = posting.conditions(shown)
     notes = _notes(posting, chosen, requirements, foreign, language)
     convention = _convention(region, region_from, profession, language, chosen, sections, posting)
+    if profession_from.startswith("inferred"):
+        convention["notes"].insert(0, f"Profession: {conventions.PROFESSIONS[profession]['label']}, {profession_from}. "
+                                      "Choose another under Profession if that is not right.")
     return {"vacancy": posting.vacancy, "name": str(posting.profile.get("name") or ""), "contact": posting.contact(language),
-            "language": language, "region": region, "profession": profession, "translate": translate,
+            "language": language, "region": region, "profession": profession, "profession_from": profession_from,
+            "translate": translate,
             "convention": convention, "sections": sections, "kinds": kinds, "order_why": order_why,
             "missing": sorted(posting.asked - held, key=str.casefold),
             "excluded": [f["name"] for f in posting.items if f["status"] not in facts.CLAIMABLE],
@@ -809,7 +833,7 @@ def letter(ws, vacancy_id, today=None, language=None, region=None):
     education = _entry(posting, studies[0], language, today) if studies else None
     if education:
         use(studies[0], "Education", "your latest education")
-    held = [f for f in posting.usable if f["kind"] == "qualification" and _kind(f) == "qualification"]
+    held = _once([f for f in posting.usable if f["kind"] == "qualification" and _kind(f) in ("qualification", "registration")])
     held = sorted(held, key=lambda f: -posting.score(_text_of(f)))[:2]
     for item in held:
         use(item, "Qualifications", posting.why(item) or "recorded by you")
@@ -875,7 +899,7 @@ def write(ws, vacancy_id, replace=False, template=None, paper=None, language=Non
     saved = _save(ws, vacancy_id, "cv-draft.docx", docx(draft, template, paper), replace)
     return {"file": saved, "preview": markdown(draft), "template": template, "paper": paper,
             "plain": plain_text(_cv_blocks(draft["name"], draft["contact"], draft["sections"])),
-            **{k: draft[k] for k in ("language", "region", "profession", "convention", "translate", "order_why", "missing", "excluded", "why", "left_out",
+            **{k: draft[k] for k in ("language", "region", "profession", "profession_from", "convention", "translate", "order_why", "missing", "excluded", "why", "left_out",
                                      "requirements", "conditions", "coverage", "notes")},
             "report": report(draft), "check": documents.check(ws, vacancy_id, ws.profile())}
 
