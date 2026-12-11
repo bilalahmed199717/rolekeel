@@ -7,7 +7,7 @@ compared with a profile by the same code. What it cannot read it leaves out; it 
 import functools
 import re
 
-from .. import document, guard, qualifications
+from .. import document, guard, qualifications, regulators
 from . import pack as packs
 
 _YEARS_LIMIT = 20
@@ -185,18 +185,26 @@ def read_sentence(pack, sentence, section, headed, title="", student_role=False)
         add("hours", {"duty": True, "part": "duty", "routine": True}, shift.span())
 
     # ---- licences, registration, checks
-    driving = pack.rx("driving").search(sentence)
+    # the pack's word for it, or any country's name for a driving licence (rules/regulators.py)
+    driving = pack.rx("driving").search(sentence) or regulators.DRIVING.search(sentence)
     if driving and not (pack.has("not_asked") and pack.rx("not_asked").search(sentence[max(driving.start() - 25, 0):driving.start()])):
         add("licence", {"name": "driving licence", **_vehicle(pack, sentence, driving)}, driving.span())
     if pack.has("forklift"):
         forklift = pack.rx("forklift").search(sentence)
         if forklift:
             add("licence", {"name": "forklift licence"}, forklift.span())
-    for pattern, field in pack.data["registers"]:
-        found = pack.rx_text(pattern).search(sentence)
-        if found:
-            add("licence", {"name": "professional registration", "field": field}, found.span())
-            break
+    # named regulators, exams, attestations and credentials are the same in every language (rules/regulators.py)
+    named = regulators.read(sentence, pack)
+    for kind, data, span in named:
+        if data.get("name") != "driving licence":
+            add(kind, data, span)
+    if not any(d.get("name") == "professional registration" for _, d, _ in named):
+        for pattern, field in pack.data["registers"]:
+            found = pack.rx_text(pattern).search(sentence)
+            if found:
+                add("licence", {"name": "professional registration", "field": field, "body": found.group().strip()},
+                    found.span())
+                break
     checks = [(name, pack.rx_text(regex).search(sentence)) for name, regex in pack.data["checks"].items()]
     for position, (name, found) in enumerate(c for c in checks if c[1]):
         add("certification", {"name": name, "check": name, "field": "", "routine": name in _ROUTINE,

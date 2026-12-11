@@ -11,7 +11,7 @@ import re
 
 from .. import occupations, places, relevance
 from ..policy import POLICIES, severity
-from . import duties, guard, needs, qualifications
+from . import duties, guard, needs, qualifications, regulators
 from .common import NEGATED
 from .stated import COUNTRIES, highest_degree
 
@@ -93,6 +93,8 @@ def _degree(need, facts):
         return MET, "current studies are accepted"
     if facts.level >= DEGREE_LEVELS.index(wanted):
         return MET, f"your {DEGREE_LEVELS[facts.level]} level covers it"
+    if wanted == "school":  # a school-leaving certificate: asked, but a missing one is never a bar
+        return UNKNOWN, "a school-leaving certificate is asked; your profile does not show one", "background.degree_level"
     label = "vocational training" if wanted == "vocational" else f"{wanted} degree"
     if need.get("similar"):
         return TRANSFERABLE, f"a {label} or something comparable is asked; judge whether your background counts"
@@ -312,41 +314,84 @@ _COVERS = {"C1": "c1|c1e|c|ce", "C": "c|ce", "C1E": "c1e|ce", "D1": "d1|d"}
 _PART = re.compile(r"mental health|learning disabilit|children'?s|paediatric|midwi", re.I)
 
 
+def _recorded(facts):
+    return [str(x) for x in facts.profile.get("shown_facts", []) if not NEGATED.search(str(x))]
+
+
 def _registration(need, facts, quote):
-    held = " . ".join(_finished(facts) + (facts.licences or [])).casefold()
-    asked = quote.casefold()
+    """A registration or licence. Never "unmet": what your profile does not list is a question for you, because a
+    registration with one regulator is neither shown nor refuted by a registration with another."""
+    held = " . ".join(_finished(facts) + (facts.licences or []) + _recorded(facts)).casefold()
+    asked = regulators.without_names(quote).casefold()
+    bodies = need.get("regulators") or ([need["body"]] if need.get("body") else [])
+    if bodies:
+        if any(regulators.held(body, held) for body in bodies):
+            if _PART.search(asked) and not (_PART.search(asked).group().lower() in held):
+                return UNKNOWN, "a registration for a part of the register is asked; your profile does not show that part", \
+                    "qualifications"
+            return MET, "your profile lists a registration with the same regulator"
+        names = ", ".join(bodies[:3])
+        return (UNKNOWN, f"a registration or licence with {names} is asked; your profile does not list one with it. "
+                         "A registration with another regulator does not count here, so please answer", "qualifications")
     body = _BODY.search(asked)
     named = [w for w in _RECOGNISED if w in asked]
     if "pädagogisch" in asked:  # "a recognised training in education": any of its occupations
         named += ["erzieher", "heilerziehung", "kindheitspädagog", "sozialpädagog"]
     nurse = re.search(r"pflege(?:fach|kraft|beruf)|in der pflege|(?:kranken|alten)(?:pfleg|-)", asked)
     part = _PART.search(asked)
+    # "recognition as a nurse" (Anerkennung) is granted by the country's authority: a nurse's title from elsewhere is not it
+    recognition = re.search(r"anerkennung|anerkannt|reconocimiento|reconnaissance|riconoscimento|erkenning|uznanie", asked)
+    if recognition and nurse and not re.search(r"anerkannt|anerkennung|staatlich|examin|pflegefach|gleichwertig|berufsurkunde|"
+                                              r"approbation", held):
+        nurse = None
+    shown_body = bool(body and re.search(rf"(?<![\w-]){re.escape(body.group())}(?![\w])", held))
     if not (part and part.group().lower() not in held) and (
-            body and body.group() in held or any(w in held for w in named) or nurse and _profession("pflege", facts)):
+            shown_body or any(w in held for w in named) or nurse and _profession("pflege", facts)):
         return MET, "your qualifications show it"
     # never unmet: a field of study does not show which registrations a person holds
     return (UNKNOWN, "a professional registration or recognition is asked; your qualifications do not show it",
             "qualifications")
 
 
-def _licence(need, facts, quote=""):
-    if need["name"] == "professional registration":
-        return _registration(need, facts, quote)
-    kind = need["name"].split()[0]
-    # the same licence under its German names
-    words = ("forklift", "stapler", "flurförder") if kind == "forklift" else (kind,)
+def _driving(need, facts):
     wanted = need.get("class")
+    entries = list(facts.licences or []) + [q.casefold() for q in facts.qualifications]
+    listed = list(facts.licences or [])
     if wanted:
-        held = [re.sub(r"(?<=\w)\+(?=\w)", "", x) for x in
-                (facts.licences or []) + [q.casefold() for q in facts.qualifications]]
+        held = [re.sub(r"(?<=\w)\+(?=\w)", "", x) for x in entries]
         covers = _COVERS.get(wanted, wanted.casefold())
         if any(re.search(rf"\b(?:{covers})\b", x) for x in held):
             return MET, f"you hold class {wanted}"
-        if facts.licences is not None:
+        if facts.licences is not None and _recognised_list(listed):
             return UNMET, f"a driving licence of class {wanted} is asked and your licences do not include it"
-        return UNKNOWN, f"a driving licence of class {wanted} is asked", "background.licences"
+        return UNKNOWN, f"a driving licence of class {wanted} is asked; I could not match your licences to it", "background.licences"
+    if any(regulators.is_driving(x) for x in entries):
+        return MET, "you hold a driving licence"
     if facts.licences is not None:
-        if any(any(w in held for w in words) or kind == "driving" and "führerschein" in held for held in facts.licences):
+        if _recognised_list(listed):
+            return UNMET, "a driving licence is asked and you have none"
+        return UNKNOWN, "a driving licence is asked; I could not tell whether one of your listed licences is one", \
+            "background.licences"
+    return UNKNOWN, "a driving licence is asked and your profile lists none", "background.licences"
+
+
+def _recognised_list(listed):
+    """A stated list of licences settles "none" only when it is empty or every entry is plainly something else."""
+    return all(regulators.holds_other_kind(x) or regulators.is_driving(x) for x in listed)
+
+
+def _licence(need, facts, quote=""):
+    if need["name"] == "professional registration":
+        return _registration(need, facts, quote)
+    if need["name"] == "licence":  # a licence the posting names in words I do not know: you answer
+        return UNKNOWN, "a licence is asked that I could not identify; tell me whether you hold it", "background.licences"
+    if need["name"] == "driving licence":
+        return _driving(need, facts)
+    kind = need["name"].split()[0]
+    # the same licence under its German names
+    words = ("forklift", "stapler", "flurförder") if kind == "forklift" else (kind,)
+    if facts.licences is not None:
+        if any(any(w in held for w in words) for held in facts.licences):
             return MET, f"you hold a {need['name']}"
         return UNMET, f"a {need['name']} is asked and you have none"
     if any(w in " ".join(facts.qualifications).casefold() for w in words):
@@ -395,9 +440,10 @@ def _profession(name, facts):
 
 def _certification(need, facts):
     if need.get("check"):  # not having listed a check says nothing about whether you can show it
-        recorded = [str(x) for x in facts.profile.get("shown_facts", []) if not NEGATED.search(str(x))]
+        recorded = _recorded(facts)
         shown = " . ".join(facts.qualifications + (facts.licences or []) + recorded)
-        if duties.shows(need["check"], shown):
+        own = need.get("shown_by")  # an exam or credential is shown by its own name, not by a look-alike
+        if (re.search(own, shown, re.I) if own else duties.shows(need["check"], shown)):
             return MET, "your qualifications show it"
         return UNKNOWN, f"{need['check']}: have it, or be ready to get it"
     missing = [t["label"] for t in need.get("training", []) if not _holds(t, facts)]
@@ -531,6 +577,7 @@ def requirements(vacancy, profile):
         # your own answer settles what the facts left open; it never overrides what they already show
         if item["status"] in (UNKNOWN, TRANSFERABLE):
             item["answerable"] = True
+            item["answers"] = list(ANSWERS)  # "partly" is shown to you as "related"
             given = answered.get(answer_key(item["type"], about, vacancy.get("company")))
             if given in ANSWERS:
                 item["status"], item["why"] = ANSWERS[given]

@@ -83,7 +83,7 @@ DATA = {
     "forklift": "heftruck(?:certificaat|diploma)?|vorkheftruck|reachtruck",
     "registers": [
         (r"\bbig-?registratie|\bbig[- ]register|registratie in het big|\bbig-nummer|\bknmg\b", "health"),
-        (r"registratie als|\bnivra\b|\bnba\b|beroepsregister", ""),
+        (r"registratie als|registratie in (?:het )?\w*register|\w*lerarenregister|\bnivra\b|\bnba\b|beroepsregister", ""),
     ],
     "checks": {
         "criminal record check": "\\bvog\\b|verklaring omtrent (?:het )?gedrag",

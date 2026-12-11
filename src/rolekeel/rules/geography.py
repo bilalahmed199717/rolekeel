@@ -279,6 +279,15 @@ _RIGHT = _rx(
 )
 _HERE = re.compile(r"\b(?:right|authori[sz](?:ed|ation)|permission|eligib(?:le|ility))\s+to\s+work\s+in\s+(?:this|the)\s+"
                    r"country\b", re.I)
+# a work permit asked without naming the country: it is the job's country ("Valid work permit", "South African work permit
+# or permanent residence")
+_BARE_PERMIT = re.compile(
+    r"\b(?:valid|current|appropriate|relevant)\s+(?:[A-Za-z-]+\s+){0,2}?(?:work|working|employment)\s+(?:permit|visa|authori[sz]ation|permission)\b|"
+    r"\b(?:work(?:ing)?|employment)\s+(?:permit|visa|authori[sz]ation|permission)s?\s+(?:is\s+|are\s+)?(?:required|needed|necessary|essential|mandatory)\b|"
+    r"\b(?:must|need\s+to|should|have\s+to)\s+(?:have|hold|possess|obtain)\s+(?:a\s+|the\s+)?(?:valid\s+)?(?:[A-Za-z-]+\s+){0,2}?"
+    r"(?:work(?:ing)?\s+(?:permit|visa)|permanent\s+residen\w+)\b|"
+    r"\b[A-Za-z]+\s+work\s+permit\s+or\s+(?:permanent\s+)?residen\w+|"
+    r"\b(?:aufenthaltstitel|aufenthaltserlaubnis)\s+(?:mit|und)\s+arbeitserlaubnis\b|\bgültige[rn]?\s+(?:arbeitserlaubnis|aufenthaltstitel)\b", re.I)
 # the employer talking about its help, or about the subject, asks nothing
 _NOT_ASKED = re.compile(r"\bwe\s+(?:will\s+|can\s+)?(?:help|assist|support|sponsor)\b|\bexperience\s+(?:with|in|of)\b|"
                         r"\bknowledge\s+of\b|\bwir\s+(?:helfen|unterstützen)\b|"
@@ -383,7 +392,7 @@ def _read(title, location, description):
                 here, edge = from_text(kind, where, names)
                 add("town" if town else kind, here, sentence, plain, edge)
                 break
-        if _HERE.search(sentence) and not wish:
+        if (_HERE.search(sentence) or _BARE_PERMIT.search(sentence)) and not wish:
             found.append(("right", None, sentence.strip()[:200], _plain(sentence, (0, 0)), frozenset()))
     return tuple(dict.fromkeys(found))
 
@@ -450,6 +459,14 @@ def _item(kind, status, quote, why, fact=""):
     return {"type": kind, "mandatory": True, "status": status, "quote": quote, "why": why, **({"fact": fact} if fact else {})}
 
 
+def _answers(profile, vacancy):
+    """-> {(type, sentence key, employer key): answer} from [[confirmed]]; the same key the typed requirements use."""
+    from . import compare
+
+    return {compare.answer_key(a.get("type"), a.get("sentence"), a.get("employer")): str(a.get("answer"))
+            for a in profile.get("confirmed", [])}, compare
+
+
 def findings(vacancy, profile):
     """-> ([(severity, text)], [requirement]) for residency, remote scope and right to work."""
     profile = authorisation.normalise(profile)
@@ -462,6 +479,23 @@ def findings(vacancy, profile):
     offered = vacancy.get("sponsorship") == "offered" or re.search(r"\bsponsor", text, re.I) and not re.search(
         r"\b(?:no|not|cannot|unable|without|ohne|sans|sin|sem|zonder|senza)\b[^.;]{0,40}sponsor", text, re.I)
     reasons, items = [], []
+    given, compare = _answers(profile, vacancy)
+
+    def emit(severity, kind, status, sentence, why, fact="", short=""):
+        """One line for the reasons and one typed row. An open row can be answered; your answer settles that line only."""
+        answer = given.get(compare.answer_key(kind, sentence, vacancy.get("company")))
+        if status == "unknown" and answer in compare.ANSWERS:
+            status, why = compare.ANSWERS[answer]
+            severity = {"met": "note", "transferable": "review", "unmet": "block"}[status]
+            fact = ""
+        item = _item(kind, status, sentence, why, fact)
+        if status == "unknown":
+            item.update(answerable=True, answers=list(compare.ANSWERS))  # "partly" is shown as "related"
+        elif answer in compare.ANSWERS:
+            item["answered"] = answer
+        reasons.append((severity, f'{why}: "{short}"'))
+        items.append(item)
+
     limits = read(vacancy)
     for kind, where, sentence, plain, edge in read_full(vacancy):
         short = sentence[:150]
@@ -481,9 +515,8 @@ def findings(vacancy, profile):
             else:
                 severity, status = "review", "unknown"
                 why = f"The right to work in {named} is asked"
-            reasons.append((severity, f'{why}: "{short}"'))
             fact = "work_authorisation" if status == "unknown" and not (authorised or sponsored) else ""
-            items.append(_item("authorisation", status, sentence, why, fact))
+            emit(severity, "authorisation", status, sentence, why, fact, short)
             continue
         if not where:
             continue
@@ -496,8 +529,7 @@ def findings(vacancy, profile):
             continue
         if residence in edge:  # a region whose borders are arguable ("Europe", "EMEA"): never a block
             why = f"Whether {countries.name(residence)} counts as part of {named} is not clear"
-            reasons.append(("review", f'{why}: "{short}"'))
-            items.append(_item("residence", "unknown", sentence, why))
+            emit("review", "residence", "unknown", sentence, why, "", short)
             continue
         # a second sentence that does include you means the posting offers a choice: yours to read
         elsewise = any(w == WORLD or k != "right" and w and residence in w for k, w, _, _ in limits)
@@ -507,8 +539,7 @@ def findings(vacancy, profile):
             items.append(_item("residence", "unmet", sentence, why))
         else:
             why = f"Applicants are expected to be in {named}" + ("" if residence else "; add [location] country")
-            reasons.append(("review", f'{why}: "{short}"'))
-            items.append(_item("residence", "unknown", sentence, why, "" if residence else "location.country"))
+            emit("review", "residence", "unknown", sentence, why, "" if residence else "location.country", short)
     reasons += _employer_limits(vacancy, residence, relocate)
     order = {"block": 0, "review": 1, "note": 2}
     reasons = sorted(dict.fromkeys(reasons), key=lambda r: order[r[0]])

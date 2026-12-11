@@ -33,6 +33,7 @@ _BASE = [
      r"\bintegrated master\b|\bcivilingenj\w+|\bmagisterexamen\b|\bm\.?\s?arch\b", 7),
     (r"\bdiplom\s*\(fh\)|\bfh-diplom|\bdipl\.?-?\s?ing\.?\s*\(fh\)|\bbachelor(?:['’]?s)?\b|\bb\.?\s?sc\b|\bb\.?\s?eng\b|"
      r"\bb\.?\s?e\.?(?=\s+(?:in|\())|\bb\.?\s?tech\b|\bb\.?\s?com\b|\bbba\b|\bbca\b|\bllb\b|\bb\.?\s?ed\b|\bb\.?\s?arch\b|"
+     r"\bbaccalaur[ée]at\s+(?:en|[èe]s|universitaire|sp[ée]cialis[ée])\b|\bbaccalaureate degree\b|"
      r"\bb\.?\s?a\.?(?=\s+(?:in|of|\())|\bb\.?\s?s\.?(?=\s+(?:in|of|\())|\bundergraduate\b|\bhonou?rs degree\b", 6),
     (r"\bdegree\b(?=\s+(?:in|of)\b)|\bgraduat(?:e|ion)\b(?!\s+(?:diploma|certificate))", 6, "weak"),
     (r"\bassociate(?:['’]s)? degree\b|\bfoundation degree\b|\bhnd\b|\bhigher national diploma\b|\badvanced diploma\b|"
@@ -109,8 +110,10 @@ def levels_named(text):
             (weak if len(entry) > 2 else strong).add(level)
     found = strong or weak
     found = found | {_bac_plus(int(m.group(1))) for m in _BAC_PLUS.finditer(text)}
-    found = {level_name(level) for level in found if level and level >= 4}
-    return [name for name in ("doctorate", "master", "bachelor", "vocational") if name in found]
+    named = {level_name(level) for level in found if level and level >= 4}
+    if not named and 3 in found:  # a school-leaving certificate (baccalauréat, bachillerato, Abitur) asked on its own
+        named = {"school"}
+    return [name for name in ("doctorate", "master", "bachelor", "vocational", "school") if name in named]
 
 
 def recognised(texts):

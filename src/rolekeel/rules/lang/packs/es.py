@@ -88,7 +88,8 @@ DATA = {
     "not_asked": "sin|no se requiere",
     "forklift": "carretillero|carretilla elevadora|carretillas?",
     "registers": [
-        (r"colegiad[oa]|colegiaci[oó]n|colegio (?:oficial )?de|n[uú]mero de colegiado|habilitaci[oó]n profesional", ""),
+        (r"colegiad[oa]|colegiaci[oó]n|colegio (?:oficial )?de|n[uú]mero de colegiado|habilitaci[oó]n profesional|"
+         r"matr[ií]cula profesional|tarjeta profesional|\bcopnia\b|\bcolegiatura\b", ""),
     ],
     "checks": {
         "criminal record check": "antecedentes penales|delitos de naturaleza sexual",

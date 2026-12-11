@@ -31,6 +31,7 @@ must not use capture groups. Words are matched as whole words. Where your langua
 | `hours`, `internship`, `shifts`, `not_a_duty` | hours per week pattern (groups `low`, `high`), shift and weekend words, and wording that is not a duty |
 | `driving`, `not_asked`, `forklift` | the driving licence word, "no ... needed", forklift licence |
 | `registers`, `checks` | professional registration `(pattern, field)`; checks such as a criminal-record certificate |
+| `register_words`, `attestation` (optional) | words that make a regulator's name a registration in your language, and words for attesting or legalising a degree (`homologación`); acronyms such as NMC, DHA, OSCE, NR-10 and driving licence names of every country are shared and live in `rules/regulators.py` |
 | `authorisation` | right to work, work permit, residence permit wording |
 | `lives`, `area` | "living in", and the words that introduce a field of work (`intro`, `filler`) |
 | `guard` | plain words (not patterns): `function`, `verbs`, `generic`. An experience area made of these is never shown |
