@@ -10,7 +10,10 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+from datetime import date
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from . import sandbox
 from .schema import WorkspaceError
@@ -79,13 +82,43 @@ def _schtasks(arguments, run):
     return result.stdout
 
 
+def task_xml(ws, at="08:17", today=None):
+    """The Task Scheduler definition: daily at `at`, for the current user only (no administrator rights, no password
+    stored), also on battery, and run as soon as possible when the computer was off or asleep at that time."""
+    _time(at)
+    program, *rest = command(ws)
+    start = f"{(today or date.today()).isoformat()}T{at}:00"
+    return (
+        '<?xml version="1.0" encoding="UTF-16"?>\n'
+        '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">\n'
+        f"  <RegistrationInfo><Description>{escape(f'Rolekeel daily search for {ws.root}')}</Description>"
+        "</RegistrationInfo>\n"
+        f"  <Triggers><CalendarTrigger><StartBoundary>{start}</StartBoundary><Enabled>true</Enabled>"
+        "<ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay></CalendarTrigger></Triggers>\n"
+        '  <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType>'
+        "<RunLevel>LeastPrivilege</RunLevel></Principal></Principals>\n"
+        "  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>"
+        "<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>"
+        "<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><StartWhenAvailable>true</StartWhenAvailable>"
+        "<AllowStartOnDemand>true</AllowStartOnDemand><Enabled>true</Enabled><Hidden>false</Hidden></Settings>\n"
+        f'  <Actions Context="Author"><Exec><Command>{escape(program)}</Command>'
+        f"<Arguments>{escape(subprocess.list2cmdline(rest))}</Arguments></Exec></Actions>\n"
+        "</Task>\n")
+
+
 def install(ws, at="08:17", run=subprocess.run):
     if not installed_package():
         raise WorkspaceError("Install Rolekeel first (python -m pip install .), so the scheduled run can find it.")
-    line = subprocess.list2cmdline(command(ws))
-    if len(line) > 261:
-        raise WorkspaceError("The command is too long for Task Scheduler; use a workspace with a shorter folder name.")
-    _schtasks(["/Create", "/F", "/SC", "DAILY", "/ST", _time(at), "/TN", task_name(ws), "/TR", line], run)
+    definition = task_xml(ws, _time(at))
+    if os.name == "nt" and sandbox.active() and run is _REAL_RUN:  # refuse before anything is written
+        raise WorkspaceError("The test sandbox is on, so the Windows Task Scheduler is not changed.")
+    handle = tempfile.NamedTemporaryFile("w", encoding="utf-16", suffix=".xml", delete=False)
+    try:
+        with handle:
+            handle.write(definition)
+        _schtasks(["/Create", "/F", "/TN", task_name(ws), "/XML", handle.name], run)
+    finally:
+        Path(handle.name).unlink(missing_ok=True)
 
 
 def installed(ws, run=subprocess.run):

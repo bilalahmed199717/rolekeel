@@ -6,13 +6,16 @@ replaces the destination in one step. A crash can never leave a half-written tra
 import contextlib
 import json
 import os
-import tempfile
+import random
+import re
 import time
 import tomllib
 from datetime import date, datetime
 from pathlib import Path
 from xml.etree import ElementTree
 from xml.parsers import expat
+
+from .schema import WorkspaceError
 
 
 def parse_xml(data):
@@ -28,6 +31,47 @@ def parse_xml(data):
         return ElementTree.fromstring(data)
     except (expat.ExpatError, ElementTree.ParseError, LookupError):
         raise ValueError("it is not readable XML")
+
+
+class NotWritable(WorkspaceError, OSError):
+    """The data folder refuses a write. The text says where and why, and what to do. Also an OSError, so callers that
+    already treat a failed write as one keep working."""
+
+
+def not_writable(folder, error):
+    reason = (getattr(error, "strerror", None) or str(error) or type(error).__name__).rstrip(". ")
+    return NotWritable(f"Rolekeel cannot write to the data folder {folder}: {reason}. "
+                       "Choose another folder or fix its permissions.")
+
+
+# the names of the temporary files this module makes: <file>.<8 random characters>.tmp
+_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789_"
+_OURS = re.compile(r"\.[a-z0-9_]{8}\.tmp$")
+TRIES, PAUSE = 5, 0.05  # a folder that refuses is asked a few times, not for ever
+
+
+def is_temporary(name):
+    return bool(_OURS.search(str(name)))
+
+
+def _temp_file(folder, prefix):
+    """-> (open descriptor, path) of a new, empty temporary file in `folder`. Unlike tempfile.mkstemp, which on Windows
+    keeps trying up to 10000 names when a folder refuses writing, this gives up after a few tries."""
+    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOINHERIT", 0)
+    refused = 0
+    while True:
+        path = os.path.join(str(folder), prefix + "".join(random.choices(_ALPHABET, k=8)) + ".tmp")
+        try:
+            return os.open(path, flags, 0o600), path
+        except FileExistsError:  # a name that is taken: another one
+            refused += 1
+            error = "too many temporary files are in the way"
+        except OSError as caught:
+            refused += 1
+            error = caught
+        if refused >= TRIES:
+            raise not_writable(folder, error)
+        time.sleep(PAUSE)
 
 
 def _os_lock(handle):
@@ -55,7 +99,11 @@ def locked(path, timeout=10.0):
     """Hold an exclusive OS lock for a read-check-write sequence on `path`. The OS frees it if the process dies."""
     lock_path = Path(str(path) + ".lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(lock_path, "a+b") as handle:
+    try:
+        handle = open(lock_path, "a+b")
+    except OSError as error:
+        raise not_writable(lock_path.parent, error)
+    with handle:
         deadline = time.monotonic() + timeout
         while True:
             try:
@@ -80,19 +128,23 @@ def write_text(path, text):
 
 
 def _replace(path, text):
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
+    fd, tmp = _temp_file(path.parent, path.name + ".")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
-            handle.write(text)
-            handle.flush()
-            os.fsync(handle.fileno())
-        with open(tmp, encoding="utf-8", newline="") as handle:
-            if handle.read() != text:
-                raise OSError(f"{path.name}: temporary file did not read back identically")
-        os.replace(tmp, path)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+                handle.write(text)
+                handle.flush()
+                os.fsync(handle.fileno())
+            with open(tmp, encoding="utf-8", newline="") as handle:
+                if handle.read() != text:
+                    raise OSError(f"{path.name}: temporary file did not read back identically")
+            os.replace(tmp, path)
+        except OSError as error:
+            raise not_writable(path.parent, error)
     finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
+        with contextlib.suppress(OSError):
+            if os.path.exists(tmp):
+                os.unlink(tmp)
 
 
 def write_json(path, data):
@@ -121,10 +173,13 @@ def append_jsonl(path, record):
     path.parent.mkdir(parents=True, exist_ok=True)
     _before_write(path)
     unfinished = path.is_file() and path.read_bytes()[-1:] not in (b"", b"\n")  # never glue two records together
-    with open(path, "a", encoding="utf-8", newline="\n") as handle:
-        handle.write(("\n" if unfinished else "") + json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
-        handle.flush()
-        os.fsync(handle.fileno())
+    try:
+        with open(path, "a", encoding="utf-8", newline="\n") as handle:
+            handle.write(("\n" if unfinished else "") + json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+    except OSError as error:
+        raise not_writable(path.parent, error)
     _after_write(path)
 
 
@@ -261,14 +316,35 @@ def _protected(path):
 
 def _copy_bytes(target, data):
     target.parent.mkdir(exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=str(target.parent), prefix=target.name + ".", suffix=".tmp")
+    fd, tmp = _temp_file(target.parent, target.name + ".")
     try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(data)
-        os.replace(tmp, target)
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(data)
+            os.replace(tmp, target)
+        except OSError as error:
+            raise not_writable(target.parent, error)
     finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
+        with contextlib.suppress(OSError):
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+
+
+def clean_stale_temporary(root, older_than=60):
+    """Delete the leftovers of writes that were interrupted: files named like ours (<file>.<8 characters>.tmp) that
+    nobody has touched for `older_than` seconds. Never raises -> how many were removed."""
+    removed, limit = 0, time.time() - older_than
+    try:
+        for path in Path(root).rglob("*.tmp"):
+            try:
+                if is_temporary(path.name) and path.is_file() and not path.is_symlink() and path.stat().st_mtime < limit:
+                    path.unlink()
+                    removed += 1
+            except OSError:
+                continue
+    except OSError:
+        pass
+    return removed
 
 
 def _before_write(path):
@@ -276,7 +352,7 @@ def _before_write(path):
     data = _read(path) if _protected(path) else None
     if not data:
         return
-    with contextlib.suppress(OSError):  # a copy that cannot be made must not stop your change
+    with contextlib.suppress(OSError, NotWritable):  # a copy that cannot be made must not stop your change
         if not healthy(path.name, data):
             _copy_bytes(_aside_name(path), data)
             return
@@ -291,5 +367,5 @@ def _before_write(path):
 def _after_write(path):
     data = _read(path) if _protected(path) else None
     if data is not None and (not data or healthy(path.name, data)):
-        with contextlib.suppress(OSError):
+        with contextlib.suppress(OSError, NotWritable):
             _copy_bytes(path.parent / COPIES / path.name, data)

@@ -13,7 +13,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from . import cache, sandbox, settings, tracker
+from . import cache, sandbox, settings, storage, tracker
 from .schema import WorkspaceError
 from .workspace import Workspace, source_checkout_above
 
@@ -84,7 +84,7 @@ def _check_writable(path):
 
 def _files(root):
     for path in sorted(Path(root).rglob("*")):
-        if path.is_file() and not path.is_symlink() and path.suffix not in _TEMPORARY:
+        if path.is_file() and not path.is_symlink() and path.suffix not in _TEMPORARY and not storage.is_temporary(path.name):
             yield path, path.relative_to(root).as_posix()
 
 
@@ -222,10 +222,23 @@ def backup(ws, destination):
     return target
 
 
+def check_backup_file(archive_path):
+    """Refuse early a file that is not a zip (a PDF, a picture ...), before anything else is asked of it."""
+    sandbox.check(archive_path, "That backup file")
+    try:
+        with open(archive_path, "rb") as handle:
+            signature = handle.read(4)
+    except OSError as error:
+        raise WorkspaceError(f"That backup file could not be read: {error.strerror or error}")
+    if signature not in (b"PK\x03\x04", b"PK\x05\x06") or not zipfile.is_zipfile(archive_path):
+        raise WorkspaceError("That is not a Rolekeel backup. Choose the .zip file that Rolekeel saved "
+                             "(its name starts with rolekeel-backup).")
+
+
 def restore(archive_path, destination, current=None):
     """Unpack a backup into a new or empty folder and switch to it -> the opened workspace."""
     _refuse_override()
-    sandbox.check(archive_path, "That backup file")
+    check_backup_file(archive_path)
     target = check_folder(destination, current)
     if target.exists() and any(target.iterdir()):
         raise WorkspaceError("Restore into an empty or new folder, so nothing is overwritten.")

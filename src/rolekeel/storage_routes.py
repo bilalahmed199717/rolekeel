@@ -10,7 +10,9 @@ from .schema import WorkspaceError
 
 PURPOSES = {"data": "folder", "backup": "folder", "export": "folder", "restore-folder": "folder",
             "restore-file": "backup"}
-NO_PICKER = "Choosing folders is available in the installed Rolekeel app."
+NO_PICKER = ("Choosing folders needs the Microsoft WebView2 runtime, which was not found. Install it from Microsoft "
+             "(https://developer.microsoft.com/microsoft-edge/webview2/), then start Rolekeel again. "
+             "Rolekeel installs nothing by itself.")
 
 
 def state(server):
@@ -42,6 +44,8 @@ def choose(server, body):
     preview = datafolder.preview(server.workspace, path) if purpose == "data" else None
     if purpose == "backup":
         datafolder.check_backup_folder(server.workspace, path)  # refused now, not shown as chosen
+    if purpose == "restore-file":
+        datafolder.check_backup_file(path)  # a PDF is refused now, not after a folder was chosen too
     server.picked[purpose] = path
     return {"chosen": str(path), "preview": preview}
 
