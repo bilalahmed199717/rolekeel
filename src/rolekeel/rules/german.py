@@ -125,6 +125,9 @@ def _optional_elsewhere(sentence):
     return not any(GERMAN_MENTION.search(part) and PREFERRED.search(part) for part in _SEGMENT.split(sentence))
 
 
+_HELPS = re.compile(r"\b(?:german|deutsch\w*)\b[^.;,]{0,20}\b(?:helps|(?:is|would be) helpful)\b", re.I)
+
+
 @functools.lru_cache(maxsize=4000)
 def classify_german(text):
     """-> (status, evidence); status: mandatory | ambiguous | preferred | not_required | not_mentioned."""
@@ -141,7 +144,7 @@ def classify_german(text):
             found["not_required"].append(s)
             continue
         required = bool(GERMAN_REQUIRED.search(s))
-        preferred, negated = bool(PREFERRED.search(s)), bool(NEGATED.search(s))
+        preferred, negated = bool(PREFERRED.search(s) or _HELPS.search(s)), bool(NEGATED.search(s))
         not_needed = bool(GERMAN_NOT_NEEDED.search(s))
         if GERMAN_LACK_REJECTS.search(s):
             found["mandatory"].append(s)

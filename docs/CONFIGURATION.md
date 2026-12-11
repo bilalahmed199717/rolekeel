@@ -201,7 +201,17 @@ How the statuses are reached:
 - A named language level (C1) above yours is unmet. Wording such as "fluent" or "very good" one step above your level
   stays a question, because it names no level.
 - Weekly hours: unmet when even the lowest number asked is above your limit. A range that only reaches above it is a
-  question.
+  question. Without a limit, a stated number is a question unless you search full-time work and it is a full week.
+- Shifts, nights, weekends, on-call duty and fixed times of day, and routine checks (criminal record, measles or
+  vaccination proof, food hygiene instruction, first aid), are listed with their sentence and a question. Unanswered,
+  they change nothing under Flexible and Balanced; Strict reviews them. Answered "no", they block like any stated demand.
+  A weekly number of hours against your limit, registrations, licences and other certificates are decided as usual.
+- Professional registration and state recognition are met when your qualifications show them, and checks (criminal
+  record, measles protection, food hygiene instruction, first aid) when your qualifications or licences name them.
+  Otherwise they are a question; not listing a check is never read as not having it.
+- A lorry or bus licence class (C, CE, D) is not met by a car licence.
+- The shortlist puts your own field before a neighbouring one and roles far above your years after both, and only then
+  eligible before to-be-checked.
 - When you will not relocate, an on-site job more than 100 km from your city is unmet only if the posting asks you to be
   there; if it says nothing about it, or also mentions remote work or other sites, it is a question.
 

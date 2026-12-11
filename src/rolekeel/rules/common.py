@@ -9,12 +9,19 @@ PREFERRED = re.compile(r"(von vorteil|\bplus\b|advantag\w*|preferred|wünschensw
 # every requirement, years included, is "only wished for" by the same words
 _WISHED = re.compile(
     PREFERRED.pattern[:-1] + r"|bestenfalls|optimalerweise|im idealfall|would be (?:an? )?(?:great|nice|good|helpful|big)|"
-    r"\ba bonus\b|\bnot (?:a )?(?:requirement|required|necessary)\b|kein muss|\bgern(?:e)? gesehen\b|pluspunkt)", re.I)
+    r"\ba bonus\b|\bnot (?:a )?(?:requirement|required|necessary)\b|kein muss|\bgern(?:e)? gesehen\b|pluspunkt|"
+    r"erfahrung\w*\b[^.;]{0,40}\b(?:wäre[n]? (?:gut|schön|toll)|"
+    r"(?:ist|sind) willkommen))", re.I)
 # "gerne" and "welcome" describe attitude as often as a wish ("du gehst gerne"): only these make a wish of a sentence
 _SOFT_ONLY = re.compile(r"\bgerne?\b(?!\s+gesehen)", re.I)
 
 
+_GLADLY_SEEN = re.compile(r"(?i)^\W*gern(?:e)? (?:erste )?(?:vor)?erfahrung")  # "Gern Vorerfahrung im ..."
+
+
 def wished(text):
+    if _GLADLY_SEEN.search(text):
+        return True
     return bool(_WISHED.search(_SOFT_ONLY.sub(" ", text)))
 
 

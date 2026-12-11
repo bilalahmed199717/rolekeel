@@ -8,7 +8,7 @@ import functools
 import re
 
 from .. import occupations
-from . import document, experience
+from . import document, duties, experience
 from .common import NEGATED, clause, wished
 from .conditions import vocabulary
 
@@ -24,13 +24,17 @@ _BARE = re.compile(r"\bat least\b|\bminimum\b|\bmindestens\b|\bexperience\b|erfa
 # "..., ideally in retail": what follows is a wish, what stands before is still asked
 _TAIL = re.compile(r"[,;(]\s*(?:and\s+|und\s+)?(?:ideally|preferably|idealerweise|vorzugsweise|bevorzugt|bestenfalls|"
                    r"optimalerweise)\b", re.I)
+_OFFER_LINE = re.compile(r"(?:benefits|wir bieten|we offer|unser angebot)\s*:", re.I)  # a heading and its line in one
+
+
 def candidates(description):
     """-> [(sentence, part of it to read, mandatory)] for the sentences that can hold a requirement."""
     found = []
     parsed = document.parse(description)
     headed = any(s.section in (document.REQUIREMENTS, document.PREFERRED_SECTION) for s in parsed)
     for sentence in parsed:
-        if sentence.section in (document.BENEFITS, document.ABOUT) or experience.not_about_you(sentence.text):
+        if (sentence.section in (document.BENEFITS, document.ABOUT) or experience.not_about_you(sentence.text)
+                or _OFFER_LINE.match(sentence.text)):
             continue
         text = sentence.text
         asked = sentence.section in (document.REQUIREMENTS, document.CONDITIONS) or (
@@ -62,7 +66,7 @@ FAMILIES = {name: re.compile(rf"(?<![a-zäöü])(?:{words})", re.I) for name, wo
                    r"mechatronik\w*|\w*technik\b(?<!informationstechnik)(?<!softwaretechnik)|bauingenieur\w*|technische[rn]?\b|"
                    r"heizung\w*|sanitär\w*|anlagenmechani\w*|\bshk\b",
     "mathematics and science": r"mathemati\w*|physics|physik|statistics|statistik|chemistry|chemie|biology|biologie|"
-                               r"naturwissenschaft\w*|stem\b|mint\b|quantitative|science(?<!computer science)(?<!data science)(?<!social science)",
+                               r"naturwissenschaft\w*|biochem\w*|biotechn\w*|biologisch\w*|life science\w*|stem\b|mint\b|quantitative|science(?<!computer science)(?<!data science)(?<!social science)",
     "psychology": r"psycholog\w*",
     "marketing and communication": r"marketing|communications?\b|kommunikation\w*|journalism\w*|publizistik|medien\w*|"
                                    r"media(?: studies| management)?\b|public relations",
@@ -275,6 +279,8 @@ _SETTING = re.compile(r"(?:environment|setting|company|companies|start[- ]?up|te
 _LEFTOVER = re.compile(r"^(?:years?|jahre\w*)\s+|\s+(?:in|within|at|mit|with|and|und|of)\s*(?:a|an|remote|hybrid)?$", re.I)
 
 
+_HOW_LONG = re.compile(r"\s+(?:von|of)\s+(?:mindestens|at least|über|rund|ca\.?)?\s*[\w-]+\s+(?:jahren?|years?)$", re.I)
+
 # "A or B", or a list of examples: one of them is enough
 _ANY_OF = re.compile(r"\bor\b|\boder\b|\bbzw\b|/|\bsuch as\b|\be\.g\b|\bz\.\s?b\b|\binsbesondere\b|\bespecially\b|"
                      r"\bincluding\b|\bbeispielsweise\b|\blike\b", re.I)
@@ -286,6 +292,7 @@ def _alternatives(area):
     area = area[:stop.start()] if stop else area
     parts = [p.strip(" -") for p in re.split(r",|\bor\b|\boder\b|\band/or\b|\bbzw\b|\s/\s", area) if p.strip(" -")]
     # "a data-driven environment" is a setting, not an area of experience; "sales at a SaaS company" is sales
+    parts = [_HOW_LONG.sub("", p) for p in parts]  # "in der Küche von mindestens zwei Jahren"
     parts = [_LEFTOVER.sub("", _AT_EMPLOYER.sub("", re.sub(r"^(?:an?|the)\s+", "", p, flags=re.I))) for p in parts]
     return [p for p in parts if stems(p) and len(p.split()) <= 8 and not _SETTING.search(p)]
 
@@ -324,10 +331,19 @@ _LICENCES = {
     "forklift licence": re.compile(r"\bforklift\s+(?:licen[cs]e|certificat\w+|ticket)|\bstaplerschein|\bflurförderschein|"
                                    r"\b(?:gabel)?staplerführerschein", re.I),
 }
+# a lorry or bus licence is not the car licence most people mean
+_VEHICLE_CLASS = re.compile(r"(?i:\b(?:klasse|category|class|cat\.?)\s+)(?P<class>(?:C1\+?E|C\+?E|C1|C|D1|D)(?![\w+]))")
+
+
+def _vehicle(text):
+    found = _VEHICLE_CLASS.search(text)
+    return {"class": re.sub(r"\W", "", found.group("class")).upper()} if found else {}
+
+
 _NO_LICENCE = re.compile(r"\b(?:no|not|kein\w*|ohne)\b", re.I)
 _PROFESSION = re.compile(
     r"\b(?:qualified|admitted|licen[cs]ed|registered|chartered|certified)\s+(?:as\s+an?\s+)?(?P<name>lawyer|solicitor|barrister|attorney|"
-    r"nurse|accountant|physician|pharmacist|electrician|teacher)\b|\b(?P<bar>admitted to the bar|approbation|staatsexamen als \w+)", re.I)
+    r"nurse|accountant|physician|pharmacist|electrician|teacher)\b(?!\s+status)|\b(?P<bar>admitted to the bar|approbation|staatsexamen als \w+)", re.I)
 _CERTIFICATE = re.compile(r"\b(?:certification|certificate|certified|zertifikat\w*|zertifizierung\w*|zertifiziert\w*|"
                           r"sachkundenachweis|befähigungsnachweis)\b", re.I)
 _PROFESSION_FIELD = {"lawyer": "law", "solicitor": "law", "barrister": "law", "attorney": "law", "nurse": "health",
@@ -400,7 +416,7 @@ def _trainings(part):
 def _documents(text, part):
     for name, pattern in _LICENCES.items():
         if pattern.search(part) and not _NO_LICENCE.search(part):
-            yield "licence", {"name": name}
+            yield "licence", {"name": name, **(_vehicle(part) if name == "driving licence" else {})}
     match = _PROFESSION.search(part)
     trainings = _trainings(part)
     # two named qualifications are two requirements, each answered by itself; "X or Y" stays one
@@ -485,8 +501,28 @@ def _read(title, description):
         hours = _HOURS.search(part)
         if hours:
             low = int(hours.group(1))
-            add("hours", text, mandatory, {"low": low, "high": int(hours.group(2) or low),
+            low, high = duties.hours_range(part, hours.start(), low, int(hours.group(2) or low))
+            add("hours", text, mandatory, {"low": low, "high": high,
                                            "internship": bool(_INTERNSHIP.search(title))})
+    # shifts, registration and checks, wherever they stand and however briefly
+    for kind, text, mandatory, data in duties.read(description):
+        same = [r for r in found if r["quote"] == text and r["type"] in ("hours", "licence", "certification")]
+        if kind == "hours" and any(r["type"] == "hours" for r in same) and not data.get("duty"):
+            continue  # the number of hours was read already and the sentence asks nothing else
+        if kind == "licence" and same:
+            continue  # the licence or the profession was read already
+        if kind == "certification":  # a named check says more than "a certificate"
+            if any(r.get("training") or r.get("field") for r in same):
+                continue
+            if data.get("routine") and _CERTIFICATE.search(duties.without_routine(text)):
+                data = {**data, "part": data["name"]}  # another certificate in the same sentence stays asked
+                add(kind, text, mandatory, data)
+                continue
+            found[:] = [r for r in found if not (r["quote"] == text and r["type"] == "certification")]
+            seen.discard((kind, text, mandatory, None))
+        if data.get("name") == "driving licence":
+            data = {**data, **_vehicle(text)}
+        add(kind, text, mandatory, data)
     # a sentence about years is read wherever it stands, by the experience rules
     for sentence, years, mandatory in experience.asked(description):
         data = {"years": years, "plain": mandatory is True}

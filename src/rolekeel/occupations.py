@@ -26,6 +26,7 @@ MECHANICAL, ELECTRICAL = "mechanics and maintenance", "electrical and electronic
 BUILDING, CONSTRUCTION = "heating and building services", "construction and engineering"
 QUALITY, HEALTH, EDUCATION, LAW = "quality inspection and assurance", "health and care", "education", "law"
 HOSPITALITY, RETAIL = "hospitality and cleaning", "retail"
+CULTURE, PUBLIC = "culture, media archives and languages", "public administration and safety"
 SCIENCE, SPORT, SECURITY = "science and research", "sport and fitness", "guarding and security services"
 
 FAMILIES = {
@@ -83,17 +84,18 @@ FAMILIES = {
         r"logistic|logistik|supply chain|\blager(?:ist|mitarbeit|helf|fach|\b)|(?<!data )(?<!data-)warehouse|fulfil?lment|kommission|"
         r"order picking|forklift|stapler|procurement|\beinkauf|purchasing|\bstock\b|inventory|"
         r"(?<!personal)disponent|spedition|versandmitarbeit"),
-    DRIVING: _family(r"\bfahrer(?:in)?\b|\bdriver\b|kurier|courier|zusteller|lieferfahr|\bchauffeur"),
+    DRIVING: _family(r"(?<!er)fahrer(?:in)?\b|\bdriver\b|kurier|courier|zusteller|lieferfahr|\bchauffeur|lokführ|"
+                     r"triebfahrzeugführ|\b(?:hgv|lgv|pcv)\b"),
     MECHANICAL: _family(
         r"mechanik|\bmechanic|mechatron|instandhalt|wartungs|maintenance (?:technician|mechanic|engineer)|"
         r"industrial maintenance|machine (?:repair|operator|setter)|maschinen(?:bedien|führ|einricht)|assembly|"
         r"assembler|montage|monteur|schlosser|schweiß|\bweld|zerspan|\bcnc\b|hydraulic|hydraulik|pneumati|"
-        r"mechanical engineer|maschinenbau"),
+        r"mechanical engineer|maschinenbau|vehicle technician|\bkfz|zweiradmechani|automotive technician"),
     ELECTRICAL: _family(
-        r"elektrik|elektronik|elektrotechni|electrician|electrical|electronics|photovoltaik|\bsolar"),
+        r"elektrik|elektronik|elektrotechni|electrician|electrical|electronics|photovoltaik|\bsolar", r"SPS|PLC"),
     BUILDING: _family(
         r"\bshk\b|heizung|sanitär|klimatechnik|kältetechnik|wärmepump|plumb|\bhvac\b|versorgungstechnik|"
-        r"haustechnik|facility (?:technician|engineer)|hausmeister"),
+        r"haustechnik|facility (?:technician|engineer)|hausmeister|\bcaretaker|site manager"),
     CONSTRUCTION: _family(
         r"maschinenbau|mechanical engineer|anlagenbau|anlagenplan|anlagentechnik|verfahrenstechnik|energieanlag|windenergie|windpark|kraftwerk|"
         r"erneuerbare[n]? energie|bauingenieur|bauleit|baustelle|hochbau|tiefbau|(?<!\w)ingenieur|konstrukteur|"
@@ -107,24 +109,37 @@ FAMILIES = {
         r"medizinische[rn]? fachangestellt|therapeut|apothek|pharmazeut|\bcaregiver\b|physician|\bdental|zahnmed|"
         r"patient care|geriatric|wound care|intensive care|hospital ward|operating theat|clinical|vital signs|medication|"
         r"healthcare assistant|care (?:assistant|home|worker)|midwi|paramedic|hebamme|notfallsanitäter|"
+        r"radiograph|sonograph|radiolog|optician|optometr|augenoptik|ergotherap|logopäd|speech and language therap|"
+        r"occupational therap|veterinar|tiermedizin|tierarzt|tierpflege|orderly|"
         r"krankenschwester|pharmacy|pharmacist|physio|\bpflege\b|stationsleitung|intensivstation|care coordinator|support worker|"
         r"\bmfa\b"),
     EDUCATION: _family(r"teacher|teaching|lehrer|lehrkraft|\btutor|erzieher|pädagog|nachhilfe|dozent|kindergarten|"
-                       r"\bkita\b|lecturer|childcare|nursery|early years|classroom|social work|sozialarbeit|sozialarbeiter"),
+                       r"\bkita\b|lecturer|childcare|nursery|early years|classroom|social work|sozialarbeit|sozialarbeiter|"
+                       r"cover supervisor|learning support|pastoral|schulbegleit|schulsozial|youth work|jugendarbeit|"
+                       r"jugendhilfe|jugendarbeiter|family support|familienhilfe"),
     LAW: _family(r"\blegal\b|jurist|\bjura\b|rechtswissenschaft|rechtsanw|\bcounsel\b|paralegal|\blaw(?:yer)?\b"),
     HOSPITALITY: _family(r"gastronom|\bkoch\b|\bköchin|\bküche|kellner|barista|waiter|waitress|chef de\b|(?:head|sous|pastry)[- ]chef|^chef\b|bartender|"
-                         r"housekeeping|reinigung|\bcleaner\b|hotelfach|restaurant|hospitality|front of house|catering|\bhotel|housekeeper|servicekraft|friseur|hair(?:dress|styl)"),
+                         r"housekeeping|reinigung|reiniger|\bcleaner\b|hotelfach|restaurant|hospitality|front of house|catering|\bhotel|housekeeper|servicekraft|friseur|hair(?:dress|styl)|"
+                         r"bäcker|bäckerei|\bbak(?:er|ery)\b|konditor|confection|fleischer|metzger|\bbutcher"),
     RETAIL: _family(r"verkäufer|kassierer|\bcashier\b|\bretail\b|store (?:manager|associate)|filial|shop assistant|"
-                    r"einzelhandel"),
+                    r"einzelhandel|verkaufsberat|fachverkäuf|sales assistant"),
     SCIENCE: _family(r"\bchemi(?:st\b|ker|elaborant)|\bbiolog|\bphysik|physicist|laborant|laboratory|"
+                     r"geolog|geotechni|hydrolog|ecolog|ökolog|environmental (?:scien|consultant|officer|monitoring)|"
+                     r"umwelt(?:wissen|technik|schutz|gutacht)|microbio|mikrobio|toxicolog|analytical chem|\bhplc\b|"
                      r"wissenschaftliche[rn]? mitarbeit|research (?:scientist|associate|assistant)|lab(?:oratory)? technician"),
     SPORT: _family(r"\bfitness|\bsport|personal trainer|\byoga\b"),
     SECURITY: _family(r"security (?:guard|officer)|sicherheits(?:mitarbeit|dienst)|\bwachschutz|objektschutz"),
+    CULTURE: _family(r"\blibrar(?:y|ian)|biblio|\bmuseum|\bcurator|\bkurator|\barchiv(?:e|ist|ar)|translat|übersetz|"
+                     r"interpreter|dolmetsch|\bgallery\b|heritage|kulturmanage|\btheatre\b(?! practitioner| nurse)"),
+    PUBLIC: _family(r"verwaltungs(?:fach|wirt|angestellt|beamt)|public (?:administration|sector|policy)|"
+                    r"policy (?:officer|adviser|advisor|analyst)|planning (?:officer|policy)|town plann|stadtplan|"
+                    r"tax officer|finanzwirt|finanzamt|\bpolice\b|polizei|feuerwehr|fire ?fighter|civil servant"),
 }
 
 # a title naming the first drops the others: they only describe where or how the work is done
 _OVERRIDES = (
     (HEALTH, (QUALITY, OFFICE, HOSPITALITY)),
+    (PUBLIC, (OFFICE,)),
     (EDUCATION, (QUALITY, OFFICE)),
     (BUILDING, (MECHANICAL, CUSTOMER)),
     (SOFTWARE, (QUALITY,)),
@@ -152,6 +167,8 @@ _NEIGHBOURS = (
     (MECHANICAL, ELECTRICAL), (MECHANICAL, BUILDING), (MECHANICAL, QUALITY), (MECHANICAL, CONSTRUCTION),
     (ELECTRICAL, BUILDING), (ELECTRICAL, CONSTRUCTION), (BUILDING, CONSTRUCTION),
     (CONSTRUCTION, SCIENCE), (RETAIL, HOSPITALITY),
+    (CULTURE, EDUCATION), (CULTURE, MARKETING), (CULTURE, DESIGN),
+    (PUBLIC, OFFICE), (PUBLIC, FINANCE), (PUBLIC, LAW), (PUBLIC, SECURITY),
 )
 
 # the same work under a German and an English name, so that one is found where the other is written
@@ -163,7 +180,7 @@ _SAME_WORDS = tuple((re.compile(words, re.I), same) for words, same in (
     (r"(?:finanz)?buchhaltung|buchführung|bookkeeping", "accounting"), (r"\bvertrieb\w*", "sales"),
     (r"personalwesen|personalmanagement", "human resources"), (r"\brecruiting\b", "recruitment"),
     (r"softwareentwicklung", "software development"), (r"datenanalyse", "data analysis"),
-    (r"lagerlogistik", "warehouse logistics"), (r"qualitäts(?:kontrolle|prüfung)", "quality inspection"),
+    (r"lagerlogistik", "warehouse logistics"), (r"\blager\b", "warehouse"), (r"qualitäts(?:kontrolle|prüfung)", "quality inspection"),
     (r"projektmanagement", "project management"), (r"schwei(?:ß|ss)(?:en|arbeiten)", "welding"),
     (r"\bhydraulik\b", "hydraulics"), (r"\bpneumatik\b", "pneumatics"), (r"altenpflege", "geriatric care"),
     (r"intensivpflege", "intensive care"), (r"krankenpflege", "nursing"),

@@ -2,6 +2,19 @@
 
 ## 0.2.0 (unreleased, development)
 
+Across occupations:
+
+- Shifts, weekends, on-call and fixed times, professional registration or state recognition, and checks (DBS,
+  Führungszeugnis, measles, food hygiene, first aid) are now read as requirements. Registrations are open points to
+  confirm. Shifts and routine checks are listed with their sentence and stop only a Strict search, until you answer one
+  with "no".
+- More professions are recognised from the title (among them transport, food trades, allied health, culture, public
+  administration, environmental science).
+- The shortlist puts your own field first, then neighbouring ones, then roles far above your years, and only then
+  eligible before to-be-checked.
+- A posting is read once, however many lists name it; large readings are faster. Remote job boards are only suggested
+  for titles that are commonly done remotely; the school vacancies source for any education title in the UK.
+
 Fixes after testing:
 
 - "Remote" no longer counts as open to everywhere. The posting's own wording (English and German) about remote scope,

@@ -1,0 +1,140 @@
+"""Conditions of the job itself: shifts and fixed times, professional registration, and checks you have to show.
+
+These are worded as short facts ("Alternate weekends", "NMC registration") far more often than as "you must", so every
+sentence of the posting is read, apart from its benefits and what it says about the employer. Nothing here looks at a
+profile, and nothing read here is ever taken as proof that you lack it.
+"""
+import re
+
+from . import document, experience
+from .common import wished
+
+_DUTY = re.compile(
+    r"\bshifts?\b|\bshift (?:work|pattern|system)|\brota\b|\bnights?\b(?! (?:club|market))|\bweekends?\b|\bsaturdays?\b|"
+    r"\bsundays?\b|\bbank holiday|\bon[- ]call\b|\bevenings?\b|\blate surger|\bterm[- ]time\b|"
+    r"\w*schicht(?:\b|dienst|betrieb|system|en\b)|nachtdienst|nachtbereitschaft|wochenend|sonn- und feiertag|feiertags|"
+    r"\ban feiertagen|samstag|rufbereitschaft|bereitschaftsdienst|notdienst|(?:spät|früh)(?:- und \w+)?dienst|"
+    r"\bspätdienste|montageeins[aä]tz|"
+    # fixed times of day, and a fixed number of days
+    r"\b\d{1,2}(?:[.:]\d\d)?\s*(?:am|pm)?\s*(?:to|bis|-|–)\s*\d{1,2}(?:[.:]\d\d)?\s*(?:am\b|pm\b|uhr\b)|"
+    r"\b(?:ab|um|bis) \d{1,2}(?:[.:]\d\d)? uhr\b|"
+    r"\b(?:\d|one|two|three|four|five|ein\w*|zwei|drei|vier|fünf) (?:fixed |feste[n]? )?(?:days?|mornings?|afternoons?|"
+    r"evenings?|tage[n]?|vormittage[n]?|nachmittage[n]?) (?:a|per|each|pro|in der|die) (?:week|woche)", re.I)
+_WEEKLY = re.compile(r"\b\d{1,2}(?:[.,]\d)?\s*(?:wochenstunden|(?:stunden|std\.?|hours?|hrs?)\s*(?:/|pro|per|a|die|in der|"
+                     r"je)?\s*(?:woche|week|wk|wöchentlich|weekly))|\b\d{1,2}\s*stunden[,]? (?:verteilt|wöchentlich)|"
+                     r"\b\d{1,2}\s*hours? (?:per week|weekly)|\bfull[- ]time, \d\d hours\b", re.I)
+# money, time off and offers are not duties; a duty the posting rules out is none either
+_NOT_A_DUTY = re.compile(r"zuschl[aä]g|zulage|pauschale|\ballowances?\b|\benhancements?\b|\bpremium|\benhanced \w+ rate|"
+                         r"\bwe (?:offer|pay)\b|\bwir (?:bieten|zahlen)|\bunser angebot|\bgeboten:|^benefits:|"
+                         r"\bnot used\b|\brarely\b|\bnur (?:sehr )?selten|"
+                         r"\b(?:no|never|keine?[rn]?|ohne|nie)\s+(?:[\w-]+\s+){0,2}(?:shift|night|weekend|evening|on[- ]call|"
+                         r"\w*schicht|nacht|wochenend|rufbereitschaft)|\b(?:weekends?|wochenenden?) (?:off|free|frei)\b|"
+                         r"\b(?:plan|erstell\w*|koordinier\w*|manag\w*|organi[sz]\w*)\b[^.;]{0,20}\b(?:rota|shift|schicht|dienst)",
+                         re.I)
+
+# registration or state recognition: -> the field of study it stands on
+_REGISTRATION = (
+    (re.compile(r"\b(?:NMC|GMC|HCPC|GPhC|GDC|RCVS)\b(?=[^.;]{0,60}(?i:regist|\bpin\b|licen))|"
+                r"(?i:regist\w*|\bpin\b)[^.;]{0,40}\b(?:NMC|GMC|HCPC|GPhC|GDC|RCVS)\b"), "health"),
+    (re.compile(r"(?i:\bexamen\b[^.;]{0,30}pflege|\bexaminierte[rn]? (?:\w+- und )?\w*(?:pflege|kranken|alten))"), "health"),
+    (re.compile(r"\bQTS\b|\b(?i:qualified teacher status)\b"), "social sciences"),
+    (re.compile(r"\bSocial Work England\b"), "social sciences"),
+    (re.compile(r"(?i:berufsurkunde|berufszulassung|berufserlaubnis|erlaubnis zum führen der berufsbezeichnung|"
+                r"staatliche[rn]? anerkennung|staatlich anerkannt\w*|anerkennung als \w+)"), ""),
+)
+_HEALTH_WORDS = re.compile(r"pflege|kranken|medizin|therap|pharma|\bnurs", re.I)
+_SOCIAL_WORDS = re.compile(r"erzieh|pädagog|sozial", re.I)
+_CHECKS = {name: re.compile(words, re.I) for name, words in {
+    "criminal record check": r"\bDBS\b|führungszeugnis(?!antr)|police (?:clearance|check)|criminal record (?:check|disclosure)|\bbackground check",
+    "measles protection": r"masern|measles",
+    "vaccination record": r"impfnachweis|impfschutz gegen(?! masern)|hepatitis[- ]b (?:impf|vaccin|immun)",
+    "food hygiene instruction": r"infektionsschutz(?!gesetz\b)|infektionsschutzgesetz|gesundheitszeugnis|\bifsg\b|"
+                                r"belehrung vom gesundheitsamt",
+    "first aid certificate": r"\bfirst aid\b(?=[^.;]{0,30}(?:certificat|course|training|qualif))|\b(?:paediatric|current) first aid|"
+                             r"erste[- ]hilfe[- ](?:kurs|schein|nachweis|bescheinigung)",
+    "security guard instruction (§ 34a)": r"§\s*34\s*a|sachkundeprüfung",
+}.items()}
+# what nearly every new employee shows or gets on the way in; the others are conditions of one job
+_ROUTINE_CHECKS = ("criminal record check", "measles protection", "vaccination record", "food hygiene instruction",
+                   "first aid certificate")
+_ITS_PAPER = r"[\w-]*(?:\s+(?:certificat\w+|zertifikat\w*|course|training|check|clearance|disclosure))?"
+_CREDENTIAL = re.compile(r"\bmeisterbrief|facharztanerkennung|bestellfähigkeit|\bHLTA\b|\baccreditation\b[^.;]{0,20}(?:held|required)|"
+                         # a special truck class on top of the basic forklift licence
+                         r"(?:schubmaststapler|reach[- ]truck)\b[^.;]{0,40}(?:certificat|training|ticket|schein)",
+                         re.I)
+# the employer's offer or own task, and what is explicitly not needed
+_NOT_HELD = re.compile(r"\bwir (?:bieten|übernehmen die kosten für (?:deine|ihre) (?:fort|weiter))|\bwe offer\b|"
+                       r"\b(?:no|not|kein\w*|ohne)\b[^.;]{0,25}(?:required|needed|necessary|erforderlich|nötig|DBS\b)|"
+                       r"\b(?:carry out|process\w*|prüf\w*|check applicants)\b[^.;]{0,25}(?:DBS|führungszeugnis)", re.I)
+
+
+_DRIVING = re.compile(r"(?i)\bdriv(?:ing|er'?s?)[- ]licen[cs]e\b|führerschein\b|\bfahrerlaubnis")
+_NO_DRIVING = re.compile(r"(?i)\b(?:no|not|kein\w*|ohne)\b|stapler|forklift")
+
+
+def shows(check, qualifications):
+    """Whether a qualification of yours names this check."""
+    return bool(_CHECKS[check].search(qualifications))
+
+
+_RANGE = re.compile(r"(\d{1,2})\s*(?:-|–|bis|to)\s*(\d{1,2})\s*\+?\s*(?:wochenstunden|stunden|std\b|hours?\b|hrs?\b|h\b)", re.I)
+_AT_MOST = re.compile(r"(?i)\b(?:up to|no more than|a maximum of|max\.?|maximal|höchstens|bis zu)\s*$")
+
+
+def hours_range(text, start, low, high):
+    """-> (the least, the most) hours asked. "Up to 20 hours" asks for no minimum.
+
+    `start` is where the number already read begins; a range written around it is taken instead."""
+    for found in _RANGE.finditer(text):
+        if found.start() <= start < found.end():
+            low, high, start = int(found.group(1)), int(found.group(2)), found.start()
+    return (0 if _AT_MOST.search(text[:start]) else low), high
+
+
+# said to be of use, not asked
+_OF_USE = re.compile(r"(?i)\b(?:useful|helpful|beneficial|an advantage|hilfreich|von nutzen)\b")
+
+
+def without_routine(text):
+    """The sentence without its routine checks and their paperwork: does it still ask for a certificate?"""
+    for name in _ROUTINE_CHECKS:
+        text = re.sub(f"(?:{_CHECKS[name].pattern}){_ITS_PAPER}", " ", text, flags=re.I)
+    return text
+
+
+def read(description):
+    """-> [(kind, sentence, mandatory, data)] with kind hours, licence or certification."""
+    found = []
+    for sentence in document.parse(description):
+        text = sentence.text
+        if sentence.section in (document.BENEFITS, document.ABOUT) or experience.not_about_you(text):
+            continue
+        mandatory = sentence.section != document.PREFERRED_SECTION and not wished(text) and not _OF_USE.search(text)
+        if not _NOT_A_DUTY.search(text):
+            weekly = _WEEKLY.search(text)
+            if _DUTY.search(text):
+                found.append(("hours", text, mandatory, {"duty": True, "part": "duty", "routine": True}))
+            elif weekly:
+                number = int(re.search(r"\d{1,2}", weekly.group()).group())
+                low, high = hours_range(text, weekly.start(), number, number)
+                found.append(("hours", text, mandatory, {"low": low, "high": high, "internship": False}))
+        if _NOT_HELD.search(text) or re.match(r"(?i)benefits:", text):
+            continue
+        for pattern, field in _REGISTRATION:
+            if pattern.search(text):
+                field = field or ("health" if _HEALTH_WORDS.search(text) else
+                                  "social sciences" if _SOCIAL_WORDS.search(text) else "")
+                found.append(("licence", text, mandatory, {"name": "professional registration", "field": field}))
+                break
+        if _DRIVING.search(text) and not _NO_DRIVING.search(text):
+            found.append(("licence", text, mandatory, {"name": "driving licence"}))
+        # a sentence that also names a condition of this one job is asked about that, not passed as routine
+        checks = sorted((name for name, pattern in _CHECKS.items() if pattern.search(text)),
+                        key=_ROUTINE_CHECKS.__contains__)
+        if checks:
+            name = checks[0]
+            found.append(("certification", text, mandatory, {"name": name, "check": name, "field": "",
+                                                             "routine": name in _ROUTINE_CHECKS}))
+        if _CREDENTIAL.search(text) and (not checks or checks[0] in _ROUTINE_CHECKS):
+            found.append(("certification", text, mandatory, {"name": text, "field": "", "part": "credential"}))
+    return found
