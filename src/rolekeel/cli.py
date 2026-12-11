@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import (__version__, analytics, approvals, boards, cvgen, cvimport, datafolder, demo, desktop, discovery, duplicates, facts, forms, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
-from . import appstate, careers, catalogue, followups, notify, recovery, sandbox
+from . import appstate, careers, catalogue, followups, notify, recovery, sandbox, storage
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
 
 
@@ -418,6 +418,7 @@ def command_app(args):
         if default_path(args.workspace).joinpath("workspace.json").exists():
             raise
         ws = Workspace.create(args.workspace)  # first start: the window then guides the setup
+    storage.clean_stale_temporary(ws.root)  # leftovers of a write that was interrupted
     app = server.create(ws, port=args.port, report=lambda text: print(text, file=sys.stderr))
     app.warmer.start()
     url = server.address(app)

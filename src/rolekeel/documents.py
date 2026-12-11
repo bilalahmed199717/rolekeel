@@ -4,7 +4,11 @@ Reads .md and .txt, .docx (standard library), and .pdf when the optional reader 
 (`pip install "rolekeel[pdf]"`). A document that cannot be read is never passed silently: it either stops approval
 (damaged or password-protected) or has to be acknowledged (no reader, no text, unsupported type).
 """
+import contextlib
+import io
+import logging
 import re
+import warnings
 import zipfile
 import zlib
 
@@ -77,17 +81,34 @@ def _docx(path):
     return text
 
 
+@contextlib.contextmanager
+def _quiet_pypdf():
+    """pypdf reports damage itself (a log line on standard error, a warning); our own plain message replaces that."""
+    logger = logging.getLogger("pypdf")
+    before = logger.level, logger.propagate, logger.disabled
+    logger.setLevel(logging.CRITICAL + 1)
+    logger.propagate = False
+    logger.disabled = True
+    try:
+        with warnings.catch_warnings(), contextlib.redirect_stderr(io.StringIO()):
+            warnings.simplefilter("ignore")
+            yield
+    finally:
+        logger.level, logger.propagate, logger.disabled = before
+
+
 def _pdf(path):
     try:
         import pypdf
     except ImportError:
         raise NotChecked('was not read: PDF checks need the optional reader (pip install "rolekeel[pdf]")')
     try:
-        reader = pypdf.PdfReader(path)
-        # many PDFs are encrypted only to restrict editing and open without a password
-        if reader.is_encrypted and not reader.decrypt(""):
-            raise Unreadable("is password-protected, so an employer's system may not read it either")
-        pages = [page.extract_text() or "" for page in reader.pages]
+        with _quiet_pypdf():
+            reader = pypdf.PdfReader(path)
+            # many PDFs are encrypted only to restrict editing and open without a password
+            if reader.is_encrypted and not reader.decrypt(""):
+                raise Unreadable("is password-protected, so an employer's system may not read it either")
+            pages = [page.extract_text() or "" for page in reader.pages]
     except Unreadable:
         raise
     except pypdf.errors.DependencyError:

@@ -451,8 +451,12 @@ def stop_when_unused(server, minutes=5, pause=10):
             time.sleep(pause)
             if time.monotonic() - before > pause * 3:  # the computer slept: give the window time to call again
                 server.last_seen = time.monotonic()
-        with server.writing:
+        got = server.writing.acquire(timeout=5)  # a write that is stuck must not keep the program alive
+        try:
             server.shutdown()
+        finally:
+            if got:
+                server.writing.release()
 
     thread = threading.Thread(target=watch, daemon=True)
     thread.start()

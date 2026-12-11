@@ -8,6 +8,7 @@ Rolekeel.exe with arguments runs a command and shows nothing (the daily task, th
 """
 import hashlib
 import io
+import logging
 import os
 import sys
 import threading
@@ -58,13 +59,26 @@ def already_running():
 
 
 def show_existing():
+    """Bring the running window forward -> "" when that worked, else why not (no window, or one that does not answer)."""
     import ctypes
     user = ctypes.windll.user32
     found = user.FindWindowW(None, TITLE)
-    if found:
-        if user.IsIconic(found):
-            user.ShowWindow(found, 9)  # SW_RESTORE
-        user.SetForegroundWindow(found)
+    if not found:
+        return "its window could not be found"
+    if user.IsHungAppWindow(found):
+        return "its window is not responding"
+    if user.IsIconic(found):
+        user.ShowWindow(found, 9)  # SW_RESTORE
+    user.SetForegroundWindow(found)
+    return ""
+
+
+def tell_second_start(why):
+    """A second start must never be silent: say that Rolekeel is already running, and keep a note in the log."""
+    from . import window as shell
+    log(f"second start refused: Rolekeel is already running but {why}")
+    shell._tell("Rolekeel is already running, but " + why + ".\n\nIf it stays stuck, end Rolekeel.exe in Task Manager "
+                "(Details tab) and start Rolekeel again. Nothing you saved is lost.")
 
 
 def data_folder_for_web_view():
@@ -162,13 +176,16 @@ def _ask_recovery(path):
 
 def _open_workspace(ask=_ask_recovery, tell=None):
     """-> the workspace to show, or None when the person chose to close."""
-    from . import datafolder, settings
+    from . import datafolder, settings, storage
     from . import window as shell
     from .schema import WorkspaceError
     from .workspace import Workspace, default_path
     bad = unusable_data_folder()
     if bad is None:
-        return Workspace.open() if datafolder.is_workspace(default_path()) else Workspace.create()
+        if datafolder.is_workspace(default_path()):
+            storage.clean_stale_temporary(default_path())  # leftovers of an interrupted write
+            return Workspace.open()
+        return Workspace.create()
     while True:
         chosen = ask(bad)
         if not chosen:
@@ -184,18 +201,65 @@ def _open_workspace(ask=_ask_recovery, tell=None):
         return ws
 
 
+LONGEST_PATH = 259  # Windows limits a whole path to 260 characters including the ending, unless long paths are on
+TOO_LONG = ("That folder path is too long for Windows (over 260 characters). Choose a folder closer to the top of a "
+            "drive, or give the folders shorter names.")
+
+
+class _DialogErrors(logging.Handler):
+    """pywebview hides a failure of a dialog (it logs it and returns nothing); this notices it."""
+
+    def __init__(self):
+        super().__init__(logging.ERROR)
+        self.failed = False
+
+    def emit(self, record):
+        self.failed = True
+
+
+def _answer(ask):
+    """Run a dialog -> its path, or "" when it was cancelled. A dialog that failed (typically a path that is too long for
+    Windows) is reported, never taken for a cancel."""
+    watcher, logger = _DialogErrors(), logging.getLogger("pywebview")
+    logger.addHandler(watcher)
+    try:
+        chosen = ask()
+    finally:
+        logger.removeHandler(watcher)
+    path = chosen if isinstance(chosen, str) or not chosen else chosen[0]
+    if path and len(str(path)) > LONGEST_PATH:
+        raise WorkspaceError(TOO_LONG)
+    if not path and watcher.failed:
+        raise WorkspaceError(TOO_LONG)
+    return path or ""
+
+
 def _picker(webview, window):
     def pick(kind, name):
         if kind == "folder":
-            chosen = window.create_file_dialog(webview.FileDialog.FOLDER)
-        elif kind == "backup":
-            chosen = window.create_file_dialog(webview.FileDialog.OPEN, file_types=("Rolekeel backup (*.zip)",))
-        else:
-            chosen = window.create_file_dialog(webview.FileDialog.SAVE, save_filename=name)
-        if not chosen:
-            return ""
-        return chosen if isinstance(chosen, str) else chosen[0]
+            return _answer(lambda: window.create_file_dialog(webview.FileDialog.FOLDER))
+        if kind == "backup":
+            return _answer(lambda: window.create_file_dialog(webview.FileDialog.OPEN,
+                                                             file_types=("Rolekeel backup (*.zip)",)))
+        return _answer(lambda: window.create_file_dialog(webview.FileDialog.SAVE, save_filename=name))
     return pick
+
+
+WAIT_FOR_WRITE = 5.0  # seconds a write may take to finish when the window is closed
+
+
+def close(app, wait=WAIT_FOR_WRITE):
+    """Stop the server. A change that is being written is allowed to finish, but not for ever: a folder that stopped
+    accepting writes must not keep Rolekeel.exe (and its one-instance claim) alive after the window is gone."""
+    got = app.writing.acquire(timeout=wait)
+    try:
+        if not got:
+            log(f"close: a write did not finish within {wait:g} s; closing anyway")
+        app.shutdown()
+    finally:
+        if got:
+            app.writing.release()
+    app.server_close()
 
 
 def show(webview, ws):
@@ -226,9 +290,7 @@ def show(webview, ws):
     try:
         webview.start(gui="edgechromium", private_mode=False, storage_path=str(data_folder_for_web_view()))
     finally:
-        with app.writing:  # a change that is being written is allowed to finish
-            app.shutdown()
-        app.server_close()
+        close(app)
 
 
 def main(argv=None):
@@ -246,7 +308,9 @@ def main(argv=None):
     if webview is None or not webview2_version() or os.environ.get("ROLEKEEL_BROWSER_WINDOW"):
         return shell.main()  # the variable lets the browser start be tried where WebView2 is installed
     if already_running():
-        show_existing()
+        why = show_existing()
+        if why:
+            tell_second_start(why)
         return 0
     try:
         ws = _open_workspace()
