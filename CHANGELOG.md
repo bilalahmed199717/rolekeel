@@ -4,6 +4,11 @@
 
 Fixes after testing:
 
+- "Remote" no longer counts as open to everywhere. The posting's own wording (English and German) about remote scope,
+  residence and right to work is read; one plainly limited to other countries is left out with the sentence quoted, one
+  that says nothing stays a question. A search limited to your countries now leaves out remote postings listed
+  elsewhere, from every source, and shows them with the reason. Right-to-work sentences are listed as requirements.
+  arbeitnow.fr postings are recorded as French.
 - An Arbeitnow posting from its UK, Dutch or Swiss site (or one that says "Jobs in ... on Arbeitnow") records that
   country. Already stored ones are judged with it, and the shortlist leaves out those outside the countries you search.
 - History import takes a row with a date applied and no status as applied, and the preview says so (command line:

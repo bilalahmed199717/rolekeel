@@ -14,7 +14,7 @@ from helpers import REPO, WorkspaceCase
 
 from rolekeel import (analytics, approvals, boards, cli, discovery, documents, duplicates, facts, history, location,
                       requirements, screening, shortlist, storage, tracker)
-from rolekeel.rules import compare, stated
+from rolekeel.rules import compare, geography, stated
 from rolekeel.schema import WorkspaceError, check_profile
 
 DAY = date(2030, 3, 4)
@@ -373,7 +373,7 @@ class StatedRequirements(unittest.TestCase):
     def severities(self, text, profile=None):
         # degrees are typed requirements now, so the whole decision is read; notes and unrelated questions are left out
         vacancy = {"title": "Analyst", "description": text}
-        found = stated.reasons(vacancy, profile or self.PROFILE)
+        found = stated.reasons(vacancy, profile or self.PROFILE) + geography.findings(vacancy, profile or self.PROFILE)[0]
         typed = compare.requirements(vacancy, profile or self.PROFILE)
         degrees = [r for r in typed if r["type"] == "degree_level"]
         found += compare.findings(degrees, profile or self.PROFILE)

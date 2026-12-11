@@ -19,6 +19,7 @@ from datetime import date, timedelta
 from functools import lru_cache
 
 from . import area, boards, duplicates, occupations, places, preferences, relevance as fitness, storage, titles
+from .rules import geography
 from .rules.stated import COUNTRIES
 from .schema import WorkspaceError, code, is_country_code
 
@@ -449,16 +450,16 @@ def _stored(ws, found=None):
 
 
 def outside_search(ws):
-    """-> says of a stored (vacancy, discovery entry) whether a new reading would leave it out for its country. Only for
-    Arbeitnow, whose postings were once all stored without one; a job you took in by hand stays."""
+    """-> says of a stored (vacancy, discovery entry) why a new reading would leave it out for its country, or "". A job
+    you took in by hand, or kept from the left-out list, stays."""
     target = targeting(ws)
     sources = {source_key(s): s for s in configuration(ws)[0]}
 
     def check(vacancy, entry):
         key = str(entry.get("source") or "")
-        if not key.startswith("arbeitnow:") or entry.get("kept_on"):
-            return False
-        return places.outside(vacancy, _where(ws, sources.get(key, {"kind": "arbeitnow"}), target)[0])
+        if not key or entry.get("kept_on"):
+            return ""
+        return geography.elsewhere(vacancy, _where(ws, sources.get(key, {"kind": key.partition(":")[0]}), target)[0])
 
     return check
 
@@ -547,7 +548,7 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
     summary = {"source": key, "error": "", "listed": 0, "matching": 0, "added": [], "duplicate": 0, "waiting": 0,
                "closed": 0, "elsewhere": 0, "out_of_area": 0, "expired": 0, "skipped": [],
                "off_target": 0, "off_target_why": {}, "left_out": 0, "left_out_titles": [], "by_field": 0}
-    left, searched = [], search_titles(ws, lanes=lanes)
+    left, abroad, searched = [], [], search_titles(ws, lanes=lanes)
     repeated_today = health.get("last_run") == today.isoformat()
     health["last_run"] = today.isoformat()
     verifiable, complete = source["kind"] in boards.LIVE, source["kind"] in boards.COMPLETE
@@ -625,15 +626,18 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
             lane = other if found_by and lane is None else lane
         if lane is None or wanted not in title.lower():
             gone = job.get("expires") and job["expires"] < today.isoformat()
-            if vacancy_id not in stored and not (gone or places.outside(job, countries) or area.outside(job, near)):
+            if vacancy_id not in stored and not (gone or geography.elsewhere(job, countries) or area.outside(job, near)):
                 left.append(("lane" if lane is None else "match", vacancy_id, "", job))
             continue
         if vacancy_id not in stored:  # each is counted and reported, so a wrong setting is visible
+            away = geography.elsewhere(job, countries)
             reason = ("expired" if job.get("expires") and job["expires"] < today.isoformat() else
-                      "elsewhere" if places.outside(job, countries) else
+                      "elsewhere" if away else
                       "out_of_area" if area.outside(job, near) else "")
             if reason:
                 summary[reason] += 1
+                if reason == "elsewhere":
+                    abroad.append({**_left_row(source, vacancy_id, lane, job, today, verifiable), "reason": away})
                 continue
             why = _off_kind(job, target) if found_by else off_target(job, target)
             if why:
@@ -690,7 +694,7 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
         health["empty_runs"] = 0
     elif not repeated_today:
         health["empty_runs"] = health.get("empty_runs", 0) + 1
-    _remember_left_out(ws, key, source, left, searched, today, verifiable, summary, profile)
+    _remember_left_out(ws, key, source, left, searched, today, verifiable, summary, profile, abroad)
     health.update({"left_out": summary["left_out"]})
     health.update({"added": len(summary["added"]), "matching": summary["matching"], "elsewhere": summary["elsewhere"],
                    "out_of_area": summary["out_of_area"], "off_target": summary["off_target"]})
@@ -728,7 +732,14 @@ def _read_left_out(ws):
     return data if isinstance(data, dict) else {}
 
 
-def _remember_left_out(ws, key, source, left, searched, today, verifiable, summary, profile=None):
+def _left_row(source, vacancy_id, lane, job, today, verifiable):
+    return {"id": vacancy_id, "title": str(job.get("title") or ""), "company": str(job.get("company") or ""),
+            "location": str(job.get("location") or ""), "url": str(job.get("url") or ""),
+            "record": {k: v for k, v in job.items() if k not in boards.META},
+            "entry": _entry(source, job, lane, today, verifiable)}
+
+
+def _remember_left_out(ws, key, source, left, searched, today, verifiable, summary, profile=None, abroad=()):
     """Keep what the filters (or the limit) left out of this reading, so nothing disappears without a word."""
     rows = []
     for why, vacancy_id, lane, job in left:
@@ -736,17 +747,15 @@ def _remember_left_out(ws, key, source, left, searched, today, verifiable, summa
         near = (why in ("limit", "arrangement", "employment_type") or titles.close(title, searched)
                 or bool(searched and profile is not None
                         and fitness.relevance(job, profile, searched)["level"] == fitness.ON))
-        rows.append({"id": vacancy_id, "title": title, "company": str(job.get("company") or ""),
-                     "location": str(job.get("location") or ""), "url": str(job.get("url") or ""), "why": why,
-                     "close": near, "record": {k: v for k, v in job.items() if k not in boards.META},
-                     "entry": _entry(source, job, lane, today, verifiable)})
+        rows.append({**_left_row(source, vacancy_id, lane, job, today, verifiable), "why": why, "close": near})
     rows.sort(key=lambda r: r["record"].get("published") or r["entry"]["published"], reverse=True)
     rows.sort(key=lambda r: not r["close"])  # when there are too many to keep, the closest stay
     summary["left_out"] = len(rows)
     summary["left_out_titles"] = _by_title([{**r, "source": key} for r in rows])[:25]
     with storage.locked(_left_out_file(ws)):
         data = _read_left_out(ws)
-        data[key] = {"seen_on": today.isoformat(), "total": len(rows), "jobs": rows[:KEPT_LEFT_OUT]}
+        data[key] = {"seen_on": today.isoformat(), "total": len(rows), "jobs": rows[:KEPT_LEFT_OUT],
+                     "elsewhere": list(abroad)[:KEPT_LEFT_OUT]}
         storage.write_json(_left_out_file(ws), data)
 
 
@@ -769,7 +778,9 @@ def left_out(ws):
 
     -> {"total" (all postings), "kept" (those that can still be taken in), "close" (kept ones near what you search),
     "titles": [{"title", "why" ("title", "lane", "match", "arrangement", "employment_type" or "limit"), "close",
-    "count", "companies", "ids", "sources"}]}, close titles first. Countries and distance are not listed here."""
+    "count", "companies", "ids", "sources"}], "elsewhere": [{"id", "title", "company", "location", "url", "reason",
+    "stored"}]}, close titles first. "elsewhere" lists what is outside the countries you search, with the reason quoted;
+    it is not part of the counts. Distance is not listed here."""
     try:
         keys = {source_key(s) for s in configuration(ws)[0]}
     except WorkspaceError:
@@ -782,7 +793,27 @@ def left_out(ws):
         waiting = [{**r, "source": key} for r in record.get("jobs", []) if r["id"] not in stored]
         total += record.get("total", 0) - (len(record.get("jobs", [])) - len(waiting))
         rows += waiting
-    return {"total": total, "kept": len(rows), "close": sum(r["close"] for r in rows), "titles": _by_title(rows)}
+    return {"total": total, "kept": len(rows), "close": sum(r["close"] for r in rows), "titles": _by_title(rows),
+            "elsewhere": _elsewhere(ws, keys, state, stored)}
+
+
+def _elsewhere(ws, keys, left, stored):
+    """What was not imported, and what is stored but no longer shortlisted, because it is in other countries."""
+    fields = ("id", "title", "company", "location", "url", "reason")
+    found = {r["id"]: {**{f: r.get(f, "") for f in fields}, "stored": False}
+             for key, record in left.items() if key in keys
+             for r in record.get("elsewhere", []) if r["id"] not in stored}
+    try:
+        outside = outside_search(ws)
+    except (WorkspaceError, ValueError):
+        return list(found.values())
+    entries = load(ws)["vacancies"]
+    for vacancy_id, vacancy in _stored(ws).items():
+        reason = outside(vacancy, entries.get(vacancy_id, {}))
+        if reason:
+            found[vacancy_id] = {**{f: str(vacancy.get(f) or "") for f in fields}, "id": vacancy_id, "reason": reason,
+                                 "stored": True}
+    return list(found.values())
 
 
 def keep(ws, ids, today=None):
@@ -791,7 +822,8 @@ def keep(ws, ids, today=None):
     result = {"added": [], "duplicate": [], "missing": []}
     with storage.locked(ws.root / "discovery.json"):
         state, stored = load(ws, strict=True), _stored(ws)
-        held = {r["id"]: r for record in _read_left_out(ws).values() for r in record.get("jobs", [])}
+        held = {r["id"]: r for record in _read_left_out(ws).values()
+                for r in record.get("jobs", []) + record.get("elsewhere", [])}
         known = duplicates.Index(stored.values())
         for vacancy_id in dict.fromkeys(ids):
             row = held.get(vacancy_id)
