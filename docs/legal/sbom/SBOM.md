@@ -1,6 +1,6 @@
 # SBOM of the Windows desktop package
 
-Made by `scripts/make_sbom.py` from the built files (build stamp `8b59d852f98b69f0`). Licence identifiers
+Made by `scripts/make_sbom.py` from the built files (build stamp `cf68c9d3d716125e`). Licence identifiers
 are our reading of the shipped texts, not legal advice. `unknown`: the file states no version.
 
 | Component | Version | Licence | Files | Copied from |
@@ -25,12 +25,12 @@ are our reading of the shipped texts, not legal advice. `unknown`: the file stat
 | pypdf | 7.3.1 | BSD-3-Clause | 0 | inside another file |
 | pythonnet | 3.2.1 | MIT | 3 | build environment package |
 | pywebview | 6.2.1 | BSD-3-Clause | 9 | build environment package |
-| rolekeel | 0.2.0.dev0 | LicenseRef-Rolekeel-Draft-PolyForm-NC-Plus AND MIT | 39 | added after collection, made by the build, repository source |
+| rolekeel | 0.2.0.dev0 | LicenseRef-Rolekeel-Draft-PolyForm-NC-Plus AND MIT | 50 | added after collection, made by the build, repository source |
 | typing-extensions | 4.16.0 | PSF-2.0 | 0 | inside another file |
+| unicode-cldr | country names, see scripts/build_countries.py | Unicode-3.0 | 1 | repository source |
 | webview2-sdk | 1.0.3856.49 | BSD-3-Clause | 5 | build environment package |
-| windows-ucrt | 10.0.26100.1742 (WinBuild.160101.0800) | LicenseRef-Microsoft-Distributable-Code | 43 | OTHER PROGRAM ON THE BUILD MACHINE (a Java development kit) |
 | zlib | 1.3.1 | Zlib | 0 | inside another file |
 
-Modules inside the two programs (count over both): bottle 2, cffi 32, clr 2, clr_loader 30, phonenumbers 1188, proxy_tools 2, pycparser 10, pypdf 110, pythonnet 2, rolekeel 128, typing_extensions 2, webview 84; Python standard library 590.
+Modules inside the two programs (count over both): bottle 2, cffi 32, clr 2, clr_loader 30, phonenumbers 1188, proxy_tools 2, pycparser 10, pypdf 110, pythonnet 2, rolekeel 184, typing_extensions 2, webview 84; Python standard library 590.
 
 Not in the package: the Microsoft Edge WebView2 Runtime (the user's Windows provides it), any font file and any icon other than `rolekeel.ico`, which `scripts/make_assets.py` draws.

@@ -38,7 +38,7 @@ LICENCES = {"rolekeel": "LicenseRef-Rolekeel-Draft-PolyForm-NC-Plus AND MIT", "c
             "openssl": "Apache-2.0", "libffi": "MIT", "expat": "MIT", "libmpdec": "BSD-2-Clause",
             "liblzma": "0BSD", "bzip2": "bzip2-1.0.6", "zlib": "Zlib",
             "webview2-sdk": "BSD-3-Clause", "msvc-runtime": "LicenseRef-Microsoft-Distributable-Code",
-            "windows-ucrt": "LicenseRef-Microsoft-Distributable-Code", "geonames": "CC-BY-4.0",
+            "windows-ucrt": "LicenseRef-Microsoft-Distributable-Code", "geonames": "CC-BY-4.0", "unicode-cldr": "Unicode-3.0",
             "inno-setup": "LicenseRef-Inno-Setup", **PACKAGES}
 INSIDE = {"_decimal.pyd": "libmpdec", "_lzma.pyd": "liblzma", "_bz2.pyd": "bzip2", "pyexpat.pyd": "expat",
           "_elementtree.pyd": "expat", "python311.dll": "zlib"}  # libraries linked into a Python file
@@ -50,7 +50,7 @@ def component_of(name):
     if base in ("rolekeel.exe", "rolekeel-cli.exe"):
         return "rolekeel"  # also holds the PyInstaller bootloader
     if base in ("rolekeel.ico", "build.stamp") or low.startswith("_internal/rolekeel/"):
-        return "geonames" if base == "places.txt" else "rolekeel"
+        return ("geonames" if base == "places.txt" else "unicode-cldr" if base == "countries.txt" else "rolekeel")
     if low.startswith("licences/") or base == "third_party_notices.txt":
         return "rolekeel"
     if base == "webview2loader.dll" or base.startswith("microsoft.web.webview2"):
@@ -175,7 +175,7 @@ def main():
                 "libmpdec": decimal.__libmpdec_version__, "bzip2": "", "libffi": "", "liblzma": "",
                 "geonames": next(line.split()[2] for line in (args.app / "_internal/rolekeel/demo_data/places.txt")
                                  .read_text(encoding="utf-8").splitlines() if line.startswith("# Built")),
-                "inno-setup": inno_version()}
+                "unicode-cldr": "country names, see scripts/build_countries.py", "inno-setup": inno_version()}
     sys.path.insert(0, str(REPO / "src"))
     from rolekeel import __version__
     versions["rolekeel"] = __version__
@@ -185,7 +185,7 @@ def main():
         versions[name] = ", ".join(sorted({f["version"] for f in files.get(name, ()) if f["version"]}))
     components = []
     for name in sorted(files):
-        entry = {"type": "data" if name == "geonames" else "library", "bom-ref": name, "name": name,
+        entry = {"type": "data" if name in ("geonames", "unicode-cldr") else "library", "bom-ref": name, "name": name,
                  "version": versions.get(name) or "unknown",
                  "licenses": [{"expression": LICENCES[name]}]}
         if files[name]:
