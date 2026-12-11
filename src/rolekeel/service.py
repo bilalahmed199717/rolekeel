@@ -389,14 +389,41 @@ def skill_gaps(ws, lane=None):
     return skills.gaps(ws, lane=lane or None)
 
 
-def draft_cv(ws, vacancy_id, replace=False, template=None, paper=None, language=None):
+def draft_cv(ws, vacancy_id, replace=False, template=None, paper=None, language=None, region=None, profession=None):
     return cvgen.write(ws, vacancy_id, replace=bool(replace), template=template or None, paper=paper or None,
-                       language=language or None)
+                       language=language or None, region=region or None, profession=profession or None)
 
 
-def draft_letter(ws, vacancy_id, replace=False, template=None, paper=None, language=None):
+def draft_letter(ws, vacancy_id, replace=False, template=None, paper=None, language=None, region=None):
     return cvgen.write_letter(ws, vacancy_id, replace=bool(replace), template=template or None, paper=paper or None,
-                              language=language or None)
+                              language=language or None, region=region or None)
+
+
+def document_options(ws, vacancy_id=""):
+    """What the document screen offers: regions, professions, languages, and which region this application defaults to."""
+    from . import conventions, money, wording
+    vacancy = ws.vacancy(vacancy_id) if vacancy_id else {}
+    region, why = conventions.choose("", vacancy, ws.profile())
+    region_data = conventions.get(region)
+    return {"regions": [[key, r["label"]] for key, r in conventions.REGIONS.items() if key != "INT"],
+            "professions": [[key, p["label"]] for key, p in conventions.PROFESSIONS.items()],
+            "languages": [[code, name] for code, name in wording.LANGUAGES.items()],
+            "default_region": region, "default_region_from": why, "default_paper": region_data["paper"],
+            "currency": conventions.CURRENCY.get(conventions.country_code(vacancy.get("country")
+                                                 or ws.profile().get("location", {}).get("country")), ""),
+            "salary": _salary_line(ws, region, vacancy, money, conventions)}
+
+
+def _salary_line(ws, region, vacancy, money, conventions):
+    """Your own [salary] minimum as it is written where this job is. Only what you entered; nothing is estimated."""
+    mine = ws.profile().get("salary", {})
+    if not (mine.get("minimum") and mine.get("currency")):
+        return ""
+    locale = conventions.money_locale(region, vacancy.get("country") or "")
+    try:
+        return money.salary(mine["minimum"], mine["currency"], mine.get("period", ""), locale)
+    except (ValueError, KeyError, TypeError):
+        return ""
 
 
 def source_overview(ws):

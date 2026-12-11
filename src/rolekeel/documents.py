@@ -8,7 +8,7 @@ import re
 import zipfile
 import zlib
 
-from . import facts, storage
+from . import facts, storage, wording
 from .schema import WorkspaceError
 
 TEXT_TYPES = (".md", ".txt")
@@ -182,6 +182,10 @@ def check(ws, vacancy_id, profile):
             problems.append(f"{name}: phone number {found} does not match your profile.")
         for match in PLACEHOLDER.finditer(text):
             problems.append(f"{name}: unfinished placeholder '{match.group(0)}'.")
+        main, strays = wording.mixed_lines(text)
+        for code, line in strays[:5]:  # Rolekeel never translates for you: you write the line in the document's language
+            problems.append(f"{name}: a {wording.LANGUAGES[code]} line in a {wording.LANGUAGES[main]} document: "
+                            f"\"{line[:80]}\". Write it in {wording.LANGUAGES[main]} yourself, or remove it.")
         for claim, why in watched:
             if re.search(rf"(?<!\w){re.escape(claim)}(?!\w)", text, re.I):
                 problems.append(f"{name}: mentions '{claim}', which {why}.")

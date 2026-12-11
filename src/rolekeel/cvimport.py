@@ -33,19 +33,65 @@ _HEADINGS = {
     "skip": "hobbies|interests|hobbys|interessen|references|referenzen|personal details|personal information|contact|"
             "persönliche daten|zur person|kontakt|ehrenamt|volunteering",
 }
+# the same sections in French, Spanish, Portuguese, Italian and Dutch
+_MORE_HEADINGS = {
+    "summary": "profil professionnel|résumé|résumé professionnel|objectif|à propos|accroche|perfil profesional|resumen|"
+               "resumen profesional|objetivo|objetivo profesional|sobre mí|perfil profissional|resumo|resumo profissional|"
+               "sobre mim|profilo|profilo professionale|sintesi|obiettivo|obiettivo professionale|chi sono|"
+               "profiel|persoonlijk profiel|samenvatting|doelstelling|over mij",
+    "employment": "expérience|expérience professionnelle|expériences professionnelles|parcours professionnel|emplois|"
+                  "experiencia|experiencia profesional|experiencia laboral|trayectoria profesional|historial laboral|"
+                  "experiência|experiência profissional|experiência de trabalho|percurso profissional|"
+                  "histórico profissional|esperienza|esperienza professionale|esperienze professionali|"
+                  "esperienza lavorativa|esperienze lavorative|percorso professionale|werkervaring|ervaring|"
+                  "relevante werkervaring|loopbaan|beroepservaring",
+    "education": "formation|formations|études|parcours académique|diplômes|formation et diplômes|éducation|"
+                 "formación académica|educación|estudios|formación y estudios|estudios realizados|formação|"
+                 "formação académica|formação acadêmica|educação|escolaridade|habilitações|habilitações literárias|"
+                 "istruzione|istruzione e formazione|studi|titoli di studio|percorso di studi|opleiding|opleidingen|"
+                 "onderwijs|studie|formación",
+    "project": "projets|projets personnels|réalisations|proyectos|proyectos personales|projetos|projectos|progetti|"
+               "progetti personali|projecten",
+    "qualification": "certifications|certificats|licences|stages|formations complémentaires|permis|certificaciones|"
+                     "certificados|cursos|licencias|cualificaciones|formación complementaria|otros cursos|certificações|"
+                     "licenças|qualificações|formação complementar|certificazioni|corsi|licenze|abilitazioni|qualifiche|"
+                     "patente|certificeringen|cursussen|diploma's|kwalificaties|rijbewijs",
+    "skill": "compétences|compétences techniques|savoir-faire|outils|competencias|habilidades|conocimientos|"
+             "conocimientos informáticos|informática|aptitudes|competências|conhecimentos|conhecimentos informáticos|"
+             "aptidões|competenze|competenze tecniche|capacità|conoscenze|competenze informatiche|vaardigheden|"
+             "competenties|kennis|computervaardigheden",
+    "language": "langues|compétences linguistiques|idiomas|lenguas|línguas|lingue|competenze linguistiche|"
+                "conoscenza delle lingue|talen|taalvaardigheid|talenkennis",
+    "skip": "centres d'intérêt|loisirs|intérêts|références|état civil|informations personnelles|coordonnées|"
+            "activités extra-professionnelles|bénévolat|intereses|aficiones|referencias|datos personales|contacto|"
+            "voluntariado|otros datos de interés|datos de interés|interesses|passatempos|referências|dados pessoais|"
+            "contato|interessi|hobby|referenze|riferimenti|dati personali|informazioni personali|contatti|volontariato|"
+            "hobby's|referenties|persoonlijke gegevens|vrijwilligerswerk",
+}
 _SECTION = {name: kind for kind, names in _HEADINGS.items() for name in names.split("|")}
-_MONTH = (r"(?:jan|feb|mar|mär|apr|may|mai|jun|jul|aug|sep|oct|okt|nov|dec|dez)[a-zä]*\.?")
-_WHEN = rf"(?:(?:\d{{1,2}}\.)?(?:0?[1-9]|1[0-2])\s?[./]\s?(?:19|20)\d\d|{_MONTH}\s(?:19|20)\d\d|(?:19|20)\d\d(?:-(?:0[1-9]|1[0-2]))?)"
-_OPEN = r"(?:present|today|current|now|ongoing|heute|laufend|jetzt|dato)"
-_RANGE = re.compile(rf"(?<![\w.])(?:(?P<since>since|seit|ab)\s+(?P<one>{_WHEN})|(?P<start>{_WHEN})\s*"
-                    rf"(?:-|–|—|\bbis\b|\bto\b|\buntil\b)\s*(?P<end>{_WHEN}|{_OPEN}))(?![\w])", re.I)
+_SECTION.update({name: kind for kind, names in _MORE_HEADINGS.items() for name in names.split("|")})
+_MONTH = (r"(?:jan|ene|gen|feb|fév|fev|mar|mär|mrt|apr|avr|abr|may|mai|mei|mag|jun|jui|giu|jul|lug|aug|aoû|ago|sep|"
+          r"set|oct|okt|out|ott|nov|dec|déc|dez|dic)[a-zäéûô]*\.?")
+_WHEN = rf"(?:(?:\d{{1,2}}\.)?(?:0?[1-9]|1[0-2])\s?[./]\s?(?:19|20)\d\d|{_MONTH}\s(?:de\s|del\s)?(?:19|20)\d\d|(?:19|20)\d\d(?:-(?:0[1-9]|1[0-2]))?)"
+_OPEN = (r"(?:present|today|current|now|ongoing|heute|laufend|jetzt|dato|à ce jour|actuellement|aujourd'hui|en cours|"
+         r"actualidad|actualmente|la fecha|hasta hoy|presente|atualidade|atualmente|atual|até hoje|oggi|ad oggi|attuale|"
+         r"in corso|heden|nu|huidig|momenteel|lopend)")
+_RANGE = re.compile(rf"(?<![\w.])(?:(?P<since>since|seit|ab|depuis|desde|dès|dal|da|sinds|vanaf)\s+(?P<one>{_WHEN})|(?P<start>{_WHEN})\s*"
+                    rf"(?:-|–|—|\bbis\b|\bto\b|\buntil\b|\bà\b|\bau\b|\bhasta\b|\batté\b|\baté\b|\btot\b|\bt/m\b|\ba\b|\bal\b|\bfino al\b)\s*(?P<end>{_WHEN}|{_OPEN}))(?![\w])", re.I)
 _SINGLE = re.compile(rf"(?<![\w.]){_WHEN}(?![\w.])", re.I)
-_MONTHS = {"jan": 1, "feb": 2, "mar": 3, "mär": 3, "apr": 4, "may": 5, "mai": 5, "jun": 6, "jul": 7, "aug": 8,
-           "sep": 9, "oct": 10, "okt": 10, "nov": 11, "dec": 12, "dez": 12}
+_MONTHS = {"jan": 1, "ene": 1, "gen": 1, "feb": 2, "fév": 2, "fev": 2, "mar": 3, "mär": 3, "mrt": 3, "apr": 4, "avr": 4,
+           "abr": 4, "may": 5, "mai": 5, "mei": 5, "mag": 5, "jun": 6, "giu": 6, "jul": 7, "lug": 7, "aug": 8, "aoû": 8,
+           "ago": 8, "sep": 9, "set": 9, "oct": 10, "okt": 10, "out": 10, "ott": 10, "nov": 11, "dec": 12, "déc": 12,
+           "dez": 12, "dic": 12}
+_MONTHS4 = {"juin": 6, "juil": 7, "juli": 7}
 _BULLET = re.compile(r"^\s*(?:[•·▪●◦‣*➢►✓-]|–(?=\s))\s*")
 _ORGANISATION = re.compile(r"\b(gmbh|ag|kg|se|mbh|inc|ltd|llc|plc|corp|company|university|universität|hochschule|college|"
                            r"school|\w*schule|klinik\w*|\w*klinikum|hospital|institute?|institut|lehrstuhl|chair|"
-                           r"\w*residenz|e\.\s?v\.|stadtwerke|stadtverwaltung|council|gymnasium|\w*krankenhaus|\w*büro|amt)\b|"
+                           r"\w*residenz|e\.\s?v\.|stadtwerke|stadtverwaltung|council|gymnasium|\w*krankenhaus|\w*büro|amt|sarl|sas|université|école|lycée|hôpital|clinique|mairie|"
+                           r"association|cabinet|société|universidad|colegio|instituto|clínica|ayuntamiento|fundación|empresa|"
+                           r"ministerio|lda|universidade|escola|câmara|fundação|università|scuola|liceo|istituto|ospedale|"
+                           r"comune|fondazione|azienda|universiteit|hogeschool|ziekenhuis|gemeente|stichting|bedrijf|"
+                           r"s\.?r\.?l\.?|s\.?p\.?a\.?|b\.?v\.?|n\.?v\.?|s\.?l\.?)\b|"
                            # words that name a firm only at the end: "Acme Software", not "Software Engineer"
                            r"\b(software|solutions|group|consulting|labs|technologies|analytics|bank|partners|logistik|"
                            r"polytechnic|holdings)(?:\s*\([^)]*\))?$", re.I)
@@ -55,11 +101,26 @@ _ROLE = re.compile(r"(teacher|pharmacist|officer|secretary|manager|developer|eng
                    r"coordinator|consultant|director|lead|head of [\w ]+|clerk|intern|technician|designer|accountant|"
                    r"administrator|planner|scientist|supervisor|planer(?:in)?|leiter(?:in)?|leitung|kauffrau|kaufmann|"
                    r"fachkraft|fachfrau|fachmann|mitarbeiter(?:in)?|berater(?:in)?|entwickler(?:in)?|lehrer(?:in)?|"
-                   r"assistent(?:in)?|werkstudent(?:in)?|hilfskraft|koordinator(?:in)?|ingenieur(?:in)?)"
+                   r"assistent(?:in)?|werkstudent(?:in)?|hilfskraft|koordinator(?:in)?|ingenieur(?:in)?|"
+                   # French, Spanish, Portuguese, Italian, Dutch
+                   r"responsable|charg[ée]e? de [\w ]+|ing[ée]nieure?|assistante?|conseill(?:er|ère)|infirmi(?:er|ère)|"
+                   r"enseignante?|technicien(?:ne)?|gestionnaire|directeur|directrice|chef de [\w ]+|analyste|"
+                   r"d[ée]veloppeu(?:r|se)|comptable|stagiaire|coordinat(?:eur|rice)|ingeniero|ingeniera|asistente|"
+                   r"enfermero|enfermera|profesora?|t[ée]cnic[oa]|gerente|directora?|analista|desarrolladora?|contable|"
+                   r"becari[oa]|coordinadora?|jefe de [\w ]+|administrativ[oa]|auxiliar|consultora?|m[ée]dic[oa]|"
+                   r"respons[áa]vel|engenheir[oa]|enfermeir[oa]|diretora?|desenvolvedora?|contabilista|"
+                   r"estagi[áa]ri[oa]|coordenadora?|chefe de [\w ]+|ingegnere|infermier[ea]|insegnante|"
+                   r"direttore|sviluppator(?:e|trice)|stagista|coordinator(?:e|trice)|impiegat[oa]|consulente|medico|"
+                   r"medewerker|ontwikkelaar|verpleegkundige|docent|leraar|technicus|analist|boekhouder|"
+                   r"stagiair|co[öo]rdinator|adviseur|consultant|hoofd [\w ]+)"
                    r"(?:\s*\([^)]*\))?$", re.I)
 _SENTENCE = re.compile(r"^\S+(?:\s+\S+){5,}[.!]$")
 _CONTACT = re.compile(r"@|\+\d|\b(?:phone|telefon|mobile?|e-?mail|address|adresse|linkedin|github|geburt\w*|born|"
-                      r"date of birth|nationality|staatsangehörigkeit|familienstand)\b|https?://|www\.", re.I)
+                      r"date of birth|nationality|staatsangehörigkeit|familienstand|date de naissance|né le|née le|nationalité|"
+                      r"situation familiale|fecha de nacimiento|nacionalidad|estado civil|dni|nie|cédula|curp|rut|"
+                      r"data de nascimento|nacionalidade|naturalidade|nif|cpf|data di nascita|nato il|nata il|"
+                      r"nazionalità|stato civile|codice fiscale|geboortedatum|geboren|nationaliteit|burgerlijke staat)\b"
+                      r"|https?://|www\.", re.I)
 
 
 def _docx_lines(path):
@@ -121,9 +182,11 @@ def lines_of(path):
 def _month(value):
     """"03/2021", "March 2021", "2021" -> "2021-03", "2021"."""
     year = re.search(r"(?:19|20)\d\d", value).group()
-    word = re.match(r"[a-zä]{3}", value.strip(), re.I)
+    word = re.match(r"[a-zäéûô]{3}", value.strip(), re.I)
     if word:
-        number = _MONTHS.get(word.group().lower())
+        four = re.match(r"[a-zéû]{4}", value.strip(), re.I)
+        number = _MONTHS4.get(four.group().lower()) if four else None
+        number = number or _MONTHS.get(word.group().lower())
     else:
         found = re.search(r"(?:^|\.)\s?(0?[1-9]|1[0-2])\s?[./]\s?(?=(?:19|20))|(?<=\d{4}-)(\d\d)", value.strip())
         number = int(found.group(1) or found.group(2)) if found else None
