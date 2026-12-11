@@ -1,0 +1,52 @@
+name: Licence concern (public; private route preferred)
+description: Rolekeel code or data may be used in a way its licence does not allow. Read docs/LICENCE-VIOLATIONS.md first.
+labels: ["licence", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Private reporting is preferred** (Security tab, "Report a vulnerability"): it keeps a misunderstanding from
+        becoming a public dispute. Use this public form only if you cannot use that route.
+
+        Report observations, not accusations. Do not name or contact an individual, do not post personal details and do
+        not call anyone a thief or a pirate. Many cases are an honest mistake, a missing notice or a different reading of
+        the licence. Process: docs/LICENCE-VIOLATIONS.md.
+  - type: input
+    id: where
+    attributes:
+      label: Where did you see it?
+      description: Address of the page, repository, package or product.
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What you observed
+      description: Factual only. Which files, functions or data look the same, and what is missing (licence text, notice, attribution)?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Addresses, commit hashes, file paths and the date you looked. Do not attach archives or copies of someone else's code.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part of Rolekeel?
+      options:
+        - "Code released under the MIT Licence (up to the v0.1.0 release and the commit named in LICENSING.md)"
+        - "Code released after that point (see LICENSE and LICENSING.md)"
+        - "Bundled data or a third-party component (GeoNames, runtime libraries)"
+        - "Not sure"
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send
+      options:
+        - label: I have read docs/LICENCE-VIOLATIONS.md, I describe facts only and I have not contacted or named a person.
+          required: true

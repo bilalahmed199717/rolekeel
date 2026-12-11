@@ -1,0 +1,43 @@
+name: Feature request
+description: Propose a change or an addition before you write code.
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Rolekeel keeps its safeguards deterministic and never submits an application or sends a message on a person's
+        behalf (CONTRIBUTING.md, rule 4). Proposals that change that will not be accepted. A feature that needs a new
+        runtime dependency needs an issue like this one first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does a job seeker have today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you change?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives, including doing nothing
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you write it?
+      options:
+        - "Yes, if the idea is accepted"
+        - "Not sure"
+        - "No, I am only suggesting it"
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send
+      options:
+        - label: The text above contains no personal data and no text copied from a site whose terms forbid it.
+          required: true

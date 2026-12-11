@@ -1,0 +1,11 @@
+# Every change needs the owner's review. Branch protection ("Require review from Code Owners") is switched on by the
+# owner in the repository settings: see docs/MAINTAINING.md.
+*                          @bilalahmed199717
+/.github/                  @bilalahmed199717
+/LICENSE                   @bilalahmed199717
+/LICENSING.md              @bilalahmed199717
+/CLA.md                    @bilalahmed199717
+/SECURITY.md               @bilalahmed199717
+/pyproject.toml            @bilalahmed199717
+/scripts/                  @bilalahmed199717
+/docs/legal/               @bilalahmed199717

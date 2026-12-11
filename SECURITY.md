@@ -50,5 +50,36 @@ Vacancy text is untrusted. The prompt marks it as data, but no model reliably ig
 
 ## Reporting a problem
 
-Use GitHub's private vulnerability reporting on this repository (Security tab). Do not put personal data, real
-documents or keys in an issue.
+Use GitHub's private vulnerability reporting on this repository (Security tab, "Report a vulnerability"). Do not put
+personal data, real documents or keys in an issue, and do not open a public issue for a security problem. Public
+issues that describe one may be edited or removed so that users are not exposed.
+
+Please include: the version (`rolekeel --version`), what you did, what happened, what you think the impact is, and a
+fictional-data way to reproduce it. If the report needs a real key or document, describe the shape instead.
+
+### What to expect
+
+This project has one maintainer and no paid support, so there is no guaranteed response time. What the maintainer aims
+for: an acknowledgement within 7 days, an assessment within 14 days, and a fix or a stated decision within 90 days,
+sooner for anything that exposes personal data. A report is kept private until a fix is released or 90 days have passed,
+and you are credited if you wish. There is no bounty.
+
+### What counts
+
+In scope: this repository's code, the local window and its server, the installer, the way workspace files are written
+and read, and the safeguards described above failing against the threats they claim to stop (for example a web page
+approving an application, or personal data leaving the computer without `--allow-remote`).
+
+Out of scope: a program that already runs as the same user and edits the workspace (stated above as not covered),
+problems in a model provider or job site, social engineering, and denial of service against your own computer.
+
+### Good-faith research
+
+Test only on your own computer and your own data. Do not access other people's data, do not test against the job sites
+that Rolekeel reads, and stop at proof. Research that follows this will not be met with a complaint by the maintainer.
+This is a statement of intent by one person, not a legal safe harbour for you.
+
+### Leaked data in the repository
+
+If you find personal data, a key or a token in the repository or its history, report it through the same private route.
+Do not copy it, and do not repost it.
