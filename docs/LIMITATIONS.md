@@ -24,7 +24,13 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 - No installer for macOS or Linux.
 - Distance filtering uses an offline town list; an unknown place never excludes a job.
 - Notifications are sent only by the installed Windows app, after the daily run.
-- CV and cover letter drafts use English or German framing; your own facts are not translated.
+- CV and cover letter drafts use English or German framing; your own facts are not translated. Record the other
+  wording (`name_de`, `details_de`, ...) or fill the marked places.
+- The cover letter is assembled from fixed sentence frames and your lines. It reads plainly, does not argue why you
+  suit the job, and German lines that are not full sentences appear as a short list. Edit it before you send it.
+- CV import reads common one-column and table layouts. Columns, text boxes, headers and pictures of text are not read
+  reliably, and it takes over no free-text skill claims from job descriptions.
+  It can confuse a job title with the employer, above all when neither has a typical ending; check each proposal.
 
 ## How screening was measured
 

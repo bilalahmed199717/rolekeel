@@ -1324,7 +1324,7 @@ function draftCard(id, files, problems) {
       make("letter", "a cover letter", "cover-letter-draft.docx", "/api/vacancy/letter"),
       has("cv-draft.docx") || has("cover-letter-draft.docx") ? folderButton(id) : null),
     problems.some((p) => p.includes("cover-letter-draft.docx") && p.includes("[Your own words"))
-      ? muted("The cover letter has a marked blank for your own words. Fill it in Word, save, then press \"Check the documents again\".") : null,
+      ? muted("The cover letter has marked places for your own words. Fill them in Word, save, then press \"Check the documents again\".") : null,
     has("cv-draft.docx") ? shown(state.drafts.get(key("cv"))) : null,
     has("cover-letter-draft.docx") ? shown(state.drafts.get(key("letter"))) : null);
 }
@@ -1640,6 +1640,12 @@ function factEntry(item, data, open) {
     evidence: select([["", "None"], ...evidence], item.evidence || ""),
     note: input({ value: item.note || "" }),
   };
+  const wordings = ["de", "en"].map((code) => ({
+    code,
+    name: input({ value: item["name_" + code] || "" }),
+    organisation: input({ value: item["organisation_" + code] || "" }),
+    details: el("textarea", { rows: "3", value: joined(item["details_" + code]) }),
+  }));
   const upload = el("input", { type: "file", accept: ".pdf,.docx,.txt,.md,.png,.jpg,.jpeg" });
   upload.addEventListener("change", async () => {
     const file = upload.files[0];
@@ -1676,13 +1682,76 @@ function factEntry(item, data, open) {
       field("Evidence file", f.evidence, "Needed for \"Verified\"."),
       field("Add an evidence file", upload, "A certificate or reference. A copy is kept on this computer."),
       field("Private note", f.note, "Never put into a CV.")),
+    el("details", null, el("summary", { text: "Wording in German or English (optional)" }),
+      muted("Nothing is translated for you. A document in German uses the German wording, one in English the English wording; fill in only the language you did not use above."),
+      wordings.map((w) => el("div", { class: "fields" },
+        field("Name in " + (w.code === "de" ? "German" : "English"), w.name),
+        field("Employer or school in " + (w.code === "de" ? "German" : "English"), w.organisation),
+        field("What you did, in " + (w.code === "de" ? "German" : "English"), w.details, "One line each.", "full")))),
     el("div", { class: "row" }, el("button", { type: "button", class: "quiet", text: "Remove this entry", onclick: () => node.remove() })));
   node.read = () => ({
     kind: f.kind.value, name: f.name.value.trim(), status: f.status.value, organisation: f.organisation.value.trim(),
     start: f.start.value.trim(), end: f.end.value.trim(), evidence: f.evidence.value, note: f.note.value.trim(),
     details: lines(f.details.value), also: lines(f.also.value),
+    ...Object.fromEntries(wordings.flatMap((w) => [["name_" + w.code, w.name.value.trim()],
+      ["organisation_" + w.code, w.organisation.value.trim()], ["details_" + w.code, lines(w.details.value)]])),
   });
   return node;
+}
+
+/* Facts proposed from a CV the person already has. Each is read, corrected if need be and added on its own. */
+function importCard(unsaved) {
+  const file = el("input", { type: "file", accept: ".docx,.pdf,.txt,.md" });
+  file.addEventListener("change", async () => {
+    const chosen = file.files[0];
+    if (!chosen) return;
+    try {
+      if (unsaved()) throw new Error("Save your facts first.");
+      if (chosen.size > 8000000) throw new Error("That file is larger than 8 MB.");
+      state.cvImport = await api("/api/facts/import", { name: chosen.name, content: await readBase64(chosen) });
+      await changed("Read " + chosen.name + ". Nothing is saved yet: check each entry and add the ones that are right.");
+    } catch (error) {
+      fail(error);
+    }
+    file.value = "";
+  });
+  const found = state.cvImport;
+  const proposal = (item) => {
+    const f = {
+      kind: select(Object.entries(KIND_LABELS), item.fact.kind),
+      name: input({ value: item.fact.name }),
+      organisation: input({ value: item.fact.organisation || "" }),
+      start: input({ value: item.fact.start || "" }),
+      end: input({ value: item.fact.end || "" }),
+      details: el("textarea", { rows: "3", value: joined(item.fact.details) }),
+    };
+    const drop = () => { found.proposals.splice(found.proposals.indexOf(item), 1); };
+    const add = actionButton("Correct: add to my facts", async () => {
+      if (unsaved()) throw new Error("Save your facts first.");
+      await api("/api/facts/import/add", { fact: {
+        kind: f.kind.value, name: f.name.value.trim(), organisation: f.organisation.value.trim(),
+        start: f.start.value.trim(), end: f.end.value.trim(), details: lines(f.details.value) } });
+      drop();
+      await changed("Added: " + f.name.value.trim());
+    }, null, "Adding");
+    const short = item.fact.kind === "skill" || item.fact.kind === "language"; // a name is all they have
+    const node = el("div", { class: "entry" },
+      el("div", { class: "fields" }, field("Kind", f.kind), field("Name", f.name),
+        short ? null : [field("Employer or school", f.organisation),
+          field("From", f.start), field("To", f.end, "Empty means still going on."),
+          field("What you did", f.details, "One line each.", "full")]),
+      muted("Read from: " + item.source.join(" / ")),
+      item.doubts.length ? muted("Please check: " + item.doubts.join("; ")) : null,
+      item.known ? muted("Your facts already hold this.") : null,
+      el("div", { class: "row" }, item.known ? null : add,
+        el("button", { type: "button", class: "quiet", text: "Skip", onclick: () => { drop(); node.remove(); } })));
+    return node;
+  };
+  return card("Fill in from a CV you already have",
+    muted("Word, PDF or text, in English or German. Nothing is added until you confirm it, one entry at a time. Contact details are not taken over."),
+    field("Your CV", file),
+    found ? [found.proposals.map(proposal),
+      found.unplaced.length ? el("details", null, el("summary", { text: "Not used from the file: " + found.unplaced.length + " lines" }), list(found.unplaced)) : null] : null);
 }
 
 async function cvScreen({ onDirty }) {
@@ -1734,6 +1803,7 @@ async function cvScreen({ onDirty }) {
       link("vacancies", "Vacancies"), " and use \"Draft a CV\"."),
     data.problem ? el("section", { class: "card caution" }, el("h2", { text: "Your facts file has an error" }),
       el("p", { class: "wrap", text: data.problem }), muted("Correct it under Advanced. The form is off so that nothing gets overwritten.")) : null,
+    data.problem ? null : importCard(formDirty),
     card("What you can claim",
       data.facts.length ? muted("Open an entry to change it.") : muted("Nothing recorded yet. Start from your profile, then add your jobs, studies and projects."),
       entries,
@@ -2464,6 +2534,7 @@ const WAITING_FOR_YES = "Waiting for your answer in the confirmation box on top 
 function otherFolder() {
   state.mail = null;
   state.drafts.clear();
+  state.cvImport = null;
 }
 
 /* Folders and files are chosen in a Windows dialog opened by the program; this page never sends a path. */

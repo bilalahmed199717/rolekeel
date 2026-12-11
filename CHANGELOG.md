@@ -2,6 +2,16 @@
 
 ## 0.2.0 (unreleased, development)
 
+Documents:
+
+- Facts can be proposed from a CV you already have (Word, PDF or text; English or German), to be confirmed one by one
+  (`rolekeel facts --import`, or under CV in the window).
+- The cover letter is a letter now: German or English form, prose from your lines, a skill named only when a quoted
+  line shows it, no list of unbacked skills, gender-neutral salutation, marked places for what only you can say.
+- A second wording per fact in German or English (`name_de`, `details_de`, ...); language and country names follow the
+  document's language.
+- The CV puts the employer under the role and no longer assembles a "Profile" line from your job titles.
+
 Fixes after testing:
 
 - "Remote" no longer counts as open to everywhere. The posting's own wording (English and German) about remote scope,

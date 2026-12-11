@@ -44,13 +44,12 @@ class Tailoring(WorkspaceCase):
         projects = dict(draft["sections"])["Projects"]
         self.assertEqual(projects[0]["details"][0], "Wrote the Docker setup.")
 
-    def test_the_summary_is_only_assembled_from_facts_when_none_is_recorded(self):
+    def test_no_profile_text_is_made_up_when_none_is_recorded(self):
         text = storage.read_user_text(self.ws.facts_path)
         start = text.index('[[fact]]\nkind = "summary"')
         storage.write_text(self.ws.facts_path, text[:start] + text[text.index("[[fact]]", start + 5):])
         draft = cvgen.build(self.ws, self.CHOSEN)
-        line = dict(draft["sections"])["Profile"][0]["line"]
-        self.assertTrue(line.startswith("Data Assistant at Fernlicht Studio (fictional) (2025 – 2026). Skills: "), line)
+        self.assertNotIn("Profile", dict(draft["sections"]))
         self.assertTrue(any("summary" in note for note in draft["notes"]))
 
     def test_german_posting_gets_german_headings_and_keeps_your_words(self):
@@ -183,7 +182,7 @@ details = ["Wrote SQL reports."]
         ident = self.add("acme-datenanalyst-m-w-d", "Datenanalyst (m/w/d)", "Du arbeitest mit SQL und Python für unser Team und du "
                          "bist bei uns willkommen.")
         result = cvgen.write_letter(self.ws, ident, today=date(2026, 12, 10))
-        self.assertIn("(03/2026 – heute)", result["preview"])
+        self.assertIn("Seit 03/2026 arbeite ich als Analyst.", result["preview"])
         self.assertNotIn("present", result["preview"])
         self.assertNotIn("(m/w/d)", result["preview"])
         self.assertTrue(any("No end date" in note for note in cvgen.build(self.ws, ident)["notes"]))

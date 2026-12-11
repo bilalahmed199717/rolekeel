@@ -214,6 +214,8 @@ POST = {
     "/api/sources/form": forms.save_sources,
     "/api/sources/detect": lambda ws, b: forms.detect_source(b.get("address")),
     "/api/facts/form": forms.save_facts,
+    "/api/facts/import": lambda ws, b: service.import_cv(ws, b.get("name"), b.get("content")),
+    "/api/facts/import/add": lambda ws, b: service.add_imported_fact(ws, b.get("fact")),
     "/api/facts/evidence": lambda ws, b: forms.add_evidence(ws, b.get("name"), b.get("content")),
     "/api/vacancy/edit": lambda ws, b: forms.edit_vacancy(ws, str(b.get("id", "")), b),
     "/api/vacancy/restore": lambda ws, b: discovery.restore(ws, str(b.get("id", ""))) or {},

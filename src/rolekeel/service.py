@@ -14,7 +14,7 @@ import tomllib
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, analytics, appstate, approvals, area, boards, cache, careers, cvgen, discovery, documents, duplicates, employers, facts, followups, forms, history,
+from . import (__version__, analytics, appstate, approvals, area, boards, cache, careers, cvgen, cvimport, discovery, documents, duplicates, employers, facts, followups, forms, history,
                mail, notify, places, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker)
 from .rules import compare
 from .schema import WorkspaceError, check_profile
@@ -422,6 +422,15 @@ def career_advice(ws):
 
 def start_facts(ws):
     return {"items": facts.starter(ws)}
+
+
+def import_cv(ws, name, content_base64):
+    """Facts proposed from an existing CV. Nothing is stored."""
+    return cvimport.from_upload(ws, _text(name, "file name", 300), content_base64)
+
+
+def add_imported_fact(ws, fact):
+    return cvimport.add(ws, fact)
 
 
 def facts_text(ws):

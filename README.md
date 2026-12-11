@@ -199,7 +199,7 @@ Read [SECURITY.md](SECURITY.md).
   [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 - Many results are `REVIEW`: the rules leave what they cannot decide to you.
 - Dedicated wording rules exist for English and German only.
-- A CV draft repeats your own recorded sentences; it does not write or polish text.
+- CV and cover letter drafts repeat your own recorded sentences; they do not translate or polish text.
 - Not yet tried by a person: the app window itself (screens were checked in an embedded browser), double-clicking the
   one-file build, a real scheduled task and a real mailbox.
 - PDF and national phone-number checks need the optional libraries; scans are not read (no OCR).

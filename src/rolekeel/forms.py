@@ -269,8 +269,8 @@ def add_evidence(ws, name, content_base64):
 def save_facts(ws, values):
     if fact_list(ws)["problem"]:
         raise WorkspaceError("The facts file has an error and would be overwritten. Fix or remove it first.")
-    items = [_clean(f, texts=("kind", "name", "status", "organisation", "start", "end", "evidence", "note"),
-                    lists=("details", "also")) for f in _entries(values.get("facts", []))]
+    items = [_clean(f, texts=("kind", "name", "status", "organisation", "start", "end", "evidence", "note", *facts.WORDINGS),
+                    lists=("details", "also", *facts.LINE_WORDINGS)) for f in _entries(values.get("facts", []))]
     text = table_list("fact", items)
     facts.parse(ws, text)
     replace_file(ws.facts_path, text)

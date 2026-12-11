@@ -18,7 +18,11 @@ from .schema import WorkspaceError
 KINDS = ("summary", "education", "employment", "skill", "project", "qualification", "language", "other")
 STATUSES = ("verified", "confirmed", "inferred", "unsupported")
 CLAIMABLE = ("verified", "confirmed")
-KEYS = ("kind", "name", "status", "evidence", "start", "end", "note", "also", "organisation", "details")
+# a second wording in German or English; documents in that language use it
+WORDINGS = ("name_de", "name_en", "organisation_de", "organisation_en")
+LINE_WORDINGS = ("details_de", "details_en")
+KEYS = ("kind", "name", "status", "evidence", "start", "end", "note", "also", "organisation", "details",
+        *WORDINGS, *LINE_WORDINGS)
 
 
 _DEGREE = re.compile(
@@ -56,12 +60,12 @@ def parse(ws, text):
         where = f"facts.toml, fact {number}"
         if set(item) - set(KEYS):
             raise WorkspaceError(f"{where}: unknown entry {', '.join(sorted(set(item) - set(KEYS)))}.")
-        if not all(isinstance(item.get(k, ""), str) for k in ("kind", "name", "status", "evidence", "organisation")):
+        if not all(isinstance(item.get(k, ""), str) for k in ("kind", "name", "status", "evidence", "organisation", *WORDINGS)):
             raise WorkspaceError(f"{where}: name, kind, status, evidence and organisation are text.")
         if item.get("kind") not in KINDS or item.get("status") not in STATUSES or not str(item.get("name") or "").strip():
             raise WorkspaceError(f"{where}: needs a name, a kind ({', '.join(KINDS)}) and a status "
                                  f"({', '.join(STATUSES)}).")
-        for key in ("also", "details"):
+        for key in ("also", "details", *LINE_WORDINGS):
             if not (isinstance(item.get(key, []), list) and all(isinstance(a, str) for a in item.get(key, []))):
                 raise WorkspaceError(f"{where}: '{key}' is a list of texts.")
         if item["status"] == "verified":
@@ -102,7 +106,7 @@ def starter(ws):
 
 
 def _names(item):
-    return [item["name"], *item.get("also", [])]
+    return [item["name"], *item.get("also", []), *(item[k] for k in ("name_de", "name_en") if item.get(k))]
 
 
 def not_claimable(ws):
