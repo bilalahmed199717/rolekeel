@@ -848,6 +848,7 @@ def letter(ws, vacancy_id, today=None, language=None, region=None):
     if region == "AT" and language == "de":
         written = written.replace("Januar", "Jänner")
     place = str(vacancy.get("location") or "")
+    said = letters.variant_words(conventions.letter_variant(region, language))  # Brazil is not Portugal
     body, shown_skills = letters.compose(
         language, title=title, company=vacancy["company"], place=_letter_place(place),
         reference=_letter_reference(ws, vacancy_id, vacancy),
@@ -855,11 +856,11 @@ def letter(ws, vacancy_id, today=None, language=None, region=None):
         else written, experience=experience,
         education=education, extras=[worded(f) for f in held], tongues=[worded(f) for f in tongues],
         vocabulary=posting.vocabulary, asked=posting.asked,
-        overrides={k: reg[k][language] for k in ("hello", "bye") if language in reg[k]})
+        overrides={**said, **{k: reg[k][language] for k in ("hello", "bye") if language in reg[k]}})
     if region == "CH" and language == "de":  # Swiss German writes "ss", never "ß"
         body = [(kind, text.replace("ß", "ss")) for kind, text in body]
     blocks = [("name", name), ("contact", " | ".join(posting.contact(language))), *body,
-              ("signature", name), ("enclosure", letters.TEXT[language]["enclosure"])]
+              ("signature", name), ("enclosure", said.get("enclosure") or letters.TEXT[language]["enclosure"])]
     for skill in shown_skills:
         used.append({"section": "Skills", "item": skill, "why": "named in the posting and in a line the letter quotes"})
 

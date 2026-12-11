@@ -133,6 +133,33 @@ TEXT.update({
            "languages": "Mijn talen: {items}.", "and": " en ", "close": "Ik kom graag langs voor een gesprek.",
            "bye": "Met vriendelijke groet,", "enclosure": "Bijlage: CV", "at": " bij {x}"},
 })
+# Where a language is written in more than one place, the fixed phrases differ: Brazilian Portuguese puts the pronoun
+# before the verb ("Venho me candidatar", not "Venho candidatar-me") and says trajetória and idiomas; Latin American
+# Spanish says postulación and calificaciones; Canadian French says entrevue. The tag is chosen by the region (see
+# conventions.letter_variant). These phrases are customary usage, not read from a named source: they are marked
+# "customary, check" in the region's notes. The base text above is the European form of each language.
+VARIANTS = {
+    "pt-BR": {"apply": "Venho me candidatar à vaga de {title} em {company}.",
+              "lead_skills": "O anúncio menciona {skills}. Segue a parte da minha trajetória profissional que mostra isso:",
+              "lead": "Segue a parte da minha trajetória mais próxima da vaga:",
+              "languages": "Idiomas: {items}.", "enclosure": "Anexo: currículo"},
+    "pt-PT": {"apply": "Venho candidatar-me à vaga de {title} em {company}.", "languages": "Línguas: {items}.",
+              "enclosure": "Anexo: CV"},
+    "es-419": {"subject": "Postulación al puesto de {title}",
+               "apply": "Me dirijo a ustedes para postularme al puesto de {title} en {company}.",
+               "also": "Otras calificaciones: {items}."},
+    "es-ES": {"subject": "Candidatura al puesto de {title}", "also": "Otras cualificaciones: {items}."},
+    "fr-CA": {"apply": "Je pose ma candidature au poste de {title} chez {company}.",
+              "close": "Je demeure disponible pour une entrevue.", "languages": "Langues : {items}."},
+    "en-resume": {"enclosure": "Enclosure: Resume"},
+}
+
+
+def variant_words(tag):
+    """The fixed phrases that differ for a region's variant tag (see conventions.letter_variant); {} for the base text."""
+    return dict(VARIANTS.get(tag, {}))
+
+
 for _code, _words in TEXT.items():
     _words.setdefault("blank", blank(_code))
     _words.setdefault("gap", gap(_code))

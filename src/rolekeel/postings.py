@@ -29,7 +29,8 @@ _LABELS = (("company", r"company|company name|employer|organi[sz]ation|hiring or
            ("location", r"job location|work location|workplace|location|place of work|place|city|standort|ort|arbeitsort|"
                         r"einsatzort|dienstort|ubicaci[oó]n|lugar de trabajo|lugar|ciudad|localiza[cç][aã]o|localidade|"
                         r"local de trabalho|local|cidade|lieu de travail|lieu|localisation|ville|sede|luogo di lavoro|luogo|"
-                        r"citt[aà]|locatie|werklocatie|werkplek|plaats|standplaats"))
+                        r"citt[aà]|locatie|werklocatie|werkplek|plaats|standplaats|lokalizacja|miejsce pracy|miejscowo[sś][cć]|miasto|"
+                        r"arbetsort|plats|ubicaci[oó]n del puesto|vestiging|werkort|localidad"))
 _COLON = r"\s*[:\uff1a\-\u2013\u2014]\s*"
 # longest label first, so "job title" is not read as "title" and "place of work" not as "place"
 
@@ -112,6 +113,8 @@ def from_jsonld(page):
             code = places.country_code(where[0][1]) if where and where[0][1] else ""
             if len(code) == 2 and code.isalpha():
                 job["country"] = code
+            elif job["location"] and country_of(job["location"]):
+                job["country"] = country_of(job["location"])
             if str(node.get("jobLocationType") or "").upper() in _ARRANGEMENT:
                 job["arrangement"] = "remote"
             kinds = boards.employment_kinds(" ; ".join(str(t) for t in _as_list(node.get("employmentType"))).replace("_", "-"))
@@ -138,6 +141,38 @@ def _meta(page, name):
     return ""
 
 
+_PIECES = re.compile(r"\s[·•|]\s|\s[-–—]\s(?=[A-ZÄÖÜÉÈÀÁÓÚÑÇ])|\t|\s{3,}")
+
+
+def country_of(line, unlabelled=False):
+    """The country a location line names ("Manchester, United Kingdom", "Dubai, UAE", "Ort: Berlin, Deutschland"), as a
+    two-letter code, or "" when it names none, several, or only a region ("UK or EU"). A town alone never gives one. For a
+    line that is not labelled as the location the town must also be a known place of that country."""
+    line = str(line or "").strip()
+    if not line or places._OPEN_ENDED.search(line):
+        return ""
+    found = set()
+    for one in places.resolve(line):
+        explicit = one["status"] == "resolved" and ("is given" in one["evidence"] or one["evidence"] == "the country named")
+        if not explicit or unlabelled and not (set(one["countries"]) <= set(one["known_in"]) and one["known_in"]):
+            return ""
+        found |= set(one["countries"])
+    return next(iter(found)) if len(found) == 1 else ""
+
+
+def _unlabelled_place(lines):
+    """-> (location, country) from a short line of the opening, such as "Acme Ltd - Manchester, United Kingdom"."""
+    for line in lines[:8]:
+        for piece in _PIECES.split(line):
+            piece = piece.strip(" ,;")
+            if "," not in piece or len(piece) > 60 or len(piece.split()) > 6 or re.search(r"\d|[.!?:]$|@|https?:", piece):
+                continue
+            country = country_of(piece, unlabelled=True)
+            if country:
+                return piece, country
+    return "", ""
+
+
 def from_text(text, url=""):
     """Plain text of a posting -> the fields it states. Labelled lines ("Company: ...") are read, nothing is guessed."""
     lines = [line.strip() for line in str(text).splitlines() if line.strip()]
@@ -152,6 +187,12 @@ def from_text(text, url=""):
     first = next((line for line in lines[:5] if not labelled.match(line)), "")
     if "title" not in job and first and len(first) <= 120 and not first.endswith((".", ":")):
         job["title"] = first  # a posting usually opens with its title; you can correct it before adding
+    if job.get("location"):
+        country = country_of(job["location"])
+    else:
+        job["location"], country = _unlabelled_place([l for l in lines if not labelled.match(l)])
+    if country:
+        job["country"] = country
     if url:
         job["url"] = url
     return {k: v for k, v in job.items() if v}

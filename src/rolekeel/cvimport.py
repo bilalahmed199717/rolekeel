@@ -12,7 +12,7 @@ import re
 import zipfile
 from importlib import resources
 
-from . import documents, facts, forms, sandbox, storage, wording
+from . import documents, facts, forms, periods, sandbox, storage, wording
 from .schema import WorkspaceError
 
 TYPES = (".docx", ".pdf", ".txt", ".md")
@@ -34,20 +34,10 @@ _SECTION, _KEYWORDS = _load_headings()
 _KEYWORD_ORDER = ("licence", "qualification", "employment", "skill", "project", "education", "summary")
 _AND = frozenset(("and", "und", "et", "y", "e", "en", "&", "e"))
 _DATED_KINDS = ("employment", "education", "project")
-_MONTH = (r"(?:jan|ene|gen|feb|fév|fev|mar|mär|mrt|apr|avr|abr|may|mai|mei|mag|jun|jui|giu|jul|lug|aug|aoû|ago|sep|"
-          r"set|oct|okt|out|ott|nov|dec|déc|dez|dic)[a-zäéûô]*\.?")
-_WHEN = rf"(?:(?:\d{{1,2}}\.)?(?:0?[1-9]|1[0-2])\s?[./]\s?(?:19|20)\d\d|{_MONTH}\s(?:de\s|del\s)?(?:19|20)\d\d|(?:19|20)\d\d(?:-(?:0[1-9]|1[0-2]))?)"
-_OPEN = (r"(?:present|today|current|now|ongoing|heute|laufend|jetzt|dato|à ce jour|actuellement|aujourd'hui|en cours|"
-         r"actualidad|actualmente|la fecha|hasta hoy|presente|atualidade|atualmente|atual|até hoje|oggi|ad oggi|attuale|"
-         r"in corso|heden|nu|huidig|momenteel|lopend)")
-_RANGE = re.compile(rf"(?<![\w.])(?:(?P<since>since|seit|ab|depuis|desde|dès|dal|da|sinds|vanaf)\s+(?P<one>{_WHEN})|(?P<start>{_WHEN})\s*"
-                    rf"(?:-|–|—|\bbis\b|\bto\b|\buntil\b|\bà\b|\bau\b|\bhasta\b|\batté\b|\baté\b|\btot\b|\bt/m\b|\ba\b|\bal\b|\bfino al\b)\s*(?P<end>{_WHEN}|{_OPEN}))(?![\w])", re.I)
-_SINGLE = re.compile(rf"(?<![\w.]){_WHEN}(?![\w.])", re.I)
-_MONTHS = {"jan": 1, "ene": 1, "gen": 1, "feb": 2, "fév": 2, "fev": 2, "mar": 3, "mär": 3, "mrt": 3, "apr": 4, "avr": 4,
-           "abr": 4, "may": 5, "mai": 5, "mei": 5, "mag": 5, "jun": 6, "giu": 6, "jul": 7, "lug": 7, "aug": 8, "aoû": 8,
-           "ago": 8, "sep": 9, "set": 9, "oct": 10, "okt": 10, "out": 10, "ott": 10, "nov": 11, "dec": 12, "déc": 12,
-           "dez": 12, "dic": 12}
-_MONTHS4 = {"juin": 6, "juil": 7, "juli": 7}
+_WHEN = periods.WHEN
+_RANGE = periods.RANGE
+_SINGLE = periods.SINGLE
+_month = periods.month
 _BULLET = re.compile(r"^\s*(?:[•·▪●◦‣*➢►✓-]|–(?=\s))\s*")
 _ORGANISATION = re.compile(r"\b(gmbh|ag|kg|se|mbh|inc|ltd|llc|plc|corp|company|university|universität|hochschule|college|"
                            r"school|\w*schule|klinik\w*|\w*klinikum|hospital|institute?|institut|lehrstuhl|chair|"
@@ -143,26 +133,12 @@ def lines_of(path):
     return out
 
 
-def _month(value):
-    """"03/2021", "March 2021", "2021" -> "2021-03", "2021"."""
-    year = re.search(r"(?:19|20)\d\d", value).group()
-    word = re.match(r"[a-zäéûô]{3}", value.strip(), re.I)
-    if word:
-        four = re.match(r"[a-zéû]{4}", value.strip(), re.I)
-        number = _MONTHS4.get(four.group().lower()) if four else None
-        number = number or _MONTHS.get(word.group().lower())
-    else:
-        found = re.search(r"(?:^|\.)\s?(0?[1-9]|1[0-2])\s?[./]\s?(?=(?:19|20))|(?<=\d{4}-)(\d\d)", value.strip())
-        number = int(found.group(1) or found.group(2)) if found else None
-    return f"{year}-{number:02d}" if number else year
-
-
 def _dates(text):
     """-> (start, end, the text without them), or None when the line holds no period."""
     found = _RANGE.search(text)
     if found:
         start = _month(found["one"] or found["start"])
-        end = "" if found["since"] or re.fullmatch(_OPEN, found["end"], re.I) else _month(found["end"])
+        end = "" if found["since"] or periods.is_open(found["end"]) else _month(found["end"])
     else:
         return None
     rest = (text[:found.start()] + " " + text[found.end():])

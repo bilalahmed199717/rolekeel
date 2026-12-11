@@ -17,7 +17,15 @@ LEXICON = {
         processes data system systems quality safety rules records meals weekends colleagues shop store night
         analysed analyzed prepared checked helped answered kept ran wrote maintained translated coordinated
         introduced delivered handled supervised assisted organised organized developed designed improved reduced
-        increased supported""".split(),
+        increased supported
+        salary benefits benefit accommodation insurance commission bonus overtime uniform shifts shift apply applicants
+        applicant vacancy wanted required licence license certificate certified preferred immediate start joiner
+        flight flights tickets ticket annual leave medical furnished transport meals tips full part time hours hotel
+        front desk housekeeping receptionist waiter bartender barista driver supervisor warehouse accountant nurse
+        teacher engineer designer executive assistant officer operator technician mechanic cashier cleaner clerk
+        agent advisor adviser consultant specialist coordinator administrator supervisor visa degree bachelor master
+        portfolio probation package competitive tax free budget budgets forecasting reporting audit leads targets
+        negotiation closing property estate real""".split(),
     "de": """berufserfahrung ausbildung sprachen kenntnisse fähigkeiten studium muttersprache heute hochschule universität praktikum kenntnissen erfahrung der die das den dem des ein eine einen einem einer eines und oder mit für von zu im in am an auf aus bei
         nach vor über unter durch ohne pro zur zum zwischen sowie als auch nicht wie wird werden wurde wurden ist sind
         war waren hat haben habe ich wir sie er es sich mein meine meinen unser unsere ihre seiner seine dieser diese

@@ -589,6 +589,28 @@ def requirements(vacancy, profile):
     return found
 
 
+def tidy(rows):
+    """The rows as they are shown: one for each statement, and none that only says a check could not be made.
+
+    Two rows with the same type, status and meaning whose quotes are the same sentence (one inside the other, as when a
+    title line and a "Location:" line say it) are one row. An open authorisation row with no answer controls and no
+    fact to add ("No country given, so work authorisation cannot be checked") is dropped: the note stays
+    among the reasons, and the question itself is the row of the sentence that asks for the right to work."""
+    kept = []
+    for row in rows:
+        if (row.get("type") == "authorisation" and row.get("status") == "unknown" and not row.get("answerable")
+                and not row.get("fact")):
+            continue
+        key = sentence_key(row.get("quote"))
+        if key and any(o.get("type") == row.get("type") and o.get("status") == row.get("status")
+                       and sentence_key(o.get("why")) == sentence_key(row.get("why"))
+                       and (sentence_key(o.get("quote")) in key or key in sentence_key(o.get("quote")))
+                       and sentence_key(o.get("quote")) for o in kept):
+            continue
+        kept.append(row)
+    return kept
+
+
 def policy_of(profile):
     """[screening] policy; "balanced" unless said. The older experience_shortfall = "block" means "strict"."""
     table = profile.get("screening", {})

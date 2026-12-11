@@ -49,7 +49,7 @@ for _label, _code in {**COUNTRIES, **_GERMAN}.items():
 # these are real countries, so they are kept when written with a capital letter (see the pattern below)
 _NAMES = {n: c for n, c in _NAMES.items() if len(n) > 3 or n in _SHORT}
 _CAPITAL_ONLY = {n for n in _NAMES if n in _NOT_A_NAME}
-_ARTICLES = r"(?:(?i:the|der|die|den|dem|le|les|el|los|las|het|il|lo|gli)\s+|(?i:l|d)['’])?"
+_ARTICLES = r"(?:(?i:the|der|die|den|dem|das|le|les|la|el|los|las|het|il|lo|gli)\s+|(?i:l|d)['’])?"
 _NAME = "|".join((re.escape(n.upper()) if n in _SHORT else re.escape(n.title()) if n in _CAPITAL_ONLY
                   else f"(?i:{re.escape(n)})") for n in sorted(_NAMES, key=len, reverse=True))
 # the wrapper each place pattern has, cut off here (Python 3.11 allows no backslash inside an f-string expression)
@@ -59,10 +59,22 @@ _CITY = "|".join(f"(?i:{p.pattern[_HEAD:-_TAIL]})" for p in places._PATTERNS.val
 _EVERY = re.compile(rf"(?<!\w){_ARTICLES}(?:{_NAME}|{_CITY})(?!\w)")
 _SOME_PLACE = re.compile(r"\u27e6\d+\u27e7")
 _TOKEN = re.compile(r"\u27e6(\d+)\u27e7")
-_DET = r"(?:(?i:de|het|la|le|les|el|los|las|il|i|gli|o|a|os|as|den|der|die|das|dem|the)\s+)?"  # a determiner the mask left
-_ONE = rf"(?:(?i:and|or|and\s+in|or\s+in)\s+)?{_DET}\u27e6\d+\u27e7"
-_SEP = (r"(?:\s*(?:,|/|&|\bor\b|\band\b|\boder\b|\bund\b|\bou\b|\bet\b|\by\b|\bo\b|\be\b|\bof\b|\ben\b)\s*"
-        r"(?:(?i:in|im|en|em|au|aux|dans|vanuit|van|de|no|na|nel|nella|dal|dalla)\s+)?)")
+# words that wrap a place without naming another: "an EU country", "any of the EU countries", "un pays de l'UE",
+# "einem EU-Land", "um país da UE". They stand between the places of a list without ending it.
+_KIND = (r"(?:countr(?:y|ies)|member\s+states?|states?|nations?|länder|land|staat(?:en)?|mitgliedst(?:aat|aaten)|pays|"
+         r"paí[sz]e?s?|paese|paesi|landen|lidstaten?)")
+_FILL = (r"(?:(?i:(?:an?|another|any|one|each|every|einem|einer|einen|jedem|jedes|irgendeinem|un|une|uno|una|um|uma|een|elk|"
+         r"cualquier|qualquer|qualsiasi|chaque)(?:\s+of)?(?:\s+(?:the|these|those|our))?(?:\s+(?:other|andere[nrms]?|autre|otro|otra|outro|outra|altro|altra|ander))?)\s+"
+         rf"(?:(?i:{_KIND})\s+(?:(?i:of|in|within|from|de|du|des|del|da|do|dos|das|dell|d)(?:['’]\s*|\s+)))?)")
+_AFTER = rf"(?:(?i:[-\s]{_KIND})(?!\w))?"
+# a determiner the mask left
+_DET = r"(?:(?i:de|het|la|le|les|el|los|las|il|i|gli|o|a|os|as|den|der|die|das|dem|the)\s+|" + _FILL + r")?"
+_ONE = rf"(?:(?i:and|or|and\s+in|or\s+in)\s+)?{_DET}\u27e6\d+\u27e7{_AFTER}"
+_SEP = (r"(?:\s*(?:,|/|&|\band/or\b|\bor\b|\band\b|\boder\b|\bund\b|\bsowie\b|\bbzw\.?|\bbeziehungsweise\b|\bou\b|\bet\b|"
+        r"\bou\s+bien\b|\bainsi\s+que\b|\by\b|\bo\b|\bu\b|\be\b|\be/ou\b|\bbem\s+como\b|\bassim\s+como\b|\bnonché\b|\boppure\b|"
+        r"\bovvero\b|\bof\b|\ben\b|\bevenals\b|\bof\s+wel\b|\basí\s+como\b|\bplus\b|\bas\s+well\s+as\b)\s*"
+        r"(?:(?i:in|im|ins|innerhalb(?:\s+von)?|en|el|la|em|au|aux|dans|vanuit|van|de|du|des|no|na|nos|nas|nel|nella|nello|negli|"
+        r"nelle|nell['’]|dal|dalla|uit|binnen|bij|aan|within|across|from)(?:\s+|(?<=['’]))){0,2})")
 _LIST = rf"(?P<where>{_ONE}(?:{_SEP}{_ONE})*)"
 
 
@@ -209,6 +221,9 @@ _RESIDENCY = _rx(
     rf"\b(?:wohnsitz|wohnort|lebensmittelpunkt)\s+(?:in|innerhalb)\s+{{L}}",
     rf"\bdu\s+(?:lebst|wohnst)\s+(?:bereits\s+)?(?:in|innerhalb)\s+{{L}}",
     rf"\bdu\s+(?:musst|solltest)\s+(?:in|innerhalb)\s+{{L}}\s+(?:leben|wohnen|ansässig)",
+    rf"\b(?:sie|du|ihr)\s+(?:müssen|musst|müsst|sollten|solltest|sollt)\s+(?:\w+\s+){{0,2}}?(?:in|im|innerhalb)\s+{{L}}\s+(?:leben|wohnen|ansässig|wohnhaft|ihren?\s+wohnsitz\s+haben|sitzen)",
+    rf"\b(?:wohnhaft|ansässig)\s+(?:in|im|innerhalb)\s+{{L}}",
+    rf"\bmit\s+(?:wohnsitz|wohnort)\s+(?:in|im|innerhalb)\s+{{L}}",
     rf"\bnur\s+(?:bewerber\w*|bewerbungen|personen|kandidat\w*)(?:[*:_]\w+)?\s+(?:mit\s+(?:wohnsitz|wohnort)\s+)?(?:aus|in)\s+{{L}}",
     rf"\b(?:hiring|recruiting)\s+(?:only\s+)?(?:in|from)\s+{{L}}",
     rf"\bfor\s+(?:candidates|applicants|people|professionals)\s+(?:in|from|across|within)\s+{{L}}",
@@ -219,7 +234,7 @@ _RESIDENCY = _rx(
     rf"\bopen\s+voor\s+(?:kandidaten|sollicitanten|mensen)\s+(?:uit|in|van)\s+{{L}}",
     # French
     rf"\b(?:candidats|personnes|profils)\s+(?:résidant|vivant|habitant|basés?|domiciliés)\s+(?:en|au|aux|dans|à)\s+{{L}}",
-    rf"\b(?:vous\s+)?(?:devez|doit|dois|faut)\s+(?:impérativement\s+)?(?:être\s+)?(?:résider|vivre|habiter|être\s+(?:basé|domicilié|résident|installé)e?s?)\s+"
+    rf"\b(?:vous\s+)?(?:devez|doit|doivent|dois|faut)\s+(?:impérativement\s+)?(?:être\s+)?(?:résider|vivre|habiter|être\s+(?:basé|domicilié|résident|installé)e?s?)\s+"
     rf"(?:en|au|aux|dans|à)\s+{{L}}",
     rf"\brésidents?\s+(?:en|au|aux|de|du|des)\s+{{L}}",
     rf"\b(?:uniquement|exclusivement|seulement)\s+(?:ouvert\s+)?(?:aux?\s+|pour\s+(?:les\s+)?)?(?:candidats|candidatures|personnes|résidents)\s+"
@@ -228,24 +243,24 @@ _RESIDENCY = _rx(
     rf"\bposte\s+(?:ouvert\s+)?(?:uniquement|exclusivement|seulement)\s+(?:aux?\s+)?(?:résidents|personnes)\s+(?:en|au|aux|de)\s+{{L}}",
     rf"\b(?:candidatos|pessoas)\s+que\s+(?:moram|morem|residem|residam|vivem|vivam)\s+(?:em|no|na|nos|nas)\s+{{L}}",
     # Spanish
-    rf"\b(?:debes?|deberás?|debe\s+usted|es\s+(?:necesario|imprescindible|obligatorio))\s+(?:que\s+)?(?:vivir|residir|estar\s+(?:ubicad[oa]|radicad[oa]|basad[oa]|domiciliad[oa]))\s+en\s+{{L}}",
+    rf"\b(?:debes?|deben|deberás?|deberán|debe\s+usted|es\s+(?:necesario|imprescindible|obligatorio))\s+(?:que\s+)?(?:vivir|residir|estar\s+(?:ubicad[oa]|radicad[oa]|basad[oa]|domiciliad[oa]))\s+en\s+{{L}}",
     rf"\b(?:residir|vivir)\s+en\s+{{L}}\s+(?:es\s+)?(?:obligatorio|imprescindible|requisito)",
     rf"\bresidentes?\s+(?:legales\s+)?en\s+{{L}}",
     rf"\b(?:solo|solamente|únicamente|exclusivamente)\s+(?:para\s+)?(?:candidatos|personas|aspirantes|residentes)\s+(?:residentes\s+|que\s+residan\s+|que\s+vivan\s+)?(?:en|de)\s+{{L}}",
     rf"\b(?:solo|solamente|únicamente|exclusivamente)\s+(?:contratamos|aceptamos)\s+(?:a\s+personas\s+)?(?:en|de|desde)\s+{{L}}",
     # Portuguese
-    rf"\b(?:deve|deves|precisa|precisas|é\s+necessário|é\s+obrigatório)\s+(?:que\s+)?(?:residir|morar|viver|estar\s+(?:baseado|localizado|sediado|domiciliado)|ser\s+residente)\s+(?:em|no|na|nos|nas)\s+{{L}}",
+    rf"\b(?:deve|devem|deves|precisa|precisam|precisas|é\s+necessário|é\s+obrigatório)\s+(?:que\s+)?(?:residir|morar|viver|estar\s+(?:baseado|localizado|sediado|domiciliado)|ser\s+residente)\s+(?:em|no|na|nos|nas)\s+{{L}}",
     rf"\bresidentes?\s+(?:legais\s+)?(?:em|no|na|nos|nas)\s+{{L}}",
     rf"\b(?:apenas|somente|só|exclusivamente)\s+(?:para\s+)?(?:candidatos|pessoas|residentes)\s+(?:residentes\s+|que\s+residam\s+|que\s+vivam\s+)?(?:em|no|na|nos|nas)\s+{{L}}",
     rf"\b(?:apenas|somente|só|exclusivamente)\s+(?:contratamos|aceitamos)\s+(?:pessoas\s+)?(?:em|no|na|nos|nas)\s+{{L}}",
     # Dutch
     rf"\b(?:je|u)\s+(?:moet|dient|woont)\s+(?:woonachtig\s+)?(?:te\s+)?(?:wonen\s+)?(?:in|binnen)\s+{{L}}",
-    rf"\b(?:moet|moeten|dient)\s+(?:woonachtig\s+zijn|wonen)\s+in\s+{{L}}",
+    rf"\b(?:moet|moeten|dient|dienen)\s+(?:woonachtig\s+zijn|wonen)\s+in\s+{{L}}",
     rf"\bwoonachtig\s+in\s+{{L}}",
     rf"\b(?:alleen|uitsluitend|enkel)\s+(?:voor\s+)?(?:kandidaten|sollicitanten|mensen|personen|inwoners)\s+(?:die\s+)?(?:woonachtig\s+|wonen\s+)?(?:in|uit|van)\s+{{L}}",
     rf"\b(?:alleen|uitsluitend|enkel)\s+(?:werknemers|mensen|personen)\s+(?:aan\s+te\s+nemen|aannemen)\s+in\s+{{L}}",
     # Italian
-    rf"\b(?:devi|deve|è\s+(?:necessario|obbligatorio|richiesto))\s+(?:che\s+)?(?:risiedere|vivere|abitare|essere\s+(?:residente|basato|domiciliato))\s+(?:in|a|nel|nella|negli|nelle)\s+{{L}}",
+    rf"\b(?:devi|deve|devono|è\s+(?:necessario|obbligatorio|richiesto))\s+(?:che\s+)?(?:risiedere|vivere|abitare|essere\s+(?:residente|basato|domiciliato))\s+(?:in|a|nel|nella|negli|nelle)\s+{{L}}",
     rf"\bresidenti?\s+(?:in|nel|nella|negli)\s+{{L}}",
     rf"\b(?:solo|soltanto|esclusivamente)\s+(?:per\s+)?(?:candidati|persone|residenti)\s+(?:residenti\s+|che\s+risiedono\s+|che\s+vivono\s+)?(?:in|nel|nella|negli)\s+{{L}}",
     rf"\b(?:assumiamo|selezioniamo)\s+(?:solo|soltanto|esclusivamente)\s+(?:persone\s+)?(?:in|nel|nella)\s+{{L}}",
@@ -497,10 +512,16 @@ def findings(vacancy, profile):
         items.append(item)
 
     limits = read(vacancy)
+    said = []
     for kind, where, sentence, plain, edge in read_full(vacancy):
         short = sentence[:150]
         if where == WORLD:
             continue
+        # the same statement twice ("Remote (UK or EU only)" in the title and "Location: Remote (UK or EU only)"): once
+        shown = compare.sentence_key(sentence)
+        if any(k == kind and w == where and (shown in q or q in shown) for k, w, q in said):
+            continue
+        said.append((kind, where, shown))
         if kind == "right":
             if where is None:
                 where = {code(vacancy.get("country"))} if is_country_code(vacancy.get("country")) else set()
