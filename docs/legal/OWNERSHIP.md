@@ -27,7 +27,8 @@
 - Consequence: a licence can bind the people who accept it as a contract, but copyright may not stop others from using
   unprotected parts. The draft therefore licenses only what he holds and claims nothing more.
 - Evidence worth keeping from now on: design notes, prompts and session records that show concrete creative choices,
-  and manual edits. The private repository history is part of that evidence.
+  and manual edits. The git history of this public repository and the records of the earlier private tool it grew from are part of that
+  evidence.
 - Not covered: whether AI output reproduces third-party protected code. No code-similarity scan was run.
 
 ## The AI tool's terms (Anthropic)
@@ -53,6 +54,8 @@ Which Anthropic plan was used for which part is **not recorded in the repository
 |---|---|---|
 | `demo_data/places.txt` | built 2026-12-10 by `scripts/build_places.py` from GeoNames dumps | CC BY 4.0, attribution shipped |
 | `occupations.py`, `titles.py` | word lists in code, headed "hand-written", added 2026-12-10 | written in the AI-assisted process; no external dataset found |
+| `demo_data/countries.txt` | built by `scripts/build_countries.py` from Unicode CLDR via Babel | Unicode License v3, notice shipped |
+| `data/links.json` | addresses and short notes of public job and register pages, checked by `scripts/check_links.py` | addresses are facts; the notes are written for this project; no third-party database copied |
 | `demo_data/skills.txt` | added 2026-12-08, headed "Compiled for this project" | same |
 | `assets/*`, `rolekeel.ico` | drawn by `scripts/make_assets.py` | own drawing code; images with text were rendered with fonts installed on the build computer (Segoe UI, Consolas, or fallbacks). No font file is distributed |
 | App fonts | `webui/app.css` names system fonts only | nothing bundled |

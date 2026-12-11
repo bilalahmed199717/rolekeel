@@ -28,6 +28,13 @@ _DATE = re.compile(
     rf"{_MONTH} ?[./-] ?{_YEAR}|{_YEAR}(?:/\d\d)?"
     rf")(?!\d)")
 IGNORED_FILES = ("desktop.ini", "thumbs.db")  # also hidden files and Word lock files
+# Registration and licence numbers (AHPRA "NMW0001234567", NMC PIN, "Registration no. 0001234567"), which hold runs of 00
+# and look like telephone numbers. Either letters stuck to the digits (not after a word for a phone), or digits that follow
+# a word such as registration, licence, AHPRA, NMC or PIN.
+_REGISTRATION = re.compile(
+    r"(?<!\w)(?:(?!(?:TEL|FAX|MOB|MOBILE|PHONE|HANDY|CELL|GSM)\d)[A-Z]{2,6}\d[\d-]*"
+    r"|(?i:(?:ahpra|nmc|gmc|pin|npi|hpcsa|sanc|cno|registered|registration|registrierung\w*|registriernummer|reg|licen[cs]e|"
+    r"lizenz\w*|approbation\w*)\b[\s.:#]*(?:(?:no|nr|num|number)\b\.?[\s:#]*)?)[A-Z]{0,6}-?\d+(?:[-/]\d+)*(?: \d{2,4}){0,3})")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]*\w")
 PLACEHOLDER = re.compile(r"\b(TODO|TBD|XXX|lorem ipsum)\b|\[(?:your|insert|company|name|date)[^\]]*\]|\{\{[^}]*\}\}", re.I)
 _WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -119,6 +126,8 @@ def _digits(phone):
 
 def _wrong_phones(text, phone, region):
     """Numbers in the text that are not yours. National formats need the optional `phonenumbers` library."""
+    # a registration number is not a telephone number; the text keeps its length, so positions stay the same
+    text = _REGISTRATION.sub(lambda m: "|" * len(m.group(0)), text)
     found = {m.strip() for m in PHONE.findall(text) if _digits(m) != phone}
     try:
         import phonenumbers
