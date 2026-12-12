@@ -2241,5 +2241,703 @@
   "stage": [
    "newcomer"
   ]
+ },
+ {
+  "id": "us-pathways",
+  "name": "USAJOBS: students and recent graduates (Pathways)",
+  "url": "https://www.usajobs.gov/help/working-in-government/unique-hiring-paths/students/",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "public",
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Federal internships and entry-level jobs for students and recent graduates.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "us-mynextmove",
+  "name": "My Next Move (O*NET)",
+  "url": "https://www.mynextmove.org/",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Occupation profiles, skills and pay for people choosing a first job or a new field (US Department of Labor).",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career",
+   "career-change"
+  ]
+ },
+ {
+  "id": "us-skillsmatcher",
+  "name": "CareerOneStop: skills matcher",
+  "url": "https://www.careeronestop.org/Toolkit/Skills/skills-matcher.aspx",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Lists occupations that use the skills you already have, for a change of career.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "career-change"
+  ]
+ },
+ {
+  "id": "us-schoolspring",
+  "name": "SchoolSpring",
+  "url": "https://www.schoolspring.com/",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Teaching and school jobs posted by US districts.",
+  "status": "ok",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "us-edjoin",
+  "name": "EdJoin (California education jobs)",
+  "url": "https://www.edjoin.org/",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Teaching, support and school jobs in California districts.",
+  "status": "ok",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "us-higheredjobs",
+  "name": "HigherEdJobs",
+  "url": "https://www.higheredjobs.com/",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "education",
+   "science"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Faculty and staff jobs at US colleges and universities.",
+  "status": "ok",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "us-handshake",
+  "name": "Handshake",
+  "url": "https://joinhandshake.com/",
+  "countries": [
+   "US"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "student and graduate board",
+  "note": "Link only: Internships and entry-level jobs; sign-in through a school.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "au-gradaustralia",
+  "name": "GradAustralia",
+  "url": "https://gradaustralia.com.au/",
+  "countries": [
+   "AU"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "student and graduate board",
+  "note": "Link only: Graduate programs, internships and vacation work in Australia.",
+  "status": "refused",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "au-apprenticeships",
+  "name": "Australian Apprenticeships Pathways",
+  "url": "https://www.apprenticeships.gov.au/",
+  "countries": [
+   "AU"
+  ],
+  "professions": [
+   "trades",
+   "construction",
+   "mechanics",
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Finding an apprenticeship or traineeship.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "au-nsw-teach",
+  "name": "NSW Department of Education careers",
+  "url": "https://education.nsw.gov.au/about-us/careers-at-education",
+  "countries": [
+   "AU"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Teaching and school support vacancies in New South Wales.",
+  "status": "ok",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "au-teach-qld",
+  "name": "Teach Queensland",
+  "url": "https://teach.qld.gov.au/",
+  "countries": [
+   "AU"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Teaching jobs in Queensland state schools.",
+  "status": "ok",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "ca-applytoeducation",
+  "name": "Apply to Education (Ontario)",
+  "url": "https://www.applytoeducation.com/",
+  "countries": [
+   "CA"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Teaching and school jobs posted by Ontario school boards.",
+  "status": "ok",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "ca-workbc",
+  "name": "WorkBC",
+  "url": "https://www.workbc.ca/",
+  "countries": [
+   "CA"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: British Columbia's job board, career tools and services for people changing work.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "career-change",
+   "early-career"
+  ]
+ },
+ {
+  "id": "ca-cicic",
+  "name": "CICIC: credential assessment",
+  "url": "https://www.cicic.ca/",
+  "countries": [
+   "CA"
+  ],
+  "professions": [
+   "any",
+   "health",
+   "education",
+   "trades"
+  ],
+  "kind": "recognition of qualifications",
+  "note": "Link only: Where to have a foreign qualification assessed and which Canadian body regulates a trade or profession.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "newcomer",
+   "career-change"
+  ]
+ },
+ {
+  "id": "ca-ontario-careers",
+  "name": "Ontario Public Service careers",
+  "url": "https://www.gojobs.gov.on.ca/",
+  "countries": [
+   "CA"
+  ],
+  "professions": [
+   "public",
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Public sector jobs and student placements in Ontario.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "gb-nationalcareers",
+  "name": "National Careers Service",
+  "url": "https://nationalcareers.service.gov.uk/",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Free skills assessment, job profiles and advice for people starting out or changing career.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career",
+   "career-change"
+  ]
+ },
+ {
+  "id": "gb-apprenticeships",
+  "name": "Find an apprenticeship (GOV.UK)",
+  "url": "https://www.findapprenticeship.service.gov.uk/",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "any",
+   "trades"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Search apprenticeships in England, including care and electrical.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career",
+   "career-change"
+  ]
+ },
+ {
+  "id": "gb-skillsforcare",
+  "name": "Skills for Care",
+  "url": "https://www.skillsforcare.org.uk/",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "association",
+  "note": "Link only: Careers and training in adult social care in England.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "early-career",
+   "career-change"
+  ]
+ },
+ {
+  "id": "in-apprenticeship",
+  "name": "Apprenticeship India",
+  "url": "https://www.apprenticeshipindia.gov.in/",
+  "countries": [
+   "IN"
+  ],
+  "professions": [
+   "trades",
+   "construction",
+   "mechanics",
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Apprenticeship opportunities and training under the national scheme.",
+  "status": "refused",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "in-aicte-internship",
+  "name": "AICTE internship portal",
+  "url": "https://internship.aicte-india.org/",
+  "countries": [
+   "IN"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Internships for students of approved institutions.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student"
+  ]
+ },
+ {
+  "id": "in-inc",
+  "name": "Indian Nursing Council",
+  "url": "https://indiannursingcouncil.org/",
+  "countries": [
+   "IN"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Link only: The nursing register and the rules for nursing qualifications.",
+  "status": "ok",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "ph-tesda",
+  "name": "TESDA",
+  "url": "https://www.tesda.gov.ph/",
+  "countries": [
+   "PH"
+  ],
+  "professions": [
+   "trades",
+   "construction",
+   "mechanics",
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Technical and vocational training and the national certificates employers ask for.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career",
+   "career-change"
+  ]
+ },
+ {
+  "id": "ph-deped",
+  "name": "Department of Education (Philippines)",
+  "url": "https://www.deped.gov.ph/",
+  "countries": [
+   "PH"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Vacancies and hiring notices for public school teachers.",
+  "status": "refused",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "ph-csc",
+  "name": "Civil Service Commission (Philippines)",
+  "url": "https://www.csc.gov.ph/",
+  "countries": [
+   "PH"
+  ],
+  "professions": [
+   "public",
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Civil service eligibility and public sector vacancies.",
+  "status": "ok",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "ke-ncck",
+  "name": "Nursing Council of Kenya",
+  "url": "https://nckenya.com/",
+  "countries": [
+   "KE"
+  ],
+  "professions": [
+   "health"
+  ],
+  "kind": "professional register",
+  "note": "Link only: Nurse registration and licensing.",
+  "status": "ok",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "ke-nita",
+  "name": "National Industrial Training Authority (Kenya)",
+  "url": "https://www.nita.go.ke/",
+  "countries": [
+   "KE"
+  ],
+  "professions": [
+   "trades",
+   "construction",
+   "mechanics"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Industrial attachment and trade testing.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "ng-trcn",
+  "name": "Teachers Registration Council of Nigeria",
+  "url": "https://trcn.gov.ng/",
+  "countries": [
+   "NG"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "professional register",
+  "note": "Link only: Teacher registration and licensing.",
+  "status": "ok",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "ng-nysc",
+  "name": "National Youth Service Corps",
+  "url": "https://www.nysc.gov.ng/",
+  "countries": [
+   "NG"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: The national service year for graduates.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "br-ciee",
+  "name": "CIEE (estágios e aprendizagem)",
+  "url": "https://www.ciee.org.br/",
+  "countries": [
+   "BR"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "student and graduate board",
+  "note": "Link only: Internships and youth apprenticeships in Brazil.",
+  "status": "refused",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "br-nube",
+  "name": "Nube (estágios)",
+  "url": "https://www.nube.com.br/",
+  "countries": [
+   "BR"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "student and graduate board",
+  "note": "Link only: Internship and trainee vacancies.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "br-pci",
+  "name": "PCI Concursos",
+  "url": "https://www.pciconcursos.com.br/",
+  "countries": [
+   "BR"
+  ],
+  "professions": [
+   "public",
+   "education",
+   "health"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Public service exam notices (concursos) in Brazil, including teaching and nursing posts.",
+  "status": "ok",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "br-senai",
+  "name": "SENAI",
+  "url": "https://www.portaldaindustria.com.br/senai/",
+  "countries": [
+   "BR"
+  ],
+  "professions": [
+   "trades",
+   "mechanics",
+   "construction",
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Vocational courses and industrial apprenticeships.",
+  "status": "refused",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career",
+   "career-change"
+  ]
+ },
+ {
+  "id": "mx-jcf",
+  "name": "Jóvenes Construyendo el Futuro",
+  "url": "https://jovenesconstruyendoelfuturo.stps.gob.mx/",
+  "countries": [
+   "MX"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Government paid training-at-work programme for young people.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "mx-sep",
+  "name": "Secretaría de Educación Pública",
+  "url": "https://www.gob.mx/sep",
+  "countries": [
+   "MX"
+  ],
+  "professions": [
+   "education"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Teaching careers and the national teacher system.",
+  "status": "ok",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "mx-conalep",
+  "name": "CONALEP",
+  "url": "https://www.conalep.edu.mx/",
+  "countries": [
+   "MX"
+  ],
+  "professions": [
+   "trades",
+   "mechanics",
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Technical education and links with employers.",
+  "status": "refused",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "ae-bayt",
+  "name": "Bayt",
+  "url": "https://www.bayt.com/",
+  "countries": [
+   "AE"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: A large job board for the Gulf and the Middle East.",
+  "status": "refused",
+  "checked": "2026-12-12"
+ },
+ {
+  "id": "za-nsfas",
+  "name": "Learnerships and SETAs (DHET)",
+  "url": "https://www.dhet.gov.za/",
+  "countries": [
+   "ZA"
+  ],
+  "professions": [
+   "trades",
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Department of Higher Education and Training: learnerships, artisan routes and SETAs.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career",
+   "career-change"
+  ]
+ },
+ {
+  "id": "int-idealist",
+  "name": "Idealist",
+  "url": "https://www.idealist.org/",
+  "countries": [
+   "*"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Jobs, internships and volunteering with non-profit and social organisations worldwide.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career",
+   "career-change"
+  ]
  }
 ]

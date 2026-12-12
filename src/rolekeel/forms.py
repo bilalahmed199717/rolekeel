@@ -173,6 +173,17 @@ def detect_source(address):
                          "once at that page for the system behind it. Single postings can be imported.")
 
 
+def _uk_user(ws, configured):
+    """The UK health service note is for someone who searches in the UK, lives there or still has the retired source."""
+    if any(isinstance(s, dict) and s.get("kind") == "nhs-jobs" for s in configured):
+        return True
+    try:
+        profile = ws.profile()
+        return "GB" in places.searched(profile) or places.code(profile.get("location", {}).get("country")) == "GB"
+    except (WorkspaceError, OSError, ValueError, AttributeError, TypeError):
+        return False
+
+
 def sources(ws):
     path = ws.root / "sources.toml"
     data, problem = {}, ""
@@ -184,7 +195,7 @@ def sources(ws):
     health = {key: {k: v for k, v in value.items() if k != "signature"}
               for key, value in discovery.load(ws)["sources"].items()}
     return {"sources": data.get("source", []), "lanes": data.get("lane", []), "target": data.get("target", {}),
-            "health": health, "problem": problem,
+            "health": health, "problem": problem, "uk": _uk_user(ws, data.get("source", [])),
             "budget": data.get("budget", {}), "budget_defaults": discovery.BUDGET,
             "terms": boards.TERMS, "notices": {k: boards.notice(k) for k in boards.KINDS if boards.notice(k)},
             "kinds": [{"kind": k, "label": label} for k, label in SOURCE_KINDS

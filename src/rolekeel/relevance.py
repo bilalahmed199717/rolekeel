@@ -50,7 +50,9 @@ _SUPPORT_ROLE = re.compile(r"\bassistant\b|\baide\b|\bhelper\b|\bauxiliary\b|\ba
                            r"medhjälpare|\boperative\b", re.I)
 _TRAINEE_ROLE = re.compile(r"\bintern(?:ship)?\b|\btrainee\b|\bapprentice(?:ship)?\b|\blearner\b|praktik|werkstudent|"
                            r"working student|ausbildung|\bazubi\b|graduate (?:scheme|programme|program)|studentmedarbetare|"
-                           r"studentjobb|\bjunior\b|entry[- ]level|lärling|\bamanuens", re.I)
+                           r"studentjobb|\bjunior\b|entry[- ]level|lärling|\bamanuens|"
+                           r"\blehrling|auszubildende|traineeship|work placement|placement year|sandwich year|\bco-?op\b|learnership|"
+                           r"\bpracticante|\bpasante|pasantía|aprendiz|alternance|\buczeń|\bpraktikant", re.I)
 _LEAD_ROLE = re.compile(r"\bhead of\b|\bheadteacher\b|\bdirector\b|\bdeputy head\b|\bassistant head\b|\bvp\b|\bchief\b|"
                         r"\bsuperintendent\b|\bprincipal\b|\blead\b|\bmanager(?:in)? of\b|leiter(?:in)?\b|\bleitung\b|"
                         r"\bsenior manager\b|\bteam lead|\bansvarig\b", re.I)
@@ -129,7 +131,8 @@ _ENTRY_TEXT = re.compile(
     r"sem experiência|recém-formad|primeiro emprego|"
     r"senza esperienza|neolaureat|neodiplomat|prima esperienza|"
     r"geen ervaring|afgestudeerden?|\bstarters?\b|"
-    r"bez doświadczenia|absolwent|młodszy", re.I)
+    r"bez doświadczenia|absolwent|młodszy|school leavers?|no (?:previous )?(?:experience|qualifications) (?:needed|required|necessary)|"
+    r"nie wymagamy doświadczenia|brak wymaganego doświadczenia", re.I)
 _ENTRY_HEAD = 1500
 
 

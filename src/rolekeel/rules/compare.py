@@ -216,7 +216,30 @@ def _experience_area(need, facts):
 
 
 def _area_years(phrase, facts):
-    """The years your profile states for this area (0 = none), or None when it states none for it."""
+    """The years your profile states for this area (0 = none), or None when it states none for it.
+
+    "Python and Django" is two parts: the years stated for one count for the whole only when every other part is also in
+    a line of yours (a skill you list, or an area you name). A part that is simply absent leaves the answer open."""
+    own = _stated_years(phrase, facts)
+    if own is not None:
+        return own
+    parts = [p.strip() for p in re.split(r"\s*(?:,|&|/|\band\b|\bund\b)\s*", phrase) if p.strip()]
+    if len(parts) > 1:
+        years = [_stated_years(p, facts) for p in parts]
+        known = [y for y in years if y]
+        if known and all(y or (y is None and _part_held(p, facts)) for p, y in zip(parts, years)):
+            return min(known)
+    return None
+
+
+def _part_held(phrase, facts):
+    """One part of "A and B" is in a line of your profile: a listed skill, or experience you name."""
+    tool = needs.is_tool(phrase)
+    return bool(tool and _has_skill(tool, facts)) or _one_area(phrase, facts) == MET
+
+
+def _stated_years(phrase, facts):
+    """The years your profile states for this one area (0 = none), or None when it states none for it."""
     wanted = needs.stems(phrase)
     if any(key and key <= wanted for key in facts.zero):
         return 0.0

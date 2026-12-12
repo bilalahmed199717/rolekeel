@@ -52,13 +52,13 @@ endpoint that day; "documented" means only the provider's pages were read.
 | Any hiring system not listed above (Workday, iCIMS, Taleo, BambooHR and others) | manual | recognised by address and answered with "use Import a posting" |
 
 Where no permitted automatic source exists (most health, teaching, trade, hospitality and public sector work), the
-**link catalogue** (`src/rolekeel/data/links.json`, 133 public pages in 54 countries plus worldwide pages: national
+**link catalogue** (`src/rolekeel/data/links.json`, 171 public pages in 54 countries plus worldwide pages: national
 employment services, public sector sites, professional registers, qualification recognition bodies, specialist boards,
-and 14 pages for students, graduates and people starting out) is shown on the Sources screen, in the guided setup and by
+and 38 pages for students, graduates, people changing career and people starting out) is shown on the Sources screen, in the guided setup and by
 `rolekeel guide` and `rolekeel links`. Each address was requested once with `scripts/check_links.py` (on 2026-12-11, and
-on 2026-12-12 for the 14 new ones); the file records the date and what answered: 106 answered, 10 refuse automatic
+on 2026-12-12 for the 62 new ones); the file records the date and what answered: 137 answered, 17 refuse automatic
 requests (403 or similar), 3 answer with an error or a redirect a plain request could not follow, 14 did not answer from
-the checking computer. Those 27 stay listed, marked as not confirmed. "Answered" means only that a page answered a plain
+the checking computer. Those 34 stay listed, marked as not confirmed. "Answered" means only that a page answered a plain
 request, not that it suits you or says anything about its terms: the entries were chosen from general knowledge of these
 institutions and their purpose text is ours.
 
@@ -69,8 +69,13 @@ link only: no automatic reader was added, and none of these sites' terms were re
 2026-12-12, 14 answered or refused a plain request and were added (student and graduate boards for the UK, Germany,
 the Netherlands, Sweden, France, Nigeria and Kenya; Erasmus Intern; Irish careers information; UNHCR's pages on refugee
 livelihoods; Canada's refugee pages); 18 did not answer from the checking computer, 2 moved and 1 was gone, and those 21 were left out
-rather than listed unchecked (US, Australian, Indian, Brazilian, South African, Italian and several UK pages among them). The
-gaps are real: no verified page yet for career changers outside Ireland, none for students in the US or Australia.
+rather than listed unchecked (US, Australian, Indian, Brazilian, South African, Italian and several UK pages among them). A second round on 2026-12-12 tried 48 more addresses for the regions with the biggest gaps (US, Australia, Canada, UK, India, 
+Philippines, Kenya, Nigeria, Brazil, Mexico, South Africa, UAE and worldwide): 38 answered or refused a plain request and were added, 
+link only (student and graduate boards, apprenticeship and vocational-training bodies, teachers' and nurses' registers and school job 
+boards where public, public service student schemes, pages for changing career); 10 were left out (2 gone, 5 did not answer, 3 moved to 
+another host). No terms were read and nothing is requested while the program runs. A page tagged `career-change` is shown to someone 
+whose searched titles are in a field neither their work nor their qualifications are in or next to. Gaps that remain: the addresses 
+tried for Kenya's teachers' service and for UAE labour pages did not answer, and no source of these is read automatically.
 
 **What is verified live and what is documented only.** Live on 2026-12-11: Remotive and Remote OK answer in the shape
 the readers expect; the 66 catalogue addresses. Tests use fictional data shaped like those answers. Documented only

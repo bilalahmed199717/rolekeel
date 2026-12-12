@@ -920,7 +920,8 @@ def setup_values(ws):
             **{k: profile.get(k, []) for k in SETUP_LISTS},
             "country": home.get("country", ""), "city": home.get("city", ""), "relocate": home.get("relocate", ""),
             "authorisations": picker.authorisation_rows(profile),
-            "languages": profile.get("languages", {}), "email": contact.get("email", ""),
+            "languages": profile.get("languages", {}), "test_scores": profile.get("test_scores", {}),
+            "email": contact.get("email", ""),
             "phone": contact.get("phone", "")}
 
 
@@ -997,6 +998,17 @@ def save_setup(ws, values):
     if not isinstance(languages, dict):
         raise WorkspaceError("languages must be names with levels.")
     profile["languages"] = {str(k).strip().lower(): str(v).lower() for k, v in languages.items() if str(k).strip()}
+    if "test_scores" in values:  # language test results as numbers: {"ielts": 6.5}
+        scores = values["test_scores"]
+        if not isinstance(scores, dict):
+            raise WorkspaceError("test_scores must be test names with numbers.")
+        kept = {}
+        for name, number in scores.items():
+            try:
+                kept[str(name).strip().lower()] = float(number)
+            except (TypeError, ValueError):
+                raise WorkspaceError(f"{name}: the result must be a number, for example 6.5.")
+        profile["test_scores"] = kept
     # fields a caller leaves out stay as they are
     for field, table, entry in (("search_countries", "search", "countries"), ("arrangements", "search", "arrangements"),
                                 ("exclude_employers", "exclude", "employers"), ("exclude_titles", "exclude", "titles"),

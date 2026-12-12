@@ -152,7 +152,8 @@ _OTHER_LANGUAGES = {
         r"risorse umane|selezione del personale|personeelszaken|werving|kadry|rekrutacj",
     CUSTOMER: r"kundtjänst|kundservice|kundsupport|service client|relation client|atención al cliente|servicio al cliente|"
               r"atendimento ao cliente|assistenza clienti|servizio clienti|klantenservice|klantenondersteuning|"
-              r"obsługa klienta|biuro obsługi",
+              r"obsługa klienta|biuro obsługi|bonheur client|expérience client|satisfaction client|atención al cliente|"
+              r"éxito del cliente|sucesso do cliente|customer care",
     SALES: r"försäljning|säljare|vendeur|ventas|vendedor|vendas|vendedor|venditore|verkoper|sprzedaż|sprzedawca",
     MARKETING: r"marknadsför|marknadsföring|mercadeo|mercadotecnia|comunicación|comunicação|comunicazione|"
                r"marketeer|komunikacja",
@@ -163,11 +164,30 @@ _OTHER_LANGUAGES = {
     HOSPITALITY: r"restaurang|kock\b|servitör|servitris|diskare|städ(?:are|ning)|cuisinier|serveur|cocinero|camarero|"
                  r"cozinheiro|garçom|cuoco|cameriere|kok\b|ober\b|kucharz|kelner",
     EDUCATION: r"lärare|förskol|skolassistent|enseignant|professeur des écoles|profesor|maestro|professor\b|insegnante|"
-               r"leraar|docent\b|nauczyciel",
+               r"(?:primary|secondary|elementary|early childhood|special(?: needs)?|physical|science|mathematics|english|teacher|"
+               r"music|art|technical|inclusive|adult) education|education (?:degree|studies|major)|"
+               r"(?:bachelor|master)s? (?:of|in) (?:education|teaching)|\bb\.?s?ed\b|\bpgce\b|\bqts\b|pedagogy|"
+               r"leraar|docent\b|nauczyciel|maestra|docente|enseñanza|ensino|professora|educador|educatore|"
+               r"onderwijzer|leerkracht|pedagog|barnskötare|lektor|enseign",
     HEALTH: r"sjuksköterska|undersköterska|vårdbiträde|infirmi|aide-soignant|enfermer|auxiliar de enfermer|enfermeir|"
-            r"infermier|verpleeg|verzorgende|pielęgniarz|opiekun",
+            r"infermier|verpleeg|verzorgende|pielęgniarz|opiekun|vårdare|vårdpersonal|omsorgs|auxiliaire de vie|aide à domicile|"
+            r"cuidador|ayuda a domicilio|assistente domiciliar|operatore socio|zorgmedewerker|helpende|asystent\w* osoby|pracownik socjaln",
     SOFTWARE: r"utvecklare|systemutveckl|développeur|desarrollador|programador|sviluppatore|ontwikkelaar|programista",
     DRIVING: r"chaufför|förare\b|conducteur|chauffeur\b|conductor\b|motorista|autista|bestuurder|kierowca",
+    ELECTRICAL: r"elektryk|elektromont|elektromechani|elektroinstal|électricien|electricista|eletricista|elettricista|"
+                r"elektricien|elektromonteur|elinstallatör|elektroniker|eletrotécni|electrotécni|elettrotecni|eléctric|elétric|elettric",
+    MECHANICAL: r"mekaniker|mécanicien|mecánico|mecânico|meccanico|werktuigbouw|(?<!elektro)monter\b|ślusarz|operator maszyn|"
+                r"underhållstekniker|maintenance industrielle|mantenimiento industrial|manutenção industrial|"
+                r"manutenzione industriale|utrzymani\w+ ruchu",
+    BUILDING: r"rörmokare|rörläggare|plombier|fontanero|encanador|idraulico|loodgieter|instalator|chauffagiste|calefactor",
+    CONSTRUCTION: r"murare|snickare|byggnadsarbetare|maçon|charpentier|albañil|carpintero|pedreiro|carpinteiro|muratore|"
+                  r"falegname|metselaar|timmerman|murarz|cieśla|stolarz|budowlan|malarz|électricité bâtiment",
+    DESIGN: r"grafisk|graphiste|diseñador|designer gráfico|grafico\b|projektant graficzny|ontwerper",
+    DATA: r"dataanalytiker|analista de datos|analista de dados|analista dati|data-analist|analityk danych|"
+          r"analyste de données",
+    IT_OPS: r"systemadministratör|administrateur système|administrador de sistemas|amministratore di sistema|"
+            r"systeembeheer|administrator systemów|it-tekniker|técnico informático|technicien informatique",
+    SCIENCE: r"laboratori[eo]|laboratório|laboratoire|laborant",
 }
 # FAMILIES (English and German) also reads whole postings for `relevance.field_share`; ALL_LANGUAGES reads a title or a
 # short phrase of yours. Stems of other languages are not counted in whole texts: a staffing advertisement that says
@@ -312,7 +332,9 @@ _ENTRY = re.compile(r"junior|trainee|werkstudent|working student|praktik|\binter
                     r"assistent\b|berufseinsteiger|berufsanfänger|absolvent|nyexaminerad|nybörjare|studentjobb|sommarjobb|"
                     r"débutant|jeune diplômé|stagiaire|alternan|apprenti|becari|principiante|recién graduado|estagiári|"
                     r"estágio|jovem aprendiz|tirocin|neolaureat|apprendist|stagiair|afgestudeerd|stażyst|\bstaż\b|"
-                    r"praktykant|młodszy", re.I)
+                    r"praktykant|młodszy|\blehrling|auszubildende|traineeship|trainee scheme|work placement|placement year|sandwich year|"
+                    r"\bco-?op\b|learnership|school leaver|\bpracticante|\bpasante|pasantía|aprendiz|alternance|apprentissage|"
+                    r"\buczeń|\buczen\b|nauka zawodu|lärlings|lärling|\bpraktikant", re.I)
 _EITHER = re.compile(r"\(senior\)|junior\s*(?:/|or|oder|bis|-)\s*senior|all levels|alle level", re.I)
 _EXECUTIVE = re.compile(r"\bhead\b|\bdirector\b|\bprincipal\b|\bchief\b|\bvp\b|(?:abteilungs|bereichs)leit|"
                         r"\bleitung\b|\bengineering manager\b|direktör|\bdirecteur|\bdirectrice|\bdiretor|direttore|dyrektor|kierownik|"
