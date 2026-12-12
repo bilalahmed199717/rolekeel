@@ -1,14 +1,77 @@
 ![Rolekeel: Your AI. Your Career. Your Control.](assets/banner.png)
 
-**Rolekeel is a configurable, privacy-first, provider-independent employment toolkit.** You set up your own country
-and situation, and it helps you apply carefully: it screens vacancies against facts you have verified, remembers what you
-already applied to through it, checks your documents and keeps the record. It works without AI; a model's advice is
-optional (see [Compatibility](#compatibility) for what has been tested). It never applies for you.
+**Rolekeel is a free Windows desktop app for managing your own job search.** It finds vacancies from public job sources you
+choose, compares each one with facts you have confirmed about yourself, shows what is still open to you and why, prepares
+your CV and tracks every application. It works fully without AI and without an account. It never applies for you: you read,
+approve and send every application yourself.
+
+> **Release candidate 0.2.0rc1 (announced, not yet published).** This page describes the Windows app. Rolekeel can be set up for people in any country, but
+> it does **not** cover every country's job boards and it does **not** decide whether you are legally allowed to work
+> anywhere. The command-line version 0.1.0 is still available below.
+
 
 > **Status.** Rolekeel v0.1.0 and the public branch dev/v0.2.0 up to commit 8e7b8e3 are published under the MIT Licence and stay so. Later work on v0.2.0 is not published; when it is, it is intended to be source-available for free personal use with commercial and organisational use needing permission; no licence for that later work has been granted yet and the terms are still being settled. Details, roadmap and limits: [docs/STATUS.md](docs/STATUS.md). Screenshots of the upcoming Windows app (fictional data): [docs/screenshots](docs/screenshots/README.md).
 
-> Rolekeel can be configured for candidates in different countries. It does **not** cover every country's job
-> boards, and it does **not** decide whether you are legally eligible to work anywhere.
+<p align="center"><img src="docs/screenshots/01-today-shortlist.png" alt="Rolekeel's Today screen with a shortlist of vacancies, on fictional data" width="860"></p>
+
+## Availability
+
+Release candidate 0.2.0rc1 is finished and tested, and the screenshots above are from it. **It is not downloadable yet:** the
+installer and the v0.2.0 source are not published, because the licence for the new work is still being settled (see the status
+note below). Version 0.1.0, the command-line version, is available now under the MIT Licence; see "Command line and Python".
+When the release candidate is published, this page will link to its installer and SHA-256 checksum. It is for Windows 10 and 11
+(64-bit), is not code signed, and keeps your data in a folder you choose; updating or removing it never touches that folder.
+
+## What it does
+
+- **Set-up for you, not for one country.** Where you live, where you may work, languages, permits, remote restrictions,
+  salary and exclusions are settings. Nothing about any country or person is built in.
+- **Job sources you choose.** Employer career pages (Greenhouse, Lever, Ashby, Personio, Recruitee, Workable), public job
+  boards and feeds (Jobicy, Himalayas, Remotive, Remote OK, JobTech, Teaching Vacancies, RSS) and Arbeitnow, which stays off
+  until you accept its terms. Find an employer's own job page by name, or paste a posting copied from LinkedIn, Indeed or any
+  site that does not allow automated reading; Rolekeel never fetches those.
+- **A shortlist with reasons.** Vacancies are screened against your confirmed facts and ordered by professional relevance and
+  your career stage. Each shows what fits, what to weigh and the few things only you can answer once. Career roles and
+  immediate-income jobs (student or side jobs) can sit in separate lanes.
+- **Duplicates and history.** It knows what you applied to before, separates "same vacancy" from "same employer", and imports
+  your past applications.
+- **Documents.** CV drafts built only from your recorded facts, cover-letter skeletons, document checks and skill gaps.
+- **Approval you control.** The exact package is approved by you and only that package; you send it yourself.
+- **Source health.** See which sources work, are quiet or fail, and read many sources faster without asking any one site more
+  than one thing at a time.
+- **Safe upgrades.** A checked backup before any data upgrade and a rollback to the previous version.
+- **No AI required.** Optional AI advice (local models or your own provider) is off by default.
+
+## Privacy and where your data lives
+
+Your data stays in the folder you chose, on your computer. There is no account, no telemetry and no licence key. The app
+listens on your computer only. It contacts only the public job sources you added and, when you press a button, the address
+of a posting you gave it. Nothing about you is sent to an AI service unless you switch one on. Rolekeel has no code that
+sends an application or a message. Details: [SECURITY.md](SECURITY.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Known limitations of the release candidate
+
+- **Read every posting.** Screening misses requirements; many results are marked for review, because the rules leave what
+  they cannot decide to you. Wording rules exist for English and German; other languages are flagged for you to read.
+- **Job coverage is yours to build.** Many professions and countries have no permitted automated source (for example most
+  nursing, trades and teaching jobs outside England). Use the manual import and your own employer list there.
+- **Sources change.** A board name can stop existing; the Source health table says so. Arbeitnow limits how often it is read.
+- **First start with many postings** reads each posting once and can take a minute; later starts are fast.
+- **Not tested yet:** a clean Windows 10 machine, real SmartScreen behaviour, native dialogs at 125% and 150% scaling, a slow disk.
+- The tracker is for one person on one computer. No form filling or submitting.
+
+All of it, with what is planned: [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md), [docs/ROADMAP.md](docs/ROADMAP.md),
+[docs/STATUS.md](docs/STATUS.md).
+
+## Feedback and contributing
+
+Bug reports, feature requests, source problems and licence questions are welcome as
+[issues](https://github.com/bilalahmed199717/rolekeel/issues); see [docs/FEEDBACK.md](docs/FEEDBACK.md). Rolekeel does **not**
+accept outside code, documentation or data yet ([CONTRIBUTING.md](CONTRIBUTING.md)).
+
+## Version 0.1.0: the published command-line version
+
+Everything below describes version 0.1.0, which is available now.
 
 ## The problem
 

@@ -1,6 +1,6 @@
 # Screenshots
 
-These are screenshots of the **upcoming, unreleased** Windows desktop build of Rolekeel (version 0.2.0, in development). They do not show v0.1.0, which has no window. Features may change or not ship.
+These are screenshots of the Windows desktop app, release candidate 0.2.0rc1. Image 01 was taken from the 0.2.0rc1 build itself; images 02 to 08 were taken from the build shortly before it, and small details of those screens have changed since. They do not show v0.1.0, which has no window. Features may change or not ship.
 
 How they were made: the packaged app was started in a scratch folder with a built-in demo workspace and captured at 100% display scaling, client area only (1280 x 800), by the browser engine's own page capture. Nothing was edited afterwards except lossless re-compression with all metadata removed. **All people, employers, places, e-mail addresses and phone numbers shown are fictional** (the demo candidate "Mira Solberg", example.com addresses, a 000000 phone number).
 

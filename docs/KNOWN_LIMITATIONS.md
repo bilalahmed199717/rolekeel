@@ -1,6 +1,6 @@
 # Known limitations
 
-These apply to the upcoming v0.2.0 build shown in the screenshots unless a line says v0.1.0. The v0.1.0 limitations are in the [README](../README.md).
+These apply to release candidate 0.2.0rc1 (Windows 10 and 11, 64-bit) unless a line says v0.1.0. The v0.1.0 limitations are in the [README](../README.md).
 
 - **Unsigned installer.** Windows SmartScreen is expected to warn when you run it.
 - **Not legal advice.** Rolekeel knows no country's immigration, tax or employment law. `ELIGIBLE` means that nothing in your settings and the posting's wording stops the vacancy; it is not a statement that you may work there. Questions about your right to work, sponsorship or visa are yours to answer.
@@ -15,3 +15,9 @@ These apply to the upcoming v0.2.0 build shown in the screenshots unless a line 
 - **Not tested** on a clean Windows 10 machine, on a machine without WebView2, with real SmartScreen or Defender behaviour, on slow disks, or with file dialogs at 150% scaling. With very little free memory the window engine is skipped and the browser is used, with a notice.
 - **One person, one computer.** The tracker is not for teams.
 - **No code that submits or sends.** You send every application yourself.
+- **Sources change and are shared politely.** A board name can stop existing (the Source health table says so). Sources are read
+  a few at a time but never more than one request at once to the same site; a source read recently is skipped for a few hours,
+  and Arbeitnow, which you must opt in to, is read at most every 15 minutes.
+- **"Best matches" is deliberately short.** It needs a title you look for, or for a beginner a posting worded for their stage. A
+  job that merely touches your field is under "worth a look", so check that list too.
+- **Job titles decide the immediate-income lane.** A student-job posting that does not say so in its title stays on the career track.

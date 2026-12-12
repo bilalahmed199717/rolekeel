@@ -8,23 +8,22 @@ Rolekeel v0.1.0 and the public branch dev/v0.2.0 up to commit 8e7b8e3 are publis
 
 The first public version: a command-line script package (Python 3.11 or newer) released under the MIT Licence. It screens vacancies against facts you have verified, detects duplicates, checks text documents, records a human approval bound to the exact package, and keeps a local tracker. It never submits an application or sends a message. See the [README](../README.md) and [CHANGELOG](../CHANGELOG.md).
 
-## What v0.2.0 is becoming
+## What v0.2.0rc1 is
 
-v0.2.0 is not released. It is being built as a standalone Windows desktop app. The goals, as they stand in the local work:
+Release candidate 0.2.0rc1 is the standalone Windows desktop app, with its feature scope frozen: from here only blocking
+defects are fixed, and everything else waits for 0.2.1 or later. It has a window and an installer (Python is included), a
+choice of where your data lives with backup and restore, a checked upgrade from v0.1 with a way back, a setup for any country
+and profession, job sources shown with their terms, a shortlist with reasons, CV and cover-letter drafting from your recorded
+facts, a record of applications and outcomes, and optional AI advice that is off by default. It sends nothing and an approval
+counts only for exactly the package you reviewed.
 
-- a window and an installer, so Python is not needed;
-- a choice of where your data folder lives, with backup and restore;
-- an upgrade from v0.1 that makes a checked copy of your data first and asks before changing anything, and a way back: the installer keeps one checked copy of the program it replaces, and a rollback restores your pre-upgrade data into a new folder and the old program into another new folder, deleting nothing;
-- it works without any AI service; a model's advice stays optional;
-- a setup for any country and profession, not only the examples in v0.1;
-- job sources with their terms shown, public pages to open by hand where no program may read a source;
-- a shortlist that gives reasons, and requirements read from a posting and compared with your own facts;
-- CV and cover-letter drafting from your recorded facts, always with your approval before anything is used;
-- a record of your applications and outcomes.
+**Supported platform:** Windows 10 and 11, 64-bit. Linux and macOS: the command-line version only, tested by continuous
+integration but not used interactively.
 
-The safeguards of v0.1 are meant to stay: the program sends nothing, and an approval counts only for exactly the package you reviewed.
+**Where to get it:** the installer and its SHA-256 checksum are attached to the release page once the licence decision
+below is made. Until then the v0.2.0 source is not published; v0.1.0 stays available and stays MIT.
 
-The screenshots in [docs/screenshots](screenshots/README.md) show this unreleased build on fictional data. They do not show v0.1.0.
+The screenshots in [docs/screenshots](screenshots/README.md) show the release candidate on fictional data.
 
 ## How it has been tested
 
