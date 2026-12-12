@@ -144,6 +144,7 @@ def km_away(questions):
 
 
 NEAR_ENOUGH_KM = 100
+BEYOND_COMMUTE_KM = 300  # far beyond a daily journey: for someone who will not move, it goes below what can be reached
 
 
 def reach(result, profile, questions):
@@ -171,12 +172,14 @@ def reach(result, profile, questions):
         weigh.append((1, f"a {fit['seniority']} title; you have {mine}"))
     km = km_away(questions)
     if km and km >= NEAR_ENOUGH_KM and str(profile.get("location", {}).get("relocate", "")) == "no":
-        weigh.append((1, f"about {km:g} km from you, and you will not move"))
+        weigh.append((2 if km >= BEYOND_COMMUTE_KM else 1, f"about {km:g} km from you, and you will not move"))
     total = points + sum(p for p, _ in weigh)
     grade = ASIDE if level == relevance.UNRELATED else BEST if total == 0 else WORTH if total == 1 else STRETCH if total <= 3 else ASIDE
     good = []
     if fit.get("title_match"):
         good.append("its title matches one you look for")
+    if fit.get("early") and fit.get("entry") == "entry":
+        good.append("worded for people starting out, and you have under two years of experience")
     if level == relevance.ON:
         field = ", ".join(fit.get("fields", [])[:2])
         good.append("in your field" + (f" ({field})" if field else ""))
@@ -234,7 +237,7 @@ def _same_posting(item):
 
 def _order(item):
     parts = item["_parts"]
-    return (item["grade"], parts["away"], parts["named"], parts["asks"], parts["decision"], parts["review"],
+    return (item["grade"], parts["away"], parts["far"], parts["named"], parts["asks"], parts["decision"], parts["review"],
             parts["verification"], parts["lane"], parts["priority"], parts["skills"], parts["questions"], parts["age"], item["id"])
 
 
@@ -354,6 +357,8 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
         if duplicate["decision"] == duplicates.NEEDS_REVIEW:
             seen = ", ".join(str(e[0]) for e in duplicate["evidence"]) or duplicate.get("note", "")
             questions.append(f"You may have applied to this before ({seen}).")
+        remembered = standing_answers(profile)  # a question you answered "yes" once, for every posting that asks it
+        questions = [q for q in questions if not ((n := note_concept(q)) and remembered.get(n[0]) == "yes")]
         away = elsewhere(vacancy, profile)
         if away:
             questions.insert(0, f"Its location names {', '.join(away)}: not where you live or may work.")
@@ -404,7 +409,9 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
             weigh.append(f"asks you {asks} question(s)")
         if verification in (discovery.OPEN_NOW, discovery.OPEN_STALE):
             good.append(f"confirmed open on {entry.get('checked_on')}")
-        parts = {"unrelated": fit["level"] == relevance.UNRELATED, "named": not fit.get("title_match"), "away": bool(away), "asks": asks > 0,
+        parts = {"unrelated": fit["level"] == relevance.UNRELATED, "named": not fit.get("title_match"), "away": bool(away), "far": bool(km_away(questions) and km_away(questions) >= BEYOND_COMMUTE_KM and
+                                                   str(profile.get("location", {}).get("relocate", "")) == "no"),
+                 "asks": asks > 0,
                  "decision": result["decision"] != screening.ELIGIBLE,
                  "review": duplicate["decision"] == duplicates.NEEDS_REVIEW, "priority": -priority(result),
                  "verification": [discovery.OPEN_NOW, discovery.OPEN_STALE, discovery.UNVERIFIED,
@@ -447,6 +454,34 @@ _CONCEPTS = (
 )
 
 
+# Questions the screening asks about one posting in its own words, which come back for every posting of a kind: the
+# hours or time zone it names, a posting written in a language that is not on your profile, a remote job that does not
+# say where it may be done from. One answer settles them all ("note:..." groups; a "yes" is kept for later postings).
+_NOTES = (
+    (re.compile(r"^Working hours or time zone are specified"), lambda m: "note:hours",
+     lambda m: "Can you work the hours or time zone a posting names (for example an overlap with another continent)?"),
+    (re.compile(r"^The posting is written in ([\w-]+), which your profile does not list"),
+     lambda m: "note:language:" + m.group(1).casefold(), lambda m: f"Would you apply to postings written in {m.group(1)}?"),
+    (re.compile(r"^Remote, but the vacancy does not record from which countries"), lambda m: "note:remote-scope",
+     lambda m: "Would you apply to remote jobs that do not say which countries they may be done from?"),
+)
+
+
+def note_concept(text):
+    """-> (group id, question) for a screening question that comes back for many postings, else None."""
+    for pattern, key, question in _NOTES:
+        found = pattern.search(str(text))
+        if found:
+            return key(found), question(found)
+    return None
+
+
+def standing_answers(profile):
+    """-> {group id: answer} of the answers you gave once for every posting that asks the same."""
+    return {a.get("sentence"): a.get("answer") for a in (profile or {}).get("confirmed", [])
+            if a.get("employer") == STANDING and a.get("type") == "standing"}
+
+
 def concept_of(text):
     for key, question, pattern in _CONCEPTS:
         if re.search(pattern, str(text), re.I):
@@ -467,6 +502,11 @@ def confirmations(items, profile=None):
         if item.get("grade", 0) >= ASIDE:
             continue
         for text in item["questions_by_kind"]["answer"]:
+            note = note_concept(text)
+            if note:
+                entry = group(note[0], note[1], "note")
+                entry["ids"].append(item["id"])
+                continue
             found = _EMPLOYMENT_TYPE.search(text)
             if found:
                 kind = found.group(1).lower()
@@ -493,6 +533,8 @@ def confirmations(items, profile=None):
     for entry in groups.values():
         entry["ids"] = list(dict.fromkeys(entry["ids"]))
         entry["count"] = len(entry["ids"])
+        if entry["kind"] == "note" and entry["count"] < 2:
+            continue  # asked by one posting only: it stays with that posting
         if entry["kind"] == "requirement" and entry["id"].startswith("sentence:") and entry["count"] < 2:
             continue  # said once, by one employer: it stays with that posting
         entry["answered"] = standing.get(("standing", entry["id"]), "")

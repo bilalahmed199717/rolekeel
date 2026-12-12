@@ -116,7 +116,7 @@ def fuzzy_match(phrase, title):
     """Does a title that Rolekeel has no field words for name the wanted title by its letters? Every word of the wanted
     title must be in the posting's title, as it is or as a compound or a near spelling of it. A title Rolekeel can
     read is never judged this way: a shared English word says nothing."""
-    if occupations.families(title):
+    if occupations.core_families(title):  # English or German field words: judged by what they say
         return False
     words = plain(title).split()
     wanted = [w for w in plain(phrase).split() if w not in _FILL]

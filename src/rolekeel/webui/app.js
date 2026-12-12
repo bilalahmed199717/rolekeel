@@ -2639,7 +2639,7 @@ function guideNodes(guide) {
     + ". Type another under Profession to look at a different one."));
   if (guide.automatic.length) out.push(muted("Rolekeel can read for you: " + guide.automatic.map((a) => a.kind + (a.board ? " (" + a.board + ")" : "")).join(", ") + ". See \"Sources you could add\"."));
   else out.push(muted("No automatic source fits this country and profession. That is normal for health, teaching, trades and public sector work: the pages below are the way in."));
-  const line = (e) => [safeLink(e.url, e.name), " (" + e.kind + "). " + e.note + " Checked " + (e.checked || "never") + ": " + e.status_text + "."
+  const line = (e) => [safeLink(e.url, e.name), " (" + e.kind + (e.starting ? ", for people starting out" : "") + "). " + e.note + " Checked " + (e.checked || "never") + ": " + e.status_text + "."
     + (e.unconfirmed ? " Unconfirmed: " + e.unconfirmed : "")];
   let employers = null;
   for (const section of guide.sections) {

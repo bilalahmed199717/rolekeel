@@ -28,9 +28,13 @@ SHARE_POINTS = 60       # times the share of the posting's field words that are 
 OTHER_KIND_POINTS = 30  # a student job or internship you did not ask for, or the reverse
 
 
+ENTRY_POINTS = 12   # a posting worded for people starting out, for someone who is starting out
+
+
 def fit_points(fit):
     """One number for how close an answer of `relevance` is to you. It orders; it never excludes."""
-    return fit["score"] + SHARE_POINTS * fit.get("share", 0) - OTHER_KIND_POINTS * bool(fit.get("other_kind"))
+    return (fit["score"] + SHARE_POINTS * fit.get("share", 0) - OTHER_KIND_POINTS * bool(fit.get("other_kind"))
+            + ENTRY_POINTS * (fit.get("entry") == occupations.ENTRY and bool(fit.get("early"))))
 
 
 SENIOR = re.compile(r"\b(?:senior|sr\.?|staff|lead|principal|head of|director|manager(?:in)? of)\b|"
@@ -82,7 +86,7 @@ def shares_stem(titles, title):
     """-> the title you look for whose long word starts like a different long word of this title ("redovisningsekonom"
     and "redovisningskonsult"), or None. Only for a title in a language Rolekeel has no field words for: for one it can
     read, a shared English word ("engineer") says nothing."""
-    if occupations.families(title):
+    if occupations.core_families(title):
         return None  # a title Rolekeel can read is judged by what it says, never by letters it shares
     for target in titles:
         if title_words.fuzzy_match(target, title):  # compound or near spelling of the whole wanted title
@@ -109,6 +113,63 @@ def profile_families(profile, titles=()):
             (phrases if years >= 1 else some).append(area)
     mine = set().union(*map(occupations.families, phrases))
     return mine, set().union(*map(occupations.families, some)) - mine
+
+
+# ------------------------------------------------------------------------------------------------ people starting out
+EARLY_YEARS = 2  # under this many years of experience (or a current student) is "starting out"
+
+# wording that asks for a beginner, in the languages Rolekeel has wording packs for; read at the top of the posting
+_ENTRY_TEXT = re.compile(
+    r"entry[- ]level|\bgraduates?\b|new grads?|recent graduates?|early[- ]career|campus (?:hire|recruit)|"
+    r"no (?:prior |previous )?(?:work )?experience (?:is )?(?:required|needed|necessary)|without (?:prior )?experience|"
+    r"berufseinsteiger|berufsanfänger|absolvent|ohne berufserfahrung|keine (?:berufs)?erfahrung (?:erforderlich|nötig|notwendig)|"
+    r"nyexaminerad|ingen erfarenhet|utan erfarenhet|nybörjare|första jobb|kick-?starta din karriär|"
+    r"débutants? accepté|jeunes? diplômé|sans expérience|première expérience|"
+    r"sin experiencia|recién (?:graduad|titulad|egresad)|primer empleo|principiantes?|"
+    r"sem experiência|recém-formad|primeiro emprego|"
+    r"senza esperienza|neolaureat|neodiplomat|prima esperienza|"
+    r"geen ervaring|afgestudeerden?|\bstarters?\b|"
+    r"bez doświadczenia|absolwent|młodszy", re.I)
+_ENTRY_HEAD = 1500
+
+
+def early_career(profile):
+    """True for someone with under two years of experience, or a current student with none recorded."""
+    years = profile.get("years_experience")
+    if isinstance(years, (int, float)) and not isinstance(years, bool):
+        return float(years) < EARLY_YEARS
+    return str((profile.get("background") or {}).get("student") or "").casefold() == "yes"
+
+
+def entry_signal(title, description=""):
+    """-> "entry" (the title or the top of the posting asks for a beginner), "senior" (the title is senior) or ""."""
+    rank = occupations.seniority(title)
+    if rank in (occupations.SENIOR, occupations.EXECUTIVE):
+        return "senior"
+    if rank == occupations.ENTRY or _ENTRY_TEXT.search(f"{title}\n{str(description or '')[:_ENTRY_HEAD]}"):
+        return occupations.ENTRY
+    return ""
+
+
+_KIND_WORDS = re.compile(r"student[ -]?job|extra ?job|side ?job|summer job|casual|temp(?:orary)? (?:job|work)", re.I)
+
+
+def kind_of_job(titles, vacancy):
+    """-> the title you look for when it names a kind of job (a student job, a side job, part-time work ...) rather
+    than an occupation and this posting is that kind of job by its employment type or the top of its text, else ''.
+    A posting that states full-time work is not a part-time job whatever else it says."""
+    title, kind = str(vacancy.get("title") or ""), str(vacancy.get("employment_type") or "")
+    stated = boards.employment_kinds(title) | boards.employment_kinds(kind)
+    head = stated | boards.employment_kinds(str(vacancy.get("description") or "")[:700])
+    if "full-time" in stated:
+        return ""
+    for target in titles:
+        wanted = boards.employment_kinds(target) | ({"part-time"} if _KIND_WORDS.search(target) else set())
+        if _KIND_WORDS.search(target) and "student" in target.casefold():
+            wanted |= {"working-student"}
+        if wanted and (wanted & head or ("working-student" in head and "part-time" in wanted)):
+            return target
+    return ""
 
 
 def senior_title(title):
@@ -237,6 +298,21 @@ def relevance(vacancy, profile, titles=()):
         else:
             level = UNRELATED
             reasons.append(f"{source} is in another field: {', '.join(sorted(theirs)[:2])}")
+    early, signal = early_career(profile), entry_signal(title, vacancy.get("description"))
+    kind_target = "" if wanted else kind_of_job(titles, vacancy)
+    entry_degree = False
+    if early and signal == occupations.ENTRY and level in (UNRELATED, UNKNOWN) and not wanted and not stemmed:
+        starts = occupations.entry_families(mine | some)
+        if theirs & starts and mine:
+            level, entry_degree = ADJACENT, True
+            reasons.insert(0, "an entry-level role that people with your studies are commonly hired into: "
+                              + ", ".join(sorted(theirs & starts)[:2]))
+    if kind_target:
+        if level in (UNRELATED, UNKNOWN):
+            level = ADJACENT
+        reasons.insert(0, f"it is the kind of job you look for: {kind_target}")
+    if early and signal == occupations.ENTRY:
+        reasons.append("worded for people starting out; you have under two years of experience")
     other_kind = kind_mismatch(vacancy, profile)
     if mentioned:
         reasons.append("mentions " + ", ".join(mentioned[:5]))
@@ -250,4 +326,7 @@ def relevance(vacancy, profile, titles=()):
         reasons.append(other_kind)
     return {"level": level, "score": max(0, min(100, score)), "reasons": reasons, "seniority": rank,
             "seniority_gap": gap, "fields": sorted(theirs), "share": field_share(text, mine), "other_kind": other_kind,
-            "role": role_of(title), "role_gap": role_gap(title, profile, titles), "title_match": bool(wanted or stemmed)}
+            "role": role_of(title), "role_gap": role_gap(title, profile, titles), "title_match": bool(wanted or stemmed),
+            # what the starting-out reading found; left out when there is none, so that other people's answers are unchanged
+            **{k: v for k, v in (("entry", signal), ("early", early), ("entry_degree", entry_degree),
+                                 ("kind_target", bool(kind_target))) if v}}

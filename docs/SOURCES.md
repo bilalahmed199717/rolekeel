@@ -52,13 +52,25 @@ endpoint that day; "documented" means only the provider's pages were read.
 | Any hiring system not listed above (Workday, iCIMS, Taleo, BambooHR and others) | manual | recognised by address and answered with "use Import a posting" |
 
 Where no permitted automatic source exists (most health, teaching, trade, hospitality and public sector work), the
-**link catalogue** (`src/rolekeel/data/links.json`, 81 public pages in 45 countries: national employment services,
-public sector sites, professional registers, qualification recognition bodies, specialist boards) is shown on the Sources
-screen, in the guided setup and by `rolekeel guide` and `rolekeel links`. On 2026-12-11 each address was requested once
-(`scripts/check_links.py`): 66 answered; 6 refuse automatic requests (403 or similar) and 2 answer with a redirect
-that a plain request could not follow, 7 did not answer from the checking computer. Those 15 stay listed, marked as not
-confirmed. "Answered" means only that a page answered a plain request, not that it suits you or says anything about
-its terms: the entries were chosen from general knowledge of these institutions and their purpose text is ours.
+**link catalogue** (`src/rolekeel/data/links.json`, 133 public pages in 54 countries plus worldwide pages: national
+employment services, public sector sites, professional registers, qualification recognition bodies, specialist boards,
+and 14 pages for students, graduates and people starting out) is shown on the Sources screen, in the guided setup and by
+`rolekeel guide` and `rolekeel links`. Each address was requested once with `scripts/check_links.py` (on 2026-12-11, and
+on 2026-12-12 for the 14 new ones); the file records the date and what answered: 106 answered, 10 refuse automatic
+requests (403 or similar), 3 answer with an error or a redirect a plain request could not follow, 14 did not answer from
+the checking computer. Those 27 stay listed, marked as not confirmed. "Answered" means only that a page answered a plain
+request, not that it suits you or says anything about its terms: the entries were chosen from general knowledge of these
+institutions and their purpose text is ours.
+
+**Pages for people starting out (added 2026-12-12).** Entries with a `stage` list (`student`, `early-career`,
+`career-change`, `newcomer`) are shown, first after the pages of the person's own profession, only to someone whose
+profile says they are starting out (under two years of experience, or a current student); nobody else sees them. All are
+link only: no automatic reader was added, and none of these sites' terms were read. Of 35 addresses tried on
+2026-12-12, 14 answered or refused a plain request and were added (student and graduate boards for the UK, Germany,
+the Netherlands, Sweden, France, Nigeria and Kenya; Erasmus Intern; Irish careers information; UNHCR's pages on refugee
+livelihoods; Canada's refugee pages); 18 did not answer from the checking computer, 2 moved and 1 was gone, and those 21 were left out
+rather than listed unchecked (US, Australian, Indian, Brazilian, South African, Italian and several UK pages among them). The
+gaps are real: no verified page yet for career changers outside Ireland, none for students in the US or Australia.
 
 **What is verified live and what is documented only.** Live on 2026-12-11: Remotive and Remote OK answer in the shape
 the readers expect; the 66 catalogue addresses. Tests use fictional data shaped like those answers. Documented only

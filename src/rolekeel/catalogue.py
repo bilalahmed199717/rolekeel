@@ -9,7 +9,7 @@ import json
 import re
 from pathlib import Path
 
-from . import countries, discovery, occupations, places
+from . import countries, discovery, occupations, places, relevance
 from .schema import WorkspaceError
 
 DATA = Path(__file__).with_name("data") / "links.json"
@@ -198,7 +198,21 @@ def _abbreviations():
     return found
 
 
-def links(country="", profession="", titles=()):
+# Pages for people with little experience carry a "stage" list: "student", "early-career", "career-change" (for people
+# changing direction) and "newcomer" (schemes for refugees and people new to a country). They are shown only to a person
+# whose profile says they are starting out, and first.
+STAGES = ("student", "early-career", "career-change", "newcomer")
+
+
+def stage_of(profile):
+    """-> the stages that apply to this profile: empty for someone with two years of experience or more."""
+    if not relevance.early_career(profile or {}):
+        return set()
+    student = str(((profile or {}).get("background") or {}).get("student") or "").casefold() == "yes"
+    return set(STAGES) if student else set(STAGES) - {"student"}
+
+
+def links(country="", profession="", titles=(), stage=()):
     """-> entries for a country code (or "") and a profession group (or ""), the most specific first.
 
     Each: {id, name, url, kind, note, countries, professions, checked, status, status_text, specific}.
@@ -210,11 +224,14 @@ def links(country="", profession="", titles=()):
         found = group_of(group)
         group = found[0] if found else ""
     wanted = {group} if group and group != "any" else set(groups_of(titles))
-    result = []
+    stage, result = set(stage), []
     for entry in load():
         everywhere = "*" in entry["countries"]
         if code and not everywhere and code not in entry["countries"]:
             continue
+        starting = bool(entry.get("stage"))
+        if starting and not stage & set(entry["stage"]):
+            continue  # a page for people starting out is not shown to anyone else
         tags = _tags(entry)
         if not tags & (wanted | {"any"}):
             continue
@@ -222,10 +239,10 @@ def links(country="", profession="", titles=()):
         mine = bool(tags & wanted)
         if fit < 0 and mine and "any" not in tags:
             continue  # a register of another profession ("nurse") is not one for this one ("physician")
-        rank = (0 if mine else 1, -fit, _KIND_ORDER.get(entry["kind"], 6) if mine else 0,
+        rank = (0 if mine else 0.5 if starting else 1, -fit, _KIND_ORDER.get(entry["kind"], 6) if mine else 0,
                 1 if everywhere else 0, 0 if entry["kind"] != "specialist job board" else 1)
         result.append((rank, {**entry, "status_text": STATUS.get(entry.get("status", "").split(":")[0], "not checked"),
-                              "specific": mine}))
+                              "specific": mine, "starting": starting}))
     result.sort(key=lambda r: (r[0], r[1]["name"].casefold()))
     return [e for _, e in result]
 
@@ -346,15 +363,20 @@ def guide(ws, country="", profession="", titles_text=""):
         groups, read_from = inferred(ws)
         titles = titles or read_from
 
+    try:
+        stage = stage_of(ws.profile())
+    except (WorkspaceError, OSError, ValueError):
+        stage = set()
+
     def merged(code):
         """Every page for the country, those for the profession first (several professions: each one's pages first)."""
         seen, rows = set(), []
-        for found in [links(code, g, titles) for g in groups or [""]]:
+        for found in [links(code, g, titles, stage) for g in groups or [""]]:
             for e in found:
                 if e["id"] not in seen and "*" not in e["countries"]:
                     seen.add(e["id"])
                     rows.append(e)
-        rows.sort(key=lambda e: not e["specific"])
+        rows.sort(key=lambda e: (not e["specific"], not e["starting"]))
         return rows
 
     label = ", ".join(GROUPS[g][0] for g in groups if g in GROUPS) or "any occupation"
@@ -377,7 +399,7 @@ def guide(ws, country="", profession="", titles_text=""):
     # one block for what is not tied to a country: United Nations, research and aid boards ...
     world, seen = [], set()
     for g in groups or [""]:
-        for e in links("", g, titles):
+        for e in links("", g, titles, stage):
             if "*" in e["countries"] and e["id"] not in seen:
                 seen.add(e["id"])
                 world.append(e)

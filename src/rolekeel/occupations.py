@@ -136,6 +136,45 @@ FAMILIES = {
                     r"tax officer|finanzwirt|finanzamt|\bpolice\b|polizei|feuerwehr|fire ?fighter|civil servant"),
 }
 
+# The same families in the languages Rolekeel has wording packs for (Swedish, French, Spanish, Portuguese, Italian, Dutch,
+# Polish). Stems of the words a title or a study field uses; nothing here says a role is entry level or senior.
+_OTHER_LANGUAGES = {
+    FINANCE: r"ekonom|redovisning|bokföring|bokslut|reskontra|revisor|löneadministr|lönespecialist|"
+             r"comptab|trésorerie|gestionnaire de paie|fiscalit|contab|tesorer|nómina|finanzas|finanças|contabilidade|"
+             r"folha de pagamento|ragioneri|bilancio|tesoreria|boekhoud|debiteuren|crediteuren|financieel|loonadministr|"
+             r"księgow|rachunkow|finansow",
+    BUSINESS: r"civilekonom|företagsekonom|nationalekonom|gestion d.entreprise|économie|economía|administración de empresas|"
+              r"administração|economia\b|gestão|bedrijfskunde|bedrijfseconomie|ekonomia\b|zarządzanie",
+    OFFICE: r"administratör|kontorsassistent|administrativ|receptionist|assistant(?:e)? administratif|secrétaire|"
+            r"asistente administrativ|auxiliar administrativ|assistente administrativ|addett[oa] amministrativ|"
+            r"administratief medewerker|secretaresse|asystent(?:ka)? administracyjn|pracownik biurow",
+    HR: r"rekryter|personalsamordn|personaladministr|ressources humaines|recrutement|recursos humanos|selección de personal|"
+        r"risorse umane|selezione del personale|personeelszaken|werving|kadry|rekrutacj",
+    CUSTOMER: r"kundtjänst|kundservice|kundsupport|service client|relation client|atención al cliente|servicio al cliente|"
+              r"atendimento ao cliente|assistenza clienti|servizio clienti|klantenservice|klantenondersteuning|"
+              r"obsługa klienta|biuro obsługi",
+    SALES: r"försäljning|säljare|vendeur|ventas|vendedor|vendas|vendedor|venditore|verkoper|sprzedaż|sprzedawca",
+    MARKETING: r"marknadsför|marknadsföring|mercadeo|mercadotecnia|comunicación|comunicação|comunicazione|"
+               r"marketeer|komunikacja",
+    LOGISTICS: r"lagerarbet|lagermedarbet|plockare|truckförare|entrepôt|magasinier|almacén|almacenero|armazém|magazzin|"
+               r"magazijn|magazynier|logistyk|logística|logistica\b|logistiek",
+    RETAIL: r"butiksmedarbet|butiksbiträde|kassabiträde|caissier|vendeur en magasin|dependiente|cajero|operador de caixa|"
+            r"commesso|cassiere|kassamedewerker|winkelmedewerker|kasjer",
+    HOSPITALITY: r"restaurang|kock\b|servitör|servitris|diskare|städ(?:are|ning)|cuisinier|serveur|cocinero|camarero|"
+                 r"cozinheiro|garçom|cuoco|cameriere|kok\b|ober\b|kucharz|kelner",
+    EDUCATION: r"lärare|förskol|skolassistent|enseignant|professeur des écoles|profesor|maestro|professor\b|insegnante|"
+               r"leraar|docent\b|nauczyciel",
+    HEALTH: r"sjuksköterska|undersköterska|vårdbiträde|infirmi|aide-soignant|enfermer|auxiliar de enfermer|enfermeir|"
+            r"infermier|verpleeg|verzorgende|pielęgniarz|opiekun",
+    SOFTWARE: r"utvecklare|systemutveckl|développeur|desarrollador|programador|sviluppatore|ontwikkelaar|programista",
+    DRIVING: r"chaufför|förare\b|conducteur|chauffeur\b|conductor\b|motorista|autista|bestuurder|kierowca",
+}
+# FAMILIES (English and German) also reads whole postings for `relevance.field_share`; ALL_LANGUAGES reads a title or a
+# short phrase of yours. Stems of other languages are not counted in whole texts: a staffing advertisement that says
+# "rekrytering" is not an HR posting.
+ALL_LANGUAGES = {name: re.compile(f"{pattern.pattern}|(?i:{_OTHER_LANGUAGES[name]})") if name in _OTHER_LANGUAGES
+                 else pattern for name, pattern in FAMILIES.items()}
+
 # a title naming the first drops the others: they only describe where or how the work is done
 _OVERRIDES = (
     (HEALTH, (QUALITY, OFFICE, HOSPITALITY)),
@@ -209,10 +248,16 @@ def families(text):
     return set(_families(str(text or "")))
 
 
+def core_families(text):
+    """-> the families a title names in English or German only (not the stems of the other pack languages)."""
+    text = clean_title(str(text or ""))
+    return {name for name, pattern in FAMILIES.items() if pattern.search(text)}
+
+
 @functools.lru_cache(maxsize=4000)  # your own skills and areas are the same phrases for every posting
 def _families(text):
     text = clean_title(text)
-    found = {name for name, pattern in FAMILIES.items() if pattern.search(text)}
+    found = {name for name, pattern in ALL_LANGUAGES.items() if pattern.search(text)}
     for name, dropped in _OVERRIDES:
         if name in found:
             found.difference_update(dropped)
@@ -238,16 +283,42 @@ def neighbours(names):
     return {b for a, b in _NEIGHBOURS if a in names} | {a for a, b in _NEIGHBOURS if b in names}
 
 
+# What a degree or field of study leads to at the start: the families an employer commonly hires a graduate or a
+# student of that field into. Used only for someone with under two years of experience, and only together with an
+# entry-level wording; it widens what is taken in and never decides eligibility.
+_BUSINESS_START = {FINANCE, BUSINESS, OFFICE, HR, SALES, MARKETING, CUSTOMER, OPERATIONS, DATA, LOGISTICS}
+_ENTRY_FROM = {
+    FINANCE: _BUSINESS_START, BUSINESS: _BUSINESS_START, OPERATIONS: _BUSINESS_START, HR: {HR, OFFICE, CUSTOMER, BUSINESS},
+    SOFTWARE: {SOFTWARE, DATA, IT_OPS, BUSINESS}, DATA: {DATA, SOFTWARE, BUSINESS, FINANCE, IT_OPS},
+    IT_OPS: {IT_OPS, SOFTWARE, DATA, CUSTOMER}, MARKETING: {MARKETING, SALES, DESIGN, CUSTOMER, OFFICE, BUSINESS},
+    SALES: {SALES, MARKETING, CUSTOMER, BUSINESS, RETAIL}, CUSTOMER: {CUSTOMER, SALES, OFFICE, HR},
+    DESIGN: {DESIGN, MARKETING}, EDUCATION: {EDUCATION, CULTURE, OFFICE}, LAW: {LAW, OFFICE, PUBLIC, HR},
+    SCIENCE: {SCIENCE, QUALITY, DATA}, PUBLIC: {PUBLIC, OFFICE, FINANCE, LAW}, CULTURE: {CULTURE, EDUCATION, MARKETING, OFFICE},
+    LOGISTICS: {LOGISTICS, OFFICE, OPERATIONS, DRIVING}, HEALTH: {HEALTH},
+}
+
+
+def entry_families(names):
+    """The families a beginner in `names` is commonly hired into (including `names` themselves)."""
+    return set(names).union(*[_ENTRY_FROM.get(n, ()) for n in names])
+
+
 # ---------------------------------------------------------------- seniority
 
 ENTRY, MID, SENIOR, EXECUTIVE = "entry", "mid", "senior", "executive"
 _NEEDS = {SENIOR: 4, EXECUTIVE: 7}  # years below which such a title is usually out of reach
 _ENTRY = re.compile(r"junior|trainee|werkstudent|working student|praktik|\bintern(?:ship)?\b|studentische|ausbildung|"
-                    r"apprentice|\bazubi\b|graduate|entry[- ]level|einstieg|assistant|assistenz", re.I)
+                    r"apprentice|\bazubi\b|graduate|entry[- ]level|einstieg|assistant|assistenz|"
+                    r"assistent\b|berufseinsteiger|berufsanfänger|absolvent|nyexaminerad|nybörjare|studentjobb|sommarjobb|"
+                    r"débutant|jeune diplômé|stagiaire|alternan|apprenti|becari|principiante|recién graduado|estagiári|"
+                    r"estágio|jovem aprendiz|tirocin|neolaureat|apprendist|stagiair|afgestudeerd|stażyst|\bstaż\b|"
+                    r"praktykant|młodszy", re.I)
 _EITHER = re.compile(r"\(senior\)|junior\s*(?:/|or|oder|bis|-)\s*senior|all levels|alle level", re.I)
 _EXECUTIVE = re.compile(r"\bhead\b|\bdirector\b|\bprincipal\b|\bchief\b|\bvp\b|(?:abteilungs|bereichs)leit|"
-                        r"\bleitung\b|\bengineering manager\b", re.I)
-_SENIOR = re.compile(r"\bsenior\b|\bsr\b|\blead\b(?![- ]gen)|\bstaff\b|teamlead|team lead|(?<!beg)(?<!halb)leiter(?:in)?\b", re.I)
+                        r"\bleitung\b|\bengineering manager\b|direktör|\bdirecteur|\bdirectrice|\bdiretor|direttore|dyrektor|kierownik|"
+                        r"\bjefe de\b|\bgerente\b", re.I)
+_SENIOR = re.compile(r"\bsenior\b|\bsr\b|\blead\b(?![- ]gen)|\bstaff\b|teamlead|team lead|(?<!beg)(?<!halb)leiter(?:in)?\b|"
+                     r"\berfaren\b|\bervaren\b|sénior|sênior|expérimenté|\bconfirmé|doświadczon|\bstarszy\b|\besperto\b", re.I)
 
 
 def seniority(title):
