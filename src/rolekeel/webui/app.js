@@ -125,7 +125,22 @@ function otherDataFolderButton(then) {
   }, { class: "primary" }, "Choosing");
 }
 
+/* A message that tells you to open a screen gets the button for it. */
+const WAYS = [[/\bOpen CV\b/, "cv", "Open CV"], [/\bopen the profile\b|\bOpen Profile\b/i, "profile", "Open Profile"]];
+
 function fail(error) {
+  const way = error && !error.folder && WAYS.find(([pattern]) => pattern.test(error.message || ""));
+  if (way) {
+    const box = el("div", { class: "message error", role: "alert" },
+      el("span", { text: error.message }),
+      el("button", { type: "button", class: "primary", text: way[2], onclick: () => { box.remove(); go(way[1]); } }),
+      el("button", { type: "button", class: "quiet", text: "Close", "aria-label": "Close message", onclick: () => box.remove() }));
+    const area = $("messages");
+    for (const old of [...area.children]) if (old.textContent === box.textContent) old.remove();
+    area.append(box);
+    box.scrollIntoView({ block: "nearest" });
+    return;
+  }
   if (!error || !error.folder) return message((error && error.message) || String(error), "error");
   const box = el("div", { class: "message error", role: "alert" },
     el("span", { text: error.message }), otherDataFolderButton(),
@@ -672,7 +687,7 @@ function stepsCard(overview) {
     () => goButton("Start the guided setup", "welcome"),
     () => goButton("Add a job source", "sources"),
     () => overview.has_sources
-      ? actionButton("Find jobs now", () => startSearch(false), { class: "primary", disabled: searching() }, "Starting")
+      ? actionButton("Find new jobs", () => startSearch(false), { class: "primary", disabled: searching() }, "Starting")
       : goButton("Add a job by hand", "vacancies"),
     () => goButton("Open my vacancies", "vacancies"),
   ];
@@ -683,20 +698,24 @@ function stepsCard(overview) {
     ["Add your documents", "Open a job and add your CV, or draft one from your recorded facts."],
     ["Review, approve, send", "Check the package, approve it, then send the application yourself and record it."],
   ];
-  return el("section", { class: "card hint" }, el("h2", { text: "Getting started" }),
+  const card = el("section", { class: "card hint" }, el("h2", { text: "Getting started" }),
     el("ol", { class: "steps" }, steps.map(([title, help], i) => el("li", { class: i === current ? "current" : "" },
       el("div", null, el("strong", { text: title }), " ", done[i] ? badge("done", "done", "good") : null),
       el("div", { class: "muted", text: help }),
       i === current && actions[i] ? el("div", { class: "row" }, actions[i]()) : null))),
     el("button", { type: "button", class: "quiet", text: "Hide this", onclick: () => { localStorage.setItem(STEPS_KEY, "1"); refresh(); } }));
+  card.findInside = current === 2 && overview.has_sources; // the one search button is then in the card, not also above it
+  return card;
 }
 
 async function todayScreen(ctx) {
   const { overview } = ctx;
+  const steps = stepsCard(overview);
   const find = !overview.has_sources
     ? el("button", { type: "button", class: "primary", text: "Add job sources", onclick: () => go("sources") })
+    : steps?.findInside ? null // "Find new jobs" is then the button of the step below
     : actionButton("Find new jobs", () => startSearch(false), { class: "primary", disabled: searching() }, "Starting");
-  const out = [heading("Today", find), stepsCard(overview)];
+  const out = [heading("Today", find), steps];
 
   if (!overview.profile_filled && overview.demo) {
     out.push(el("p", null, link("profile", "Fill in the profile"), "."));
@@ -864,11 +883,13 @@ function addJobForm(open) {
     for (const key of Object.keys(f)) if (found.fields[key]) f[key].value = found.fields[key];
     carried = Object.fromEntries(["salary", "employment_type", "requisition_id"].filter((k) => found.fields[k]).map((k) => [k, found.fields[k]]));
     readNote.textContent = (found.source === "json-ld" ? "Read from the page's structured job data. " : "Read as plain text; check every field. ")
+      + (found.suggested?.fields?.length ? "Suggested from the line \"" + found.suggested.line + "\": " + found.suggested.fields.join(" and ") + ". Check "
+        + (found.suggested.fields.length > 1 ? "them" : "it") + " and change what is wrong. " : "")
       + (found.missing.length ? "Still to fill in: " + found.missing.join(", ") + ". " : "")
       + (found.several.length ? "The page holds " + plural(found.several.length, "more posting") + ": " + found.several.slice(0, 3).join("; ") + ". " : "")
       + (found.duplicate ? "It looks like a job you already have: " + found.duplicate.title + ", " + found.duplicate.company + "." : "");
   }, null, "Reading");
-  const importer = el("details", null, el("summary", { text: "Import a posting from text, a saved page or an address" }),
+  const importer = el("details", { open: true }, el("summary", { text: "Import a posting from text, a saved page or an address" }),
     muted("Rolekeel looks for the job data many employers publish in the page (schema.org JobPosting). Without it, it takes the text. You check and complete the form below, then add the job."),
     el("div", { class: "fields" }, field("Pasted text or page source", pasted, "", "full"),
       field("Or a saved page or text file", pageFile), field("Or an address you have open in your browser", pageAddress, "Optional, and the least private way: pasting needs no request.")),
@@ -1448,6 +1469,7 @@ async function reviewScreen(ctx) {
   } else if (r.blockers.length) {
     out.push(el("section", { class: "card caution" }, el("h2", { text: "This package cannot be approved yet" }),
       list(plainAll(r.blockers)),
+      r.blockers.some(OWN_WORDS_PROBLEM) ? letterPlaces(id, onDirty) : null,
       el("div", { class: "row" },
         el("button", { type: "button", class: "primary", text: "Back to the vacancy", onclick: () => go(vacancyRoute(id)) }),
         r.blockers.some((b) => /profile/i.test(b)) ? el("button", { type: "button", text: "Open Profile", onclick: () => go("profile") }) : null)));
@@ -1504,6 +1526,37 @@ function motivationPanel() {
     muted("A letter cannot say why you want this job: only you can. Save paragraphs once; the best fit is offered, unchanged, in the marked place of a letter, and the letter still needs your decision for each application."), host);
   box.addEventListener("toggle", async () => { if (box.open && !host.childElementCount) draw(state.motivation || (await api("/api/motivation", { action: "list" })).paragraphs); });
   return box;
+}
+
+/* The marked places of a drafted cover letter, written here instead of in Word. Your words go into the letter exactly as you
+   type them; the mark goes only when you press the button that says they are yours. A saved paragraph is offered, editable. */
+const OWN_WORDS_PROBLEM = (p) => p.includes("cover-letter-draft.docx") && p.includes("[Your own words");
+
+function letterPlaces(id, onDirty) {
+  const host = el("div", { class: "stack" });
+  const fields = [];
+  const draw = (r) => {
+    fields.length = 0;
+    host.replaceChildren(...(r.places.length ? [el("h3", { text: "Your own words in the cover letter" }),
+      muted("Only you can say why you want this job. Write it here; it goes into the letter exactly as you type it. Nothing is written for you.")] : []),
+      ...r.places.map((p) => {
+        const text = el("textarea", { rows: "6", maxlength: "3000", value: p.suggested, "aria-label": p.mark });
+        fields.push({ text, start: p.suggested });
+        return el("div", { class: "stack" },
+          el("p", { class: "wrap caution-text", text: p.mark }),
+          p.suggested ? muted("Your saved paragraph is shown below. Change it for this employer if you like.") : null,
+          text,
+          actionButton(p.suggested ? "These are my words: remove the mark" : "Put my words in the letter", async () => {
+            const done = await api("/api/vacancy/letter-place", { id, index: p.index, text: text.value });
+            fields.length = 0;
+            message(done.places.length ? "Saved in the letter. " + plural(done.places.length, "place") + " still marked." : "Saved in the letter. The mark is gone.");
+            await refresh();
+          }, { class: "primary" }, "Saving"));
+      }));
+  };
+  api("/api/vacancy/letter-places?id=" + encodeURIComponent(id)).then(draw).catch(() => {});
+  if (onDirty) onDirty(() => fields.some((f) => f.text.value.trim() && f.text.value !== f.start));
+  return host;
 }
 
 function draftCard(id, files, problems) {
@@ -1577,8 +1630,8 @@ function draftCard(id, files, problems) {
     el("div", { class: "row" }, make("cv", "a CV", "cv-draft.docx", "/api/vacancy/cv"),
       make("letter", "a cover letter", "cover-letter-draft.docx", "/api/vacancy/letter"),
       has("cv-draft.docx") || has("cover-letter-draft.docx") ? folderButton(id) : null),
-    problems.some((p) => p.includes("cover-letter-draft.docx") && p.includes("[Your own words"))
-      ? muted("The cover letter has marked places for your own words. Fill them in Word, save, then press \"Check the documents again\". A suggestion from your saved paragraphs stays marked until you delete the mark.") : null,
+    problems.some(OWN_WORDS_PROBLEM) ? [muted("The cover letter has marked places for your own words. Write them below, or in Word and then press \"Check the documents again\". A suggestion from your saved paragraphs stays marked until you confirm it."),
+      letterPlaces(id)] : null,
     motivationPanel(),
     has("cv-draft.docx") ? shown(state.drafts.get(key("cv"))) : null,
     has("cover-letter-draft.docx") ? shown(state.drafts.get(key("letter"))) : null);
@@ -3082,21 +3135,25 @@ async function dataScreen() {
       planBox),
     card("Back up",
       el("p", { text: "Writes everything in your data folder into one .zip file. Keep it somewhere safe: it holds your personal data and is not encrypted." }),
-      chosenLine("Backups go to", picked.backup),
-      el("div", { class: "row" }, choose("Choose backup folder", "backup"),
+      chosenLine("Backups go to", picked.backup || s.backup_default),
+      picked.backup || s.backup_default_exists ? null : muted("Rolekeel creates this folder when you press Back up now, after asking once."),
+      el("div", { class: "row" }, choose(picked.backup ? "Choose another backup folder" : "Choose backup folder", "backup"),
         actionButton("Back up now", async () => {
-          const r = await api("/api/storage/backup", {});
+          const r = await (picked.backup || s.backup_default_exists ? api("/api/storage/backup", {}) : askServer("/api/storage/backup"));
           await changed("Backup saved: " + r.saved);
-        }, { class: "primary", disabled: !picked.backup }, "Backing up"))),
+        }, { class: "primary" }, "Backing up"))),
     card("Restore",
-      el("p", { text: "Unpacks a backup into a new or empty folder and switches to it. Nothing in your current folder is changed." }),
-      chosenLine("Backup file", picked["restore-file"]), chosenLine("Restore into", picked["restore-folder"]),
-      el("div", { class: "row" }, choose("Choose backup file", "restore-file"), choose("Choose empty folder", "restore-folder"),
+      el("p", { text: "Unpacks a backup into a new folder and switches to it. Nothing in your current folder is changed." }),
+      chosenLine("Backup file", picked["restore-file"]),
+      chosenLine("Restore into", picked["restore-folder"] || (picked["restore-file"] ? s.restore_default + " (a new folder, made by the restore)" : "")),
+      el("div", { class: "row" }, choose("Choose backup file", "restore-file"),
         actionButton("Restore", async () => {
           const r = await askServer("/api/storage/restore");
           otherFolder();
           await changed("Restored. Rolekeel now uses " + r.data + ". " + (r.schedule || ""));
-        }, { disabled: !(picked["restore-file"] && picked["restore-folder"]) }, "Restoring"))),
+        }, { class: picked["restore-file"] ? "primary" : "", disabled: !picked["restore-file"] }, "Restoring"),
+        el("details", null, el("summary", { text: "Restore into a different folder" }),
+          el("div", { class: "row" }, choose("Choose empty folder", "restore-folder"))))),
     card("Copies for you",
       el("p", { text: "A folder of your choice for exports, for example your applications as a spreadsheet." }),
       chosenLine("Export folder", s.export_folder),

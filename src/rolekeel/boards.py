@@ -18,6 +18,8 @@ import html
 import http.client
 import json
 import re
+import socket
+import ssl
 import threading
 import time
 import urllib.error
@@ -409,6 +411,25 @@ def _wait_turn(url):
         time.sleep(at - now)
 
 
+def _plain_network(error):
+    """What a failed request means, in words (never "[WinError 10061] ..."): it did not get through, so nothing was read."""
+    reason = getattr(error, "reason", error)
+    text = str(reason).lower()
+    if isinstance(reason, socket.gaierror) or "getaddrinfo" in text or "name or service" in text or "11001" in text:
+        return "no internet connection, or the address does not exist"
+    if isinstance(reason, (TimeoutError, socket.timeout)) or "timed out" in text:
+        return "the site took too long to answer"
+    if isinstance(reason, ConnectionRefusedError) or "10061" in text or "refused" in text:
+        return "the site did not accept the connection"
+    if isinstance(reason, ssl.SSLError) or "certificate" in text or "ssl" in text:
+        return "a secure connection to the site could not be made"
+    if isinstance(reason, ConnectionError) or "10054" in text or "10053" in text:
+        return "the connection was interrupted"
+    if isinstance(error, (http.client.HTTPException, ValueError)):
+        return "the site's answer could not be understood"
+    return "the site did not answer"
+
+
 def download(url, timeout=30):
     if not url.startswith("https://"):
         raise WorkspaceError("Sources are read over https only.")
@@ -425,7 +446,8 @@ def download(url, timeout=30):
         raise SourceError(f"The source answered {error.code}" + (f" (retry after {wait} s)." if wait else "."), kind,
                           int(wait) if str(wait or "").isdigit() else 0)
     except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError) as error:
-        raise SourceError(f"Could not read the source: {getattr(error, 'reason', error)}")
+        raise SourceError(f"Could not read the source: {_plain_network(error)}. Check your internet connection, "
+                          "then try again later.")
     if len(data) > _LARGEST:
         raise SourceError("The source's answer is implausibly large.")
     return data
