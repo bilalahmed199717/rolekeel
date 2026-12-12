@@ -10,6 +10,7 @@ import os
 import shutil
 import sys
 import zipfile
+import zlib
 from datetime import datetime
 from pathlib import Path
 
@@ -204,6 +205,42 @@ def _stamped(folder, stem, suffix, now=None):
     return path
 
 
+def _documents():
+    """The person's Documents folder (Windows may have moved it, for example into OneDrive); inside a test sandbox, a folder in it."""
+    box = sandbox.root()
+    if box is not None:
+        return box / "Documents"
+    if os.name == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+            guid = ctypes.create_string_buffer(16)
+            ctypes.windll.ole32.CLSIDFromString("{FDD39AD0-238F-46AF-ADB4-6C85480369C7}", guid)
+            out = ctypes.c_wchar_p()
+            if ctypes.windll.shell32.SHGetKnownFolderPath(guid, 0, None, ctypes.byref(out)) == 0 and out.value:
+                found = Path(out.value)
+                ctypes.windll.ole32.CoTaskMemFree(out)
+                return found
+        except (AttributeError, OSError, ValueError):
+            pass
+    return Path.home() / "Documents"
+
+
+def default_backup_folder():
+    """Where a first backup goes when nothing else was chosen: Documents\\Rolekeel backups. Only named here; made when a backup is written."""
+    return _documents() / "Rolekeel backups"
+
+
+def default_restore_folder(ws, now=None):
+    """A new folder beside the current data folder for a restore when none was chosen; one that does not exist yet."""
+    base = f"{ws.root.name}-restored-{(now or datetime.now()):%Y-%m-%d}"
+    path, number = ws.root.parent / base, 1
+    while path.exists():
+        number += 1
+        path = ws.root.parent / f"{base}-{number}"
+    return path
+
+
 def check_backup_folder(ws, destination):
     folder = check_folder(destination)
     if _inside(folder, ws.root.resolve()):
@@ -236,6 +273,11 @@ def backup(ws, destination):
     return target
 
 
+DAMAGED_BACKUP = ("This looks like a Rolekeel backup, but the file is damaged: it is incomplete or was changed after it "
+                  "was saved (for example a download or copy that stopped early). Copy it again from where you kept it, "
+                  "or choose an earlier backup. Nothing was changed.")
+
+
 def check_backup_file(archive_path):
     """Refuse early a file that is not a zip (a PDF, a picture ...), before anything else is asked of it."""
     sandbox.check(archive_path, "That backup file")
@@ -244,9 +286,19 @@ def check_backup_file(archive_path):
             signature = handle.read(4)
     except OSError as error:
         raise WorkspaceError(f"That backup file could not be read: {error.strerror or error}")
-    if signature not in (b"PK\x03\x04", b"PK\x05\x06") or not zipfile.is_zipfile(archive_path):
+    if signature not in (b"PK\x03\x04", b"PK\x05\x06"):
         raise WorkspaceError("That is not a Rolekeel backup. Choose the .zip file that Rolekeel saved "
                              "(its name starts with rolekeel-backup).")
+    try:
+        with zipfile.ZipFile(archive_path) as archive:
+            names = set(archive.namelist())
+    except OSError as error:
+        raise WorkspaceError(f"That backup file could not be read: {error.strerror or error}")
+    except (zipfile.BadZipFile, ValueError, EOFError, NotImplementedError, zlib.error):
+        raise WorkspaceError(DAMAGED_BACKUP)
+    if _MANIFEST not in names or "workspace.json" not in names:
+        raise WorkspaceError("That .zip file is not a Rolekeel backup: it is a different kind of archive. Choose the file "
+                             "Rolekeel saved (its name starts with rolekeel-backup).")
 
 
 def restore(archive_path, destination, current=None):
@@ -279,7 +331,10 @@ def restore(archive_path, destination, current=None):
                 files.append(out)
                 with archive.open(entry) as source, open(out, "xb") as sink:
                     shutil.copyfileobj(source, sink)
-    except (OSError, ValueError, zipfile.BadZipFile) as error:
+    except (zipfile.BadZipFile, EOFError, zlib.error) as error:
+        _undo(files, folders)
+        raise WorkspaceError(DAMAGED_BACKUP)
+    except (OSError, ValueError) as error:
         _undo(files, folders)
         raise WorkspaceError(f"The backup could not be restored: {error}")
     for name in ("vacancies", "documents", "assessments", "prompts"):

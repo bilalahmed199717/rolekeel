@@ -25,7 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from . import appstate, approvals, boards, letters, storage, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
+from . import appstate, approvals, boards, letterplaces, letters, storage, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
 from .schema import WorkspaceError
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
@@ -50,6 +50,7 @@ GET = {
     "/api/vacancies": lambda ws, q: service.vacancies(ws),
     "/api/vacancy": lambda ws, q: service.vacancy_detail(ws, q.get("id", "")),
     "/api/vacancy/review": lambda ws, q: service.approval_review(ws, q.get("id", "")),
+    "/api/vacancy/letter-places": lambda ws, q: letterplaces.places(ws, q.get("id", "")),
     "/api/documents/options": lambda ws, q: service.document_options(ws, q.get("id", "")),
     "/api/applications": lambda ws, q: service.applications(ws),
     "/api/stats": lambda ws, q: service.statistics(ws),
@@ -254,6 +255,7 @@ POST = {
     "/api/facts/evidence": lambda ws, b: forms.add_evidence(ws, b.get("name"), b.get("content")),
     "/api/vacancy/edit": lambda ws, b: forms.edit_vacancy(ws, str(b.get("id", "")), b),
     "/api/vacancy/restore": lambda ws, b: discovery.restore(ws, str(b.get("id", ""))) or {},
+    "/api/vacancy/letter-place": lambda ws, b: letterplaces.fill(ws, str(b.get("id", "")), b.get("index"), b.get("text")),
 }
 
 

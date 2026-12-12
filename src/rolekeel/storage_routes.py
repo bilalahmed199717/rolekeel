@@ -21,7 +21,10 @@ def state(server):
     files = list(datafolder._files(ws.root))
     return {"data": str(ws.root), "export_folder": saved.get("export_folder", ""), "files": len(files),
             "bytes": sum(p.stat().st_size for p, _ in files), "can_choose": server.pick is not None,
-            "picked": {k: str(v) for k, v in server.picked.items()}}
+            "picked": {k: str(v) for k, v in server.picked.items()},
+            "backup_default": str(datafolder.default_backup_folder()),
+            "backup_default_exists": datafolder.default_backup_folder().is_dir(),
+            "restore_default": str(datafolder.default_restore_folder(ws))}
 
 
 def _picked(server, purpose):
@@ -98,14 +101,26 @@ def move(server, body):
 
 
 def backup(server, body):
+    """A backup into the chosen folder, or into the default one (Documents\\Rolekeel backups), which is only made now. The
+    default is never taken from the request; the first time it is made, a system box asks first."""
+    chosen = server.picked.get("backup")
+    if chosen is None:
+        chosen = sandbox.check(datafolder.default_backup_folder(), "The backup folder")
+        datafolder.check_backup_folder(server.workspace, chosen)
+        if not Path(chosen).is_dir():
+            synced = "\n\nThis folder is inside OneDrive, which copies it to the internet." if "onedrive" in str(chosen).casefold() else ""
+            _confirm(server, f"Create the folder\n{chosen}\nand save a backup of your data there?\n\nThe backup is one .zip file "
+                             f"with your personal data. It is not encrypted.{synced}")
     with server.writing:
-        target = datafolder.backup(server.workspace, _picked(server, "backup"))
+        target = datafolder.backup(server.workspace, chosen)
     return {"saved": str(target)}
 
 
 def restore(server, body):
     _idle(server)
-    source, target = _picked(server, "restore-file"), _picked(server, "restore-folder")
+    source = _picked(server, "restore-file")
+    target = server.picked.get("restore-folder") or datafolder.default_restore_folder(server.workspace)
+    sandbox.check(target, "The restore folder")
     _confirm(server, f"Restore the backup into\n{target}\nand use that folder from now on?\n\n"
                      "Your current folder is kept unchanged.")
     with server.writing:

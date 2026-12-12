@@ -58,6 +58,33 @@ def already_running():
     return ctypes.get_last_error() == 183  # ERROR_ALREADY_EXISTS
 
 
+def bring_forward(user, window, thread=lambda: 0):
+    """Show a window that is minimised or hidden and put it in front. Windows lets only the program in front take the
+    front, so when that is refused the window is attached to the input of the one that has it for a moment; if even that
+    fails, its taskbar button flashes, so a second start is never silent. -> True when it is in front."""
+    if user.IsIconic(window):
+        user.ShowWindow(window, 9)  # SW_RESTORE
+    elif not user.IsWindowVisible(window):
+        user.ShowWindow(window, 5)  # SW_SHOW
+    user.SetForegroundWindow(window)
+    if user.GetForegroundWindow() == window:
+        return True
+    front = user.GetForegroundWindow()
+    theirs = user.GetWindowThreadProcessId(front, None) if front else 0
+    ours = thread()
+    attached = bool(theirs and ours and theirs != ours and user.AttachThreadInput(ours, theirs, True))
+    try:
+        user.BringWindowToTop(window)
+        user.SetForegroundWindow(window)
+    finally:
+        if attached:
+            user.AttachThreadInput(ours, theirs, False)
+    if user.GetForegroundWindow() == window:
+        return True
+    user.FlashWindow(window, True)
+    return False
+
+
 def show_existing():
     """Bring the running window forward -> "" when that worked, else why not (no window, or one that does not answer)."""
     import ctypes
@@ -67,10 +94,8 @@ def show_existing():
         return "its window could not be found"
     if user.IsHungAppWindow(found):
         return "its window is not responding"
-    if user.IsIconic(found):
-        user.ShowWindow(found, 9)  # SW_RESTORE
-    user.SetForegroundWindow(found)
-    return ""
+    bring_forward(user, found, ctypes.windll.kernel32.GetCurrentThreadId)
+    return ""  # a window the system would not put in front is restored and flashes in the taskbar
 
 
 def tell_second_start(why):

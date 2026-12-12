@@ -173,6 +173,53 @@ def _unlabelled_place(lines):
     return "", ""
 
 
+# company names end in their legal form, in every country of the language packs; without one nothing is taken
+_LEGAL = (r"GmbH(?:\s*&\s*Co\.?\s*KG)?|gGmbH|mbH|AG|SE|KGaA|KG|OHG|UG(?:\s*\(haftungsbeschr[aä]nkt\))?|e\.\s?V\.?|eG|"
+          r"Ltd\.?|Limited|LLC|LLP|L\.L\.C\.|Inc\.?|Incorporated|Corp\.?|Corporation|PLC|plc|Co\.|"
+          r"S\.A\.S\.?|S\.A\.R\.L\.?|SARL|SAS|SA|S\.A\.|S\.L\.U?\.?|SLU|SL|S\.r\.l\.?|Srl|S\.p\.A\.?|SpA|Ltda\.?|"
+          r"B\.V\.?|BV|N\.V\.?|NV|AB|ApS|A/S|Oy|Oyj|ASA|AS|Sp\.\s?z\s?o\.o\.?|Pty\.?\s*Ltd\.?|S\.A\.U\.?")
+_COMPANY = re.compile(rf"^(?P<name>[^,;|·•\d][^,;|·•]{{1,70}}?\s(?:{_LEGAL}))$")
+_AT = re.compile(r"\s(?:bei|at|chez|presso|bij|hos|@)\s+(?P<rest>\S.*)$", re.I)
+_CITY_AFTER = re.compile(r"^(?:in|à|en|em|te)\s+", re.I)
+
+
+def _known_town(text):
+    """The town written in `text`, when the bundled list of towns knows it (so "Berlin", never "Team Berlin Nord")."""
+    piece = str(text or "").strip(" ,;.")
+    if not piece or len(piece) > 40 or len(piece.split()) > 4 or re.search(r"\d|@|https?:", piece):
+        return ""
+    found = places.resolve(piece)
+    return piece if len(found) == 1 and found[0]["known_in"] else ""
+
+
+def header_guess(lines):
+    """-> {"company", "location", "country", "line"} read from an unlabelled header line such as "Acme Solutions GmbH, Berlin"
+    or "Sales Manager at Acme Ltd - Manchester". A company is only taken when it ends in a legal form (GmbH, Ltd, S.L. ...),
+    a town only when it is a known town. What is found is offered for you to check; nothing is taken from a body sentence."""
+    for line in lines[:8]:
+        if len(line) > 140 or line.endswith((".", ":", "!", "?")):
+            continue
+        at = _AT.search(line)
+        head = at.group("rest") if at else line
+        pieces = [p.strip(" ,;") for p in re.split(r"\s[·•|]\s|\s[-\u2013\u2014]\s|,\s*(?=\S)|\t|\s{3,}", head) if p.strip(" ,;")]
+        for i, piece in enumerate(pieces):
+            inline = re.match(rf"^(?P<c>.+?\s(?:{_LEGAL}))\s+(?P<t>(?:in|à|en|em|te)\s+\S.*)$", piece)
+            match = _COMPANY.match(inline.group("c") if inline else piece)
+            if not match:
+                continue
+            company = match.group("name").strip()
+            after = inline.group("t") if inline else pieces[i + 1] if i + 1 < len(pieces) else ""
+            town = _known_town(_CITY_AFTER.sub("", after))
+            out = {"company": company, "line": line}
+            if town:
+                out["location"] = town
+                country = country_of(", ".join(pieces[i + 1:i + 3])) if not inline and len(pieces) > i + 2 else ""
+                if country:
+                    out["country"] = country
+            return out
+    return {}
+
+
 def from_text(text, url=""):
     """Plain text of a posting -> the fields it states. Labelled lines ("Company: ...") are read, nothing is guessed."""
     lines = [line.strip() for line in str(text).splitlines() if line.strip()]
@@ -193,6 +240,14 @@ def from_text(text, url=""):
         job["location"], country = _unlabelled_place([l for l in lines if not labelled.match(l)])
     if country:
         job["country"] = country
+    guess = header_guess([l for l in lines if not labelled.match(l)]) if not job.get("company") or not job.get("location") else {}
+    taken = []
+    for key in ("company", "location", "country"):
+        if guess.get(key) and not job.get(key):
+            job[key] = guess[key]
+            taken.append(key)
+    if taken:
+        job["_suggested"] = {"fields": [k for k in taken if k != "country"] or taken, "line": guess["line"][:140]}
     if url:
         job["url"] = url
     else:  # only an address the text itself labels as the posting's ("Link: https://...", "Apply: ..."), never a stray one
@@ -256,5 +311,6 @@ def read(text="", url="", page_file=None, get=None):
     found = from_page(text, url) if looks_like_page(text) else {"fields": from_text(text, url), "source": "text",
                                                                   "several": []}
     found["how"] = how
+    found["suggested"] = found["fields"].pop("_suggested", None) or {}
     found["missing"] = [k for k in ("company", "title", "description") if not found["fields"].get(k)]
     return found
