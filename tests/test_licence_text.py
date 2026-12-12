@@ -8,7 +8,7 @@ from pathlib import Path
 import helpers  # noqa: F401  (puts src on the path)
 
 REPO = Path(__file__).resolve().parents[1]
-LICENCE = REPO / "src" / "rolekeel" / "legal" / "COMMUNITY-LICENCE-0.3-DRAFT.txt"
+LICENCE = REPO / "src" / "rolekeel" / "legal" / "COMMUNITY-LICENCE-0.4-DRAFT.txt"
 
 
 def load_script():
@@ -42,10 +42,17 @@ class LicenceText(unittest.TestCase):
         self.assertEqual(script.digest(script.REFERENCE),
                          "c0ea4a896d2c8c394b29f9427589996db826cd501c512279ff0ed3ef48fabbe5")
 
+    def test_organisations_need_permission_and_the_individual_boundary_is_stated(self):
+        text = " ".join(LICENCE.read_text(encoding="utf-8").split())
+        for needle in ("Version 0.4-draft", "Organisational use", "own device and account", "outside any task for the organization",
+                       "does not accept outside code", "not in organisational use", "unofficial, changed version"):
+            self.assertIn(needle, text)
+        self.assertNotIn("An organization named", text)
+
     def test_the_draft_stays_marked_and_keeps_the_boundary_and_the_policy(self):
         text = " ".join(LICENCE.read_text(encoding="utf-8").split())
         for needle in ("DRAFT - NOT LEGALLY REVIEWED - NOT IN FORCE", "is NOT licensed under MIT", "8e7b8e3", "v0.1.0",
-                       "Microsoft Distributable Code", "CLA.md", "friend or relative", "Excluded Use",
+                       "Microsoft Distributable Code", "CLA.md", "friend or relative", "written permission", "Excluded Use",
                        "source-available, not open source"):
             self.assertIn(needle, text)
         self.assertNotRegex(text, r"\b(Strasse|Straße|street|Str\.)\b")

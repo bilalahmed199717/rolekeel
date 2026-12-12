@@ -1,3 +1,8 @@
+> **Rolekeel does not accept outside code, documentation or data contributions yet.** Pull requests from outside
+> contributors will be closed politely, without a review of their merits. Please open an issue instead (bug report,
+> feature request, source report or licence question). The contributor agreement (CLA.md) is a draft and not in use.
+> This template is for the owner's own changes.
+
 ## What and why
 
 <!-- One or two sentences. Link the issue if there is one. -->

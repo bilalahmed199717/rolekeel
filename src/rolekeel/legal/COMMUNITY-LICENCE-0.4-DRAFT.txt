@@ -1,5 +1,5 @@
 ROLEKEEL COMMUNITY LICENCE
-Version 0.3-draft
+Version 0.4-draft
 
 *** DRAFT - NOT LEGALLY REVIEWED - NOT IN FORCE ***
 
@@ -11,13 +11,17 @@ Rolekeel after that boundary is NOT licensed under MIT. It is source-available, 
 Required Notice: Copyright (c) 2026 Bilal Ahmed Khanzada (https://github.com/bilalahmed199717/rolekeel)
 
 IN SHORT (the licence text below decides, not this summary)
-  - Free for you, a person, for your own job search and career, including earning a salary from the job you find, and for
-    unpaid help you give a friend or relative with theirs.
-  - Free to study, improve, change and share, for these purposes and without charge. A changed version must say that it
-    is changed and must not pose as the official Rolekeel.
-  - Written permission from the owner is needed for: recruitment, staffing, placement or career services run for or by an
-    organisation (a school, university, public body or charity too), selling, renting or sublicensing, paid or commercial
-    hosting, and any other commercial exploitation. Commercial licences stay possible, as a separate agreement.
+  - Free for you, an individual, anywhere in the world, for your own job search and career, including earning a salary from
+    the job you find, and for unpaid help you give other individuals (friends, relatives and others) outside any organisation.
+  - Organisations need the owner's written permission, also for their own internal use: a company, agency, school,
+    university, public body, charity or any other institution. An employee or student who uses it only for their OWN job
+    search or career, on their own device and account, outside any task for the organisation, is an individual using it
+    personally and needs no permission. A careers office that runs Rolekeel for its students does.
+  - Free to study, improve and share for non-commercial purposes. A changed version must say that it is an unofficial,
+    changed version and must not pose as the official Rolekeel.
+  - Written permission from the owner is also needed for recruitment, staffing, placement or career services, selling,
+    renting or sublicensing, paid or commercial hosting, and any other commercial exploitation. Commercial licences stay
+    possible, as a separate agreement.
   - No account, no licence key, no activation, no tracking.
   - Third-party components keep their own licences. MIT rights already granted are never withdrawn.
 
@@ -36,13 +40,13 @@ MODIFICATIONS TO THE STANDARD BASE TEXT
   M2   CHANGED  Distribution License             Copies only for a permitted purpose and free of charge; the standard text has no purpose limit here.
   M3   ADDED    Distribution License             Each recipient gets a licence directly from the licensor, because licensees cannot sublicense.
   M4   DELETED  Notices                          The example notice of another party; the real notice is the Required Notice line at the top.
-  M5   ADDED    Changes and New Works License    Changed versions must be marked and must not pose as official.
-  M6   CHANGED  Noncommercial Purposes           "Any noncommercial purpose" no longer covers an Excluded Use.
-  M7   CHANGED  Personal Uses                    The same carve-out for Excluded Uses.
-  M8   ADDED    Own Career Use                   Own job search is permitted although income may follow (the standard text leaves this unclear).
-  M9   ADDED    Helping Friends and Relatives    Unpaid help for a friend or relative is permitted.
-  M10  CHANGED  Noncommercial Organizations      Kept, but no longer covers an Excluded Use. This replaces the former override.
-  M11  ADDED    Excluded Uses                    The uses that need written permission, for everyone, organisations included.
+  M5   ADDED    Changes and New Works License    Changed versions are shared as marked unofficial versions: no official name, logo or branding.
+  M6   CHANGED  Noncommercial Purposes           Only an individual's noncommercial purpose, and not an Excluded Use.
+  M7   CHANGED  Personal Uses                    The same carve-out for Excluded Uses (organisational use included).
+  M8   ADDED    Own Career Use                   Own job search is permitted although income may follow; employees and students on their own device and account.
+  M9   ADDED    Helping Other Individuals        Unpaid help for friends, relatives and other individuals outside any organisation is permitted.
+  M10  CHANGED  Noncommercial Organizations      Reversed: the standard grant for organisations is replaced by a requirement of written permission.
+  M11  ADDED    Excluded Uses                    The uses that need written permission: organisational use, placement services, selling, hosting.
   M12  ADDED    No Other Rights                  Commercial licences, transfer, written permission; earlier grants are kept.
   M13  CHANGED  No Liability                     The standard sentence is kept and made subject to statutory liability.
   M14  ADDED    No Liability                     Liability that German law does not allow to be excluded, and the rest as for a gift.
@@ -51,12 +55,12 @@ MODIFICATIONS TO THE STANDARD BASE TEXT
   M17  ADDED    What Rolekeel Does Not Do        No eligibility or legal advice; check every document yourself.
   M18  ADDED    Boundary and Earlier Versions    MIT up to commit 8e7b8e3 and v0.1.0 stands; what this licence covers.
   M19  ADDED    Third-Party Components           Third-party licences prevail for their parts; Microsoft redistribution conditions.
-  M20  ADDED    Contributions                    Contributions are governed by CLA.md.
+  M20  ADDED    Contributions                    Outside contributions are not accepted yet; CLA.md is a draft not in use.
   M21  ADDED    This Version, Law and Contact    Version binding, German law, source-available status, no enforcement technology, contact route.
-  M22  ADDED    Definitions                      The licensor named; "permitted purpose" defined as a closed list.
+  M22  ADDED    Definitions                      The licensor named; "individual", "organization" and "permitted purpose" (a closed list) defined.
 
 === LICENCE TEXT BEGINS ===
-# Rolekeel Community Licence 0.3-draft [CHANGED M1: title]
+# Rolekeel Community Licence 0.4-draft [CHANGED M1: title]
 
 <https://github.com/bilalahmed199717/rolekeel> [CHANGED M1: address]
 
@@ -84,7 +88,7 @@ You must ensure that anyone who gets a copy of any part of the software from you
 
 The licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.
 
-A changed version that you distribute must say plainly that it was changed, by whom and when, and must not be presented as the official Rolekeel or as made, approved or endorsed by the licensor.  It may say truthfully that it is based on Rolekeel. [ADDED M5]
+You may share a changed version for a permitted purpose.  It must say plainly, where users see it first and in its documentation, that it is an unofficial, changed version and not the Rolekeel project, and by whom and when it was changed.  It must not use the name Rolekeel as its own name, or the logo or branding of the project, and must not be presented as made, approved or endorsed by the licensor.  It may say truthfully that it is based on Rolekeel. [ADDED M5]
 
 ## Patent License
 
@@ -92,7 +96,7 @@ The licensor grants you a patent license for the software that covers patent cla
 
 ## Noncommercial Purposes
 
-Any noncommercial purpose, other than an Excluded Use, is a permitted purpose. [CHANGED M6: carve-out of Excluded Uses]
+Any noncommercial purpose of an individual, other than an Excluded Use, is a permitted purpose. [CHANGED M6: individuals only; carve-out of Excluded Uses]
 
 ## Personal Uses
 
@@ -100,25 +104,29 @@ Personal use for research, experiment, and testing for the benefit of public kno
 
 ## Own Career Use [ADDED M8]
 
-Using the software for your own job search, applications, training, career planning and career records, including looking for employment, self-employment or freelance work for yourself, is a permitted purpose, other than an Excluded Use.  It is not made commercial because you hope for, or later earn, a salary, fees or other income from a position or work you get this way.  It stays permitted on a computer or in time for which your employer pays you, as far as your employer allows it and the use concerns your own career. [ADDED M8]
+Using the software for your own job search, applications, training, career planning and career records, including looking for employment, self-employment or freelance work for yourself, is a permitted purpose, other than an Excluded Use.  It is not made commercial because you hope for, or later earn, a salary, fees or other income from a position or work you get this way.  This also holds if you are an employee, student or member of an organization, as long as you use the software only for your own job search or career, on your own device and account, outside any task for the organization. [ADDED M8]
 
-## Helping Friends and Relatives [ADDED M9]
+## Helping Other Individuals [ADDED M9]
 
-Helping a friend or relative with their own job search or career, without payment or any other advantage for you, is a permitted purpose. [ADDED M9]
+Helping another individual, such as a friend or relative, with their own job search or career, without payment or any other advantage for you and outside any organization, is a permitted purpose. [ADDED M9]
 
-## Noncommercial Organizations
+## Noncommercial Organizations [CHANGED M10: reversed]
 
-Use by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding, other than an Excluded Use. [CHANGED M10: carve-out of Excluded Uses]
+An organization does not get a permitted purpose from this section or any other: use by or for an organization needs the written permission of the licensor under Excluded Uses, however charitable, educational, public or unfunded the organization is.  The grant for such organizations in the standard text is not part of these terms. [CHANGED M10: replaces the standard grant to organizations]
 
 ## Excluded Uses [ADDED M11]
 
-Each of the following is an Excluded Use.  It is not a permitted purpose under any section of these terms, whether or not anyone pays, whoever you are and whoever you work for, including a body named in Noncommercial Organizations, unless the licensor has given you permission in writing: [ADDED M11]
+Each of the following is an Excluded Use.  It is not a permitted purpose under any section of these terms, whether or not anyone pays and whoever you are, unless the licensor has given you permission in writing: [ADDED M11]
 
-1. Using the software as, or as part of, a recruitment, staffing, placement, career-advice, coaching or similar service that finds, assesses, places or advises candidates, clients or other people for or on behalf of an organization or a business, including a school, university, public body, charity or other institution, or as a business.  Helping a friend or relative under Helping Friends and Relatives is not such a service. [ADDED M11]
+1. Organisational use: use by an organization, or by anyone for or on behalf of an organization, including for its own internal affairs, on its devices or accounts, or as part of a task, course, project or service of the organization.  Organizations are companies, agencies, schools, universities, public bodies, charities and every other institution.  An employee, student or member who uses the software only for their own job search or career, on their own device and account, outside any task for the organization, is an individual using it personally and is not in organisational use; a careers office, employer or school that runs the software for its staff or students is. [ADDED M11]
 
-2. Selling, renting, leasing or sublicensing the software, or distributing it or a changed version for payment or as part of a product or service for which anything is charged. [ADDED M11]
+2. Using the software as, or as part of, a recruitment, staffing, placement, career-advice, coaching or similar service that finds, assesses, places or advises candidates, clients or other people for or on behalf of an organization or a business, or as a business.  Helping another individual under Helping Other Individuals is not such a service. [ADDED M11]
 
-3. Offering the software to others as a hosted or managed service, or letting others use your installation, for payment or as part of a commercial offer. [ADDED M11]
+3. Selling, renting, leasing or sublicensing the software, or distributing it or a changed version for payment or as part of a product or service for which anything is charged. [ADDED M11]
+
+4. Offering the software to others as a hosted or managed service, or letting others use your installation, for payment or as part of a commercial offer. [ADDED M11]
+
+Any other commercial exploitation is not a permitted purpose either. [ADDED M11]
 
 ## Fair Use
 
@@ -170,7 +178,7 @@ The Windows packages contain Microsoft Distributable Code (for example the Visua
 
 ## Contributions [ADDED M20]
 
-A contribution to the Rolekeel repository is governed by the Contributor Licence Agreement in CLA.md, not by these terms. [ADDED M20]
+Rolekeel does not accept outside code, documentation or data contributions to its repository yet.  The Contributor Licence Agreement in CLA.md is a draft that is not in use.  Sharing your own changed version under these terms is a separate matter and allowed (Changes and New Works License).  If contributions are accepted later, they are governed by that agreement, not by these terms. [ADDED M20]
 
 ## This Version, Law and Contact [ADDED M21]
 
@@ -194,5 +202,5 @@ The **licensor** is the individual or entity offering these terms, and the **sof
 
 **Use** means anything you do with the software requiring one of your licenses.
 
-A **permitted purpose** is a purpose that Noncommercial Purposes, Personal Uses, Own Career Use, Helping Friends and Relatives or Noncommercial Organizations says is permitted.  Nothing else is a permitted purpose. [ADDED M22]
+An **individual** is a natural person acting for themselves.  An **organization** is as described in Excluded Uses.  A **permitted purpose** is a purpose that Noncommercial Purposes, Personal Uses, Own Career Use or Helping Other Individuals says is permitted.  Nothing else is a permitted purpose. [ADDED M22]
 === LICENCE TEXT ENDS ===

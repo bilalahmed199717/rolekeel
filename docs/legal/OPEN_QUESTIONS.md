@@ -4,7 +4,7 @@
 against the official text. "Not read" means the point rests on general knowledge only.
 
 **What is drafted.** Rolekeel stays public and source-available. Code up to commit `8e7b8e3` and `v0.1.0` stays MIT. Later
-work is proposed under the Rolekeel Community Licence 0.3-draft (`src/rolekeel/legal/COMMUNITY-LICENCE-0.3-DRAFT.txt`), one text
+work is proposed under the Rolekeel Community Licence 0.4-draft (`src/rolekeel/legal/COMMUNITY-LICENCE-0.4-DRAFT.txt`), one text
 derived from a standard noncommercial licence with 22 marked modifications, with a Contributor Licence Agreement draft
 (`CLA.md`). None of it is legally reviewed or in force. No private repository is planned. This file is the long list; the
 one-page list to hand to a lawyer is `QUESTIONS_FOR_A_LAWYER.md`. Clause names below mean sections of the licence text.
@@ -64,13 +64,13 @@ one-page list to hand to a lawyer is `QUESTIONS_FOR_A_LAWYER.md`. Clause names b
     self-employment before any commercial licensing; trade mark search for "Rolekeel"; GitHub's terms on what others may
     do with a public repository (D.6 read for the CLA, the rest not read); job source terms, see `docs/SOURCES.md` (Arbeitnow is still open).
 
-## C. Owner decisions (made 2026-12-12)
+## C. Owner decisions (final, 2026-12-12; licence 0.4-draft)
 
-- Unpaid help for a friend or relative: allowed (Helping Friends and Relatives, M9).
-- Sharing of changed versions and non-commercial community improvements: allowed, (Distribution and Changes sections, M2, M3, M5).
-- Institutional recruitment, placement and career services (schools, universities, public bodies, charities too),
-  resale, paid hosting and other commercial exploitation: separate written permission (Excluded Uses, M11). The "Noncommercial Organizations" clause of the standard text is edited, not overridden (M10); whether
-  that edit is enforceable is a question for a lawyer.
+- Individual personal use stays free worldwide. Unpaid help to other individuals, outside any organisation: allowed (Helping Other Individuals, M9).
+- **Organisational use needs separate written permission, also for an organisation's own internal use** (Excluded Uses 1, M11; the standard "Noncommercial Organizations" grant is replaced, M10). An employee or student using it only for their own job search, on their own device and account, outside any task for the organisation, is an individual and is free (M8, M11).
+- Non-commercial community improvements and sharing of changed versions: allowed, marked as unofficial versions without the official name, logo or branding (M2, M3, M5).
+- Placement and career services, resale, paid hosting and other commercial exploitation: written permission (Excluded Uses, M11).
+- Outside contributions are closed until the contribution agreement is resolved; CLA.md stays a draft not in use (M20, CONTRIBUTING.md).
 - Searching for one's own freelance work is included (Own Career Use, M8).
 - Postal address: not published. The draft names the project's GitHub pages as the contact for notices. Section 5 DDG
   (read 2026-12-12 at gesetze-im-internet.de) requires name, address and e-mail for "geschaeftsmaessige, in der Regel
