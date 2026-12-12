@@ -208,12 +208,50 @@ def _ask_recovery(path):
     return _choose_folder("Choose your Rolekeel data folder, or a new empty folder")
 
 
-def _open_workspace(ask=_ask_recovery, tell=None):
+def _ask_upgrade(text):
+    """OK to go on, Cancel to close without changing anything."""
+    import ctypes
+    ok_cancel, information, foreground = 0x1, 0x40, 0x10000
+    return ctypes.windll.user32.MessageBoxW(None, text[:1200], TITLE, ok_cancel | information | foreground) == 1
+
+
+def _take_over(ask, tell):
+    """Data written by an earlier version (the 0.1 script package): say so, make the checked copy, stamp the folder.
+    -> False when Rolekeel must close (the person said Cancel, or no safe copy could be made). Nothing is written to
+    that folder before the copy has been checked."""
+    from . import upgrade
+    from .schema import WorkspaceError
+    from .workspace import default_path
+    path = default_path()
+    try:
+        if upgrade.state(path) != "old":
+            return True
+        plan = upgrade.preview(path)
+        place = upgrade.backup_places(path)[0]
+        if not ask(f"Rolekeel found your data from an earlier version in\n{path}\n({plan['files']} files).\n\n"
+                   f"Before it is used, Rolekeel saves a checked copy of all of it in\n{place}\nand then adds a "
+                   "version mark to the folder. Nothing is moved, rewritten or deleted.\n\nPress OK to continue, or "
+                   "Cancel to close Rolekeel without changing anything."):
+            return False
+        upgrade.take_over(path)
+    except upgrade.UpgradeBlocked as error:
+        log(f"upgrade blocked: {error}")
+        tell(f"{error}\n\nRolekeel did not open your data and changed nothing.")
+        return False
+    except (WorkspaceError, OSError):
+        return True  # a folder that cannot be read is dealt with below, with the usual message; a damaged workspace.json
+        # is copied first when the workspace is opened
+    return True
+
+
+def _open_workspace(ask=_ask_recovery, tell=None, ask_upgrade=_ask_upgrade):
     """-> the workspace to show, or None when the person chose to close."""
     from . import datafolder, settings, storage
     from . import window as shell
     from .schema import WorkspaceError
     from .workspace import Workspace, default_path
+    if not _take_over(ask_upgrade, tell or shell._tell):
+        return None
     bad = unusable_data_folder()
     if bad is None:
         if datafolder.is_workspace(default_path()):
@@ -296,6 +334,42 @@ def close(app, wait=WAIT_FOR_WRITE):
     app.server_close()
 
 
+WEBVIEW2_PAGE = "https://developer.microsoft.com/microsoft-edge/webview2/"
+
+
+def view_notice(why):
+    return (f"Rolekeel opened in your browser because the Microsoft Edge WebView2 Runtime {why}. Your data was not "
+            f"touched. For Rolekeel's own window, install the \"WebView2 Runtime\" from Microsoft ({WEBVIEW2_PAGE}) "
+            "and start Rolekeel again; Rolekeel installs nothing by itself. Until then, choosing folders and saving "
+            "copies of documents is not available here. Backups and restoring still work from a command line: "
+            "rolekeel-cli data --restore <backup.zip> --to <new folder>.")
+
+
+class ViewFailed(Exception):
+    """The window's browser engine could not be started."""
+
+
+def _simulated_failure():
+    """Testers can make the engine fail, to see what the person would see (sandbox only)."""
+    from . import sandbox
+    return sandbox.active() and os.environ.get("ROLEKEEL_SIMULATE_WEBVIEW2") == "broken"
+
+
+def show_in_browser(ws, report=None):
+    """The same pages, served the same way, shown by the default browser. Runs until the window has not called for a
+    while."""
+    from . import server
+    from . import window as shell
+    app = server.create(ws, report=report or log)
+    app.warmer.start()
+    shell.open_window(server.address(app))
+    server.stop_when_unused(app)
+    try:
+        app.serve_forever()
+    finally:
+        app.server_close()
+
+
 def show(webview, ws):
     """Run the server and the window until the window is closed."""
     from . import server
@@ -322,7 +396,12 @@ def show(webview, ws):
     thread = threading.Thread(target=app.serve_forever, daemon=True)
     thread.start()
     try:
-        webview.start(gui="edgechromium", private_mode=False, storage_path=str(data_folder_for_web_view()))
+        try:
+            if _simulated_failure():
+                raise RuntimeError("simulated: the WebView2 loader failed")
+            webview.start(gui="edgechromium", private_mode=False, storage_path=str(data_folder_for_web_view()))
+        except Exception as error:  # the runtime is registered but cannot be started (damaged, blocked, out of memory)
+            raise ViewFailed(str(error)) from error
     finally:
         close(app)
 
@@ -345,6 +424,8 @@ def main(argv=None):
     except ImportError:
         webview = None
     if webview is None or not webview2_version() or os.environ.get("ROLEKEEL_BROWSER_WINDOW"):
+        from . import upgrade
+        upgrade.NOTICES.append(view_notice("was not found"))
         return shell.main()  # the variable lets the browser start be tried where WebView2 is installed
     if already_running():
         why = show_existing()
@@ -354,7 +435,13 @@ def main(argv=None):
     try:
         ws = _open_workspace()
         if ws is not None:
-            show(webview, ws)
+            try:
+                show(webview, ws)
+            except ViewFailed as failure:  # keep going in the browser: the person's work is not blocked by it
+                from . import upgrade
+                log(f"the window could not be started: {failure}")
+                upgrade.NOTICES.append(view_notice("could not be started"))
+                show_in_browser(ws)
     except Exception as error:  # no console: the person has to see why nothing opened
         log("start failed\n" + traceback.format_exc())
         try:

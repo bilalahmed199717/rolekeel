@@ -17,7 +17,7 @@ import tomllib
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, countries, analytics, appstate, approvals, area, boards, cache, careers, catalogue, cvgen, cvimport, discovery, documents, duplicates, employers, facts, followups, forms, history, picker,
+from . import (__version__, upgrade, countries, analytics, appstate, approvals, area, boards, cache, careers, catalogue, cvgen, cvimport, discovery, documents, duplicates, employers, facts, followups, forms, history, picker,
                mail, notify, places, postings, reading, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker, wording)
 from .rules import compare
 from .schema import WorkspaceError, check_profile
@@ -103,7 +103,7 @@ def overview(ws):
     if any("followups.json" in p for p in problems):  # your choices cannot be read, so nothing is called due
         stats["follow_up"] = []
     return {
-        "version": __version__, "demo": demo, "name": str(profile.get("name") or ""), "damaged": broken,
+        "version": __version__, "demo": demo, "notices": list(upgrade.NOTICES), "name": str(profile.get("name") or ""), "damaged": broken,
         "profile_filled": _filled(profile), "fictional": not demo and profile.get("name") in FICTIONAL_NAMES,
         "has_sources": discovery.has_sources(ws), "last_discovery": last, "last_search": note,
         "folder_problem": storage.folder_problem(ws.root),

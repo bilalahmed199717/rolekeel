@@ -439,7 +439,13 @@ def command_app(args):
 
 def command_data(args):
     """Show or set where the data is kept (the installer uses --use)."""
-    if args.use:
+    if args.restore:
+        if not args.to:
+            raise WorkspaceError("Give the new, empty folder to restore into with --to.")
+        ws = datafolder.restore(args.restore, args.to, default_path(args.workspace) if datafolder.is_workspace(
+            default_path(args.workspace)) else None)
+        out(f"Restored. Rolekeel now keeps its data in: {ws.root}\nThe folder you used before was not changed.")
+    elif args.use:
         ws = datafolder.start_at(args.use)
         out(f"Rolekeel keeps its data in: {ws.root}")
     else:
@@ -498,7 +504,7 @@ def command_mail(args):
 
 
 def command_schedule(args):
-    ws = Workspace.open(args.workspace)
+    ws = Workspace.open(args.workspace, upgrade_old=False)  # the installer and uninstaller call this: no data is taken over
     if args.action == "refresh":  # after an update: an existing task is pointed at the program as it is now
         at = schedule.time_of(ws)
         if at:
@@ -777,7 +783,9 @@ def parser():
         (("--port",), {"type": int, "help": "default: a fixed local port, else any free one"}),
         (("--quit-when-closed",), {"action": "store_true", "help": "stop a few minutes after the window is closed"}))
     add("data", command_data, "show or set the folder that holds your data",
-        (("--use",), {"help": "use this folder: existing Rolekeel data, or a new empty folder"}))
+        (("--use",), {"help": "use this folder: existing Rolekeel data, or a new empty folder"}),
+        (("--restore",), {"help": "a backup .zip (for example the safety copy made when 0.1 data was taken over)"}),
+        (("--to",), {"help": "with --restore: the new, empty folder to unpack it into"}))
     add("cv", command_cv, "draft a tailored CV or cover letter from your fact registry", vid,
         (("--replace",), {"action": "store_true"}), (("--letter",), {"action": "store_true"}),
         (("--template",), {"choices": cvgen.TEMPLATES}), (("--paper",), {"choices": cvgen.PAPERS}),
