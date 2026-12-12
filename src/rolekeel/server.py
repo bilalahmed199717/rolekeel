@@ -25,7 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from . import appstate, approvals, boards, letterplaces, letters, reading, storage, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
+from . import appstate, approvals, boards, letterplaces, letters, lifecycle, reading, storage, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
 from .schema import WorkspaceError
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
@@ -77,6 +77,7 @@ class Job:
 
     def __init__(self):
         self.lock = threading.Lock()
+        self.thread = None
         self.state = {"running": False, "done": 0, "total": 0, "current": "", "sources": [], "error": "", "count": 0,
                       "cancelling": False, "phase": "", "folder": "", "stopped": False, "kept": 0}
 
@@ -129,6 +130,10 @@ class Job:
             except (WorkspaceError, OSError, ValueError) as error:
                 self.update(error=storage.describe(ws.root, error),
                             folder=str(ws.root) if storage.is_folder_error(error) else "")
+            except MemoryError:
+                lifecycle.trim_caches()
+                report("MemoryError in the search")
+                self.update(error=lifecycle.NOT_ENOUGH_MEMORY)
             except Exception as error:  # the window must not spin for ever
                 report(f"{type(error).__name__}: {error}")
                 self.update(error="The run stopped unexpectedly. Nothing already saved is lost.")
@@ -137,7 +142,8 @@ class Job:
                 service.SEARCHING.clear()
                 self.update(running=False, current="", cancelling=False)
 
-        threading.Thread(target=work, daemon=True).start()
+        self.thread = threading.Thread(target=work, daemon=True)
+        self.thread.start()
 
 
 
@@ -152,6 +158,7 @@ class Warmer:
 
     def start(self):
         self.enabled = True
+        lifecycle.check_memory(self.server.report)  # short of memory: reduced mode (one reading thread, no head start)
         # a large workspace is read beside the window, in small chunks, and the lists show what is read (reading.py)
         self.enable_reading()
         self.poke()
@@ -159,7 +166,7 @@ class Warmer:
     def enable_reading(self):
         with contextlib.suppress(Exception):  # only for a real workspace
             ws = self.server.workspace
-            reading.enable(ws, on_done=self.poke, warm=lambda: service.prewarm(ws))
+            reading.enable(ws, on_done=self.poke, warm=None if lifecycle.reduced else (lambda: service.prewarm(ws)))
 
     def poke(self):
         with self.lock:
@@ -179,6 +186,8 @@ class Warmer:
                     return
                 self.again = False
             self.enable_reading()  # the data folder may have been switched
+            if lifecycle.reduced:  # nothing in parallel with the reading when memory is short
+                continue
             with contextlib.suppress(Exception):  # only a head start: a list reads whatever is missing itself
                 service.daily_list(self.server.workspace)
                 service.vacancies(self.server.workspace)
@@ -369,11 +378,29 @@ class Handler(BaseHTTPRequestHandler):
         given = self.headers.get("X-Rolekeel-Token", "")
         return secrets.compare_digest(given.encode(), self.server.token.encode())
 
+    def handle_one_request(self):
+        try:
+            super().handle_one_request()
+        except MemoryError:  # even building an answer may fail: say so plainly, never a stack trace
+            lifecycle.trim_caches()
+            self.server.report("MemoryError while answering a request")
+            with contextlib.suppress(Exception):
+                self._send(503, {"error": lifecycle.NOT_ENOUGH_MEMORY, "memory": True})
+
     def _run(self, action):
         try:
             with reading.serving():
                 result = action()
+                body = json.dumps(result, ensure_ascii=False, default=str).encode() if not isinstance(result, bytes) else result
+        except MemoryError:
+            lifecycle.trim_caches()
+            self.server.report("MemoryError while answering a request")
+            return self._send(503, {"error": lifecycle.NOT_ENOUGH_MEMORY, "memory": True})
         except OSError as error:
+            if lifecycle.is_memory_error(error):
+                lifecycle.trim_caches()
+                self.server.report(f"{type(error).__name__}: {error}")
+                return self._send(503, {"error": lifecycle.NOT_ENOUGH_MEMORY, "memory": True})
             if storage.is_folder_error(error):  # the data folder refuses: one clear message, with the real folder
                 root = self.server.workspace.root
                 return self._send(403, {"error": storage.describe(root, error), "folder": str(root)})
@@ -390,7 +417,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as error:  # the window must say something
             self.server.report(f"{type(error).__name__}: {error}")
             return self._send(500, {"error": "Something went wrong. If this repeats, close Rolekeel and start it again."})
-        self._send(200, result)
+        self._send(200, body)
 
     def do_GET(self):
         if not self._own_address():
@@ -511,6 +538,21 @@ def stop_when_unused(server, minutes=5, pause=10):
     thread = threading.Thread(target=watch, daemon=True)
     thread.start()
     return thread
+
+
+def release(server, wait=3.0):
+    """Stop everything this server started: a running search, the background reading, the socket. A part that does not
+    stop within `wait` seconds is left to the daemon threads, which end with the process."""
+    with contextlib.suppress(Exception):
+        server.job.cancel()
+        thread = server.job.thread
+        if thread is not None and thread.is_alive():
+            thread.join(wait)
+        boards.WATCH["stop"].clear()  # a later start in this process begins clean
+    with contextlib.suppress(Exception):
+        reading.disable()
+    with contextlib.suppress(Exception):
+        server.server_close()
 
 
 def address(server):

@@ -102,3 +102,63 @@ class WorkspaceCase(unittest.TestCase):
         if not self.DEMO:  # a real user replaces the fictional person before anything can be approved
             text = demo_resource("profile.toml").read_text(encoding="utf-8").replace("Mira Solberg", "Jonas Testfall")
             self.ws.profile_path.write_text(text, encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Whatever a test starts (a server, a thread, a program) is stopped by the test itself, with addCleanup. The last module
+# of the suite (test_zz_nothing_left.py) fails when something of the run is still there.
+import subprocess  # noqa: E402
+import threading  # noqa: E402
+
+STARTED_THREADS = []
+
+
+def start_server(case, ws, **options):
+    """A server for `case`, serving in its own thread, stopped and closed when the test ends -> the server."""
+    from rolekeel import server
+    options.setdefault("port", 0)
+    options.setdefault("report", lambda text: None)
+    app = server.create(ws, **options)
+    thread = threading.Thread(target=app.serve_forever, kwargs={"poll_interval": 0.02}, name="test-server", daemon=True)
+    thread.start()
+    STARTED_THREADS.append(thread)
+
+    def stop():
+        app.shutdown()
+        thread.join(5)
+        server.release(app)
+
+    case.addCleanup(stop)
+    return app
+
+
+def start_thread(case, target, *args, stop=None, **kwargs):
+    """A background thread for `case`; `stop()` (if given) is called and the thread is joined when the test ends."""
+    thread = threading.Thread(target=target, args=args, kwargs=kwargs, daemon=True)
+    thread.start()
+    STARTED_THREADS.append(thread)
+
+    def finish():
+        if stop is not None:
+            stop()
+        thread.join(5)
+
+    case.addCleanup(finish)
+    return thread
+
+
+def spawn(case, command, **options):
+    """A program started by `case`: killed, waited for and its pipes closed when the test ends -> the Popen."""
+    options.setdefault("stdin", subprocess.PIPE)
+    process = subprocess.Popen(command, **options)
+
+    def finish():
+        if process.poll() is None:
+            process.kill()
+        process.wait(10)
+        for pipe in (process.stdin, process.stdout, process.stderr):
+            if pipe:
+                pipe.close()
+
+    case.addCleanup(finish)
+    return process

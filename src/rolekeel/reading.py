@@ -13,7 +13,7 @@ import contextlib
 import threading
 import time
 
-from . import cache, discovery, screening, shortlist
+from . import cache, discovery, lifecycle, screening, shortlist
 from .workspace import WorkspaceError
 
 THRESHOLD = 60    # fewer unread postings than this are read by the list itself (about a second)
@@ -69,6 +69,9 @@ class Reader:
     def __init__(self, ws, on_done=None, revision=None, threshold=THRESHOLD, chunk=CHUNK, pause=PAUSE, warm=None):
         self.ws, self.on_done, self.warm = ws, on_done, warm
         self.threshold, self.chunk, self.pause = threshold, chunk, pause
+        self.short_of_memory = False  # reading waits until memory is free again; the lists say so
+        if lifecycle.reduced:
+            self.chunk, self.pause = 1, max(pause, 0.02)
         self.revision = revision or _revision
         self.store = cache.Store(ws.root / cache.FOLDER / cache.NAME)
         self.lock, self.scanning = threading.Lock(), threading.Lock()
@@ -86,8 +89,11 @@ class Reader:
         """-> {"active", "done", "total", "line"}: what a list says about the reading."""
         with self.lock:
             done, total, active = self.done, self.total, self.running
-        return {"active": active, "done": done, "total": total,
-                "line": f"Reading {done:,} of {total:,} postings..." if active else ""}
+        line = f"Reading {done:,} of {total:,} postings..." if active else ""
+        if active and self.short_of_memory:
+            line = (f"Reading paused at {done:,} of {total:,} postings: not enough free memory. Close other programs; "
+                    "it continues by itself and nothing is lost.")
+        return {"active": active, "done": done, "total": total, "line": line}
 
     def stop(self):
         self._stop.set()
@@ -139,6 +145,32 @@ class Reader:
         self.thread.start()
 
     # --------------------------------------------------------------------------------------------------- the work
+    def _read(self, vacancy_id, profile, titles, stop):
+        """One posting. When memory runs out: smaller steps and empty caches, then wait (visibly) and try again."""
+        waited = 0
+        while True:
+            try:
+                if self.short_of_memory:
+                    room = lifecycle.room_mb()
+                    if room is not None and room < 60 and waited < 120 and not stop.is_set():
+                        time.sleep(1.0)
+                        waited += 1
+                        continue
+                    self.short_of_memory = False
+                screening.assess(self.ws.vacancy(vacancy_id), profile, titles=titles, store=self.store)
+                return
+            except MemoryError:
+                lifecycle.trim_caches()
+                self.chunk, self.pause = 1, max(self.pause, 0.05)
+                self.short_of_memory = True
+                if stop.is_set() or waited >= 120:
+                    self.short_of_memory = False
+                    return  # given up on this posting: the list reads it itself later
+                time.sleep(1.0)
+                waited += 1
+            except Exception:  # a posting that cannot be read is reported where it is listed
+                return
+
     def _work(self, unread, stop):
         finished = False
         try:
@@ -155,10 +187,9 @@ class Reader:
                     while _SERVING[0] and waited < 0.3 and not stop.is_set():  # ...and never slowed by the reading
                         time.sleep(0.02)
                         waited += 0.02
-                try:
-                    screening.assess(self.ws.vacancy(vacancy_id), profile, titles=titles, store=self.store)
-                except Exception:  # a posting that cannot be read is reported where it is listed
-                    pass
+                if lifecycle.reduced and index % 25 == 0:
+                    lifecycle.trim_caches()  # the in-memory shortcuts stay small
+                self._read(vacancy_id, profile, titles, stop)
                 since += 1
                 with self.lock:
                     self.done += 1

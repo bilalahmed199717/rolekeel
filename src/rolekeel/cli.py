@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import (__version__, analytics, approvals, boards, cvgen, cvimport, datafolder, demo, desktop, discovery, duplicates, facts, forms, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
-from . import appstate, careers, catalogue, followups, notify, recovery, rollback as rollback_, sandbox, storage, upgrade
+from . import appstate, careers, catalogue, followups, lifecycle, notify, recovery, rollback as rollback_, sandbox, storage, upgrade
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
 
 
@@ -409,6 +409,7 @@ def command_stats(args):
 
 
 def command_app(args):
+    sandbox.verify_locations()  # test mode: refuse to start when any place is outside the sandbox or is private data
     if not args.workspace and desktop.unusable_data_folder() is not None:
         raise WorkspaceError(f"Your data folder {desktop.unusable_data_folder()} cannot be used. Reconnect its drive, "
                              "or choose a folder with: rolekeel data --use <folder>")
@@ -420,11 +421,13 @@ def command_app(args):
         ws = Workspace.create(args.workspace)  # first start: the window then guides the setup
     storage.clean_stale_temporary(ws.root)  # leftovers of a write that was interrupted
     app = server.create(ws, port=args.port, report=lambda text: print(text, file=sys.stderr))
+    lifecycle.watched_start(app, app.shutdown, args.exit_with_parent)  # test mode and --exit-with-parent only
     app.warmer.start()
     url = server.address(app)
     out("Rolekeel is running on this computer only. Close it with Ctrl+C.")
     if args.no_window:
         out(url)  # holds this session's secret, so it is printed only when you ask for no window
+        sys.stdout.flush()  # a script that started this reads the address from a pipe or file
     else:
         window.open_window(url)
     if args.quit_when_closed:
@@ -434,7 +437,7 @@ def command_app(args):
     except KeyboardInterrupt:
         out("Closed.")
     finally:
-        app.server_close()
+        server.release(app)
 
 
 def command_data(args):
@@ -816,7 +819,9 @@ def parser():
     add("app", command_app, "open the desktop window (runs on this computer only)",
         (("--no-window",), {"action": "store_true", "help": "only print the address"}),
         (("--port",), {"type": int, "help": "default: a fixed local port, else any free one"}),
-        (("--quit-when-closed",), {"action": "store_true", "help": "stop a few minutes after the window is closed"}))
+        (("--quit-when-closed",), {"action": "store_true", "help": "stop a few minutes after the window is closed"}),
+        (("--exit-with-parent",), {"type": int, "metavar": "PID", "help": "stop within seconds after this process is "
+                                   "gone (for tests and scripts that start the app)"}))
     add("data", command_data, "show or set the folder that holds your data",
         (("--use",), {"help": "use this folder: existing Rolekeel data, or a new empty folder"}),
         (("--restore",), {"help": "a backup .zip (for example the safety copy made when 0.1 data was taken over)"}),
@@ -925,6 +930,10 @@ def main(argv=None):
         return 2
     except ValueError as error:
         print(f"error: {error}", file=sys.stderr)
+        return 2
+    except MemoryError:
+        lifecycle.trim_caches()
+        print(f"error: {lifecycle.NOT_ENOUGH_MEMORY}", file=sys.stderr)
         return 2
     except (KeyboardInterrupt, EOFError):
         print("\ncancelled; nothing was approved", file=sys.stderr)
