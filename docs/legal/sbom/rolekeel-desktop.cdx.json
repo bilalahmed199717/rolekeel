@@ -2,9 +2,9 @@
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
  "version": 1,
- "serialNumber": "urn:uuid:cdf31dc3-bf98-533b-8ce7-6929d0e4e0f5",
+ "serialNumber": "urn:uuid:69426e11-953a-5604-a4e5-797d02f36906",
  "metadata": {
-  "timestamp": "2026-12-12T18:49:56Z",
+  "timestamp": "2026-12-12T19:48:00Z",
   "component": {
    "type": "application",
    "name": "Rolekeel",
@@ -13,7 +13,7 @@
   "properties": [
    {
     "name": "rolekeel:build.stamp",
-    "value": "cd9b46dcb2a881c794d7253711d0ed0a8a053258471f78a5688f1b8d348df17c"
+    "value": "a9cbfc4d820be5ceb1a12047b7b38e76af08218662282119d4c8540cf346042c"
    }
   ]
  },
@@ -339,7 +339,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "a6bf29ef3b84bfa8f15f54ff1a75dd7d535f7207c922baa533e445453d8ea5f7"
+       "content": "ca13d941f44390b783f8b4ce1e1dcc0a0590ad47e66b6d934fe08d269d5168bf"
       }
      ],
      "properties": [
@@ -1201,7 +1201,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "f12c37ef8af652b1a759194ee9401a64d80489c81c402432321af1b4073c23ee"
+       "content": "6cb3d4d2bbced453d7244d9ba022648de2c3385f0f5644be7f5702a85314fa6a"
       }
      ],
      "properties": [
@@ -1617,7 +1617,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "f042de9fc7eb1615ca2392558bb7602ef3c8d7fd8334eaf085255305c7b4f3d5"
+       "content": "0d6df38f9ac16db1725fd553d5bdd736e3c254e312d291e3494fb32fe3df19ac"
       }
      ],
      "properties": [
@@ -1633,7 +1633,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "eba662fb3022b92766425215f454333c4304bffe9b1cf35b0cedf949953e455b"
+       "content": "1f39ba79d41f261ba10e7c82a332e245720084902c47a5883422eb12d507c68d"
       }
      ],
      "properties": [
