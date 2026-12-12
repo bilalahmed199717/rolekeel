@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from . import appstate, approvals, boards, storage, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
+from . import appstate, approvals, boards, letters, storage, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
 from .schema import WorkspaceError
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
@@ -233,6 +233,7 @@ POST = {
                                                               b.get("template"), b.get("paper"), b.get("language"),
                                                               b.get("region")),
     "/api/facts": lambda ws, b: service.save_facts_text(ws, b.get("text")),
+    "/api/motivation": letters.motivation_route,
     "/api/searches/save": appstate.save_search,
     "/api/searches/remove": appstate.remove_search,
     "/api/notify": appstate.set_notify,

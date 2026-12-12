@@ -811,6 +811,45 @@ def _letter_reference(ws, vacancy_id, vacancy):
     return "" if fetched and reference not in str(vacancy.get("description") or "") else reference
 
 
+_PLACEMENT = re.compile(r"\b(intern(?:ship)?|praktik\w*|working student|werkstudent\w*|trainee|volunteer\w*|ehrenamt\w*|"
+                        r"bénévol\w*|voluntari\w*|stagiaire|stage|estagi\w*|tirocin\w*|stagiair\w*|apprentice\w*|placement|"
+                        r"clerkship|pasant\w*|prácticas)\b", re.I)
+
+
+def _months(fact, today):
+    """How many months a job lasted, from its recorded dates (0 when it has no start)."""
+    def number(value, default):
+        found = re.match(r"(\d{4})(?:-(\d\d))?", str(value or ""))
+        return int(found.group(1)) * 12 + int(found.group(2) or default) if found else None
+    start = number(fact.get("start"), 1)
+    end = str(fact.get("end") or "")
+    last = today.year * 12 + today.month if end.casefold() in _ONGOING or not end else number(end, 12)
+    return max(0, (last or start) - start) if start else 0
+
+
+def _short_experience(posting, work, today):
+    """Is paid work short or off the posting's subject? Decided from your facts only: no job (an internship, a working
+    student's job and volunteering do not count as one), less than a year in all, less than two years and none of it
+    on what the posting names, or jobs that are all off the subject while a project or your studies are on it. Such a letter leads with your studies, projects and placements."""
+    jobs = [f for f in work if f["kind"] == "employment" and not _PLACEMENT.search(f"{f['name']} {f.get('organisation', '')}")]
+    months = sum(_months(f, today) for f in jobs)
+    on_subject = any(posting.why(f) for f in jobs)
+    if jobs and not on_subject:  # a change of field: your studies or projects speak to the posting, your jobs do not
+        changing = [f for f in work if f["kind"] == "project" and posting.why(f)] or \
+            [f for f in posting.usable if _kind(f) == "education" and posting.why(f)]
+        if changing:
+            return True
+    return not jobs or months < 12 or (months < 24 and not on_subject)
+
+
+def _country_names(code, vacancy):
+    names = {str(code or "").casefold()}
+    for language in letters.TEXT:
+        names.add(wording.country(code, language).casefold())
+    names.add(str(vacancy.get("location") or "").casefold())
+    return {n for n in names if n}
+
+
 def letter(ws, vacancy_id, today=None, language=None, region=None):
     """-> {"blocks": [...], "used": [{"section", "item", "why"}], "requirements": [...], "notes": [text]}
 
@@ -833,19 +872,21 @@ def letter(ws, vacancy_id, today=None, language=None, region=None):
     title = _letter_title(vacancy)
     work = _newest([f for f in posting.usable if f["kind"] in ("employment", "project")])
     ranked = sorted((f for f in work if posting.why(f)), key=lambda f: -posting.score(_text_of(f)))
-    ranked = ranked or [f for f in work if f["kind"] == "employment"][:1]
-    chosen = sorted(ranked[:letters.ENTRIES],  # jobs before projects, the latest first
-                    key=lambda f: (f["kind"] != "project", _recency(f)[:2]), reverse=True)
+    ranked = ranked or [f for f in work if f["kind"] == "employment"][:1] or work[:1]
+    chosen = ranked[:letters.ENTRIES]  # the most relevant first
+    short = _short_experience(posting, work, today)
+    studies = _newest([f for f in posting.usable if _kind(f) == "education"])
+    education_first = bool(studies) and (short or posting.early)
     repeated = set()  # a line that says the same as one already quoted is not quoted again
     experience = [_entry(posting, f, language, today, letters.LINES if n else letters.FIRST_LINES, repeated)
                   for n, f in enumerate(chosen)]
     for item in chosen:
         use(item, "Background", posting.why(item) or "your latest job")
 
-    studies = _newest([f for f in posting.usable if _kind(f) == "education"])
-    education = _entry(posting, studies[0], language, today) if studies else None
+    education = _entry(posting, studies[0], language, today, letters.LINES, repeated) if studies else None
     if education:
-        use(studies[0], "Education", "your latest education")
+        use(studies[0], "Education", "your studies come first: little paid work yet" if education_first
+            else "your latest education")
     held = _once([f for f in posting.usable if f["kind"] == "qualification" and _kind(f) in ("qualification", "registration")])
     held = sorted(held, key=lambda f: -posting.score(_text_of(f)))[:2]
     for item in held:
@@ -862,14 +903,41 @@ def letter(ws, vacancy_id, today=None, language=None, region=None):
         written = written.replace("Januar", "Jänner")
     place = str(vacancy.get("location") or "")
     said = letters.variant_words(conventions.letter_variant(region, language))  # Brazil is not Portugal
-    body, shown_skills = letters.compose(
-        language, title=title, company=vacancy["company"], place=_letter_place(place),
-        reference=_letter_reference(ws, vacancy_id, vacancy),
-        date_line=(f"{city}, le {written}" if language == "fr" else f"{city}, {written}") if language != "en" and city
-        else written, experience=experience,
-        education=education, extras=[worded(f) for f in held], tongues=[worded(f) for f in tongues],
-        vocabulary=posting.vocabulary, asked=posting.asked,
-        overrides={**said, **{k: reg[k][language] for k in ("hello", "bye") if language in reg[k]}})
+    contact = letters.named_contact(vacancy.get("description", ""))
+    profession_key, _ = _profession(None, posting.usable, title)
+    suggested, suggested_why = letters.suggest(
+        letters.motivations(ws), language=language, country_names=_country_names(vacancy.get("country"), vacancy),
+        profession_words={profession_key.casefold(), *(w.casefold() for w in re.findall(r"[^\W\d_]{3,}", title))} - {""},
+        employer_text=f"{vacancy['company']} {vacancy.get('industry', '')} {vacancy.get('description', '')[:1500]}")
+    posting_text = "\n".join([vacancy["title"], vacancy.get("description", ""), *vacancy.get("required_skills", [])])
+
+    def build(jobs, study):
+        return letters.compose(
+            language, title=title, company=vacancy["company"], place=_letter_place(place),
+            reference=_letter_reference(ws, vacancy_id, vacancy),
+            date_line=(f"{city}, le {written}" if language == "fr" else f"{city}, {written}") if language != "en" and city
+            else written, experience=jobs,
+            education=study, extras=[worded(f) for f in held], tongues=[worded(f) for f in tongues],
+            vocabulary=posting.vocabulary, asked=posting.asked, contact=contact, motivation=suggested,
+            education_first=education_first, required=posting.required, posting_text=posting_text,
+            overrides={**said, **{k: reg[k][language] for k in ("hello", "bye") if language in reg[k]}})
+
+    # one page: your own paragraph is not cut, so it is not counted; the facts give way, the least relevant first
+    own = len((suggested or {}).get("text", "").split())
+    body, shown_skills = build(experience, education)
+    trimmed = False
+    while letters.word_count(body) - own > letters.WORD_BUDGET:
+        if education_first and education and education["lines"]:
+            education = {**education, "lines": []}
+        elif any(len(e["lines"]) > 1 for e in experience):
+            last = max(n for n, e in enumerate(experience) if len(e["lines"]) > 1)
+            experience[last] = {**experience[last], "lines": experience[last]["lines"][:1]}
+        elif len(experience) > 1:
+            experience = experience[:-1]
+        else:
+            break
+        trimmed = True
+        body, shown_skills = build(experience, education)
     if region == "CH" and language == "de":  # Swiss German writes "ss", never "ß"
         body = [(kind, text.replace("ß", "ss")) for kind, text in body]
     blocks = [("name", name), ("contact", " | ".join(posting.contact(language))), *body,
@@ -877,6 +945,26 @@ def letter(ws, vacancy_id, today=None, language=None, region=None):
     for skill in shown_skills:
         used.append({"section": "Skills", "item": skill, "why": "named in the posting and in a line the letter quotes"})
 
+    if trimmed:
+        notes.append("The letter was shortened to fit one page: the lines that match the posting least were left out.")
+    if suggested:
+        notes.append(f'Your saved paragraph "{suggested["name"]}" is offered in the marked place because it {suggested_why}. '
+                     "It is your own text, unchanged. Edit it for this employer, then delete the mark: it is not "
+                     "approved until you do.")
+        if len(suggested["text"].split()) > 120:
+            notes.append("That paragraph is long: with it, the letter may run over one page.")
+    elif letters.motivations(ws):
+        notes.append("None of your saved motivation paragraphs fits this letter's language, country, profession or "
+                     "employer, so the marked place is empty.")
+    if contact[1]:
+        notes.append(f"The salutation names {contact[1]}, the contact the posting names. "
+                     + ("The title is the one the posting printed." if contact[0] else
+                        "The posting gives no title, so the whole name is used. Check it."))
+    said_flat = [*(line for e in experience for line in e["lines"]), *([suggested["text"]] if suggested else [])]
+    puffed = letters.inflated(" ".join(said_flat), language)
+    if puffed:
+        notes.append("Wording to look at again, in your own lines: " + ", ".join(puffed) + ". A plain, factual line "
+                     "reads better and cannot be doubted; Rolekeel does not change your words.")
     if any(e["gap"] for e in experience):
         notes.append("Some of your lines are only in the other language, so they are not quoted. Write them in the "
                      "marked places, or add that wording to the fact once (\"Wording in "
@@ -888,12 +976,14 @@ def letter(ws, vacancy_id, today=None, language=None, region=None):
         notes.append("Asked for and not claimed in the letter, because no quoted line shows it: " + ", ".join(unshown))
     if language != "en":
         notes.append("Check job titles and degree names: they appear as you recorded them.")
-    notes += [n for n in conventions.advice(region, region_from, language) if "Letter layout" in n]
-    if reg["notes"]:
+    notes += [n for n in conventions.advice(region, region_from, language) if "Letter layout" in n
+              and not (contact[1] and "opens with" in n)]
+    if reg["notes"] and not (contact[1] and "opens with" in reg["notes"][0]):  # that note is about the generic greeting
         notes.append(reg["notes"][0])
     evidence = [f for f in posting.usable if f["kind"] == "skill" and posting.hits(_text_of(f))] + chosen + held
     return {"blocks": blocks, "used": used, "requirements": posting.requirements(evidence), "notes": notes,
-            "language": language, "region": region, "blank": letters.TEXT[language]["blank"]}
+            "language": language, "region": region, "blank": letters.TEXT[language]["blank"],
+            "suggested": {"id": suggested["id"], "name": suggested["name"]} if suggested else None}
 
 
 def _save(ws, vacancy_id, filename, data, replace):
@@ -929,6 +1019,6 @@ def write_letter(ws, vacancy_id, replace=False, template=None, paper=None, today
     return {"file": saved, "preview": "\n\n".join(("- " if b[0] == "bullet" else "") + b[1] for b in blocks) + "\n",
             "template": template, "paper": paper, "used": draft["used"], "requirements": draft["requirements"],
             "language": draft["language"], "region": draft["region"], "notes": draft["notes"],
-            "plain": plain_text(blocks),
+            "suggested": draft["suggested"], "plain": plain_text(blocks),
             "to_complete": [m for b in blocks for m in letters.MARKER.findall(b[1])],
             "check": documents.check(ws, vacancy_id, ws.profile())}
