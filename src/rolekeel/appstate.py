@@ -1,4 +1,5 @@
-"""Choices made in the window that belong to your data: saved searches and whether the daily run may notify you.
+"""Choices made in the window that belong to your data: saved searches, whether the daily run may notify you, and
+the addresses of postings you have yet to open and paste.
 
 Kept in the data folder (app.json), so that they move and are backed up with everything else."""
 from . import storage
@@ -22,10 +23,11 @@ def load(ws):
         data = {}  # only convenience choices: a damaged file must not stop the window
     data = data if isinstance(data, dict) else {}
     searches = [s for s in data.get("searches", []) if isinstance(s, dict) and s.get("name")]
-    return {"searches": searches, "notify": data.get("notify", True) is not False}
+    links = [l for l in data.get("links", []) if isinstance(l, dict) and str(l.get("url", "")).startswith(("http://", "https://"))]
+    return {"searches": searches, "notify": data.get("notify", True) is not False, "links": links}
 
 
-def _store(ws, data):
+def store(ws, data):
     if storage.damaged(_path(ws)):
         raise WorkspaceError("app.json is damaged, so nothing was changed. Open Rolekeel and choose Recover.")
     storage.write_json(_path(ws), data)
@@ -49,7 +51,7 @@ def save_search(ws, body):
     if len(others) >= _MOST:
         raise WorkspaceError(f"At most {_MOST} saved searches; remove one first.")
     data["searches"] = sorted(others + [{"name": name, "query": kept}], key=lambda s: s["name"].casefold())
-    _store(ws, data)
+    store(ws, data)
     return {"searches": data["searches"]}
 
 
@@ -57,12 +59,12 @@ def remove_search(ws, body):
     name = _name(body.get("name"))
     data = load(ws)
     data["searches"] = [s for s in data["searches"] if s["name"].casefold() != name.casefold()]
-    _store(ws, data)
+    store(ws, data)
     return {"searches": data["searches"]}
 
 
 def set_notify(ws, body):
     data = load(ws)
     data["notify"] = body.get("on") is True
-    _store(ws, data)
+    store(ws, data)
     return {"notify": data["notify"]}
