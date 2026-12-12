@@ -18,7 +18,7 @@ import tomllib
 from datetime import date, timedelta
 from functools import lru_cache
 
-from . import area, boards, duplicates, occupations, places, preferences, relevance as fitness, storage, titles
+from . import area, boards, duplicates, fetching, occupations, places, preferences, relevance as fitness, storage, titles
 from .rules import geography
 from .rules.stated import COUNTRIES
 from .schema import WorkspaceError, code, is_country_code
@@ -41,6 +41,11 @@ TARGET_TYPES = ("full-time", "part-time", "internship", "working-student", "temp
 # What one search may take: new vacancies, pages of one paged list, and minutes. [budget] in sources.toml changes it.
 BUDGET = {"jobs": 100, "pages": 20, "minutes": 10}
 BUDGET_RANGES = {"jobs": (1, 1000), "pages": (2, 60), "minutes": (1, 60)}
+# How sources are read: `workers` readings at once (never two on one host), and `min_hours` before a source whose list
+# was read fine is downloaded again (0: always). `min_hours_<kind>` overrides it for one kind of source.
+FETCHING = {"workers": 4, "min_hours": 6}
+FETCHING_RANGES = {"workers": (1, 8), "min_hours": (0, 168)}
+MIN_HOURS_PREFIX = "min_hours_"
 WAIT_DAYS = 30  # how long a posting waits for room in a later search before it is let go
 KEPT_WAITING = 2000  # per source
 # Different names for the same job, German and English. Only true equivalents belong here.
@@ -148,11 +153,21 @@ def _check_target(target):
     return clean
 
 
+def budget_keys():
+    """Every number [budget] may hold."""
+    return (*BUDGET, *FETCHING, *(MIN_HOURS_PREFIX + kind for kind in sorted(boards.KINDS)))
+
+
+def _range(key):
+    return (BUDGET_RANGES.get(key) or FETCHING_RANGES.get(key) or FETCHING_RANGES["min_hours"])
+
+
 def _check_budget(found):
-    if not isinstance(found, dict) or set(found) - set(BUDGET):
-        raise WorkspaceError("[budget] in sources.toml knows only " + ", ".join(BUDGET) + ".")
+    if not isinstance(found, dict) or set(found) - set(budget_keys()):
+        raise WorkspaceError("[budget] in sources.toml knows only " + ", ".join((*BUDGET, *FETCHING))
+                             + ", and min_hours_<kind> (for example min_hours_lever).")
     for key, value in found.items():
-        low, high = BUDGET_RANGES[key]
+        low, high = _range(key)
         if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
             raise WorkspaceError(f"[budget] {key} is a whole number from {low} to {high}.")
     return found
@@ -168,7 +183,12 @@ def saved_budget(ws):
 
 
 def budget(ws):
-    return {**BUDGET, **saved_budget(ws)}
+    return {**BUDGET, **FETCHING, **saved_budget(ws)}
+
+
+def least_hours(allowed, kind):
+    """Hours a source of this kind is left alone after a reading that went well."""
+    return allowed.get(MIN_HOURS_PREFIX + kind, allowed.get("min_hours", FETCHING["min_hours"]))
 
 
 def removed(entry, today=None):
@@ -597,6 +617,90 @@ def _listing(ws, source, lanes, fetch, health=None, allowed=None, deadline=None)
         if health is not None and getattr(error, "kind", "") == "unreachable" and str(error).startswith("Could not read the source"):
             health.pop("read_at", None)  # no answer came at all (offline): trying again is not "too soon"
         return None, error
+
+
+# ------------------------------------------------------------------------------------------- reading less, and faster
+def _read_source(ws, source, lanes, fetch, health, allowed, deadline, signature):
+    """_listing, with conditional requests where the last reading allows them. -> (jobs, error, validators sent back).
+
+    A problem with one source is that source's error: it never stops the others."""
+    known = _known_validators(source, health, signature)
+    with boards.conditional(known) as seen:
+        try:
+            jobs, error = _listing(ws, source, lanes, fetch, health, allowed, deadline)
+        except MemoryError:
+            raise
+        except Exception as problem:  # a source that sent something unforeseen
+            jobs, error = None, boards.SourceError(f"The source could not be read ({type(problem).__name__}).")
+        return jobs, error, dict(seen)
+
+
+def _whole_reading(kind):
+    """Whether one request reads the whole list, so that a 304 or a validator says something about all of it."""
+    return kind in boards.KINDS and kind not in boards.MOST_PAGES and kind not in ("himalayas", "file")
+
+
+def _clean_state(health, signature):
+    """A source whose last reading went well, with these settings, and left nothing unfinished."""
+    return bool(health and health.get("signature") == signature and health.get("fingerprint")
+                and not health.get("last_error") and not health.get("failures")
+                and not health.get("resume") and not health.get("missed") and not health.get("shrunk"))
+
+
+def _known_validators(source, health, signature):
+    if not _whole_reading(source["kind"]) or not _clean_state(health, signature):
+        return {}
+    found = health.get("validators")  # a 304 cannot be processed, so only where processing would change nothing
+    return found if isinstance(found, dict) and not health.get("empty_runs") else {}
+
+
+def _fingerprint(jobs):
+    """What a list of jobs is, by the numbers it lists: the same text again means the same jobs are listed."""
+    names = sorted(boards.listed_ids(jobs) or {boards.slug(job) for job in jobs})
+    return hashlib.sha256(("\n".join(names) + f"\n{len(jobs)}").encode()).hexdigest()[:16]
+
+
+def _complete(jobs):
+    return not (getattr(jobs, "cut", None) or getattr(jobs, "resume", None) or getattr(jobs, "sliced", False))
+
+
+def _recent(health, source, allowed, signature, today, now=None):
+    """-> the time a source that was read well lately may be read again, or 0 when it may be read now."""
+    hours = least_hours(allowed, source["kind"])
+    done, now = health.get("fetched_at", 0), now or time.time()
+    if not hours or not _clean_state(health, signature) or not isinstance(done, (int, float)):
+        return 0
+    if health.get("last_run") != today.isoformat():  # another day: counted as a new day of reading
+        return 0
+    return done + hours * 3600 if done <= now < done + hours * 3600 else 0
+
+
+def _clock(moment, now=None):
+    now = now or time.time()
+    return time.strftime("%H:%M" if moment - now < 86400 - 3600 else "%Y-%m-%d %H:%M", time.localtime(moment))
+
+
+def _unchanged(source, health, why):
+    key = source_key(source)
+    return {"source": key, "error": "", "listed": health.get("listed", 0), "matching": health.get("matching", 0),
+            "added": [], "duplicate": 0, "waiting": 0, "closed": 0, "elsewhere": 0, "out_of_area": 0, "expired": 0,
+            "skipped": [], "off_target": 0, "off_target_why": {}, "left_out": health.get("left_out", 0),
+            "left_out_titles": [], "by_field": 0, "stopped": False, "shrunk": False, "unchanged": why}
+
+
+def _still_listed(state, key, source, today):
+    """What was listed at the last reading is still listed: it is confirmed open again today, as a reading would."""
+    if source["kind"] not in boards.LIVE:
+        return
+    for entry in state["vacancies"].values():
+        if entry.get("source") == key and entry.get("status") == OPEN and not entry.get("gone_since"):
+            _mark(entry, OPEN, today, "listed on the employer's board")
+            entry["last_seen"] = today.isoformat()
+
+
+def _refused_for_the_run(error):
+    """Too many requests (429): the host is left alone for the rest of this search."""
+    return getattr(error, "kind", "") == "refused" and "429" in str(error)
 
 
 def _checked(entry):
@@ -1042,14 +1146,21 @@ def _merge(current, reading, before, key):
 
 
 def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None, fetch=boards.fetch,
-        progress=lambda done, total, key: None, cancelled=lambda: False, phase=lambda what, n: None):
+        progress=lambda done, total, key: None, cancelled=lambda: False, phase=lambda what, n: None, force=False):
     """Run every due source. -> list of summaries; resting sources are reported, not read.
 
     One search takes at most the [budget]: new vacancies, pages of each paged list, and minutes. What finds no room
     waits and is taken in by a later search without being downloaded again; `limit` caps the new ones per source.
 
     Reading a source and judging its postings can take minutes, so neither holds the lock: each reading works on a
-    copy of the state, and only what it changed is then written into the state as it is by then."""
+    copy of the state, and only what it changed is then written into the state as it is by then.
+
+    Downloads run ahead on up to [budget] workers threads (default 4), on different hosts only; the postings are
+    judged and written one source at a time, in the order of `sources`. A source read well less than [budget]
+    min_hours ago (default 6) is not downloaded again unless `force`; a list the server calls unchanged (304) or that
+    lists the same jobs as at the last reading has nothing to process."""
+    from . import sourcehealth
+
     today = today or date.today()
     path = ws.root / "discovery.json"
     with storage.locked(path):
@@ -1059,7 +1170,10 @@ def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None
     room, deadline = allowed["jobs"], time.monotonic() + allowed["minutes"] * 60
     # those the last search had no time for go first
     sources = sorted(sources, key=lambda s: not state["sources"].get(source_key(s), {}).get("missed"))
-    stored, summaries = _stored(ws), []
+    stored, summaries, observed = _stored(ws), [], []
+    target = targeting(ws)
+    signatures = {source_key(s): _signature(s, lanes, target) for s in sources}
+    refused = set()  # hosts that answered 429 in this search
 
     def share(source, number):
         cap = limit or source.get("limit") or -(-room // (len(sources) - number))
@@ -1079,46 +1193,132 @@ def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None
         room -= len(got["added"])
         return {**answer, "added": got["added"], "waiting": got["waiting"]}
 
-    for number, source in enumerate(sources):
-        if cancelled():  # you stopped the search: what was read stays, the rest waits for the next one
-            break
-        key = source_key(source)
-        progress(number, len(sources), key)
-        later = ""
-        with storage.locked(path):
-            state = load(ws, strict=True)
-            until = resting_until(state["sources"].get(key), _signature(source, lanes, targeting(ws)))
-            if until > today.isoformat() and not everything:
-                later = {"source": key, "resting_until": until}
-            elif time.monotonic() > deadline:
-                state["sources"].setdefault(key, {})["missed"] = True
-                _store(ws, state)
-                later = {"source": key, "resting_until": "the next search", "why": "this search's time was up"}
-            else:
-                later = _not_now(source, state)
-            if not later:
-                if source["kind"] in boards.LEAST_SECONDS:
-                    _store(ws, state)  # so that a second search started now does not read it too
-                asked = {i: _checked(e) for i, e in state["vacancies"].items()}
-                health = dict(state["sources"].get(key, {}))
-        if later:
-            summaries.append(drain(source, number, later))  # what waited needs no request
-            continue
-        jobs, error = _listing(ws, source, lanes, fetch, health, allowed, deadline)
-        phase("judging", len(jobs or ()))  # a long list takes a while to sort against your titles and profile
-        with storage.locked(path):
-            state = load(ws, strict=True)
-        before = copy.deepcopy(state["vacancies"])
-        meanwhile = {i for i, e in before.items() if _checked(e) != asked.get(i)}
-        _stored(ws, stored)
-        summaries.append(_take_in(ws, source, lanes, state, stored, today, jobs, error, limit, match, meanwhile,
-                                  share(source, number), cancelled=cancelled))
-        room -= len(summaries[-1]["added"])
-        jobs = None  # a long reading is let go before the state is merged and written
-        with storage.locked(path, timeout=60):  # what was read is not thrown away over a short wait
-            current = load(ws, strict=True)
-            _merge(current, state, before, key)
-            _store(ws, current)
+    def due(source):
+        """Would this source be downloaded now? The same questions as below, but nothing is written."""
+        key, kind = source_key(source), source["kind"]
+        health = state["sources"].get(key, {})
+        asked = health.get("not_before", 0)
+        least = boards.LEAST_SECONDS.get(kind, 0)
+        return not (boards.retired(kind) or kind == "file" or not boards.host_of(kind, source["board"])
+                    or (resting_until(health, signatures[key]) > today.isoformat() and not everything)
+                    or time.time() < asked <= time.time() + 86400
+                    or (least and time.time() < health.get("read_at", 0) + least <= time.time() + least)
+                    or (not (force or everything) and _recent(health, source, allowed, signatures[key], today)))
+
+    ahead = None
+
+    def reading(source, health):
+        def read():
+            if cancelled() or time.monotonic() > deadline:
+                return None
+            got = _read_source(ws, source, lanes, fetch, health, allowed, deadline, signatures[source_key(source)])
+            if _refused_for_the_run(got[1]):  # at once: the next source of this host must not be asked
+                ahead.stop_host(boards.host_of(source["kind"], source["board"]))
+            return got
+        return read
+
+    workers = max(1, min(allowed["workers"], FETCHING_RANGES["workers"][1]))
+    if workers > 1 and not cancelled():
+        tasks = [(source_key(s), boards.host_of(s["kind"], s["board"]),
+                  reading(s, dict(state["sources"].get(source_key(s), {})))) for s in sources if due(s)]
+        if len(tasks) > 1:
+            ahead = fetching.Prefetch(tasks, workers)
+            ahead.start()  # only now: the readings use `ahead`
+    try:
+        for number, source in enumerate(sources):
+            if cancelled():  # you stopped the search: what was read stays, the rest waits for the next one
+                break
+            key = source_key(source)
+            host = boards.host_of(source["kind"], source["board"])
+            progress(number, len(sources), key)
+            later, signature = "", signatures[key]
+            with storage.locked(path):
+                state = load(ws, strict=True)
+                until = resting_until(state["sources"].get(key), signature)
+                if until > today.isoformat() and not everything:
+                    later = {"source": key, "resting_until": until}
+                elif time.monotonic() > deadline and not (ahead and ahead.ready(key)):  # read already: kept
+                    state["sources"].setdefault(key, {})["missed"] = True
+                    _store(ws, state)
+                    later = {"source": key, "resting_until": "the next search", "why": "this search's time was up"}
+                elif host and host in refused:
+                    later = {"source": key, "resting_until": "the next search",
+                             "why": "the site answered 429 (too many requests) earlier in this search, so it is left alone"}
+                elif (not (force or everything) and not boards.retired(source["kind"])
+                      and _recent(state["sources"].get(key, {}), source, allowed, signature, today)):
+                    again = _recent(state["sources"].get(key, {}), source, allowed, signature, today)
+                    later = {"source": key, "resting_until": _clock(again),
+                             "why": f"read less than {least_hours(allowed, source['kind'])} hours ago and unchanged "
+                                    "settings; --force reads it now"}
+                else:
+                    later = _not_now(source, state)
+                if not later:
+                    if source["kind"] in boards.LEAST_SECONDS:
+                        _store(ws, state)  # so that a second search started now does not read it too
+                    asked = {i: _checked(e) for i, e in state["vacancies"].items()}
+                    health = dict(state["sources"].get(key, {}))
+            if later:
+                summaries.append(drain(source, number, later))  # what waited needs no request
+                continue
+            got = ahead.result(key) if ahead else None
+            if got is fetching.STOPPED:
+                summaries.append(drain(source, number, {"source": key, "resting_until": "the next search",
+                                                        "why": "the site answered 429 (too many requests) earlier in this search, so it is left alone"}))
+                continue
+            jobs, error, seen = got or _read_source(ws, source, lanes, fetch, health, allowed, deadline, signature)
+            if _refused_for_the_run(error) and host:
+                refused.add(host)
+                if ahead:
+                    ahead.stop_host(host)
+            why = ""
+            if getattr(error, "kind", "") == "unchanged":
+                why = "the server says nothing changed since the last reading"
+            elif (not error and jobs and _clean_state(health, signature) and _fingerprint(jobs) == health["fingerprint"]
+                  and _complete(jobs) and health.get("last_run") == today.isoformat()):  # a new day is counted
+                why = "it lists the same jobs as at the last reading"
+            if why:
+                with storage.locked(path, timeout=60):
+                    current = load(ws, strict=True)
+                    kept = current["sources"].setdefault(key, {})
+                    kept.update({"fetched_at": time.time(), "last_success": today.isoformat()})
+                    if seen and _whole_reading(source["kind"]):
+                        kept["validators"] = seen
+                    _still_listed(current, key, source, today)
+                    _store(ws, current)
+                summaries.append(drain(source, number, _unchanged(source, health, why)))
+                observed.append((source, summaries[-1], None))
+                continue
+            phase("judging", len(jobs or ()))  # a long list takes a while to sort against your titles and profile
+            with storage.locked(path):
+                state = load(ws, strict=True)
+            before = copy.deepcopy(state["vacancies"])
+            meanwhile = {i for i, e in before.items() if _checked(e) != asked.get(i)}
+            _stored(ws, stored)
+            fingerprint = _fingerprint(jobs) if not error and jobs else ""
+            whole = not error and _complete(jobs)
+            summaries.append(_take_in(ws, source, lanes, state, stored, today, jobs, error, limit, match, meanwhile,
+                                      share(source, number), cancelled=cancelled))
+            observed.append((source, summaries[-1], error))
+            if not error:
+                kept = state["sources"][key]
+                kept["fetched_at"] = time.time()
+                complete = whole and not summaries[-1].get("stopped")
+                for name in ("fingerprint", "validators"):
+                    kept.pop(name, None)
+                if complete and fingerprint:
+                    kept["fingerprint"] = fingerprint
+                    if seen and _whole_reading(source["kind"]):
+                        kept["validators"] = seen
+            room -= len(summaries[-1]["added"])
+            jobs = None  # a long reading is let go before the state is merged and written
+            with storage.locked(path, timeout=60):  # what was read is not thrown away over a short wait
+                current = load(ws, strict=True)
+                _merge(current, state, before, key)
+                _store(ws, current)
+    finally:
+        if ahead:
+            ahead.close()
+        sourcehealth.record(ws, observed, today)  # only a note: it never raises
     _note_search(ws, path, summaries)
     return summaries
 

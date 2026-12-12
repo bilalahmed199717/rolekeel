@@ -2823,6 +2823,24 @@ function healthCard(overview) {
       r.last_run || "-", r.last_success || "-", String(r.found ?? "-"), String(r.new ?? "-")])));
 }
 
+const ACTIVITY = { active: ["active", "good"], quiet: ["quiet", "warn"], unreachable: ["unreachable", "bad"],
+  "not found": ["not found", "bad"], unproductive: ["unproductive", "warn"], "too early": ["too early to tell", ""],
+  "not read yet": ["not read yet", ""] };
+
+/* How each source has done over time. Advice only: nothing is paused or removed from here. */
+function activityCard(found) {
+  if (!found?.sources?.length) return null;
+  return card("Source activity",
+    found.notice ? el("p", { class: "banner", text: plain(found.notice) }) : null,
+    muted("Active: a new job in the last 30 days. Quiet: reads fine, nothing new for 30 days. A suggestion to pause is only a suggestion: nothing is paused or removed for you."),
+    table(["Source", "Status", "Last read", "Listed", "Matching", "Last new job"], found.sources.map((r) => {
+      const [text, kind] = ACTIVITY[r.status] || [r.status, ""];
+      return [[r.board + " (" + r.kind + ")"],
+        [badge(text, text, kind), r.advice ? el("div", { class: "muted wrap", text: plain(r.advice) }) : null],
+        r.last_ok || "-", String(r.listings ?? "-"), String(r.matching ?? "-"), r.last_new_on || "-"];
+    })));
+}
+
 function areaCard(ctx, current) {
   if (!current) return null;
   const places = el("textarea", { rows: "3", value: joined(current.places), placeholder: "Toronto\nPorto, PT" });
@@ -3066,9 +3084,10 @@ function budgetCard(known, defaults) {
 
 async function sourcesScreen(ctx) {
   const { overview, onDirty } = ctx;
-  const [data, raw, schedule, health, held] = await Promise.all([
+  const [data, raw, schedule, health, held, activity] = await Promise.all([
     api("/api/sources/form"), api("/api/sources").catch(() => ({ text: "" })), api("/api/schedule").catch(() => null),
-    api("/api/sources/overview").catch(() => null), api("/api/discovery/left-out").catch(() => null)]);
+    api("/api/sources/overview").catch(() => null), api("/api/discovery/left-out").catch(() => null),
+    api("/api/sources/health").catch(() => null)]);
   const sourceBox = el("div");
   const laneBox = el("div");
   const lanes = () => [...laneBox.children];
@@ -3195,6 +3214,7 @@ async function sourcesScreen(ctx) {
         safeLink("https://www.jobs.nhs.uk", "Open the NHS Jobs website")] : [])),
     finderCard(data.finder, addChecked, off),
     healthCard(health),
+    activityCard(activity),
     guideCard(health),
     card("Your sources", none, sourceBox, el("div", { class: "row" }, saveButton())),
     suggestedCard(health && { ...health, kinds: data.kinds }, async (item) => {

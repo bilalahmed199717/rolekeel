@@ -23,6 +23,22 @@ Window fixes after an independent test:
   residence requirement needs the sentence "I understand this may exclude me."
 - At 125 % scaling or a low window the menu scrolls with the page, so Close Rolekeel is reached without a second scrollbar.
 
+Faster reading of many sources, and source health:
+
+- A search reads up to 4 sources at once (`[budget] workers = 1..8` in sources.toml; 1 reads one after the other as before).
+  Only sources on different hosts run together: a host is never asked by two readings at once, every host keeps its pause
+  between requests, robots.txt rules, Retry-After and the Arbeitnow limits (15 minutes, 14 pages, 5 s apart), and a host that
+  answers 429 is left alone for the rest of that search. Results are judged and printed in the order of your sources.
+- Sources are not downloaded needlessly: a source read fine less than `min_hours` ago (default 6; `min_hours_<kind>` for one
+  kind, 0 turns it off) is shown as resting, `rolekeel fetch --force` (or "Read resting sources too") reads it now. Where a
+  server sends an ETag or Last-Modified, the next reading asks conditionally, and a 304, or a list of the same jobs as last
+  time, means nothing to process (the jobs stay marked as listed today). One source failing never stops the others.
+- `rolekeel source-health [--json]` and a "Source activity" card on Sources: per source when it last read fine, how many jobs
+  it lists and matches, when a new job last appeared, and a word: active, quiet (nothing new for 30 days), unreachable
+  (3 failures in a row), not found (404), unproductive (many jobs, no match in the last 5 readings). Pausing is only
+  suggested in words; nothing is paused, changed or removed. The record is source_health.json; if it cannot be read it is
+  started again with a notice.
+
 Sources, worldwide:
 
 - Find an employer's own job page by name: `rolekeel find-boards NAME ...` (and a section under Sources) tries a few board

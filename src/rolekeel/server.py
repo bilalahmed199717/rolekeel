@@ -25,7 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from . import appstate, approvals, boards, letterplaces, letters, lifecycle, reading, storage, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
+from . import appstate, approvals, boards, letterplaces, letters, lifecycle, reading, storage, discovery, forms, legal, notify, picker, sandbox, schedule, service, sourcehealth, storage_routes, window
 from .schema import WorkspaceError
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
@@ -68,6 +68,7 @@ GET = {
     "/api/facts": lambda ws, q: service.facts_text(ws),
     "/api/careers": lambda ws, q: service.career_advice(ws),
     "/api/sources/overview": lambda ws, q: service.source_overview(ws),
+    "/api/sources/health": lambda ws, q: sourcehealth.report(ws),
     "/api/sources/guide": lambda ws, q: service.discovery_guide(ws, q.get("country", ""), q.get("profession", ""), q.get("titles", "")),
     "/api/discovery/left-out": lambda ws, q: {**discovery.left_out(ws), "suggested": discovery.suggest_titles(ws)},
 }
@@ -112,7 +113,7 @@ class Job:
 
         def work():
             try:
-                found = discovery.run(ws, *configuration, everything=everything,
+                found = discovery.run(ws, *configuration, everything=everything, force=everything,
                                       progress=lambda done, total, key: self.update(done=done, current=key, count=0, phase="reading"),
                                       phase=lambda what, n: self.update(phase=what, count=n),
                                       cancelled=boards.WATCH["stop"].is_set)

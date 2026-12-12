@@ -234,7 +234,10 @@ def save_sources(ws, values):
     path = ws.root / "sources.toml"
     require_terms(ws, found, values.get("accept_terms"))
     if "budget" in values:
-        budget = discovery._check_budget(_clean(values["budget"] or {}, numbers=tuple(discovery.BUDGET)))
+        budget = discovery._check_budget(_clean(values["budget"] or {}, numbers=discovery.budget_keys()))
+        # reading speed settings are written in the file, not in this form: saving the form keeps them
+        budget = {**{k: v for k, v in discovery.saved_budget(ws).items() if k not in discovery.BUDGET and k not in budget},
+                  **budget}
     else:
         budget = discovery.saved_budget(ws)
     if "target" in values:
