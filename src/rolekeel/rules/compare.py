@@ -457,7 +457,16 @@ def _holds(training, facts):
                for q in _finished(facts) for wanted in map(_words, names))
 
 
+# what facts state as a teaching qualification: a teaching degree or a teaching licence (BSEd, B.Ed, Lehramt, PGCE, the
+# Philippine LET, a "licensed teacher"); a study field alone is not one
+_TEACHING = re.compile(r"\bteacher\b|\bteaching (?:licen[cs]e|certificate|credential|degree|qualification)|\bb\.?s?ed\b|"
+                       r"\b(?:bachelor|master)s? (?:of|in) (?:\w+ )?(?:education|teaching)\b|\blehramt|\blehrer|\bpgce\b|\bpgde\b|"
+                       r"\bqts\b|\blicensure examination for teachers\b|\bLET\b(?=\s*[-(,)]|\s*$)", re.I)
+
+
 def _profession(name, facts):
+    if name == "teacher":
+        return any(_TEACHING.search(q) and not _NOT_QUALIFIED.search(q) for q in _finished(facts) + list(facts.licences or []))
     if name == "pflege":
         return any(_NURSE.search(q) and not _NOT_QUALIFIED.search(q) for q in _finished(facts))
     return any(re.search(rf"\b{re.escape(name)}\b", q, re.I) and not _NOT_QUALIFIED.search(q) for q in _finished(facts))
