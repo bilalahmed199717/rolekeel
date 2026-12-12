@@ -2,7 +2,7 @@
 
 Job boards and feeds name many employers. For each, the openings that fit your lanes and the skills those name are
 counted. A careers page is shown only when an address inside the fetched listing is one Rolekeel can read and names
-that employer; no address is ever guessed or tried. For boards.UNCLEAR kinds it is a website link to open yourself,
+that employer; no address is ever guessed or tried here. (boardfinder.py tries a few board names only for an employer name the person types, when they press its button.) For boards.UNCLEAR kinds it is a website link to open yourself,
 never a source to add.
 """
 import re

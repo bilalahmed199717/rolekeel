@@ -8,7 +8,7 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, analytics, approvals, boards, cvgen, cvimport, datafolder, demo, desktop, discovery, duplicates, facts, forms, history, mail,
+from . import (__version__, analytics, approvals, boardfinder, boards, cvgen, cvimport, datafolder, demo, desktop, discovery, duplicates, facts, forms, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
 from . import appstate, careers, catalogue, followups, lifecycle, notify, recovery, rollback as rollback_, sandbox, storage, upgrade
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
@@ -783,6 +783,79 @@ def command_status(args):
     out(f"{args.id}: {args.status}")
 
 
+def show_finds(result):
+    """What a name search found, said plainly. Not finding something is not evidence about the employer."""
+    for entry in result["employers"]:
+        out(entry["name"] + (f"   (tried: {', '.join(entry['slugs'])})" if entry["slugs"] else ""))
+        for item in entry["found"]:
+            lanes = "" if item["matching"] is None else f", {item['matching']} match your titles"
+            state = f"{item['open']} open job(s){lanes}" if item["open"] else "found, no open jobs"
+            also = " (already one of your sources)" if item.get("already") else ""
+            name = f" as {item['company']}" if item["company"] else ""
+            out(f"  FOUND {item['provider']} board '{item['board']}'{name}: {state}{also}")
+            for title in item["titles"]:
+                out(f"      - {title}")
+        if not entry["found"]:
+            if entry["unchecked"]:
+                out("  not checked: the run stopped before this employer")
+            else:
+                reasons = sorted({f"{t['provider']}: {t['detail'] or t['result']}" for t in entry["tried"] if t["provider"]})
+                out("  nothing found" + (" (" + "; ".join(reasons[:4]) + ")" if reasons else "")
+                    + ". That says nothing about the employer: its jobs may be under another name or on another system.")
+    for line in (*result["refused_text"], result["stopped_text"]):
+        if line:
+            out(line)
+    out(f"{result['requests']} request(s) made of {result['budget']} allowed, at least {result['pause']:g} s apart.")
+    out(f"Note: {result['notice']}")
+
+
+def command_find_boards(args):
+    ws = Workspace.open(args.workspace)
+    names, skipped = list(args.names), []
+    if args.from_history:
+        more, skipped = boardfinder.history_employers(ws)
+        names += more
+    if not names:
+        raise WorkspaceError("Give employer names, or --from-history to take them from your applications.")
+    if skipped:
+        out(f"Left out, they already have a source: {', '.join(skipped[:10])}" + (" ..." if len(skipped) > 10 else ""))
+    result = service.find_boards(ws, names, args.budget)
+    show_finds(result)
+    found = boardfinder.addable(result)
+    out("")
+    if not found:
+        out("Nothing to add.")
+        return 0
+    if args.add:
+        done = boardfinder.append_sources(ws, found)
+        out("Added to sources.toml:")
+        out(done["text"].rstrip() or "(nothing new)")
+        for kind, board, why in done["skipped"] + done["invalid"]:
+            out(f"  not added: {kind} {board}: {why}")
+    else:
+        out("To add these, run the same command with --add, or copy the blocks into sources.toml:")
+        out("\n".join(boardfinder.block(kind, board, note) for kind, board, note in found).rstrip())
+    return 0
+
+
+def command_add_boards(args):
+    ws = Workspace.open(args.workspace)
+    path = Path(args.file).expanduser()
+    entries, bad = boardfinder.parse_list(storage.read_user_text(sandbox.check(path, "That list")))
+    done = boardfinder.append_sources(ws, entries)
+    if done["text"]:
+        out("Added to sources.toml:")
+        out(done["text"].rstrip())
+    invalid = [(f"line {n}", text, why) for n, text, why in bad] + [
+        ("", f"{k} {b}", why) for k, b, why in done["invalid"]]
+    for where, text, why in invalid:
+        out(f"  invalid {where}: {text}: {why}")
+    for kind, board, why in done["skipped"]:
+        out(f"  skipped: {kind} {board}: {why}")
+    out(f"{len(done['added'])} added, {len(done['skipped'])} skipped, {len(invalid)} invalid.")
+    return 0
+
+
 def command_tracker(args):
     data = tracker.records(Workspace.open(args.workspace))
     if data is None:
@@ -869,6 +942,14 @@ def parser():
         (("--all",), {"action": "store_true", "help": "also read resting sources"}),
         (("--accept-terms",), {"action": "store_true", "help": "you have read the terms of a source that asks for it"}))
     add("sources", command_sources, "show what each source last delivered")
+    add("find-boards", command_find_boards,
+        "look for an employer's own public job list by name (Greenhouse, Lever, Ashby, Personio); only when you run it",
+        (("names",), {"nargs": "*", "metavar": "NAME", "help": "employer names"}),
+        (("--from-history",), {"action": "store_true", "help": "also use the employers of your applications that have no source yet"}),
+        (("--budget",), {"type": int, "default": None, "help": f"most requests in this run (default {boardfinder.DEFAULT_BUDGET}, at most {boardfinder.MOST_BUDGET})"}),
+        (("--add",), {"action": "store_true", "help": "append what was found to sources.toml (otherwise only shown)"}))
+    add("add-boards", command_add_boards, "add job lists from a plain list (kind and board per line, CSV or simple YAML)",
+        (("file",), {"help": "for example lines like: greenhouse acme-corp"}))
     add("verify", command_verify, "check whether vacancies are still open",
         (("ids",), {"nargs": "*", "help": "vacancy ids (default: the top of the shortlist)"}),
         (("--seen",), {"choices": [discovery.OPEN, discovery.CLOSED], "help": "record what you saw yourself"}), top)

@@ -266,6 +266,7 @@ POST = {
     "/api/mail/suggest": lambda ws, b: service.mail_suggestions(ws, b.get("name"), b.get("content")),
     "/api/sources/form": forms.save_sources,
     "/api/sources/detect": lambda ws, b: service.find_careers(ws, b.get("address"), b.get("look") is True),
+    "/api/boards/find": lambda ws, b: service.find_boards(ws, b.get("names"), b.get("budget")),
     "/api/vacancy/read": service.read_posting,
     "/api/facts/form": forms.save_facts,
     "/api/facts/import": lambda ws, b: service.import_cv(ws, b.get("name"), b.get("content")),
@@ -481,6 +482,8 @@ class Handler(BaseHTTPRequestHandler):
                 with self.server.writing:  # never while the data folder is being switched
                     self.server.job.start(self.server.workspace, bool(body.get("all")), self.server.report)
                 return self.server.job.snapshot()
+            if path == "/api/boards/find":  # changes nothing and takes a while: not under the write lock
+                return POST[path](self.server.workspace, body)
             with self.server.writing:  # one change at a time
                 result = POST[path](self.server.workspace, body)
             service.changed()
