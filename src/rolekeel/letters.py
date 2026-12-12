@@ -50,12 +50,14 @@ TEXT = {
            "gap": "[Your own words: what you did there]",
            "lead_skills": "Your posting mentions {skills}. Here is the part of my background that shows this.",
            "lead": "Here is the part of my background that is closest to the role.",
-           "now": "In my current role as {role}{at} (since {start}), ", "then": "As {role}{at} ({period}), ",
-           "now_list": "My current role, since {start}, is {role}{at}. It includes:",
-           "then_list": "My work as {role}{at} ({period}) included:",
-           "now_bare": "Since {start}, I have been working as {role}{at}.",
-           "then_bare": "I worked as {role}{at} ({period}).", "project": "In the project \"{name}\"{period}, ",
-           "project_list": "Project \"{name}\"{period}:", "studying": "My current studies: {name} (since {start}).",
+           "now": "{since}, I have worked as {role}{at}. In this role, ", "cur": "I currently work as {role}{at}. In this role, ",
+           "then": "{when}, I worked as {role}{at}. In this role, ",
+           "now_list": "{since}, I have worked as {role}{at}. In this role:",
+           "cur_list": "I currently work as {role}{at}. In this role:",
+           "then_list": "{when}, I worked as {role}{at}. My duties included:",
+           "now_bare": "{since}, I have worked as {role}{at}.", "cur_bare": "I currently work as {role}{at}.",
+           "then_bare": "{when}, I worked as {role}{at}.", "project": "In the project \"{name}\"{period}, ",
+           "project_list": "Project \"{name}\"{period}:", "studying": "My current studies: {name} ({since_l}).",
            "studied": "My education: {name}{period}.", "also": "Additional qualifications: {items}.",
            "languages": "My languages are {items}.", "and": " and ",
            "close": "I would be glad to tell you more in an interview.", "bye": "Kind regards,",
@@ -65,25 +67,28 @@ TEXT = {
            "gap": "[Your own words (in German): what you did there]",
            "lead_skills": "Ihre Ausschreibung nennt {skills}. Dazu aus meinem Werdegang:",
            "lead": "Aus meinem Werdegang, soweit er für die Stelle wichtig ist:",
-           "now_list": "Seit {start} arbeite ich als {role}{at}. Dazu gehören unter anderem:",
-           "then_list": "Zu meinen Aufgaben als {role}{at} ({period}) gehörten unter anderem:",
-           "now_bare": "Seit {start} arbeite ich als {role}{at}.",
-           "then_bare": "Zuvor war ich als {role}{at} tätig ({period}).",
-           "project_list": "Projekt „{name}“{period}:", "studying": "Meine laufende Ausbildung: {name} (seit {start}).",
+           "now_list": "{since} bin ich als {role}{at} tätig{tail}. Aus dieser Tätigkeit:",
+           "cur_list": "Derzeit bin ich als {role}{at} tätig{tail}. Aus dieser Tätigkeit:",
+           "then_list": "{when} war ich als {role}{at} tätig{tail}. Zu meinen Aufgaben gehörten unter anderem:",
+           "now_bare": "{since} bin ich als {role}{at} tätig{tail}.", "cur_bare": "Derzeit bin ich als {role}{at} tätig{tail}.",
+           "then_bare": "{when} war ich als {role}{at} tätig{tail}.",
+           "project_list": "Projekt „{name}“{period}:", "studying": "Meine laufende Ausbildung: {name} ({since_l}).",
            "studied": "Meine Ausbildung: {name}{period}.", "also": "Zusätzliche Qualifikationen: {items}.",
            "languages": "Meine Sprachkenntnisse: {items}.", "and": " und ",
            "close": "Über die Einladung zu einem Gespräch freue ich mich.", "bye": "Mit freundlichen Grüßen",
-           "enclosure": "Anlage: Lebenslauf"},
+           "enclosure": "Anlage: Lebenslauf", "employer": ", Arbeitgeber: {x}"},
 }
 
 TEXT.update({
     "fr": {"subject": "Candidature au poste de {title}", "reference": ", réf. {ref}", "hello": "Madame, Monsieur,",
            "apply": "Je candidate au poste de {title} chez {company}.", "lead_skills": "Votre annonce mentionne {skills}. "
            "Voici la partie de mon parcours qui s'y rapporte :", "lead": "Voici la partie de mon parcours la plus proche du poste :",
-           "now_list": "Depuis {start}, je travaille comme {role}{at}. Cela comprend :",
-           "then_list": "Mes missions comme {role}{at} ({period}) comprenaient :",
-           "now_bare": "Depuis {start}, je travaille comme {role}{at}.", "then_bare": "J'ai travaillé comme {role}{at} ({period}).",
-           "project_list": "Projet « {name} »{period} :", "studying": "Ma formation en cours : {name} (depuis {start}).",
+           "now_list": "{since}, je travaille comme {role}{at}. Dans ce poste :",
+           "cur_list": "Actuellement, je travaille comme {role}{at}. Dans ce poste :",
+           "then_list": "{when}, j'ai travaillé comme {role}{at}. Mes missions comprenaient :",
+           "now_bare": "{since}, je travaille comme {role}{at}.", "cur_bare": "Actuellement, je travaille comme {role}{at}.",
+           "then_bare": "{when}, j'ai travaillé comme {role}{at}.",
+           "project_list": "Projet « {name} »{period} :", "studying": "Ma formation en cours : {name} ({since_l}).",
            "studied": "Ma formation : {name}{period}.", "also": "Qualifications complémentaires : {items}.",
            "languages": "Mes langues : {items}.", "and": " et ", "close": "Je me tiens à votre disposition pour un entretien.",
            "bye": "Je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées.",
@@ -92,10 +97,12 @@ TEXT.update({
            "apply": "Me dirijo a ustedes para presentar mi candidatura al puesto de {title} en {company}.",
            "lead_skills": "Su oferta menciona {skills}. Esta es la parte de mi trayectoria que lo demuestra:",
            "lead": "Esta es la parte de mi trayectoria más cercana al puesto:",
-           "now_list": "Desde {start} trabajo como {role}{at}. Esto incluye:",
-           "then_list": "Mis funciones como {role}{at} ({period}) incluyeron:",
-           "now_bare": "Desde {start} trabajo como {role}{at}.", "then_bare": "Trabajé como {role}{at} ({period}).",
-           "project_list": "Proyecto «{name}»{period}:", "studying": "Mi formación actual: {name} (desde {start}).",
+           "now_list": "{since}, trabajo como {role}{at}. En este puesto:",
+           "cur_list": "Actualmente trabajo como {role}{at}. En este puesto:",
+           "then_list": "{when}, trabajé como {role}{at}. Mis funciones incluyeron:",
+           "now_bare": "{since}, trabajo como {role}{at}.", "cur_bare": "Actualmente trabajo como {role}{at}.",
+           "then_bare": "{when}, trabajé como {role}{at}.",
+           "project_list": "Proyecto «{name}»{period}:", "studying": "Mi formación actual: {name} ({since_l}).",
            "studied": "Mi formación: {name}{period}.", "also": "Otras cualificaciones: {items}.",
            "languages": "Mis idiomas: {items}.", "and": " y ", "close": "Quedo a su disposición para ampliar esta información en una entrevista.",
            "bye": "Atentamente,", "enclosure": "Adjunto: CV", "at": " en {x}"},
@@ -103,10 +110,12 @@ TEXT.update({
            "apply": "Venho candidatar-me à vaga de {title} em {company}.",
            "lead_skills": "O anúncio menciona {skills}. Segue a parte do meu percurso que o demonstra:",
            "lead": "Segue a parte do meu percurso mais próxima da vaga:",
-           "now_list": "Desde {start}, trabalho como {role}{at}. Isso inclui:",
-           "then_list": "Funções como {role}{at} ({period}):",
-           "now_bare": "Desde {start}, trabalho como {role}{at}.", "then_bare": "Trabalhei como {role}{at} ({period}).",
-           "project_list": "Projeto «{name}»{period}:", "studying": "Formação em curso: {name} (desde {start}).",
+           "now_list": "{since}, trabalho como {role}{at}. Neste cargo:",
+           "cur_list": "Atualmente, trabalho como {role}{at}. Neste cargo:",
+           "then_list": "{when}, trabalhei como {role}{at}. As minhas funções incluíram:",
+           "now_bare": "{since}, trabalho como {role}{at}.", "cur_bare": "Atualmente, trabalho como {role}{at}.",
+           "then_bare": "{when}, trabalhei como {role}{at}.",
+           "project_list": "Projeto «{name}»{period}:", "studying": "Formação em curso: {name} ({since_l}).",
            "studied": "Formação: {name}{period}.", "also": "Outras qualificações: {items}.",
            "languages": "Idiomas: {items}.", "and": " e ", "close": "Fico à disposição para uma entrevista.",
            "bye": "Atenciosamente,", "enclosure": "Anexo: CV", "at": " em {x}"},
@@ -114,10 +123,12 @@ TEXT.update({
            "apply": "Mi candido per la posizione di {title} presso {company}.",
            "lead_skills": "Il vostro annuncio cita {skills}. Ecco la parte del mio percorso che lo dimostra:",
            "lead": "Ecco la parte del mio percorso più vicina alla posizione:",
-           "now_list": "Dal {start} lavoro come {role}{at}. Questo comprende:",
-           "then_list": "Le mie attività come {role}{at} ({period}) comprendevano:",
-           "now_bare": "Dal {start} lavoro come {role}{at}.", "then_bare": "Ho lavorato come {role}{at} ({period}).",
-           "project_list": "Progetto «{name}»{period}:", "studying": "Formazione in corso: {name} (dal {start}).",
+           "now_list": "{since} lavoro come {role}{at}. In questo ruolo:",
+           "cur_list": "Attualmente lavoro come {role}{at}. In questo ruolo:",
+           "then_list": "{when} ho lavorato come {role}{at}. Le mie attività comprendevano:",
+           "now_bare": "{since} lavoro come {role}{at}.", "cur_bare": "Attualmente lavoro come {role}{at}.",
+           "then_bare": "{when} ho lavorato come {role}{at}.",
+           "project_list": "Progetto «{name}»{period}:", "studying": "Formazione in corso: {name} ({since_l}).",
            "studied": "Formazione: {name}{period}.", "also": "Ulteriori qualifiche: {items}.",
            "languages": "Lingue: {items}.", "and": " e ", "close": "Resto a disposizione per un colloquio.",
            "bye": "Cordiali saluti,", "enclosure": "Allegato: CV", "at": " presso {x}"},
@@ -125,10 +136,12 @@ TEXT.update({
            "apply": "Hierbij solliciteer ik naar de functie {title} bij {company}.",
            "lead_skills": "In uw vacature worden {skills} genoemd. Dit is het deel van mijn achtergrond dat dat laat zien:",
            "lead": "Dit is het deel van mijn achtergrond dat het dichtst bij de functie ligt:",
-           "now_list": "Sinds {start} werk ik als {role}{at}. Dit omvat:",
-           "then_list": "Mijn werk als {role}{at} ({period}) omvatte:",
-           "now_bare": "Sinds {start} werk ik als {role}{at}.", "then_bare": "Ik werkte als {role}{at} ({period}).",
-           "project_list": "Project \"{name}\"{period}:", "studying": "Mijn huidige opleiding: {name} (sinds {start}).",
+           "now_list": "{since} werk ik als {role}{at}. In deze functie:",
+           "cur_list": "Op dit moment werk ik als {role}{at}. In deze functie:",
+           "then_list": "{when} werkte ik als {role}{at}. Mijn taken omvatten:",
+           "now_bare": "{since} werk ik als {role}{at}.", "cur_bare": "Op dit moment werk ik als {role}{at}.",
+           "then_bare": "{when} werkte ik als {role}{at}.",
+           "project_list": "Project \"{name}\"{period}:", "studying": "Mijn huidige opleiding: {name} ({since_l}).",
            "studied": "Mijn opleiding: {name}{period}.", "also": "Aanvullende kwalificaties: {items}.",
            "languages": "Mijn talen: {items}.", "and": " en ", "close": "Ik kom graag langs voor een gesprek.",
            "bye": "Met vriendelijke groet,", "enclosure": "Bijlage: CV", "at": " bij {x}"},
@@ -195,8 +208,71 @@ def written_date(day, language, style=""):
     return f"{day.day} {month} {day.year}"
 
 
+_ISO = re.compile(r"(\d{4})-(0[1-9]|1[0-2])(?:-\d\d)?")
+_UNTIL_NOW = {"en": "to present", "de": "bis heute", "fr": "à ce jour", "es": "hasta la actualidad",
+              "pt": "até a atualidade", "it": "a oggi", "nl": "tot heden"}
+_TO = {"en": "to", "de": "bis", "fr": "à", "es": "a", "pt": "a", "it": "a", "nl": "tot"}
+_FROM = {"en": "From", "de": "Von", "fr": "De", "es": "De", "pt": "De", "it": "Da", "nl": "Van"}
+_SINCE = {"en": "since", "de": "seit", "fr": "depuis", "es": "desde", "pt": "desde", "it": "da", "nl": "sinds"}
+_EARLIER = {"en": "Earlier", "de": "Zuvor", "fr": "Auparavant", "es": "Anteriormente", "pt": "Anteriormente",
+            "it": "In precedenza", "nl": "Eerder"}
+_PRESENT_WORDS = ("present", "current", "ongoing", "today", "heute", "laufend", "à ce jour", "actuellement", "en cours",
+                  "actualidad", "actualmente", "atualidade", "atualmente", "em curso", "oggi", "in corso", "heden", "nu")
+
+
+def month_year(value, language, document=False):
+    """"2021-03" as "March 2021", "märz 2021" ... in the language's own month names ("marzo de 2021" in Spanish and
+    Portuguese prose, "marzo 2021" in a CV); a year, or a date as you wrote it, stays as it is. Never "03/2021"."""
+    text = str(value or "").strip()
+    found = _ISO.fullmatch(text)
+    if not found:
+        return text
+    month = _MONTHS[language][int(found.group(2)) - 1]
+    joiner = " de " if language in ("es", "pt") and not document else " "
+    return f"{month}{joiner}{found.group(1)}"
+
+
+def _ended(end):
+    return str(end or "").strip().casefold() in _PRESENT_WORDS
+
+
+def range_text(start, end, language):
+    """"March 2021 to June 2022", "März 2021 bis heute", "mars 2021 à ce jour"; "" without a start."""
+    first, last = month_year(start, language), str(end or "").strip()
+    if not first:  # only an end (a year of completion): just that
+        return "" if _ended(last) else month_year(last, language)
+    if _ended(last) or not last:
+        return f"{first} {_UNTIL_NOW[language]}"
+    return f"{first} {_TO[language]} {month_year(last, language)}"
+
+
+def since(start, language, capital=True):
+    """"Since March 2021", "Seit März 2021", "Depuis mars 2021", "Dal 2021" ("Da marzo 2021" with a month)."""
+    word = _SINCE[language]
+    if language == "it" and re.fullmatch(r"\d{4}", str(start)):
+        word = "dal"
+    return f"{word.capitalize() if capital else word} {start}"
+
+
+def when(start, end, language):
+    """The start of a sentence about a past job: "From March 2019 to June 2022", "Von März 2019 bis Juni 2022"; "Earlier"
+    when no start was recorded."""
+    span = range_text(start, end, language) if str(start or "").strip() else ""
+    if not span:
+        return _EARLIER[language]
+    word = _FROM[language]
+    if language == "fr" and span[:1].casefold() in "aeiouhàâéèêîôû":
+        word = "D'"
+        return f"{word}{span}"
+    return f"{word} {span}"
+
+
+_PARTICIPLE = {"ran": "run", "wrote": "written", "rewrote": "rewritten"}
+
+
 def first_person(line, language, ongoing):
-    """The line as a sentence about yourself, or "" when that cannot be done without rewording it."""
+    """The line as a sentence about yourself, or "" when that cannot be done without rewording it. A line about a job
+    that is still going on gets the present perfect in English ("I have managed ..."), because it is still true."""
     text = line.strip().rstrip(".")
     if re.match(r"(I|Ich|Je|J'|Eu|Io|Ik)(?:\s|(?<=')\w)", text):
         return text + "."
@@ -207,10 +283,30 @@ def first_person(line, language, ongoing):
     # "Automated test suite" describes a thing: such a first word is a verb only with an article or a number after it
     object_follows = len(words) > 1 and (words[1].casefold() in _OBJECT or words[1][:1].isdigit())
     if verb in wording.PAST_VERBS and (verb not in _ALSO_ADJECTIVES or object_follows):
-        return f"I {' '.join([words[0].lower(), *words[1:]])}."
+        rest = " ".join(words[1:])
+        if ongoing:
+            return f"I have {_PARTICIPLE.get(verb, verb)}{' ' + rest if rest else ''}."
+        return f"I {verb}{' ' + rest if rest else ''}."
     if text.casefold().startswith("responsible for "):
         return f"I {'am' if ongoing else 'was'} r{text[1:]}."
     return ""
+
+
+def same_line(line):
+    """The key that makes two lines the same line: case, spacing and a final full stop do not tell them apart."""
+    return re.sub(r"\W+", " ", str(line).casefold()).strip()
+
+
+def unique(lines, seen=None):
+    """The lines without a repeat (and without any line already in `seen`, which is added to)."""
+    seen = set() if seen is None else seen
+    out = []
+    for line in lines:
+        key = same_line(line)
+        if key and key not in seen:
+            seen.add(key)
+            out.append(line)
+    return out
 
 
 def _as_written(names, text):
@@ -220,38 +316,40 @@ def _as_written(names, text):
 
 
 def _at(organisation, language):
+    """-> (the employer inside the sentence, the employer after it). The name is used as it was recorded."""
     if not organisation:
-        return ""
+        return "", ""
     if language == "en":
-        return f" at {organisation}"
-    if language == "de":
-        return f" bei {organisation}" if _FIRM.search(organisation) else f" ({organisation})"
-    return TEXT[language]["at"].format(x=organisation)  # a preposition that needs no article in front of a name
+        return f" at {organisation}", ""
+    if language == "de":  # "bei" goes before a name with a legal form; any other would need an article
+        return (f" bei {organisation}", "") if _FIRM.search(organisation) else ("", TEXT["de"]["employer"].format(x=organisation))
+    return TEXT[language]["at"].format(x=organisation), ""
 
 
 def _experience(entry, language, words):
     """-> blocks for one job or project."""
     lines, start, period = entry["lines"], entry["start"], entry["period"]
-    sentences = [first_person(line, language, entry["ongoing"]) for line in lines]
-    now = bool(entry["ongoing"] and start)
+    ongoing = entry["ongoing"]
+    sentences = [first_person(line, language, ongoing) for line in lines]
     if entry["project"]:
         period = f" ({period})" if period else ""
         lead, listed, bare = "project", "project_list", "project_list"
+    elif ongoing:
+        lead, listed, bare = ("now", "now_list", "now_bare") if start else ("cur", "cur_list", "cur_bare")
     else:
-        lead, listed, bare = ("now", "now_list", "now_bare") if now else ("then", "then_list", "then_bare")
-    slots = {"role": entry["name"], "name": entry["name"], "at": _at(entry["organisation"], language),
-             "start": start, "period": period}
-
-    if language == "de" and lead == "then" and slots["at"].startswith(" (") and period:  # one bracket, not two
-        slots["period"], slots["at"] = f"{entry['organisation']}, {period}", ""
+        lead, listed, bare = "then", "then_list", "then_bare"
+    at, tail = _at(entry["organisation"], language)
+    slots = {"role": entry["name"], "name": entry["name"], "at": at, "tail": tail, "start": start, "period": period,
+             "since": since(start, language) if start else "", "since_l": since(start, language, False) if start else "",
+             "when": when(entry.get("from", ""), entry.get("to", ""), language)}
 
     def written(key):
         return words[key].format(**slots).replace(" ()", "")
 
     if lines and all(sentences) and lead in words:
-        also = [re.sub(r"^I (?!also )", "I also ", s) for s in sentences[1:]]
+        also = [re.sub(r"^I (have |am |was )?(?!also )", lambda m: f"I {m.group(1) or ''}also ", s) for s in sentences[1:]]
         return [("body", written(lead) + " ".join([sentences[0], *also]))]
-    if lines and all(sentences):  # German lines already written as sentences
+    if lines and all(sentences):  # lines already written as sentences
         return [("body", " ".join([written(bare), *sentences]))]
     if lines:
         return [("body", written(listed)), *(("bullet", line.strip().rstrip(".")) for line in lines)]
@@ -269,6 +367,8 @@ def compose(language, *, title, company, place, reference, date_line, experience
     quoted = " . ".join(line for entry in experience for line in entry["lines"])
     shown = sorted(set(skills.mentioned(quoted, vocabulary)) & asked, key=str.casefold)
     labels = [_as_written(vocabulary[k], quoted) or k for k in shown]
+    if language == "fr" and re.match(r"[AEIOUHÀÂÉÈÊÎÔÛ]", title):  # "au poste d'Adjointe", not "de Adjointe"
+        words = {k: v.replace("de {title}", "d'{title}") for k, v in words.items()}
     subject = words["subject"].format(title=title) + (words["reference"].format(ref=reference) if reference else "")
     blocks = [("dateline", date_line), ("recipient", company)]
     if place:
@@ -286,8 +386,9 @@ def compose(language, *, title, company, place, reference, date_line, experience
     if education:
         key = "studying" if education["ongoing"] and education["start"] else "studied"
         name = ", ".join(x for x in (education["name"], education["organisation"]) if x)
-        sentence = words[key].format(name=name, start=education["start"],
-                                     period=f" ({education['period']})" if education["period"] else "")
+        started = education["start"]
+        sentence = words[key].format(name=name, start=started, since_l=since(started, language, False) if started else "",
+                                     period=f", {education['period']}" if education["period"] else "")
         if language == "de" and _STUDY.search(education["name"]):
             sentence = sentence.replace("Meine laufende Ausbildung", "Mein laufendes Studium")
             sentence = sentence.replace("Meine Ausbildung", "Mein Studium")

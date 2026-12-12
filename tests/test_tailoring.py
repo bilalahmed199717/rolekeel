@@ -182,7 +182,7 @@ details = ["Wrote SQL reports."]
         ident = self.add("acme-datenanalyst-m-w-d", "Datenanalyst (m/w/d)", "Du arbeitest mit SQL und Python für unser Team und du "
                          "bist bei uns willkommen.")
         result = cvgen.write_letter(self.ws, ident, today=date(2026, 12, 10))
-        self.assertIn("Seit 03/2026 arbeite ich als Analyst.", result["preview"])
+        self.assertIn("Seit März 2026 bin ich als Analyst tätig.", result["preview"])
         self.assertNotIn("present", result["preview"])
         self.assertNotIn("(m/w/d)", result["preview"])
         self.assertTrue(any("No end date" in note for note in cvgen.build(self.ws, ident)["notes"]))

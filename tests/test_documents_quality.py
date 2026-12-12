@@ -135,7 +135,9 @@ class Letter(WorkspaceCase):
                 self.ws.facts_path.read_text(encoding="utf-8"), self.ws.profile_path.read_text(encoding="utf-8"),
                 (self.ws.vacancies / f"{ident}.json").read_text(encoding="utf-8"), *letters.TEXT[language].values(),
                 *(wording.country(c, language) for c in ("DE",)), "December Dezember heute present",
-                "Englisch Deutsch Muttersprache I also Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov"])
+                "Englisch Deutsch Muttersprache I also Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov",
+                *letters._MONTHS[language], *letters._FROM.values(), *letters._TO.values(),
+                *letters._UNTIL_NOW.values(), *letters._EARLIER.values()])
             known = {w.casefold() for w in re.findall(r"[^\W\d_]+", allowed)}
             written = " ".join(block[1] for block in result["blocks"])
             self.assertEqual({w for w in re.findall(r"[^\W\d_]+", written) if w.casefold() not in known}, set())
@@ -184,7 +186,7 @@ status = "confirmed"
 ''')
         ident = self.add("acme-datenanalyst", "Datenanalyst", self.GERMAN)
         result = cvgen.write_letter(self.ws, ident, today=DAY)
-        for part in ("Seit 01/2025 arbeite ich als Datenassistenz bei Fernlicht GmbH.",
+        for part in ("Seit Januar 2025 bin ich als Datenassistenz bei Fernlicht GmbH tätig.",
                      "Bestelldaten mit Python und SQL bereinigt", "Ihre Ausschreibung nennt Python und SQL",
                      "Englisch (B2)"):
             self.assertIn(part, result["preview"])

@@ -89,12 +89,15 @@ def _words(text):
 
 
 def _when(value, language):
-    """"2021-09" as "Sep 2021" or "09/2021"; anything else as you wrote it."""
+    """"2021-09" as "Sep 2021" in English and "septembre 2021" or "September 2021" in the document's own language
+    (never "09/2021"); anything else as you wrote it."""
     found = re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])(?:-\d\d)?", value)
     if not found:
         return value
     year, month = found.groups()
-    return f"{month}/{year}" if language != "en" else f"{_SHORT_MONTHS[int(month) - 1]} {year}"
+    if language == "en":
+        return f"{_SHORT_MONTHS[int(month) - 1]} {year}"
+    return letters.month_year(value, language, document=True)
 
 
 def _period(item, language="en"):
@@ -102,7 +105,7 @@ def _period(item, language="en"):
     start, end = str(item.get("start") or "").strip(), str(item.get("end") or "").strip()
     end = _PRESENT[language] if end.casefold() in _ONGOING or start and not end else _when(end, language)
     start = _when(start, language)
-    return end if not start or start == end else f"{start} – {end}"
+    return end if not start or start == end else f"{start} \u2013 {end}"
 
 
 def language_of(text):
@@ -164,6 +167,12 @@ def _recency(item):
 
 def _newest(items):
     return sorted(items, key=_recency, reverse=True)
+
+
+def _sentence_end(line):
+    """Every line under a heading ends the same way: with a full stop unless it already ends in a mark."""
+    line = str(line).strip()
+    return line + "." if line and (line[-1].isalnum() or line[-1] in ")\"'") else line
 
 
 def _heading(item):
@@ -632,7 +641,7 @@ def build(ws, vacancy_id, language=None, region=None, profession=None):
             continue
         entries = []
         for item in said:
-            details = sorted(item.get("details", []), key=lambda d: -posting.score(d))
+            details = [_sentence_end(d) for d in letters.unique(sorted(item.get("details", []), key=lambda d: -posting.score(d)))]
             if kind == "summary":
                 entries.append({"line": item["name"], "period": "", "details_plain": details})
                 continue
@@ -742,7 +751,8 @@ def plain_text(blocks):
         if kind == "heading":
             out += ["", text.upper()]
         elif kind == "entry":
-            out.append(f"{text}" + (f" ({block[2]})" if len(block) > 2 and block[2] else ""))
+            span = block[2].replace(" \u2013 ", " - ") if len(block) > 2 else ""  # plain text: a plain hyphen
+            out.append(f"{text}" + (f" ({span})" if span else ""))
         elif kind == "bullet":
             out.append(f"- {text}")
         elif kind in ("body", "subject", "closing"):
@@ -752,19 +762,21 @@ def plain_text(blocks):
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip() + "\n"
 
 
-def _entry(posting, fact, language, today, most=letters.LINES):
+def _entry(posting, fact, language, today, most=letters.LINES, seen=None):
     """One job, project or study worded for the letter. `gap`: you recorded lines, but none in this language."""
     worded, foreign = wording.localised(fact, language, posting.base)
     banned = [str(s) for s in posting.profile.get("never_claim", [])]
     claimable = skills.statements({**worded, "name": "", "also": []})  # without lines that deny something
     usable = [d for d in worded["details"] if d not in foreign and d in claimable
               and not any(re.search(rf"(?<!\w){re.escape(b)}(?!\w)", d, re.I) for b in banned)]
-    usable = sorted(usable, key=lambda d: -posting.score(d))[:most]
+    usable = letters.unique(sorted(usable, key=lambda d: -posting.score(d)), seen)[:most]
     start, end = str(fact.get("start") or ""), str(fact.get("end") or "")
     ongoing = end.casefold() in _ONGOING or bool(start) and not end or end[:7] > today.isoformat()[:7]
     return {"name": worded["name"], "organisation": worded["organisation"], "lines": usable,
-            "project": fact["kind"] == "project", "ongoing": ongoing, "start": _when(start, language),
-            "period": _period(fact, language), "gap": bool(foreign) and not usable}
+            "project": fact["kind"] == "project", "ongoing": ongoing, "start": letters.month_year(start, language),
+            "from": start, "to": "" if ongoing else end,
+            "period": letters.range_text(start, "" if end.casefold() in _ONGOING else end, language),
+            "gap": bool(foreign) and not usable}
 
 
 _BOARD_CUT = 80  # Himalayas cuts a longer title at this length
@@ -824,7 +836,8 @@ def letter(ws, vacancy_id, today=None, language=None, region=None):
     ranked = ranked or [f for f in work if f["kind"] == "employment"][:1]
     chosen = sorted(ranked[:letters.ENTRIES],  # jobs before projects, the latest first
                     key=lambda f: (f["kind"] != "project", _recency(f)[:2]), reverse=True)
-    experience = [_entry(posting, f, language, today, letters.LINES if n else letters.FIRST_LINES)
+    repeated = set()  # a line that says the same as one already quoted is not quoted again
+    experience = [_entry(posting, f, language, today, letters.LINES if n else letters.FIRST_LINES, repeated)
                   for n, f in enumerate(chosen)]
     for item in chosen:
         use(item, "Background", posting.why(item) or "your latest job")
