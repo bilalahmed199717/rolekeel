@@ -178,7 +178,7 @@ end = "2017-03"
 status = "confirmed"
 ''')
         made = cvgen.write(self.ws, self.CHOSEN, language="de")
-        self.assertIn("05/2017 – 02/2021", made["preview"])
+        self.assertIn("Mai 2017 – Februar 2021", made["preview"])
         self.assertEqual([p for p in made["check"]["problems"] if "phone" in p], [])
 
     def test_native_is_not_printed_in_capitals(self):
