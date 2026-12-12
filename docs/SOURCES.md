@@ -31,6 +31,19 @@ undocumented. C sources are read only when you add one; Rolekeel never offers th
 
 `file` reads a list on your computer and requests nothing.
 
+## How sources are read (speed and politeness)
+
+- **At most one request in flight to a host.** A search reads up to `[budget] workers` sources at once (default 4, 1 to 8),
+  only ones on different hosts. Each host keeps its own pause between requests (1 s, 5 s for Arbeitnow), its robots.txt
+  check, Retry-After, and the quarter-hour between Arbeitnow readings. A 429 stops the rest of that search for that host.
+- **Not again too soon.** A source read without error is not downloaded again for `[budget] min_hours` (default 6;
+  `min_hours_<kind> = n` overrides it for one kind; 0 turns it off). `rolekeel fetch --force` or `--all` reads it anyway.
+- **Conditional requests.** For a source whose whole list is one request, Rolekeel remembers the ETag or Last-Modified the
+  server sent and asks with If-None-Match or If-Modified-Since; a 304 costs the server almost nothing. Paged lists (Arbeitnow,
+  Teaching Vacancies, Jobicy, JobTech) and searches (Himalayas) are always read normally.
+- **Source health.** `rolekeel source-health` shows, per source, active / quiet / unreachable / not found / unproductive,
+  from `source_health.json` in the workspace. It only advises; it never pauses or removes a source.
+
 ## Audit of further sources (2026-12-11)
 
 Question: which sources can be read without an account or paid plan and may be read by a free, distributed desktop

@@ -12,6 +12,7 @@ back to it; commercial use of its API needs its agreement), jobicy (remote work;
 see its API terms), jobtech (the Swedish Public Employment Service's own search API, CC0, no key), teaching-vacancies
 (school jobs in England from the Department for Education's API, Open Government Licence, no key). "file" reads a list you already have. Only add sources whose terms allow this use. To add one, write a parser and register it here.
 """
+import contextlib
 import email.utils
 import hashlib
 import html
@@ -411,6 +412,45 @@ def _wait_turn(url):
         time.sleep(at - now)
 
 
+class Unchanged(SourceError):
+    """The server answered 304 to a conditional request: nothing changed since the last reading."""
+
+    def __init__(self):
+        super().__init__("The source says nothing changed since the last reading (304).", "unchanged")
+
+
+_reading = threading.local()  # what the reading in this thread may ask conditionally, and what the server sent back
+_VALIDATORS = (("etag", "ETag", "If-None-Match"), ("modified", "Last-Modified", "If-Modified-Since"))
+
+
+@contextlib.contextmanager
+def conditional(known=None):
+    """Within the block, a request to an address in `known` ({address: {"etag", "modified"}}) carries If-None-Match and
+    If-Modified-Since, and a 304 raises Unchanged. Yields a dict that collects the validators the servers send."""
+    before = (getattr(_reading, "known", None), getattr(_reading, "seen", None))
+    _reading.known, _reading.seen = dict(known or {}), {}
+    try:
+        yield _reading.seen
+    finally:
+        _reading.known, _reading.seen = before
+
+
+def _validator(value):
+    return value if isinstance(value, str) and 0 < len(value) <= 300 and value.isprintable() else ""
+
+
+def host_of(kind, board):
+    """The host a reading of this source asks, or "" when it asks none (a file) or the address is not usable."""
+    try:
+        if kind == "rss":
+            return urllib.parse.urlsplit(str(board)).netloc.lower()
+        if kind in _URLS:
+            return urllib.parse.urlsplit(_URLS[kind].format(_check_name(board))).netloc.lower()
+    except (WorkspaceError, ValueError, IndexError, KeyError):
+        pass
+    return ""
+
+
 def _plain_network(error):
     """What a failed request means, in words (never "[WinError 10061] ..."): it did not get through, so nothing was read."""
     reason = getattr(error, "reason", error)
@@ -434,13 +474,25 @@ def download(url, timeout=30):
     if not url.startswith("https://"):
         raise WorkspaceError("Sources are read over https only.")
     _wait_turn(url)
-    request = urllib.request.Request(url, headers={"User-Agent": AGENT})
+    headers, known = {"User-Agent": AGENT}, (getattr(_reading, "known", None) or {}).get(url) or {}
+    for field, header, name in _VALIDATORS:
+        if _validator(known.get(field)):
+            headers[name] = known[field]
+    request = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             if not response.geturl().startswith("https://"):
                 raise SourceError("The source redirected to an unencrypted address.")
             data = response.read(_LARGEST + 1)
+            seen, sent = getattr(_reading, "seen", None), getattr(response, "headers", None)
+            if seen is not None and sent is not None and not url.endswith("/robots.txt"):
+                found = {field: _validator(sent.get(header)) for field, header, _ in _VALIDATORS}
+                found = {k: v for k, v in found.items() if v}
+                if found:
+                    seen[url] = found
     except urllib.error.HTTPError as error:
+        if error.code == 304 and len(headers) > 1:
+            raise Unchanged()
         wait = error.headers.get("Retry-After") if error.headers else None
         kind = "gone" if error.code in (404, 410) else "refused" if error.code in (401, 403, 429) else "unreachable"
         raise SourceError(f"The source answered {error.code}" + (f" (retry after {wait} s)." if wait else "."), kind,

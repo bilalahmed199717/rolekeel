@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import (__version__, analytics, approvals, boardfinder, boards, cvgen, cvimport, datafolder, demo, desktop, discovery, duplicates, facts, forms, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
-from . import appstate, careers, catalogue, followups, lifecycle, notify, recovery, rollback as rollback_, sandbox, storage, upgrade
+from . import appstate, careers, catalogue, followups, lifecycle, notify, recovery, rollback as rollback_, sandbox, sourcehealth, storage, upgrade
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
 
 
@@ -138,6 +138,8 @@ def show_run(summaries, out=None):
             parts.append(f"{item['duplicate']} already stored under another id")
         if item["closed"]:
             parts.append(f"{item['closed']} now closed")
+        if item.get("unchanged"):
+            parts.append(f"unchanged ({item['unchanged']}), nothing to process")
         out(f"{name}: " + ", ".join(parts) + ".")
         if item.get("cut"):
             total = f" of {item['cut']['total']}" if item["cut"].get("total") else ""
@@ -169,12 +171,35 @@ def command_fetch(args):
             out(NO_SOURCES)
     sandbox.check_sources(sources)
     summaries = discovery.run(ws, sources, lanes, everything=args.all or bool(args.kind), limit=args.limit,
-                              match=args.match)
+                              match=args.match, force=args.force)
     if args.kind and summaries[0].get("error"):
         raise WorkspaceError(summaries[0]["error"])
     failed = show_run(summaries)
     out("Sources rarely say who may apply: complete country, remote_countries or sponsorship from each posting.")
     return 1 if failed else 0
+
+
+def command_source_health(args):
+    ws = Workspace.open(args.workspace)
+    found = sourcehealth.report(ws)
+    if args.json:
+        out(json.dumps(found, indent=2, ensure_ascii=False))
+        return 0
+    if found["problem"]:
+        out(found["problem"])
+    if found["notice"]:
+        out(found["notice"])
+    if not found["sources"]:
+        out(NO_SOURCES)
+    for row in found["sources"]:
+        new = f", new job on {row['last_new_on']}" if row["last_new_on"] else ""
+        out(f"{_source_name(row['source'])}: {row['status']} (read {row['last_ok'] or 'never'}, "
+            f"{row['listings']} listed, {row['matching']} matching{new})")
+        if row["advice"]:
+            out(f"    {row['advice']}")
+        if row["last_error"] and row["consecutive_failures"]:
+            out(f"    last problem: {row['last_error']}")
+    return 0
 
 
 def command_sources(args):
@@ -981,9 +1006,12 @@ def parser():
     add("fetch", command_fetch, "import new vacancies from your sources, one board, or a file",
         (("kind",), {"nargs": "?", "choices": sorted(boards.KINDS)}), (("board",), {"nargs": "?"}),
         (("--match",), {"help": "title contains"}), (("--limit",), {"type": int, "help": "new per source; default: the [budget] in sources.toml, 100 per search"}),
-        (("--all",), {"action": "store_true", "help": "also read resting sources"}),
+        (("--all",), {"action": "store_true", "help": "also read resting sources (and ones read lately)"}),
+        (("--force",), {"action": "store_true", "help": "read sources again even if they were read well within the last [budget] min_hours (default 6)"}),
         (("--accept-terms",), {"action": "store_true", "help": "you have read the terms of a source that asks for it"}))
     add("sources", command_sources, "show what each source last delivered")
+    add("source-health", command_source_health, "how each source is doing over time (active, quiet, unreachable ...); advice only",
+        (("--json",), {"action": "store_true"}))
     add("find-boards", command_find_boards,
         "look for an employer's own public job list by name (Greenhouse, Lever, Ashby, Personio); only when you run it",
         (("names",), {"nargs": "*", "metavar": "NAME", "help": "employer names"}),
