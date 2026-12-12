@@ -817,10 +817,21 @@ async function todayScreen(ctx) {
       asideRows));
   }
   if (data.total > data.items.length && state.limit < 500) {
-    out.push(el("button", {
-      type: "button", text: "Show more (" + (data.total - data.items.length) + " not shown)",
-      onclick: () => { state.limit = Math.min(500, state.limit + 50); refresh(); },
-    }));
+    const more = (to) => () => { state.firstNew = data.items.length; state.limit = to; refresh(); };
+    out.push(el("div", { class: "row" },
+      el("button", {
+        type: "button", text: "Show more (" + (data.total - data.items.length) + " not shown)",
+        onclick: more(Math.min(500, state.limit + 50)),
+      }),
+      data.total - data.items.length > 50 && data.total <= 500 && el("button", {
+        type: "button", class: "quiet", text: "Show all " + data.total, onclick: more(500),
+      })));
+  }
+  if (state.firstNew !== undefined) { // the next posting after those you had seen gets the focus, so the list does not jump back
+    const at = state.firstNew;
+    state.firstNew = undefined;
+    setTimeout(() => { const cards = $("screen").querySelectorAll("article.card"); const node = cards[Math.min(at, cards.length - 1)];
+      if (node) { node.setAttribute("tabindex", "-1"); node.focus({ preventScroll: false }); } }, 0);
   }
   const left = Object.entries(data.left_out);
   if (left.length) {
