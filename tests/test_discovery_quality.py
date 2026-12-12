@@ -123,6 +123,20 @@ class IncomeLane(Stage):
             discovery.configuration(self.ws)
 
 
+class BestMatches(Stage):
+    PROFILE = ('name = "Test Person"\nemployment_types = ["working-student"]\nskills = ["Python", "SQL"]\n'
+               '[background]\nstudent = "yes"\nstudy_fields = ["data science"]\n')
+
+    def test_best_needs_a_signal_for_someone_starting_out(self):
+        (self.ws.root / "sources.toml").write_text('[target]\ncountries = ["DE"]\ntitles = ["data analyst"]\n\n[[source]]\nkind = "greenhouse"\nboard = "fictionalco"\n', encoding="utf-8")
+        self.add("plain", company="Fictional One", title="Reporting Specialist", description="You build dashboards with SQL and Python.")
+        self.add("student", company="Fictional Two", title="Working Student Data Reporting", description="You build dashboards with SQL and Python.")
+        self.add("title", company="Fictional Three", title="Data Analyst", description="You build dashboards with SQL and Python.")
+        by = self.build(self.PROFILE)
+        self.assertEqual(by["student"]["bucket"], "best matches")
+        self.assertNotEqual(by["plain"]["bucket"], "best matches")
+
+
 class Notes(WorkspaceCase):
     DEMO = False
 

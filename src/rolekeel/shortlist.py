@@ -125,6 +125,7 @@ def priority(result):
 
 # ------------------------------------------------------------------------------------------------------ how well it fits
 BEST, WORTH, STRETCH, ASIDE = 0, 1, 2, 3
+BEST_SHARE = 0.8  # of a posting's field words, the part that is in your fields, for "best" without a title or stage signal
 BUCKETS = ("best matches", "worth a look", "a stretch", "set aside")
 _VERIFY = re.compile(r"Nobody has checked|Last confirmed open|could not be read at the last check", re.I)
 _CHECK = re.compile(r"language of the posting was not recognised|appears to be in [\w ]+\. There are no wording rules|"
@@ -180,6 +181,13 @@ def reach(result, profile, questions):
         weigh.append((2 if km >= BEYOND_COMMUTE_KM else 1, f"about {km:g} km from you, and you will not move"))
     total = points + sum(p for p, _ in weigh)
     grade = ASIDE if level == relevance.UNRELATED else BEST if total == 0 else WORTH if total == 1 else STRETCH if total <= 3 else ASIDE
+    # "best" has to say something. Someone starting out: the title is one they look for, or the posting is worded for their
+    # stage (professional relevance and stage together). Others: the title, or nearly all of what the posting asks for is in
+    # their fields. A job that merely touches the field, with nothing against it, is "worth a look".
+    if grade == BEST:
+        strong = fit.get("title_match") or (fit.get("entry") == "entry" if fit.get("early") else fit.get("share", 0) >= BEST_SHARE)
+        if not strong:
+            grade = WORTH
     good = []
     if fit.get("title_match"):
         good.append("its title matches one you look for")

@@ -8,6 +8,7 @@ Output: <output>/desktop/Rolekeel/ (Rolekeel.exe for the window, rolekeel-cli.ex
 """
 import argparse
 import hashlib
+import re
 import os
 import shutil
 import subprocess
@@ -125,7 +126,7 @@ def build(output=REPO / "dist"):
     work.mkdir(parents=True)
     icon = work / "rolekeel.ico"
     make_icon(icon)
-    numbers = tuple(int(p) for p in __version__.split(".dev")[0].split(".")[:3]) + (0,)
+    numbers = tuple(int(n) for n in re.match(r"(\d+)\.(\d+)\.(\d+)", __version__).groups()) + (0,)
     infos = {}
     for name in ("Rolekeel.exe", "rolekeel-cli.exe"):
         infos[name] = work / f"{name}.version"
