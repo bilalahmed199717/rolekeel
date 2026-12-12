@@ -19,6 +19,7 @@ _SOFT_ONLY = re.compile(r"\bgerne?\b(?!\s+gesehen)", re.I)
 _GLADLY_SEEN = re.compile(r"(?i)^\W*gern(?:e)? (?:erste )?(?:vor)?erfahrung")  # "Gern Vorerfahrung im ..."
 
 
+@functools.lru_cache(maxsize=60000)  # the same sentences come back across postings; the answer is a bool
 def wished(text):
     if _GLADLY_SEEN.search(text):
         return True

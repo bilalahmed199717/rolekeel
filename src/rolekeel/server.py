@@ -25,7 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from . import appstate, approvals, boards, letterplaces, letters, storage, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
+from . import appstate, approvals, boards, letterplaces, letters, reading, storage, discovery, forms, legal, notify, picker, sandbox, schedule, service, storage_routes, window
 from .schema import WorkspaceError
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
@@ -152,7 +152,14 @@ class Warmer:
 
     def start(self):
         self.enabled = True
+        # a large workspace is read beside the window, in small chunks, and the lists show what is read (reading.py)
+        self.enable_reading()
         self.poke()
+
+    def enable_reading(self):
+        with contextlib.suppress(Exception):  # only for a real workspace
+            ws = self.server.workspace
+            reading.enable(ws, on_done=self.poke, warm=lambda: service.prewarm(ws))
 
     def poke(self):
         with self.lock:
@@ -171,9 +178,11 @@ class Warmer:
                     self.busy = False
                     return
                 self.again = False
+            self.enable_reading()  # the data folder may have been switched
             with contextlib.suppress(Exception):  # only a head start: a list reads whatever is missing itself
                 service.daily_list(self.server.workspace)
                 service.vacancies(self.server.workspace)
+                service.skill_gaps(self.server.workspace)
 
 
 def _verify(ws, body):
@@ -362,7 +371,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _run(self, action):
         try:
-            result = action()
+            with reading.serving():
+                result = action()
         except OSError as error:
             if storage.is_folder_error(error):  # the data folder refuses: one clear message, with the real folder
                 root = self.server.workspace.root

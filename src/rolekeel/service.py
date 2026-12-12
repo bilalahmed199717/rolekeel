@@ -18,7 +18,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from . import (__version__, countries, analytics, appstate, approvals, area, boards, cache, careers, catalogue, cvgen, cvimport, discovery, documents, duplicates, employers, facts, followups, forms, history, picker,
-               mail, notify, places, postings, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker, wording)
+               mail, notify, places, postings, reading, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker, wording)
 from .rules import compare
 from .schema import WorkspaceError, check_profile
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
@@ -201,13 +201,80 @@ def _build(ws, key, make):
 
 
 def daily_list(ws, lane=None, limit=25):
+    reader = reading.reader_for(ws)
+    if reader is not None and reader.sync():  # first start: what is read is shown now, the rest is read beside it
+        return _while_reading(ws, reader, f"shortlist:{lane or ''}:{limit}", lambda: _reading_list(ws, reader, lane, limit))
     return remembered(ws, f"shortlist:{lane or ''}:{limit}", lambda: _daily_list(ws, lane, limit))
+
+
+def prewarm(ws):
+    """The lists the window opens with, built from what is read (the reader calls this when it has read everything)."""
+    remembered(ws, "shortlist::25", lambda: _daily_list(ws, None, 25))
+    remembered(ws, "vacancies", lambda: _vacancies(ws))
+    remembered(ws, "skills:", lambda: skills.gaps(ws, lane=None))
+
+
+_PARTIAL, _PARTIAL_EVERY = {}, 1.5  # seconds a list built while reading is shown again before it is built anew
+
+
+def _while_reading(ws, reader, name, make, slow=False):
+    """`make()` for a list asked for while the stored postings are still being read: not kept as an answer (the reading
+    changes it), but built at most every `_PARTIAL_EVERY` seconds. A list that is slow to build is not waited for twice: the
+    one built a moment ago is shown (for the same profile and rules) while the next is built beside it (`slow`)."""
+    key = (str(ws.root), name)
+    with _ANSWERS_LOCK:
+        gate = _FLIGHTS.setdefault(("while reading",) + key, threading.Lock())
+    with gate:
+        found = _PARTIAL.get(key)
+        same = found is not None and found[0] == reader.signature
+        stale = not same or (found[1] != reader.generation and time.monotonic() - found[2] > _PARTIAL_EVERY)
+        if stale and same and slow:
+            if key not in _REBUILDING:
+                _REBUILDING.add(key)
+                threading.Thread(target=_rebuild, args=(reader, gate, key, make), daemon=True).start()
+        elif stale:
+            found = _PARTIAL[key] = _built(reader, make)
+    value = copy.deepcopy(found[3])
+    value["reading"] = reader.progress()
+    return value
+
+
+_REBUILDING = set()
+
+
+def _built(reader, make):
+    signature, generation = reader.signature, reader.generation
+    value = make()
+    return signature, generation, time.monotonic(), value
+
+
+def _rebuild(reader, gate, key, make):
+    try:
+        built = _built(reader, make)
+        with gate:
+            _PARTIAL[key] = built
+    except Exception:
+        pass  # the next request builds it itself
+    finally:
+        _REBUILDING.discard(key)
+
+
+def _reading_list(ws, reader, lane, limit):
+    unread = []
+    items, left_out = shortlist.build(ws, lane=lane or None, unread=unread, store=reader.store)
+    value = _compose(ws, items, left_out, limit)
+    value["unread"], value["unread_total"] = unread[:100], len(unread)
+    return value
 
 
 def _daily_list(ws, lane=None, limit=25):
     items, left_out = shortlist.build(ws, lane=lane or None)
     if _apply_standing(ws, items):
         items, left_out = shortlist.build(ws, lane=lane or None)
+    return _compose(ws, items, left_out, limit)
+
+
+def _compose(ws, items, left_out, limit):
     state = discovery.load(ws)["vacancies"]
     names = _record_names(ws)
     for item in items:
@@ -533,15 +600,23 @@ def documents_folder(ws, vacancy_id):
 
 
 def vacancies(ws):
+    reader = reading.reader_for(ws)
+    if reader is not None and reader.sync():
+        return {**_while_reading(ws, reader, "vacancies", lambda: _vacancies(ws, reader)),
+                "searches": appstate.load(ws)["searches"]}
     return {**remembered(ws, "vacancies", lambda: _vacancies(ws)), "searches": appstate.load(ws)["searches"]}
 
 
-def _vacancies(ws):
+NOT_READ = "NOT_READ"
+
+
+def _vacancies(ws, reader=None):
     profile, records = ws.profile(), tracker.records(ws)
     index = None if records is None else duplicates.Index(records)
     state, today = discovery.load(ws)["vacancies"], date.today()
     status = {r.get("id"): r.get("status") for r in records or []}
     titles = shortlist.target_titles(ws)
+    prepared = screening.Prepared(profile, titles) if reader is not None else None
     rows, waiting = [], {}
     applied = {r.get("id") for r in records or []}
     with cache.opened(ws) as store:
@@ -556,7 +631,12 @@ def _vacancies(ws):
                     and not (ws.documents / vacancy_id).exists()):
                 continue  # the source asks that closed jobs are no longer listed; what you worked on stays
             age = discovery.freshness(entry, today)
-            result = screening.assess(vacancy, profile, titles=titles, store=store)
+            if reader is not None:  # while the postings are still being read: only what is known
+                result = screening.peek(vacancy, profile, titles=titles, store=reader.store, prepared=prepared)
+                if result is None:
+                    result = {"decision": NOT_READ, "relevance": {"level": "unknown", "score": 0}, "waiting_on": []}
+            else:
+                result = screening.assess(vacancy, profile, titles=titles, store=store)
             if result["decision"] == screening.REVIEW and not entry.get("dismissed") and not status.get(vacancy_id):
                 for fact in result["waiting_on"]:  # only jobs still to be decided
                     waiting[fact] = waiting.get(fact, 0) + 1
@@ -568,7 +648,8 @@ def _vacancies(ws):
                          "history": duplicates.check(vacancy, index)["decision"],
                          "verification": discovery.verification(entry, today), "status": status.get(vacancy_id, ""),
                          "dismissed": bool(entry.get("dismissed")), "lane": entry.get("lane", ""),
-                         "found_by": entry.get("found_by", ""), "credit": _credit(entry.get("source", ""))})
+                         "found_by": entry.get("found_by", ""), "credit": _credit(entry.get("source", "")),
+                         **({"unread": True} if result["decision"] == NOT_READ else {})})
     return {"items": rows, "searches": appstate.load(ws)["searches"],
             "waiting": sorted(waiting.items(), key=lambda item: (-item[1], item[0]))}
 
@@ -590,7 +671,16 @@ def follow_up(ws, vacancy_id, action, on=""):
 
 
 def skill_gaps(ws, lane=None):
+    reader = reading.reader_for(ws)
+    if reader is not None and reader.sync():  # counted over the postings read so far, and said so
+        return _while_reading(ws, reader, f"skills:{lane or ''}", lambda: _read_so_far(reader, skills.gaps, ws, lane=lane or None),
+                              slow=True)
     return remembered(ws, f"skills:{lane or ''}", lambda: skills.gaps(ws, lane=lane or None))
+
+
+def _read_so_far(reader, make, *args, **options):
+    with reading.deferring(reader):
+        return make(*args, **options)
 
 
 def draft_cv(ws, vacancy_id, replace=False, template=None, paper=None, language=None, region=None, profession=None):
@@ -665,6 +755,9 @@ def save_area(ws, body):
 
 
 def career_advice(ws):
+    reader = reading.reader_for(ws)
+    if reader is not None and reader.sync():
+        return _while_reading(ws, reader, "careers", lambda: _read_so_far(reader, careers.recommend, ws), slow=True)
     return remembered(ws, "careers", lambda: careers.recommend(ws))
 
 

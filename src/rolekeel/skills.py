@@ -8,7 +8,7 @@ import functools
 import re
 
 from .rules.conditions import JOINED
-from . import cache, discovery, facts, screening, shortlist, tracker
+from . import cache, discovery, facts, reading, screening, shortlist, tracker
 from .rules import sections
 from .rules.common import PREFERRED, sentences
 from .schema import WorkspaceError
@@ -210,7 +210,9 @@ def _open_postings(ws, lane, blocked, profile, titles, store, words, state, lane
         name = lane_of(entry, vacancy)
         if lane and name != lane:
             continue
-        assessed = screening.assess(vacancy, profile, titles=titles, store=store)
+        assessed = reading.assess(vacancy, profile, titles, store)
+        if assessed is None:  # not read yet: counted when it is
+            continue
         if assessed["decision"] == screening.BLOCKED:
             if blocked is not None:
                 blocked.append(vacancy_id)

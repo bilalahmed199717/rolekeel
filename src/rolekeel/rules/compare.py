@@ -6,6 +6,7 @@ requirement, the item names it in "fact" (a profile.toml key).
 
 What a screening policy then does with a requirement is one table, `policy.TABLE` (docs/CONFIGURATION.md).
 """
+import functools
 import os
 import re
 
@@ -125,8 +126,9 @@ def _study_field(need, facts):
 _LEADING = re.compile(r"leitung|leiter|führung|\blead|\bhead\b|director|supervis|manag(?:ing|er)\b|\bchef", re.I)
 
 
+@functools.lru_cache(maxsize=20000)
 def _full_words(text):
-    return re.findall(r"[a-zäöüß0-9+#&]{2,}", occupations.same_words(str(text).lower()))
+    return tuple(re.findall(r"[a-zäöüß0-9+#&]{2,}", occupations.same_words(str(text).lower())))
 
 
 def _same_words(phrase, held):

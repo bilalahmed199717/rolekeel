@@ -74,6 +74,19 @@ const badge = (value, text, tone) => value
   ? el("span", { class: "badge " + (tone ?? TONES.get(value) ?? ""), text: text || String(value).replace(/_/g, " ") })
   : null;
 
+/* While the stored postings are still being read (first start, or after a change of profile or rules) a list shows what is
+   read, says how far the reading is, and draws itself again until it is done. */
+function readingNote(reading) {
+  return reading && reading.active ? el("p", { class: "muted", role: "status", id: "reading", text: reading.line }) : null;
+}
+let readingTimer;
+function watchReading(reading, screen) {
+  clearTimeout(readingTimer);
+  if (reading && reading.active) {
+    readingTimer = setTimeout(() => { if (route().screen.id === screen && !unsaved()) refresh(); }, 2000);
+  }
+}
+
 function table(columns, rows) {
   return el("div", { class: "table-box" }, el("table", null,
     el("thead", null, el("tr", null, columns.map((name) => el("th", { scope: "col", text: name })))),
@@ -769,8 +782,15 @@ async function todayScreen(ctx) {
     head.append(el("div", { class: "row" }, el("label", { for: "lane", text: "Direction" }), lanes));
   }
   out.push(head);
+  out.push(readingNote(data.reading));
+  watchReading(data.reading, "today");
+  if (data.unread && data.unread.length) {
+    out.push(el("details", { open: !data.items.length },
+      el("summary", { text: "Not read yet (" + data.unread_total + "): these postings are not judged yet and are not recommendations" }),
+      list(data.unread.map((u) => [vacancyLink(u.id, u.title), " ", el("span", { class: "muted", text: u.company + (u.location ? ", " + u.location : "") + " - not read yet" })]))));
+  }
 
-  if (!data.items.length) {
+  if (!data.items.length && !(data.reading && data.reading.active)) {
     out.push(empty(el("p", { text: overview.vacancies ? "Every stored vacancy is handled or left out." : "No jobs yet." }),
       el("div", { class: "row center" },
         el("button", { type: "button", text: "Add a job by hand", onclick: () => go("vacancies") }),
@@ -1018,7 +1038,8 @@ async function vacanciesScreen({ onDirty }) {
   });
   drawSaved();
   draw();
-  return [heading("Vacancies"), adding.node, waitingCard(data.waiting),
+  watchReading(data.reading, "vacancies");
+  return [heading("Vacancies"), readingNote(data.reading), adding.node, waitingCard(data.waiting),
     el("section", { class: "card" },
       el("div", { class: "fields" },
         field("Search", controls.text),
@@ -1886,18 +1907,20 @@ async function skillsScreen() {
   const [data, advice] = await Promise.all([api("/api/skills?lane=" + encodeURIComponent(state.skillLane)),
     api("/api/careers").catch(() => null)]);
   const n = data.postings;
+  watchReading(data.reading, "skills");
   const picker = lanes.length ? select([["", "All directions"], ...lanes.map((name) => [name, name])], state.skillLane, {
     id: "skill-lane",
     onchange: (e) => { state.skillLane = e.target.value; refresh().then(() => $("skill-lane") && $("skill-lane").focus()); },
   }) : null;
   const head = heading("Skills", picker && [el("label", { for: "skill-lane", text: "Direction" }), picker]);
-  if (!n) return [head, empty("No postings to read yet. Add vacancies, or read your sources from Today.")];
+  if (!n) return [head, readingNote(data.reading), empty(data.reading && data.reading.active ? "Postings are being read." : "No postings to read yet. Add vacancies, or read your sources from Today.")];
   const rows = (items) => items.map((row) => [
     bar(row.skill, row.postings, n),
     row.required ? el("div", { class: "muted", text: "stated as a requirement in " + row.required }) : null,
     row.as_preferred ? el("div", { class: "muted", text: "also nice-to-have in " + row.as_preferred }) : null,
   ]);
   return [head,
+    readingNote(data.reading),
     el("p", { text: "Across " + plural(n, "posting") + " you could still consider (not blocked, not dismissed). This comes from reading the postings' wording, which can miss or misread things." }),
     n < 20 ? muted("Few postings so far: treat this as a hint, not a trend.") : null,
     el("div", { class: "grid" },

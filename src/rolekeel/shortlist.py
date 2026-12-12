@@ -245,8 +245,11 @@ QUIET_BELOW = 0.2   # a source of which at most this share of the postings fits 
 QUIET_FROM = 6      # ...once it has given at least this many postings
 
 
-def build(ws, today=None, lane=None):
-    """-> (ordered items, counts of what was left out and why)."""
+def build(ws, today=None, lane=None, unread=None, store=None):
+    """-> (ordered items, counts of what was left out and why).
+
+    With `unread` (a list) and a `store`, nothing is read here: a posting that has not been read yet is put in `unread`
+    (as a short row) and is neither shown as a recommendation nor counted as left out."""
     today = today or date.today()
     profile, history, state = ws.profile(), tracker.records(ws), discovery.load(ws)
     lanes, titles = discovery.lane_order(ws), target_titles(ws)
@@ -258,9 +261,14 @@ def build(ws, today=None, lane=None):
         outside = discovery.outside_search(ws)
     except (WorkspaceError, ValueError):  # an unreadable sources.toml is reported where it is read
         outside = lambda vacancy, entry: False
-    with cache.opened(ws) as store:
-        assess = lambda vacancy: screening.assess(vacancy, profile, titles=titles, store=store)
-        _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before, outside)
+    if unread is not None:
+        prepared = screening.Prepared(profile, titles)
+        assess = lambda vacancy: screening.peek(vacancy, profile, titles=titles, store=store, prepared=prepared)
+        _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before, outside, unread)
+    else:
+        with cache.opened(ws) as store:
+            assess = lambda vacancy: screening.assess(vacancy, profile, titles=titles, store=store)
+            _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before, outside)
     _choices(ws, state, history, items)
     _collapse(items, left_out)
     _quiet(items)
@@ -322,7 +330,7 @@ def _quiet(items):
                     r["reasons_plain"]["against"].append("this source mostly gives postings that do not fit you")
 
 
-def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before, outside):
+def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before, outside, unread=None):
     for vacancy_id in ws.vacancy_ids():
         try:
             vacancy = ws.vacancy(vacancy_id)
@@ -346,6 +354,10 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
             left_out["closed"] += 1
             continue
         result = assess(vacancy)
+        if result is None:  # not read yet: said so, never shown as fitting and never hidden
+            unread.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"],
+                           "location": vacancy.get("location", ""), "url": vacancy.get("url", "")})
+            continue
         if result["decision"] == screening.BLOCKED:
             left_out["blocked"] += 1
             continue

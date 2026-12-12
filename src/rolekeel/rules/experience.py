@@ -31,6 +31,7 @@ _SELF_PORTRAIT = re.compile(
 _INVITATION = re.compile(r"\bbewirb(?:\s+dich)?\b|\bbewerben sie sich\b|\bapply (?:now|today)\b", re.I)
 
 
+@functools.lru_cache(maxsize=60000)
 def not_about_you(sentence):
     """True for a sentence that asks nothing of the applicant: the employer's own story, or an invitation to apply."""
     return bool(_INVITATION.search(sentence)

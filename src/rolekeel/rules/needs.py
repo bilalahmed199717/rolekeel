@@ -267,9 +267,10 @@ _OFFICE = frozenset(("excel", "ms excel", "microsoft excel", "ms office", "micro
                      "microsoft 365", "office 365", "google workspace"))
 
 
+@functools.lru_cache(maxsize=20000)  # the same phrases are compared with every posting; callers only compare the sets
 def stems(text):
-    return {w[:6] for w in re.findall(r"[a-zäöüß0-9+#&]{2,}", occupations.same_words(str(text).lower()))
-            if w not in _GENERIC_AREA and not w.rstrip("+").isdigit()}
+    return frozenset(w[:6] for w in re.findall(r"[a-zäöüß0-9+#&]{2,}", occupations.same_words(str(text).lower()))
+                     if w not in _GENERIC_AREA and not w.rstrip("+").isdigit())
 
 
 def is_tool(phrase):
@@ -482,9 +483,18 @@ _NOT_A_SKILL = re.compile(r"\b(?:english|german|englisch\w*|deutsch\w*|language 
 _EXAMPLES = re.compile(r"\be\.g\.|\bsuch as\b|\bfor example\b|\bz\.\s?b\.|\bbeispielsweise\b", re.I)
 
 
+@functools.lru_cache(maxsize=1)
+def _skill_names():
+    """Matches wherever the text holds any name of the vocabulary as a substring (the cheap first test of each skill)."""
+    names = {n for _, _, plain in _skill_patterns() for n in plain if n}
+    return re.compile("|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))) if names else None
+
+
 def _skills(part):
     low = part.casefold()
-    found = [(names, pattern.search(part)) for names, pattern, plain in _skill_patterns() if any(n in low for n in plain)]
+    gate = _skill_names()
+    found = [] if gate is not None and not gate.search(low) else [
+        (names, pattern.search(part)) for names, pattern, plain in _skill_patterns() if any(n in low for n in plain)]
     found = [(names, match.start()) for names, match in found if match]
     if found:
         cue = _EXAMPLES.search(part)
@@ -503,6 +513,31 @@ def _skills(part):
         name = _STOP.split(match.group("name"))[0].split(",")[0].strip(" -")
         if stems(name) and len(name.split()) <= 7 and not _NOT_A_SKILL.search(name):
             yield "skill", {"names": [name], "spellings": [(name,)], "free": True}
+
+
+def _fresh(items):
+    """Typed items copied one level down: the caller may change a dictionary without touching the cache."""
+    return [(kind, {k: (list(v) if isinstance(v, (list, set)) else v) for k, v in data.items()}) for kind, data in items]
+
+
+@functools.lru_cache(maxsize=30000)
+def _candidate(text, part, student_role, apprenticeship):
+    """-> the studies, experience areas, documents and skills one sentence of a posting names, as (type, data). They
+    depend on the sentence and on three facts of the title, so a sentence that many postings share is read once."""
+    studies = [(k, d) for k, d in _studies(text, part, student_role)
+               if not (apprenticeship and k == "degree_level")]
+    # "CIPD Level 7 Diploma in Human Resource Management" is one certificate, not also a degree subject
+    if _CERTIFICATE_SUBJECT.search(part) and not any(k == "degree_level" for k, _ in studies):
+        studies = [(k, d) for k, d in studies if k != "study_field"]
+    areas = list(_areas(text, part))
+    # what is already read as experience, study or a certificate is not asked a second time as a skill
+    skills = [(k, d) for k, d in _skills(part) if not (d.get("free") and (areas or studies))]
+    return (*studies, *areas, *_documents(text, part), *skills)
+
+
+@functools.lru_cache(maxsize=30000)
+def _tools(part):
+    return tuple((k, d) for k, d in _skills(part) if not d.get("free"))
 
 
 @functools.lru_cache(maxsize=4000)
@@ -524,19 +559,10 @@ def _read(title, description):
     foreign = {quote for _, quote, _, _ in foreign_items} | lang.foreign_sentences(title, description)
     for text, part, mandatory in candidates(description):
         if text in foreign:
-            for kind, data in _skills(part):
-                if not data.get("free"):
-                    add(kind, text, mandatory, data)
+            for kind, data in _fresh(_tools(part)):
+                add(kind, text, mandatory, data)
             continue
-        studies = [(k, d) for k, d in _studies(text, part, student_role)
-                   if not (apprenticeship and k == "degree_level")]
-        # "CIPD Level 7 Diploma in Human Resource Management" is one certificate, not also a degree subject
-        if _CERTIFICATE_SUBJECT.search(part) and not any(k == "degree_level" for k, _ in studies):
-            studies = [(k, d) for k, d in studies if k != "study_field"]
-        areas = list(_areas(text, part))
-        # what is already read as experience, study or a certificate is not asked a second time as a skill
-        skills = [(k, d) for k, d in _skills(part) if not (d.get("free") and (areas or studies))]
-        for kind, data in (*studies, *areas, *_documents(text, part), *skills):
+        for kind, data in _fresh(_candidate(text, part, student_role, apprenticeship)):
             add(kind, text, mandatory and not data.pop("optional", False), data)
         match = _LIVES.search(part)
         if match:

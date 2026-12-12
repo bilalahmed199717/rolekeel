@@ -219,8 +219,15 @@ def read_sentence(pack, sentence, section, headed, title="", student_role=False)
 
 def fields_in(text, pack):
     """The study field families a text names, by the pack's words."""
-    named = {family for family, pattern in pack.data["fields"].items() if re.search(pattern, text, re.I | re.U)}
-    return named
+    return {family for family, pattern in _field_patterns(pack) if pattern.search(text)}
+
+
+def _field_patterns(pack):
+    found = pack.__dict__.get("_field_patterns")
+    if found is None:
+        found = pack.__dict__["_field_patterns"] = tuple(
+            (family, re.compile(pattern, re.I | re.U)) for family, pattern in pack.data["fields"].items())
+    return found
 
 
 def _branches(text):
