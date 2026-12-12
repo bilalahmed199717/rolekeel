@@ -2,9 +2,9 @@
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
  "version": 1,
- "serialNumber": "urn:uuid:251ea181-f79c-5117-804a-fdb20d41759f",
+ "serialNumber": "urn:uuid:d9e040e1-2889-53f5-8774-8b990d4515ae",
  "metadata": {
-  "timestamp": "2026-12-11T22:12:26Z",
+  "timestamp": "2026-12-12T14:16:24Z",
   "component": {
    "type": "application",
    "name": "Rolekeel",
@@ -13,7 +13,7 @@
   "properties": [
    {
     "name": "rolekeel:build.stamp",
-    "value": "8032e66eb3cd870f20b091c5ab541989197f27b9e2da55f365a61fb1af2a1095"
+    "value": "eab9716cf53cca416621d8e31fab52ef8249ed96a98dfba915b07a90617624fa"
    }
   ]
  },
@@ -339,7 +339,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "6ea2a5de3ad50a116d3e44617d2a35e3f6271e676567819e23b278104ab2bbd1"
+       "content": "5baad7f7ce758f503b1304bd97f5652495e7796ce6653195411f8398ef4a89e9"
       }
      ],
      "properties": [
@@ -1105,7 +1105,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "0a8d80cb308270bfe06aa0f406099a6c77cb8606e6417a37e90ffdb3db145a71"
+       "content": "2d7572d7dc116d03db44a315acdb460d3e87cdc436005e50caf8a7f110a20e18"
       }
      ],
      "properties": [
@@ -1185,7 +1185,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "1146dfea19b8a0e7f8ebdc2d0574dccfe52ef30022c6c6a267cfb8628248e21d"
+       "content": "4ad85edc9fb0654257be64e9b7796bb33a0f87fc05451d0838c3206287e30de1"
       }
      ],
      "properties": [
@@ -1217,7 +1217,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "730d73415c16ae5a331bb0300c6bd5d4d8c3aaf7c2d1116aaf019451952919c0"
+       "content": "0b4123aaccf48a0d3ba0d9314e4ae5817e113eb86df87cc6477852dee31194dd"
       }
      ],
      "properties": [
@@ -1569,7 +1569,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "1b7fd12463c06b129988f90dea112a28651acf97766b4e12c87e2d213a6df411"
+       "content": "4a10fa30626d9b48a1f12510243c6dba0e16c789e847ad1ec8dff0e4810754cf"
       }
      ],
      "properties": [
@@ -1633,7 +1633,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "2c62640b8de0c1103a337fe8ef93fc420f18ebb9b6025345797167a613899edc"
+       "content": "dfa90f81e37088408ba421e28d79208ff1fe9e21940cd11386c525af1287dfeb"
       }
      ],
      "properties": [
@@ -1649,7 +1649,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "d4d4293feca133551840cb7c18cbf42984eafc577de7634ed71ea7c2757555ee"
+       "content": "ad3c1394cd109929c149666c4d64637d52b873a7ed47576f971eadd89b1a7730"
       }
      ],
      "properties": [
