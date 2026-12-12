@@ -12,6 +12,13 @@
   #define AppGuid "{{9B7B2B52-3C1E-4E4B-9C55-2F3E0C6B7D41}"
 #endif
 
+; the identifier as the registry keys use it (AppGuid above doubles the opening brace for the [Setup] section)
+#ifdef TestBuild
+  #define AppGuidRaw "{6C2B1A0E-55D3-4C8C-9E0B-7E57B0000001}"
+#else
+  #define AppGuidRaw "{9B7B2B52-3C1E-4E4B-9C55-2F3E0C6B7D41}"
+#endif
+
 #ifndef MutexName
   #define MutexName "Rolekeel.Desktop"
 #endif
@@ -60,7 +67,12 @@ Type: files; Name: "{app}\Uninstall Rolekeel.cmd"; Check: OldScriptInstall
 Type: files; Name: "{app}\READ ME FIRST.txt"; Check: OldScriptInstall
 Type: files; Name: "{app}\rolekeel-install.txt"; Check: OldScriptInstall
 
+[Messages]
+ConfirmUninstall=Remove %1 from this computer?%n%nYour data folder and your settings are kept.%n%nOne more thing is removed with it: the saved copy of the previous program version that Rolekeel keeps so that you can go back after an upgrade. If there is one, you are asked next whether to keep it.
+
 [Files]
+; the helper that saves the program about to be replaced; used by the installer only, never installed
+Source: "keep-previous-program.ps1"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
@@ -111,6 +123,80 @@ end;
 function RequestedData: String;
 begin
   Result := ExpandConstant('{param:DATA|}');
+end;
+
+{ where the copy of the replaced program is kept: per user, outside the data folder and the documents; the program reads the same place }
+function PreviousProgramFolder: String;
+begin
+  if GetEnv('ROLEKEEL_CONFIG_DIR') <> '' then
+    Result := GetEnv('ROLEKEEL_CONFIG_DIR') + '\previous-program'
+  else if GetEnv('ROLEKEEL_SANDBOX') <> '' then
+    Result := GetEnv('ROLEKEEL_SANDBOX') + '\config\previous-program'
+  else
+    Result := ExpandConstant('{localappdata}\{#AppName}\previous-program');
+end;
+
+function InstalledVersion: String;
+begin
+  Result := '';
+  if not RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppGuidRaw}_is1', 'DisplayVersion', Result) then
+    Result := '';
+end;
+
+{ Before anything is replaced: ONE checked copy of the program that is about to be replaced (the 0.1 script package, or an
+  installed app of another version), so that Rolekeel can go back. The same version installed again keeps the copy that is there.
+  If the copy cannot be made and checked, nothing is replaced unless you say so. The data folder is never part of it. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+  Kind, Version, Old, Args: String;
+begin
+  Result := '';
+  Old := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
+  Version := '';
+  if OldScriptInstall then
+    Kind := 'script package'
+  else if FileExists(Old + '\Rolekeel.exe') then
+  begin
+    Kind := 'app';
+    Version := InstalledVersion;
+    if Version = '{#AppVersion}' then
+      exit;
+  end
+  else
+    exit;
+  ExtractTemporaryFile('keep-previous-program.ps1');
+  Args := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\keep-previous-program.ps1') +
+    '" -App "' + Old + '" -Dest "' + PreviousProgramFolder + '" -Version "' + Version + '" -Kind "' + Kind + '"';
+  if (not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Args, '', SW_HIDE, ewWaitUntilTerminated, Code))
+    or (Code <> 0) then
+    if SuppressibleMsgBox('Rolekeel could not save a checked copy of the program it is about to replace, so going back to the ' +
+      'previous version would not be possible afterwards. Your data is not affected.' + #13#10 + #13#10 +
+      'Continue anyway?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES then
+      Result := 'Nothing was replaced: the copy of the current program could not be saved. Your installation and your data are as they were.';
+end;
+
+{ Removal: the copy of the previous program goes too, unless you keep it (a silent removal removes it). Never the data folder. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Folder: String;
+begin
+  if CurUninstallStep <> usUninstall then
+    exit;
+  Folder := PreviousProgramFolder;
+  if FileExists(Folder + '\previous-program.zip') or FileExists(Folder + '\previous-program.json') then
+    if SuppressibleMsgBox('Rolekeel keeps a saved copy of the previous program version, so that you can go back after an upgrade:' + #13#10 +
+      Folder + #13#10 + #13#10 + 'Remove it together with Rolekeel? Choose No to keep it. Your data is not touched either way.',
+      mbConfirmation, MB_YESNO, IDYES) = IDYES then
+    begin
+      DeleteFile(Folder + '\previous-program.zip');
+      DeleteFile(Folder + '\previous-program.json');
+      DeleteFile(Folder + '\previous-program.zip.partial');
+      DeleteFile(Folder + '\previous-program.json.partial');
+      DeleteFile(Folder + '\previous-program.zip.old');
+      DeleteFile(Folder + '\previous-program.json.old');
+      RemoveDir(Folder);  { only when empty }
+    end;
 end;
 
 function WebView2Present: Boolean;

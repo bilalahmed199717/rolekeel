@@ -195,7 +195,7 @@ def switch(ws, text):
             if isinstance(error, WorkspaceError):
                 raise
             raise WorkspaceError(f"The data could not be copied, so nothing was switched: {error}")
-    new = Workspace.open(target)
+    new = Workspace.open(target, upgrade_old=True)  # chosen in the window: older data is copied first, then stamped
     settings.save(workspace=new.root)
     return new
 
@@ -317,9 +317,10 @@ def check_backup_file(archive_path):
                              "Rolekeel saved (its name starts with rolekeel-backup).")
 
 
-def restore(archive_path, destination, current=None):
-    """Unpack a backup into a new or empty folder and switch to it -> the opened workspace."""
-    _refuse_override()
+def unpack(archive_path, destination, current=None):
+    """Unpack a backup into a new or empty folder, every file checked against the hash the backup lists for it, and
+    nothing else: the folder is not opened, not stamped, no setting is changed -> the folder. A failure removes only
+    what this call made."""
     check_backup_file(archive_path)
     target = check_folder(destination, current)
     if target.exists() and any(target.iterdir()):
@@ -367,9 +368,17 @@ def restore(archive_path, destination, current=None):
         if isinstance(error, WorkspaceError) and not isinstance(error, OSError):
             raise
         raise WorkspaceError(f"The backup could not be restored: {error}")
+    return target
+
+
+def restore(archive_path, destination, current=None):
+    """Unpack a backup into a new or empty folder and switch to it -> the opened workspace. Asked for by the person
+    (window or `data --restore`), so a backup of older data is taken over as usual: copied first, then stamped."""
+    _refuse_override()
+    target = unpack(archive_path, destination, current)
     for name in ("vacancies", "documents", "assessments", "prompts"):
         (target / name).mkdir(exist_ok=True)
-    ws = Workspace.open(target)
+    ws = Workspace.open(target, upgrade_old=True)
     settings.save(workspace=ws.root)
     return ws
 

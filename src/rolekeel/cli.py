@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import (__version__, analytics, approvals, boards, cvgen, cvimport, datafolder, demo, desktop, discovery, duplicates, facts, forms, history, mail,
                requirements, schedule, screening, server, service, shortlist, skills, storage, tracker, window)
-from . import appstate, careers, catalogue, followups, notify, recovery, sandbox, storage
+from . import appstate, careers, catalogue, followups, notify, recovery, rollback as rollback_, sandbox, storage, upgrade
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME, Workspace, WorkspaceError, default_path
 
 
@@ -452,6 +452,38 @@ def command_data(args):
         out(str(default_path(args.workspace)))
 
 
+def command_rollback(args):
+    """Go back to the previous version (program and data). --check only reads; --apply needs the typed words ROLL BACK."""
+    root = default_path(args.workspace)
+    if args.apply == args.check:
+        raise WorkspaceError("Say what to do: --check (read only) or --apply.")
+    result = rollback_.check(root, args.install_dir)
+    for line in rollback_.report(result):
+        out(line)
+    if args.check:
+        return 0 if result["ok"] else 1
+    if not result["ok"]:
+        return 1
+    typed = args.confirm
+    if typed is None:
+        if not sys.stdin or not sys.stdin.isatty():
+            raise WorkspaceError(f'Not confirmed. Run again with --confirm "{rollback_.CONFIRM}" to go back; nothing was changed.')
+        try:
+            typed = input(f"Type {rollback_.CONFIRM} to go back (anything else cancels): ")
+        except EOFError:
+            typed = ""
+    done = rollback_.apply(root, args.install_dir, typed, shortcut=args.start_menu_entry)
+    out("")
+    out("Done. The current version is still installed and your current data was not changed.")
+    out(f"- A fresh checked copy of your current data: {done['safety']}")
+    out(f"- Your data as it was before the upgrade, in a new folder: {done['data']}")
+    out(f"- The previous program, in a new folder: {done['program']}")
+    if done["launcher"]:
+        out(f"- Start it with: {done['launcher']}")
+    out(f"- What I did and how to undo it: {done['readme']}")
+    return 0
+
+
 def command_cv(args):
     ws = Workspace.open(args.workspace)
     write = cvgen.write_letter if args.letter else cvgen.write
@@ -763,12 +795,15 @@ def parser():
     root = argparse.ArgumentParser(prog="rolekeel", description="Your AI. Your Career. Your Control.")
     root.add_argument("--version", action="version", version=__version__)
     root.add_argument("--workspace", "-w", dest="workspace", help="data folder (may also follow the command)")
+    root.add_argument("--upgrade-data", action="store_true",
+                      help="allow this command to take over data from an older version (a checked copy is saved first)")
     sub = root.add_subparsers(dest="command", required=True, metavar="command")
 
     def add(name, function, summary, *arguments):
         p = sub.add_parser(name, help=summary, description=summary)
         p.add_argument("--workspace", "-w", default=argparse.SUPPRESS,
                        help="data folder (default: $ROLEKEEL_HOME or ~/.rolekeel)")
+        p.add_argument("--upgrade-data", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
         for flags, options in arguments:
             p.add_argument(*flags, **options)
         p.set_defaults(function=function)
@@ -786,6 +821,12 @@ def parser():
         (("--use",), {"help": "use this folder: existing Rolekeel data, or a new empty folder"}),
         (("--restore",), {"help": "a backup .zip (for example the safety copy made when 0.1 data was taken over)"}),
         (("--to",), {"help": "with --restore: the new, empty folder to unpack it into"}))
+    add("rollback", command_rollback, "go back to the previous version, program and data (--check only reads)",
+        (("--check",), {"action": "store_true", "help": "read only: is going back possible, and what would be missing"}),
+        (("--apply",), {"action": "store_true", "help": "go back: makes new folders, changes and deletes nothing"}),
+        (("--confirm",), {"help": "the words ROLL BACK (otherwise they are asked for at a terminal)"}),
+        (("--install-dir",), {"help": "the folder Rolekeel is installed in (default: where this program runs)"}),
+        (("--start-menu-entry",), {"action": "store_true", "help": "also make a Start menu entry for the previous version"}))
     add("cv", command_cv, "draft a tailored CV or cover letter from your fact registry", vid,
         (("--replace",), {"action": "store_true"}), (("--letter",), {"action": "store_true"}),
         (("--template",), {"choices": cvgen.TEMPLATES}), (("--paper",), {"choices": cvgen.PAPERS}),
@@ -871,6 +912,10 @@ def main(argv=None):
             stream.reconfigure(encoding="utf-8", errors="replace")
     args = parser().parse_args(argv)
     try:
+        if getattr(args, "upgrade_data", False) and args.function not in (command_data, command_rollback, command_schedule):
+            path = default_path(args.workspace)
+            if upgrade.needs_upgrade(path):  # explicit: the copy is made and checked first, as the window does after its question
+                upgrade.take_over(path)
         return args.function(args) or 0
     except (WorkspaceError, PermissionError) as error:
         print(_CONTROL.sub("", f"error: {error}"), file=sys.stderr)

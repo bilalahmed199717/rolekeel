@@ -22,7 +22,7 @@ class DataFromAnEarlierVersion(WorkspaceCase):
             path.write_bytes(content.encode("utf-8"))
         for name in ("assessments", "prompts"):  # empty folders of the layout
             (root / name).mkdir(exist_ok=True)
-        self.ws = Workspace.open(root)
+        self.ws = Workspace.open(root, upgrade_old=True)  # what the window does after its question
 
     def files(self):
         return {p.relative_to(self.ws.root).as_posix(): p.read_bytes() for p in self.ws.root.rglob("*")
