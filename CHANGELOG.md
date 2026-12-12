@@ -216,6 +216,7 @@ Fixes after testing:
 
 ## Documentation updates published on `main` in December 2026 (no change to the software)
 
+- README: the release candidate 0.2.0rc1 of the Windows app is announced (not yet downloadable); the published command-line version 0.1.0 is described below it. `docs/STATUS.md`, `ROADMAP.md`, `KNOWN_LIMITATIONS.md` and the first screenshot updated to the release candidate.
 - Added `docs/STATUS.md`, `docs/ROADMAP.md`, `docs/KNOWN_LIMITATIONS.md` and `docs/FEEDBACK.md`, and a status note in the README that separates the published MIT-licensed versions from later, unpublished work on v0.2.0.
 - Added screenshots of the upcoming, unreleased Windows app, on fictional data, in `docs/screenshots/`.
 - Added `docs/DOCUMENTATION-LICENCE.md`: the new documentation and screenshots are offered under CC BY-NC 4.0; the software stays under MIT.

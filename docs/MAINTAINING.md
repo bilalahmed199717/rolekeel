@@ -43,7 +43,7 @@ this was written; check).
 alerts: on (there are no runtime dependencies today, so it will rarely speak). Secret scanning and push protection: on. Two-factor authentication on your account;
 prefer a passkey or security key.
 
-**Issues and discussions:** keep "Issues" on; Discussions are optional (they are more to moderate). Consider the
+**Issues and discussions:** keep "Issues" on; Discussions are on since 2026-12-13 (a welcome post is pinned; they take more moderation, so answer when you can and promise no speed). Consider the
 "limit interactions" setting if a thread gets out of hand.
 
 Keep the repository **public** for the pull-request model to work as described: private repositories use paid Actions minutes

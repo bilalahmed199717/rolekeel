@@ -68,7 +68,9 @@ All of it, with what is planned: [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATI
 ## Feedback and contributing
 
 Bug reports, feature requests, source problems and licence questions are welcome as
-[issues](https://github.com/bilalahmed199717/rolekeel/issues); see [docs/FEEDBACK.md](docs/FEEDBACK.md). Rolekeel does **not**
+[issues](https://github.com/bilalahmed199717/rolekeel/issues); see [docs/FEEDBACK.md](docs/FEEDBACK.md). Questions, ideas and
+show-and-tell go to [Discussions](https://github.com/bilalahmed199717/rolekeel/discussions). Security problems: use the private
+vulnerability reporting under the Security tab ([SECURITY.md](SECURITY.md)). Rolekeel does **not**
 accept outside code, documentation or data yet ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Command line and Python
