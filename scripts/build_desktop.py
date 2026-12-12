@@ -75,10 +75,8 @@ def licences(folder):
     from importlib.metadata import distribution
     folder.mkdir(parents=True, exist_ok=True)
     legal = REPO / "src" / "rolekeel" / "legal"
-    # the installer's licence page: the DRAFT additional terms followed by the unchanged PolyForm text
-    (folder / "Rolekeel.txt").write_text(
-        (legal / "LICENCE-DRAFT.txt").read_text(encoding="utf-8").rstrip() + "\n\n" + "=" * 78 + "\n\n"
-        + (legal / "POLYFORM-NONCOMMERCIAL-1.0.0.txt").read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+    # the installer's licence page: the one DRAFT licence text, marked not legally reviewed and not in force
+    shutil.copy(legal / "COMMUNITY-LICENCE-0.3-DRAFT.txt", folder / "Rolekeel.txt")
     shutil.copy(legal / "MIT-earlier-versions.txt", folder / "Rolekeel-earlier-versions-MIT.txt")
     shutil.copy(Path(sys.base_prefix) / "LICENSE.txt", folder / "Python.txt")
     for name in ("pywebview", "pythonnet", "clr-loader", "bottle", "proxy-tools", "typing-extensions", "cffi",

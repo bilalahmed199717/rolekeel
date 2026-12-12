@@ -34,7 +34,7 @@ PACKAGES = {"pywebview": "BSD-3-Clause", "pythonnet": "MIT", "clr-loader": "MIT"
 MODULES = {"webview": "pywebview", "pythonnet": "pythonnet", "clr": "pythonnet", "clr_loader": "clr-loader",
            "bottle": "bottle", "proxy_tools": "proxy-tools", "typing_extensions": "typing-extensions", "cffi": "cffi",
            "pycparser": "pycparser", "pypdf": "pypdf", "phonenumbers": "phonenumbers", "rolekeel": "rolekeel"}
-LICENCES = {"rolekeel": "LicenseRef-Rolekeel-Draft-PolyForm-NC-Plus AND MIT", "cpython": "PSF-2.0",
+LICENCES = {"rolekeel": "LicenseRef-Rolekeel-Community-0.3-draft AND MIT", "cpython": "PSF-2.0",
             "openssl": "Apache-2.0", "libffi": "MIT", "expat": "MIT", "libmpdec": "BSD-2-Clause",
             "liblzma": "0BSD", "bzip2": "bzip2-1.0.6", "zlib": "Zlib",
             "webview2-sdk": "BSD-3-Clause", "msvc-runtime": "LicenseRef-Microsoft-Distributable-Code",

@@ -233,11 +233,11 @@ repository is a generalised, fictional-data extraction of that private system.
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSING.md](LICENSING.md).
 
 - **Up to commit `8e7b8e3` and release `v0.1.0`:** published under the [MIT Licence](LICENSE). That stands.
-- **Everything added later:** **not MIT**, and no licence is in force yet. The proposed licence is
-  [PolyForm Noncommercial 1.0.0](src/rolekeel/legal/POLYFORM-NONCOMMERCIAL-1.0.0.txt) plus short
-  [additional terms](src/rolekeel/legal/LICENCE-DRAFT.txt); both are a **draft, not legally reviewed, not approved**.
-  The aim: free for your own job search and career (earning a salary from the job you find is fine), written
-  permission needed for agency or placement use, resale, paid hosting, white-labelling and commercial redistribution,
-  commercial licensing reserved. It is source-available, not open source. Reasoning:
-  [LICENCE-EVALUATION](docs/legal/LICENCE-EVALUATION.md).
+- **Everything added later:** **not MIT**, and no licence is in force yet. The proposed licence is the
+  [Rolekeel Community Licence 0.3-draft](src/rolekeel/legal/COMMUNITY-LICENCE-0.3-DRAFT.txt), one text, a **draft, not
+  legally reviewed, not approved**. The aim: free for your own job search and career (earning a salary from the job you
+  find is fine) and for unpaid help to a friend or relative; free to study, change and share without charge; written
+  permission needed for recruitment, placement or career services run for or by an organisation, resale, paid hosting
+  and other commercial exploitation; commercial licensing reserved. It is source-available, not open source. Where the
+  text comes from and what was changed: [LICENSING](LICENSING.md) and [LICENCE-EVALUATION](docs/legal/LICENCE-EVALUATION.md).
 - Third-party components: [THIRD_PARTY_NOTICES](src/rolekeel/legal/THIRD_PARTY_NOTICES.txt).
