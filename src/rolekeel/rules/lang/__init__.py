@@ -66,24 +66,31 @@ def _builtin_stopwords():
 _SIGNALS = ("hours", "enrolment", "shifts", "wished", "required", "candidate", "driving", "authorisation", "registers", "checks")
 
 
-def signals(pack, text):
-    """How many kinds of this language's requirement wording the text uses (a figure and a unit of years count as one)."""
-    found = 0
-    for kind in _SIGNALS:
-        value = pack.data.get(kind)
-        if isinstance(value, dict):
-            value = value.get("pattern")
-        if isinstance(value, list):
-            value = "|".join(entry[0] if isinstance(entry, (list, tuple)) else entry for entry in value)
-        if isinstance(value, dict) or not value:
-            continue
-        if pack.rx_text(value).search(text):
-            found += 1
-    if pack.rx_text(rf"\d\s*(?:{pack.data['years']['unit']})\b").search(text):
-        found += 1
+def _signal_patterns(pack):
+    """The compiled pattern of each kind of requirement wording the pack has, built once per pack."""
+    found = pack.__dict__.get("_signal_patterns")
+    if found is None:
+        found = []
+        for kind in _SIGNALS:
+            value = pack.data.get(kind)
+            if isinstance(value, dict):
+                value = value.get("pattern")
+            if isinstance(value, list):
+                value = "|".join(entry[0] if isinstance(entry, (list, tuple)) else entry for entry in value)
+            if isinstance(value, dict) or not value:
+                continue
+            found.append(pack.rx_text(value))
+        found.append(pack.rx_text(rf"\d\s*(?:{pack.data['years']['unit']})\b"))
+        found = pack.__dict__["_signal_patterns"] = tuple(found)
     return found
 
 
+def signals(pack, text):
+    """How many kinds of this language's requirement wording the text uses (a figure and a unit of years count as one)."""
+    return sum(1 for pattern in _signal_patterns(pack) if pattern.search(text))
+
+
+@functools.lru_cache(maxsize=40000)  # the same wording recurs across postings; callers only read the result
 def _scores(text):
     tokens = words(text)
     scores = {code: pack.score(tokens) + 3 * signals(pack, text) for code, pack in PACKS.items()}
