@@ -318,7 +318,7 @@ def by_field(job, profile, target, source, lanes, judge=fitness.relevance):
             or profile is None or not title or _skipped(title, target) or (lanes and not open_to)
             or any(x.strip() and _names(x, title) for lane in open_to for x in lane.get("exclude_titles", []))
             or any(severity == "block" for severity, _ in preferences.exclusions(job, profile))  # you excluded it
-            or occupations.seniority_gap(title, profile.get("years_experience"))):  # too senior for you: not widened
+            or occupations.seniority_gap(title, occupations.years_for_seniority(profile))):  # too senior for you: not widened
         return "", None
     # a source bound to a lane is widened from that lane's titles, never from another lane's
     searched = [*target.get("titles", []), *(t for lane in open_to for t in lane.get("titles", []))]
@@ -873,7 +873,7 @@ def _before_limit(job, found_by, profile, searched, judge=fitness.relevance):
         return (bool(found_by), False, False, 0)
     fit = judge(job, profile, searched)
     return (bool(found_by), fit["level"] == fitness.UNRELATED,
-            bool(occupations.seniority_gap(job.get("title"), profile.get("years_experience"))),
+            bool(occupations.seniority_gap(job.get("title"), occupations.years_for_seniority(profile))),
             -fitness.fit_points(fit) if found_by else 0)
 
 

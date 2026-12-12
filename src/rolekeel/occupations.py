@@ -356,6 +356,15 @@ def seniority(title):
     return SENIOR if _SENIOR.search(title) else MID
 
 
+def years_for_seniority(profile):
+    """The years to hold a title's level against: those recorded; 0 for a current student who recorded none (a person
+    starting out is not shown Staff or Principal roles as matches); None when nothing is known, which asks nothing."""
+    years = profile.get("years_experience")
+    if years is None and str((profile.get("background") or {}).get("student") or "").casefold() == "yes":
+        return 0.0
+    return years
+
+
 def seniority_gap(title, years):
     """How many years short of the title's level you are; 0 when your years are not recorded."""
     if years is None:

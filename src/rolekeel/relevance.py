@@ -336,7 +336,7 @@ def relevance(vacancy, profile, titles=()):
         reasons.append("mentions " + ", ".join(mentioned[:5]))
 
     score = {ON: 70, ADJACENT: 50, UNKNOWN: 40, UNRELATED: 10}[level] + min(len(specific), 5) * 5 + (5 if wanted else 0)
-    gap = occupations.seniority_gap(title, profile.get("years_experience"))
+    gap = occupations.seniority_gap(title, occupations.years_for_seniority(profile))
     rank = occupations.seniority(title)
     if gap:
         reasons.append(f"{rank} title")

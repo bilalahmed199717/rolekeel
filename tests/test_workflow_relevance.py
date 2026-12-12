@@ -118,3 +118,29 @@ class Confirmations(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StartingOut(Ordered):
+    def test_a_student_who_recorded_no_years_is_not_shown_staff_roles_as_matches(self):
+        storage.write_text(self.ws.profile_path, 'name = "Test Person"\n[background]\nstudent = "yes"\n')
+        self.add("junior", company="Fictional One", title="Junior Data Analyst", description="English. Python.")
+        self.add("staff", company="Fictional Two", title="Staff Data Engineer", description="English. Python.")
+        items, _ = shortlist.build(self.ws, today=DAY)
+        by = {i["id"]: i for i in items}
+        self.assertGreater(by["staff"]["order"], by["junior"]["order"])
+        self.assertNotEqual(by["staff"]["bucket"], "best matches")
+
+    def test_a_person_with_nothing_recorded_is_not_judged_on_seniority(self):
+        storage.write_text(self.ws.profile_path, 'name = "Test Person"\n')
+        self.add("staff", company="Fictional Two", title="Staff Data Engineer", description="English. Python.")
+        items, _ = shortlist.build(self.ws, today=DAY)
+        self.assertEqual(items[0]["relevance"].get("seniority_gap", 0), 0)
+
+    def test_one_job_listed_once_per_country_is_shown_once_but_two_teams_are_not_merged(self):
+        self.add("a", company="Fictional Three", title="Data Analyst | Spain | Remote", location="Spain, Germany")
+        self.add("b", company="Fictional Three", title="Data Analyst | Germany | Remote", location="Spain, Germany")
+        self.add("c", company="Fictional Four", title="Data Analyst - Marketing", location="Berlin")
+        self.add("d", company="Fictional Four", title="Data Analyst - Finance", location="Berlin")
+        items, left_out = shortlist.build(self.ws, today=DAY)
+        self.assertEqual(len(items), 3)
+        self.assertEqual(left_out.get("same job listed again"), 1)

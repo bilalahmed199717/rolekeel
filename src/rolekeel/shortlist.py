@@ -17,7 +17,7 @@ from datetime import date
 
 from . import cache, discovery, duplicates, places, relevance, screening, tracker
 from .location import expand
-from .schema import WorkspaceError, code
+from .schema import WorkspaceError, code, is_country_code
 
 _DONE = ("applied", "assessment", "interview", "offer", "rejected", "withdrawn")
 
@@ -228,10 +228,20 @@ def taste(ws, state, history):
     return applied, dismissed
 
 
+_REGION_WORDS = frozenset({"remote", "emea", "europe", "eu", "apac", "latam", "worldwide", "global"})
+
+
 def _same_posting(item):
     """Two listings of one job (another source, another id) have the same employer, title and town."""
     town = re.split(r"[,;/(]", str(item["location"]))[0]
-    return (duplicates._fold(item["company"]).strip(), " ".join(re.findall(r"\w+", duplicates._fold(item["title"]))),
+    title = str(item["title"])
+    while True:  # "Engineer | Spain | Remote": the same job once per country
+        tail = re.search(r"\s+[|\u2013\u2014-]\s+([^|\u2013\u2014-]{2,30})$", title)
+        word = tail.group(1).strip() if tail else ""
+        if not tail or not (is_country_code(places.country_code(word)) or word.casefold() in _REGION_WORDS):
+            break
+        title = title[:tail.start()]
+    return (duplicates._fold(item["company"]).strip(), " ".join(re.findall(r"\w+", duplicates._fold(title))),
             duplicates._fold(town).strip())
 
 
