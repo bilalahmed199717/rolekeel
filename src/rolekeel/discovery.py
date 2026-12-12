@@ -533,6 +533,8 @@ def run_source(ws, source, lanes, state, stored, today, limit=None, match=None, 
 # Why a source with a shortest time between readings (boards.LEAST_SECONDS) was not read again
 _TOO_SOON = {
     "jobicy": "the source asks to be read at most once an hour",
+    "remotive": "the source asks to be read at most every six hours",
+    "remoteok": "the source asks to be read at most once an hour",
     "arbeitnow": "Arbeitnow was asked less than 15 minutes ago, and asking for its whole list again that soon risks "
                  "being refused; nothing known about its jobs has changed, and changed settings apply at the next reading",
 }
@@ -556,7 +558,7 @@ def _not_now(source, state):
         again = health.get("read_at", 0) + least
         if time.time() < again <= time.time() + least:
             return {"source": key, "resting_until": time.strftime("%H:%M", time.localtime(again)),
-                    "why": _TOO_SOON[source["kind"]]}
+                    "why": _TOO_SOON.get(source["kind"], "the source asks not to be read again so soon")}
         health["read_at"] = time.time()
     return None
 
@@ -577,6 +579,8 @@ def _listing(ws, source, lanes, fetch, health=None, allowed=None, deadline=None)
     try:
         return fetch(source["kind"], source["board"], company=source.get("company", ""), **narrow), None
     except WorkspaceError as error:
+        if health is not None and getattr(error, "kind", "") == "unreachable" and str(error).startswith("Could not read the source"):
+            health.pop("read_at", None)  # no answer came at all (offline): trying again is not "too soon"
         return None, error
 
 

@@ -195,6 +195,12 @@ def from_text(text, url=""):
         job["country"] = country
     if url:
         job["url"] = url
+    else:  # only an address the text itself labels as the posting's ("Link: https://...", "Apply: ..."), never a stray one
+        link = next((m.group(1) for m in (re.match(r"(?i)(?:posting |job |apply |application |apply here |vacancy )?"
+                                                    r"(?:link|url|address|apply|apply at|apply online|stellenanzeige|bewerbung)"
+                                                    r"\s*[:\uff1a]\s*(https://[^\s<>\"]{4,300})\s*$", line) for line in lines[:60]) if m), "")
+        if link:
+            job["url"] = link.rstrip(".,;)")
     return {k: v for k, v in job.items() if v}
 
 

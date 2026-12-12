@@ -103,7 +103,7 @@ class OpenPoints(helpers.WorkspaceCase):
         legal = [q for q in review["questions"] if "right to work" in q["text"]]
         self.assertEqual(len(legal), 1)
         self.assertTrue(legal[0]["legal"])
-        self.assertEqual([c[0] for c in legal[0]["choices"]], ["yes", "partly", "no"])
+        self.assertEqual([c[0] for c in legal[0]["choices"]], ["yes", "no"])  # nothing is "related" about a right to work
         degree = next(q for q in review["questions"] if "bachelor" in q["text"].lower())
         self.assertFalse(degree["legal"])
         self.assertTrue(degree["choices"])

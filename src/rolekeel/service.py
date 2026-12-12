@@ -382,7 +382,7 @@ def question_kinds(package):
             continue
         found[key] = {"type": kind, "legal": kind in _LEGAL, "can": can,
                       "choices": [["yes", "Yes, I can." if can else "Yes, I meet this."],
-                                  *([] if can else [["partly", "Only related."]]),
+                                  *([] if can or kind in _LEGAL else [["partly", "Only related."]]),
                                   ["no", "No, I cannot." if can else "No, I do not meet this."]]}
     return found
 

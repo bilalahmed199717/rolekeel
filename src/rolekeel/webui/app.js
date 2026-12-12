@@ -164,7 +164,7 @@ const WORDING = [
   [/your profile lists under never_claim/g, "your profile says never to claim"],
   [/\s*See: rolekeel list/g, ""],
   [/Use --replace to overwrite\./g, "Use \"Replace the draft\"."],
-  [/\s*See docs\/CONFIGURATION\.md, or run: rolekeel facts --start/g, " Add your facts under CV."],
+  [/\s*See docs\/CONFIGURATION\.md, or run: rolekeel facts --start/g, " Open CV and press \"Start from my profile\", or fill in from a CV you already have."],
   [/No sources\.toml in your workspace\.[\s\S]*/g, "No job sources yet. Add one under Sources."],
   [/open the posting yourself and use --seen open\|closed/g, "open the posting yourself, then use \"I saw it open\" or \"I saw it closed\""],
   [/Open Rolekeel from the address it printed\./g, "This window is no longer connected. Close it and start Rolekeel again."],
@@ -1093,6 +1093,8 @@ async function vacancyScreen(ctx) {
         : !(r.answerable && r.mandatory && r.quote) ? ""
         // hours, shifts and routine checks: you can or you cannot, nothing is "related"
         : r.type === "hours" || r.routine ? el("div", { class: "row" }, answer("yes", "Yes, I can"), answer("no", "No"))
+        // a right to work or residence is held or not: nothing is "related"
+        : ["authorisation", "residence"].includes(r.type) ? el("div", { class: "row" }, answer("yes", "Yes, I have it"), answer("no", "No"))
         : el("div", { class: "row" }, answer("yes", "Yes"), answer("partly", "Only related"), answer("no", "No, nothing like it"));
       return [el("div", { class: "wrap", text: line(r, i) }),
         r.mandatory ? "required" : "preferred", badge(text, text, kind), el("div", { class: "wrap muted", text: plain(r.why) }), choice];
@@ -1115,7 +1117,7 @@ async function vacancyScreen(ctx) {
       muted("ELIGIBLE means no rule stops this, not that you qualify. Relevance only orders the list.")),
     el("div", { class: "stack" },
       card("Applied before?", el("p", null, badge(d.duplicate)),
-        evidence.length ? list(evidence) : muted("No earlier record matches."),
+        evidence.length ? list(evidence) : muted(d.history.length ? "No other vacancy matches this one. Your own record of it is below." : "No earlier record matches."),
         el("h3", { text: "Your history for this vacancy" }),
         d.history.length
           ? list(d.history.map((h) => [h.date || "date unknown", h.status, h.note].filter(Boolean).join(" - ")))
@@ -1950,12 +1952,15 @@ function importCard(unsaved) {
       details: el("textarea", { rows: "3", value: joined(item.fact.details) }),
     };
     const drop = () => { found.proposals.splice(found.proposals.indexOf(item), 1); };
-    const add = actionButton("Correct: add to my facts", async () => {
-      if (unsaved()) throw new Error("Save your facts first.");
+    const post = async () => {
       await api("/api/facts/import/add", { fact: {
         kind: f.kind.value, name: f.name.value.trim(), organisation: f.organisation.value.trim(),
         start: f.start.value.trim(), end: f.end.value.trim(), details: lines(f.details.value) } });
       drop();
+    };
+    const add = actionButton("Correct: add to my facts", async () => {
+      if (unsaved()) throw new Error("Save your facts first.");
+      await post();
       await changed("Added: " + f.name.value.trim());
     }, null, "Adding");
     const short = item.fact.kind === "skill" || item.fact.kind === "language"; // a name is all they have
@@ -1969,13 +1974,26 @@ function importCard(unsaved) {
       item.known ? muted("Your facts already hold this.") : null,
       el("div", { class: "row" }, item.known ? null : add,
         el("button", { type: "button", class: "quiet", text: "Skip", onclick: () => { drop(); node.remove(); } })));
+    node.post = item.known ? null : post; // used by "Add all": the values as they stand in the form now
+    node.nameText = () => f.name.value.trim();
     return node;
   };
+  const nodes = found ? found.proposals.map(proposal) : [];
+  const addAll = nodes.filter((n) => n.post).length > 1 ? actionButton("Add all " + nodes.filter((n) => n.post).length + " entries as shown", async () => {
+    if (unsaved()) throw new Error("Save your facts first.");
+    if (nodes.some((n) => n.post && !n.nameText())) throw new Error("Give every entry a name, or skip the empty one.");
+    let added = 0;
+    try {
+      for (const n of nodes.filter((n) => n.post)) { await n.post(); added += 1; }
+    } finally {
+      if (added) await changed("Added " + plural(added, "entry", "entries") + " to your facts. Open any entry below to correct it.");
+    }
+  }, { class: "primary" }, "Adding") : null;
   return card("Fill in from a CV you already have",
     muted("Word, PDF or text, in English, German, French, Spanish, Portuguese, Italian or Dutch. Nothing is added until you confirm it, one entry at a time. Contact details are not taken over."),
     field("Your CV", file),
     found ? [found.warnings?.length ? [el("h3", { text: "Worth a look before you add anything" }), list(found.warnings)] : null,
-      found.proposals.map(proposal),
+      addAll, nodes,
       found.unplaced.length ? el("details", null, el("summary", { text: "Not used from the file: " + found.unplaced.length + " lines" }), list(found.unplaced)) : null] : null);
 }
 
@@ -2188,7 +2206,7 @@ function countryChips(initial, { regions } = {}) {
 /* A town with its country: names a question when several countries share the town's name. */
 function townBox(value, getCountry) {
   const options = el("datalist", { id: "towns-" + (++datalistNumber) });
-  const box = input({ value: value || "", list: options.id, autocomplete: "off" });
+  const box = input({ value: value || "", list: options.id, autocomplete: "off", "aria-label": "City" });
   const note = el("small", { class: "muted", role: "status" });
   let asked = 0;
   box.addEventListener("input", async () => {
