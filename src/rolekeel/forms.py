@@ -185,6 +185,8 @@ def _uk_user(ws, configured):
 
 
 def sources(ws):
+    from . import boardfinder  # imports this module
+
     path = ws.root / "sources.toml"
     data, problem = {}, ""
     if path.is_file():
@@ -197,6 +199,7 @@ def sources(ws):
     return {"sources": data.get("source", []), "lanes": data.get("lane", []), "target": data.get("target", {}),
             "health": health, "problem": problem, "uk": _uk_user(ws, data.get("source", [])),
             "budget": data.get("budget", {}), "budget_defaults": discovery.BUDGET,
+            "finder": {"asks": boardfinder.asks_text(boardfinder.DEFAULT_BUDGET), "notice": boardfinder.notice()},
             "terms": boards.TERMS, "notices": {k: boards.notice(k) for k in boards.KINDS if boards.notice(k)},
             "kinds": [{"kind": k, "label": label} for k, label in SOURCE_KINDS
                       if k in boards.KINDS and not boards.retired(k)]

@@ -2812,6 +2812,40 @@ function guideCard(overview) {
     el("div", { class: "row" }, country, profession, show), box);
 }
 
+/* An employer's own job list, looked for by name. Only when the button is pressed; nothing is added until you add it. */
+function finderCard(info, add, off) {
+  const names = el("textarea", { rows: "4", "aria-label": "Employer names, one per line", spellcheck: "false", disabled: off });
+  const output = el("div", { "aria-live": "polite" });
+  const run = async () => {
+    const lines = names.value.split("\n").map((x) => x.trim()).filter(Boolean);
+    if (!lines.length) throw new Error("Type at least one employer name.");
+    output.replaceChildren(muted("Asking, one request at a time. This can take up to a minute."));
+    let result;
+    try { result = await api("/api/boards/find", { names: lines }); } catch (error) { output.replaceChildren(); throw error; }
+    const rows = [];
+    for (const employer of result.employers) {
+      for (const item of employer.found) {
+        rows.push([employer.name,
+          [item.provider + ": " + item.board + (item.company ? " (" + item.company + ")" : ""),
+            el("div", { class: "muted wrap", text: item.titles.join(" \u00b7 ") })],
+          item.open ? plural(item.open, "open job") + (item.matching === null ? "" : ", " + item.matching + " match your titles") : "found, no open jobs",
+          item.already ? "Already a source" : el("button", { type: "button", text: "Add", "aria-label": "Add " + item.provider + " board " + item.board + " as a source",
+            onclick: async (event) => { const row = await add({ kind: item.provider, board: item.board }); if (row) event.target.disabled = true; } })]);
+      }
+      if (!employer.found.length) rows.push([employer.name, employer.unchecked ? "not checked: the run stopped before this employer" : "nothing found",
+        "That says nothing about the employer: its jobs may be under another name or on another system.", ""]);
+    }
+    output.replaceChildren(table(["Employer", "Job list", "Jobs", ""], rows),
+      muted(result.requests + " request(s) made of " + result.budget + " allowed."),
+      ...result.refused_text.map(muted), ...(result.stopped_text ? [muted(result.stopped_text)] : []));
+  };
+  return card("Find an employer's own job page",
+    muted("Type the names of employers, one per line. Rolekeel looks for each one's public job list at Greenhouse, Lever, Ashby and Personio, and shows what it finds. Nothing is added until you press Add."),
+    field("Employer names", names, "For example: Acme Robotics GmbH", "full"),
+    el("div", { class: "row" }, actionButton("Find", run, { class: "primary", disabled: off }, "Asking")),
+    muted(info.asks), muted(info.notice), output);
+}
+
 function suggestedCard(overview, follow, off) {
   if (!overview?.suggested?.length) return null;
   const names = new Map(overview.kinds.map((k) => [k.kind, k.label]));
@@ -3074,6 +3108,7 @@ async function sourcesScreen(ctx) {
       muted("Check a site's terms before you add it."),
       ...(data.uk ? [muted("UK health service jobs are not read automatically. Search them on the NHS Jobs website and add the ones you want under Vacancies."),
         safeLink("https://www.jobs.nhs.uk", "Open the NHS Jobs website")] : [])),
+    finderCard(data.finder, addChecked, off),
     healthCard(health),
     guideCard(health),
     card("Your sources", none, sourceBox, el("div", { class: "row" }, saveButton())),

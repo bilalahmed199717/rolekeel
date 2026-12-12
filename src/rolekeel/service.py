@@ -17,7 +17,7 @@ import tomllib
 from datetime import date, datetime
 from pathlib import Path
 
-from . import (__version__, upgrade, countries, analytics, appstate, approvals, area, boards, cache, careers, catalogue, cvgen, cvimport, discovery, documents, duplicates, employers, facts, followups, forms, history, picker,
+from . import (__version__, upgrade, boardfinder, countries, analytics, appstate, approvals, area, boards, cache, careers, catalogue, cvgen, cvimport, discovery, documents, duplicates, employers, facts, followups, forms, history, picker,
                mail, notify, places, postings, reading, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker, wording)
 from .rules import compare
 from .schema import WorkspaceError, check_profile
@@ -877,6 +877,31 @@ def find_careers(ws, address, look=False):
             raise
         return employers.detect_in_page(address)
     return {**found, "notice": employers.careers_notice(found["kind"])}
+
+
+_FINDING = threading.Lock()
+
+
+def find_boards(ws, names, budget=None, get=None, **options):
+    """Look for the employers' own public job lists, one request at a time, when the person pressed the button.
+    Nothing is added to the sources; one run at a time."""
+    if budget in ("", None):
+        budget = None
+    elif isinstance(budget, str) and budget.strip().isdigit():
+        budget = int(budget)
+    if not _FINDING.acquire(blocking=False):
+        raise WorkspaceError("A search for job pages is already running. Wait for it to finish.")
+    try:
+        return boardfinder.run(ws, names, budget=budget, get=get, **options)
+    finally:
+        _FINDING.release()
+
+
+def add_boards(ws, entries):
+    """Entries the person chose -> sources.toml. [{"kind", "board"}] -> {"added", "skipped", "invalid"}."""
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        raise WorkspaceError("Expected a list of boards.")
+    return boardfinder.append_sources(ws, [(e.get("kind"), e.get("board")) for e in entries])
 
 
 def _same_stored(ws, vacancy):

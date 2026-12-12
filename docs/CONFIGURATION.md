@@ -294,6 +294,11 @@ board = "example-company"
 # lane = "data"            # use only this lane for this source
 ```
 
+Do not know an employer's board name? `rolekeel find-boards "Employer Name"` (or Sources, "Find an employer's own job
+page") tries a few spellings of the names you give against Greenhouse, Lever, Ashby and Personio, one request at a time,
+at most 40 per run, and prints the `[[source]]` blocks it would add; `--add` appends them, and `rolekeel add-boards FILE`
+adds boards from a plain list. See [SOURCES.md](SOURCES.md), "Finding an employer's own job page by name".
+
 | `kind` | `board` | A missing vacancy means |
 |---|---|---|
 | `greenhouse`, `lever`, `lever-eu`, `ashby`, `personio` | the company's name in its careers-page address | closed |

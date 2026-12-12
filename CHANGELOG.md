@@ -17,6 +17,11 @@ Window fixes after an independent test:
 
 Sources, worldwide:
 
+- Find an employer's own job page by name: `rolekeel find-boards NAME ...` (and a section under Sources) tries a few board
+  names for the employers you type against Greenhouse, Lever, Ashby and Personio, one request at a time, at least a second
+  apart, at most 40 a run, and only when you press the button; nothing is added until you say so (`--add`, the Add button).
+  `rolekeel add-boards FILE` adds boards from a plain list. No list of boards is shipped.
+
 - Two more remote job feeds with their own terms and credit lines: Remotive (read at most every 6 hours) and Remote OK.
   The audit of further sources, what was rejected and why, is in docs/SOURCES.md.
 - A maintained catalogue of public pages to open yourself (national employment services, public sector, professional

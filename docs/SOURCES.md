@@ -154,6 +154,36 @@ second between requests to one host within one program; two programs running at 
 as well after a "not found"), Jobicy and JobTech; for the others the source's listing is read again (for Arbeitnow and
 Teaching Vacancies until the vacancy is found, at most 12 and 20 requests). Jobicy's status lookup is not held to once an hour here.
 
+## Finding an employer's own job page by name (user-initiated)
+
+`rolekeel find-boards NAME [NAME ...]` and the Sources screen's "Find an employer's own job page" look for the public
+job list of the employers whose names **you** type (or, with `--from-history`, the employers of your own applications
+that have no source yet). For each name, at most 3 board names are made (the name without its legal form, joined or
+hyphenated, and its first word if that is distinctive) and tried against the list of Greenhouse, Lever (and its EU host),
+Ashby and Personio, the same request a source of that kind makes (`docs/SOURCES.md`, "Requests per run": 1 request each,
+2 for Personio with its robots.txt). Nothing runs by itself, in the background or at start-up.
+
+- **Pace and count.** One request at a time, never in parallel, at least one second apart. One run makes at most 40
+  requests (`--budget N`, up to 200). When the budget ends the run, the window and the command say so and which employers
+  were not reached. A provider that answers 429 or 403 is not asked again in that run, and this is said. For Personio the
+  robots.txt of the employer's own host is read first and followed, as for a source.
+- **What is reported.** Per employer: the provider, the board name, the number of open jobs, how many match your lanes or
+  titles (when you have any) and up to 3 titles; a board with no open jobs is "found, no open jobs". "Nothing found" says
+  nothing about the employer: its jobs may be under another name or on another system. A board with the same name can
+  belong to a different employer, so the company the board names is shown.
+- **Nothing is added by itself.** Without `--add` the command prints the exact `[[source]]` blocks. `--add` appends them to
+  `sources.toml` (existing text and comments are kept, a copy is saved as `sources.toml.bak`, nothing already there is added
+  twice); boards with no open jobs are not added. In the window, Add puts the board among "Your sources" and it is kept
+  with "Save sources". `rolekeel add-boards FILE` adds boards from a plain list (`greenhouse acme-corp`, `lever:name`,
+  `kind,board` CSV, careers-page addresses, or a simple YAML list with `ats:` and `board:` keys), only the five kinds
+  above, and reports what was added, skipped and invalid.
+- **What the providers' pages say.** As recorded above ("What each page permits", read 2026-12-11), the pages of
+  Greenhouse, Lever, Ashby and Personio document the list for the employer's own careers page and say nothing that permits
+  or forbids other programs reading it (Lever notes that published postings are public). That is not permission. Rolekeel
+  does this only when you press the button, makes as few requests as it can and offers no provider's list as a source.
+- **No list of boards is shipped or suggested.** Rolekeel does not carry a list of employers or board names, and no
+  name is ever tried that you did not type or that is not in your own application history.
+
 ## Announced changes
 
 - Recruitee: token required from 10 February 2027.
