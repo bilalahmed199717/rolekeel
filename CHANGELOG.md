@@ -2,6 +2,13 @@
 
 ## 0.2.0 (unreleased, development)
 
+Search lanes can be marked `kind = "income"` in `sources.toml` for immediate-income work (student jobs, side jobs). Such a lane's
+titles name a kind of job, not your occupation, so a job found only by it is never called "in your field": it gets its own
+`track`, is graded by its own fit and distance, and is listed after the career track. Lanes without `kind` behave as before.
+A beginner's list is now ordered by career stage after the occupational fit, never before it, and an employer you applied to
+before is named in the reasons without being treated as a repeat of the vacancy. Permit conditions and postings in a language
+you did not list are review notes, no longer questions to answer.
+
 Manual vacancy import, for sites that do not allow automated reading (LinkedIn, Indeed, StepStone, Xing, Glassdoor, Monster and
 similar): you open the posting yourself, copy it and paste it into Vacancies, Add vacancies (or `rolekeel add-pasted FILE`, with
 `--dry-run`). Page furniture in English and German is removed, the header is read into company, place, work arrangement, kind

@@ -31,7 +31,8 @@ KEPT_LEFT_OUT = 100  # postings per source that can still be taken in after a fi
 NEW_DAYS, RECENT_DAYS, OLD_AFTER_DAYS = 3, 14, 30
 WINDOWS = ("arbeitnow", "jobicy", "himalayas", "rss", "jobtech", "teaching-vacancies", "remotive", "remoteok",
            "nhs-jobs")  # only the newest entries are listed
-LANE_KEYS = ("name", "titles", "exclude_titles")
+LANE_KEYS = ("name", "titles", "exclude_titles", "kind")
+LANE_KINDS = ("career", "income")  # "income": immediate-income work, kept apart from the occupation you are building
 SOURCE_KEYS = ("kind", "board", "match", "limit", "lane", "company", "anywhere")
 TARGET_LISTS = ("titles", "exclude_titles", "countries", "cities", "arrangements", "employment_types")
 TARGET_FLAGS = ("only_my_titles",)
@@ -94,6 +95,8 @@ def configuration(ws):
         if extra or not str(lane.get("name") or "").strip() or not all(
                 isinstance(v, list) and all(isinstance(x, str) for x in v) for v in (titles, excluded)):
             raise WorkspaceError("Each [[lane]] needs a name, and may list titles and exclude_titles.")
+        if lane.get("kind", "career") not in LANE_KINDS:
+            raise WorkspaceError(f"A [[lane]] kind is one of: {', '.join(LANE_KINDS)}.")
         names.append(lane["name"])
     if len(names) != len(set(names)):
         raise WorkspaceError("Two lanes in sources.toml have the same name.")
@@ -244,6 +247,22 @@ def _off_kind(job, target):
         if kinds and not kinds & set(target["employment_types"]):
             return "employment_type"
     return ""
+
+
+def lane_kinds(ws):
+    """Lane name -> "career" (the default) or "income"."""
+    try:
+        return {lane["name"]: lane.get("kind", "career") for lane in configuration(ws)[1]}
+    except WorkspaceError:
+        return {}
+
+
+def income_titles(ws):
+    """The titles of every lane marked kind = "income": they name a kind of job, not an occupation."""
+    try:
+        return [t for lane in configuration(ws)[1] if lane.get("kind") == "income" for t in lane.get("titles", [])]
+    except WorkspaceError:
+        return []
 
 
 def lane_order(ws):

@@ -6,7 +6,7 @@ from datetime import date
 
 from helpers import WorkspaceCase
 
-from rolekeel import duplicates, shortlist, storage
+from rolekeel import discovery, duplicates, shortlist, storage
 
 DAY = date(2030, 3, 4)
 HISTORY = [{"id": "p1", "company": "Fictional Works GmbH", "title": "Data Analyst", "status": "rejected",
@@ -61,6 +61,47 @@ class Stage(WorkspaceCase):
         self.assertEqual(item["employer_history"]["count"], 2)
         self.assertTrue(any("applied to this employer 2 time" in t for t in item["reasons_plain"]["against"]))
         self.assertFalse(any("applied to this employer" in q for q in item["uncertain"]))
+
+
+class IncomeLane(Stage):
+    """A lane marked kind = "income" names a kind of job, not the person's occupation."""
+    PROFILE = ('name = "Test Person"\nemployment_types = ["working-student"]\n[background]\nstudent = "yes"\n'
+               'study_fields = ["data science"]\n')
+
+    def setup_lanes(self, kind):
+        (self.ws.root / "sources.toml").write_text(
+            '[target]\ncountries = ["DE"]\ntitles = ["data analyst"]\n\n'
+            f'[[lane]]\nname = "cash"\ntitles = ["working student"]\nkind = "{kind}"\n\n'
+            '[[source]]\nkind = "greenhouse"\nboard = "fictionalco"\nlane = "cash"\n', encoding="utf-8")
+
+    def lane_state(self, *ids):
+        state = discovery.load(self.ws)
+        for vacancy_id in ids:
+            state["vacancies"].setdefault(vacancy_id, {})["lane"] = "cash"
+        discovery._store(self.ws, state)
+
+    def test_an_income_lane_job_in_another_field_is_not_called_in_your_field(self):
+        self.setup_lanes("income")
+        self.add("cash", company="Fictional Cafe", title="Working Student Barista")
+        self.add("career", company="Fictional Data", title="Data Analyst")
+        self.lane_state("cash")
+        by = self.build(self.PROFILE)
+        self.assertEqual(by["cash"]["track"], "income")
+        self.assertEqual(by["career"]["track"], "career")
+        self.assertNotIn("in your field", by["cash"]["why"])
+        self.assertLess(by["career"]["order"], by["cash"]["order"])  # the career track comes first, whatever the grades
+
+    def test_a_career_lane_keeps_the_old_reading(self):
+        self.setup_lanes("career")
+        self.add("cash", company="Fictional Cafe", title="Working Student Barista")
+        self.lane_state("cash")
+        by = self.build(self.PROFILE)
+        self.assertEqual(by["cash"]["track"], "career")
+
+    def test_an_unknown_lane_kind_is_refused(self):
+        self.setup_lanes("sideline")
+        with self.assertRaises(Exception):
+            discovery.configuration(self.ws)
 
 
 class Notes(WorkspaceCase):

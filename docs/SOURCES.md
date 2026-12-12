@@ -202,3 +202,16 @@ Ashby and Personio, the same request a source of that kind makes (`docs/SOURCES.
 - Careers pages found inside listings are shown as links to open yourself.
 - Other network use, only when you set it up: reading your own mailbox over IMAP, and the AI endpoint you choose. Place
   data is a file shipped with Rolekeel (GeoNames, CC BY 4.0); nothing is looked up online.
+
+## Lanes: career and immediate income
+
+A `[[lane]]` collects titles to search for. Mark a lane `kind = "income"` when its titles name a kind of job rather than an
+occupation (for example student jobs or temporary work): jobs found only by that lane are shown on their own track after your
+career roles and are never described as being in your field. Without `kind`, a lane is a career lane.
+
+```toml
+[[lane]]
+name = "student-income"
+kind = "income"
+titles = ["student job", "temporary"]
+```

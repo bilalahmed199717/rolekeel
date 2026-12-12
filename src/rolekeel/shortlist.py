@@ -93,7 +93,8 @@ def _next_step(ws, vacancy_id, vacancy, result, state, questions):
 def target_titles(ws):
     """The job titles you search for in sources.toml: [target] and your lanes."""
     try:
-        return discovery.search_titles(ws, lanes=discovery.configuration(ws)[1])
+        skip = {t.casefold() for t in discovery.income_titles(ws)}
+        return [t for t in discovery.search_titles(ws, lanes=discovery.configuration(ws)[1]) if t.casefold() not in skip]
     except WorkspaceError:
         return []
 
@@ -262,7 +263,7 @@ def _stage(vacancy, profile):
 
 def _order(item):
     parts = item["_parts"]
-    return (item["grade"], parts["away"], parts["far"], parts["named"], parts["stage"], parts["asks"], parts["decision"], parts["review"],
+    return (parts["track"], item["grade"], parts["away"], parts["far"], parts["named"], parts["stage"], parts["asks"], parts["decision"], parts["review"],
             parts["verification"], parts["lane"], parts["priority"], parts["skills"], parts["questions"], parts["age"], item["id"])
 
 
@@ -356,6 +357,7 @@ def _quiet(items):
 
 
 def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before, outside, unread=None):
+    lane_kind = discovery.lane_kinds(ws)
     for vacancy_id in ws.vacancy_ids():
         try:
             vacancy = ws.vacancy(vacancy_id)
@@ -408,6 +410,9 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
             questions.append(f"Last confirmed open on {entry.get('checked_on')}.")
         skills, age = skills_mentioned(vacancy, profile), _age(entry, today)
         fit, gap = result["relevance"], result["experience_gap"]
+        # a job found by an immediate-income lane that is not in the person's occupation is a different kind of
+        # recommendation: it is shown on its own track, graded by its own fit (level, distance), never "in your field"
+        track = "income" if lane_kind.get(entry.get("lane")) == "income" and fit["level"] in (relevance.UNRELATED, relevance.UNKNOWN) else "career"
         why = []
         if entry.get("found_by"):
             why.append(f"not one of your job titles, taken because {entry['found_by']}")
@@ -415,7 +420,9 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
             why.append(f"lane '{entry['lane']}'")
         if skills:
             why.append("the posting mentions " + ", ".join(skills[:6]))
-        if fit["level"] != relevance.UNKNOWN:
+        if track == "income":
+            why.append("immediate-income work, separate from your career roles")
+        elif fit["level"] != relevance.UNKNOWN:
             why.append({relevance.ON: "in your field", relevance.ADJACENT: "next to your field",
                         relevance.UNRELATED: "in another field"}[fit["level"]])
         if fit.get("seniority_gap"):
@@ -432,7 +439,12 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
         if age is not None:
             why.append(f"{'published' if entry.get('published') else 'first seen'} {age} day(s) ago")
         kinds = [question_kind(text) for text in questions]
-        grade, good, weigh = reach(result, profile, questions)
+        if track == "income":
+            grade, good, weigh = reach({**result, "relevance": {**fit, "level": relevance.ON}}, profile, questions)
+            good = [g for g in good if g != "in your field"]
+            good.insert(0, f"immediate-income lane '{entry.get('lane')}', kept apart from your career roles")
+        else:
+            grade, good, weigh = reach(result, profile, questions)
         if skills:
             good.append("mentions your skills: " + ", ".join(skills[:5]))
         if strength == "strong":
@@ -451,7 +463,7 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
             weigh.append(f"asks you {asks} question(s)")
         if verification in (discovery.OPEN_NOW, discovery.OPEN_STALE):
             good.append(f"confirmed open on {entry.get('checked_on')}")
-        parts = {"unrelated": fit["level"] == relevance.UNRELATED, "named": not fit.get("title_match"),
+        parts = {"track": track == "income", "unrelated": fit["level"] == relevance.UNRELATED, "named": not fit.get("title_match"),
                  "stage": _stage(vacancy, profile), "away": bool(away), "far": bool(km_away(questions) and km_away(questions) >= BEYOND_COMMUTE_KM and
                                                    str(profile.get("location", {}).get("relocate", "")) == "no"),
                  "asks": asks > 0,
@@ -466,7 +478,7 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
         items.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"],
                       "location": vacancy.get("location", ""), "url": vacancy.get("url", ""),
                       "decision": result["decision"], "verification": verification, "relevance": fit,
-                      "employer_history": employer,
+                      "employer_history": employer, "track": track,
                       "experience_gap": gap, "why": why, "meets": satisfied(vacancy, profile), "uncertain": questions,
                       "notes": [text for severity, text in result["reasons"] if severity == "note"],
                       "confirm": list(dict.fromkeys(r["quote"] for r in result["requirements"] if r.get("routine")
