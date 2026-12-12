@@ -2,9 +2,9 @@
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
  "version": 1,
- "serialNumber": "urn:uuid:a628df2d-5dce-5da8-a53c-56e5d02010a5",
+ "serialNumber": "urn:uuid:01536499-6218-5c2b-8d9e-2743afa5a03a",
  "metadata": {
-  "timestamp": "2026-12-12T15:59:41Z",
+  "timestamp": "2026-12-12T17:19:36Z",
   "component": {
    "type": "application",
    "name": "Rolekeel",
@@ -13,7 +13,7 @@
   "properties": [
    {
     "name": "rolekeel:build.stamp",
-    "value": "719793287ac3cf9339e311f3624196d5ba5d312f6cd9980c53ac298d982b375d"
+    "value": "6dbcc0a0429d6150e0527c2fc8e369a6071824caf6036c8437145e603a8cf6b0"
    }
   ]
  },
@@ -339,7 +339,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "42e8cde61def2a7f0883c291632cab43d2fd3e6eef9c776fe429ab076f185e50"
+       "content": "78db0c72e9968f09a0f38217cef611975c542c19bd8b9183112e18621cdbcade"
       }
      ],
      "properties": [
@@ -871,7 +871,7 @@
    "version": "0.2.0.dev0",
    "licenses": [
     {
-     "expression": "LicenseRef-Rolekeel-Community-0.3-draft AND MIT"
+     "expression": "LicenseRef-Rolekeel-Community-0.4-draft AND MIT"
     }
    ],
    "components": [
@@ -897,7 +897,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "9809fec0a1f2346c93a78bddcdd347436f3dc8e0ff507cd1add5ad0b020d10a7"
+       "content": "1a5a4d826e2f82588b4a61a2943090f1232a906e810a5343c4b633af000548a0"
       }
      ],
      "properties": [
@@ -1101,11 +1101,11 @@
     },
     {
      "type": "file",
-     "name": "_internal/rolekeel/legal/COMMUNITY-LICENCE-0.3-DRAFT.txt",
+     "name": "_internal/rolekeel/legal/COMMUNITY-LICENCE-0.4-DRAFT.txt",
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "10fdf33b35052c4e243d454cf7a53da6f5089fb3959133233ce6191d00e0f529"
+       "content": "33c0624e46963ab165bbb1372c1be3fb430754394786c2fcf9f96d8af5f72eb5"
       }
      ],
      "properties": [
@@ -1169,7 +1169,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "ff56b0bcec9e3b0a23b7d57e718d263437bbc8f3fcbb3eb0ef439324f2f7c848"
+       "content": "9596cd37ad0c9b5ecfaaf4ede2efa94ada89f6d814f1af47b18208f9385a9934"
       }
      ],
      "properties": [
@@ -1201,7 +1201,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "0f10094db43e408689f2c4a50fbfcc5f406e2e94fdebba2a09babe1a7a6b96cf"
+       "content": "c5c4470f60088b2e7e82ab84835e86a97064990fcea9fa6196b9842d04d64a56"
       }
      ],
      "properties": [
@@ -1553,7 +1553,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "10fdf33b35052c4e243d454cf7a53da6f5089fb3959133233ce6191d00e0f529"
+       "content": "33c0624e46963ab165bbb1372c1be3fb430754394786c2fcf9f96d8af5f72eb5"
       }
      ],
      "properties": [
@@ -1617,7 +1617,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "f2b257173a49ffc3e4a229b14945082b3570cc98987b944cd84cc0e8eef6146e"
+       "content": "10e06fffc9cfe2325a68eb0fda9da96af757e3816574056bf8bad3e4106eb9d9"
       }
      ],
      "properties": [
@@ -1633,7 +1633,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "f59f832c605ac2bc1a1c0ffb93c6a66c1f659432cd607a9c52e7072247f240fb"
+       "content": "dcdd1481adb97a57c552d12614a309dea42d81170f8a16db2ac6fa4adf1b03aa"
       }
      ],
      "properties": [
