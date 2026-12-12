@@ -204,9 +204,24 @@ _SHARE_OF = 6000  # characters of a posting read for the share: what the job is 
 @functools.lru_cache(maxsize=2048)  # one search asks about the same posting several times
 def _field_words(text):
     """-> {family: (how often its words occur, how many different ones)}."""
-    found = {name: [m.group(0).casefold() for m in pattern.finditer(text)]
-             for name, pattern in occupations.FAMILIES.items()}
+    # No family pattern can match across a line break, and the only anchor ("^chef") holds at the start of the text alone,
+    # so each line is read once and remembered: postings of one company share their boilerplate lines.
+    found = {name: [] for name in occupations.FAMILIES}
+    for number, line in enumerate(text.split("\n")):
+        if line.strip():
+            for name, words in _line_words(line if number == 0 else "\n" + line):
+                found[name].extend(words)
     return {name: (len(words), len(set(words))) for name, words in found.items()}
+
+
+@functools.lru_cache(maxsize=30000)  # a line after the first carries its line break, which keeps "^" from matching in it
+def _line_words(line):
+    hits = []
+    for name, pattern in occupations.FAMILIES.items():
+        words = tuple(m.group(0).casefold() for m in pattern.finditer(line))
+        if words:
+            hits.append((name, words))
+    return tuple(hits)
 
 
 def field_share(text, mine):

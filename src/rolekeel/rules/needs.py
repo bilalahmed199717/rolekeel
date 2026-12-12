@@ -72,7 +72,9 @@ FAMILIES = {name: re.compile(rf"(?<![a-zäöü])(?:{words})", re.I) for name, wo
                                    r"media(?: studies| management)?\b|public relations",
     "law": r"law\b|llb|ll\.b|jura\b|rechtswissenschaft\w*|legal studies|wirtschaftsrecht",
     "social sciences": r"social science\w*|sozialwissenschaft\w*|sociology|soziologie|political science|politikwissenschaft\w*|"
-                       r"pedagogy|pädagogik|erziehungswissenschaft\w*|soziale arbeit",
+                       r"pedagogy|pädagogik|erziehungswissenschaft\w*|soziale arbeit|lehramt|"
+                       r"(?:primary|secondary|elementary|early childhood|special(?: needs)?|physical|inclusive|adult) education|"
+                       r"education (?:degree|studies|major)|(?:bachelor|master)s? (?:of|in) (?:\w+ )?(?:education|teaching)|\bb\.?s?ed\b",
     "languages and humanities": r"english\b(?=[ -](?:literature|studies|philology))|literature|linguistics|germanistik|anglistik|"
                                 r"history|philosophy|geisteswissenschaft\w*|humanities",
     "design": r"design|architecture|architektur|fashion|mode\b",
@@ -96,6 +98,8 @@ def families(text):
 
 
 _ENROLMENT = re.compile(
+    r"\bin the process of\s+(?:earning|completing|obtaining|pursuing|getting|working (?:on|towards?))\b|"
+    r"\b(?:working|studying)\s+(?:toward|towards)\s+(?:a|an|your)\s+(?:[\w’'/-]+\s+){0,3}(?:bachelor|master|degree|ph\.?d)|"
     r"\bcurrently\s+(?:enrolled|studying|pursuing)\b|\byou(?:'|’)re\s+(?:currently\s+)?(?:studying|pursuing|an?\s+(?:\w+\s+)?student\b)|"
     r"\byou\s+are\s+(?:currently\s+)?(?:enrolled|studying|pursuing|an?\s+(?:\w+\s+)?student\b)|"
     r"\benrolled\s+(?:as\s+an?\s+(?:\w+\s+)?student|(?:in|at)\s+(?:an?\s+|the\s+|your\s+)?(?:[\w’'-]+\s+){0,3}"
@@ -314,7 +318,10 @@ def _alternatives(area):
 
 # "customer experience" is a thing a company makes, and "no experience needed" asks for none
 _NOT_AN_AREA = re.compile(r"\b(?:customer|user|candidate|employee|client|guest|patient|developer|member|player|shopping|"
-                          r"learning|interview|inclusive|responsive|great|seamless|best)\s+experience\b", re.I)
+                          r"learning|interview|inclusive|responsive|great|seamless|best)\s+experience\b|"
+                          # a word that rates the experience, not a field of work ("you will gain invaluable experience")
+                          r"\b(?:invaluable|priceless|valuable|rewarding|enriching)\s+(?:[\w-]+\s+)?experience\b"
+                          r"(?!\s+(?:in|with|as|of|on|at|working|using|from|im|mit|als|bei)\b)", re.I)
 _NONE_ASKED = re.compile(r"\bno\s+(?:[\w-]+\s+){0,4}experience\b|\bkeine?\s+(?:\w+\s+){0,3}\w*erfahrung|"
                          r"\b(?:based on|depending on|talk (?:through|about)|discuss|assess|review)\s+your\s+[\w ]{0,20}experience|"
                          r"experience (?:requirements?\s+)?(?:vary|varies)|experience (?:doesn't|does not|don't)|"
