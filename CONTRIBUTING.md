@@ -1,24 +1,26 @@
 # Contributing to Rolekeel
 
-Rolekeel is a public, community-supported project with one maintainer. Every contribution is read by a person; nothing is
-merged automatically and there is no promise about speed ([docs/MAINTAINING.md](docs/MAINTAINING.md)).
+**Rolekeel does not accept outside code, documentation or data contributions yet.** The contributor agreement
+([CLA.md](CLA.md)) is a draft, not reviewed by a lawyer and not in use, and until it is resolved the project stays closed
+to outside contributions. A pull request from an outside contributor will be closed politely, without a review of its
+merits; that is no judgement of your work. Forking and publishing your own clearly marked unofficial version is allowed
+under the proposed licence ([LICENSING.md](LICENSING.md)). Nothing is merged automatically and there is no promise about
+speed ([docs/MAINTAINING.md](docs/MAINTAINING.md)).
 
 ## How to take part
 
-- **Feedback, bugs, ideas, job-source reports, questions:** GitHub **issues**, using the templates. This is the only
-  feedback channel; GitHub Discussions are off. Open an issue before anything bigger than a typo or a one-function fix.
-- **Code or documents:** a pull request from your fork, one change per request, a test with it. Fill in the template.
+- **Issues are welcome:** bug reports, feature requests, job-source reports and licence questions, using the templates.
+  This is the only feedback channel; GitHub Discussions are off.
 - **Security problems and leaked personal data:** never a public issue. Use the private route in [SECURITY.md](SECURITY.md).
-- **Licence questions, a suspected licence violation, or a commercial-licence enquiry:** the "Licence" issue template, or the
-  private route for violations in [docs/LICENCE-VIOLATIONS.md](docs/LICENCE-VIOLATIONS.md). Give no confidential details
-  in a public issue; the maintainer will say how to continue. No postal address or e-mail is published.
+- **Licence questions, a suspected licence violation, a request for permission (organisations) or a commercial-licence
+  enquiry:** the "Licence" issue template, or the private route for violations in
+  [docs/LICENCE-VIOLATIONS.md](docs/LICENCE-VIOLATIONS.md). Give no confidential details in a public issue; the maintainer
+  will say how to continue. No postal address or e-mail is published.
 
-## Licence and agreement
+## Licence
 
-What applies is in [LICENSE](LICENSE) and [LICENSING.md](LICENSING.md) and can differ between versions: read them on the
-branch you change. By submitting a pull request you accept the [Contributor Licence Agreement](CLA.md) (a **draft**, not
-reviewed by a lawyer): you keep your copyright and give the owner a right of use that allows publishing your work under the
-project's licence and also licensing or transferring it on other terms later. Read it before you write code.
+What applies is in [LICENSE](LICENSE) and [LICENSING.md](LICENSING.md) and can differ between versions. The CLA is a draft
+and is not in force.
 
 ## Set up and test
 
@@ -64,7 +66,10 @@ recorded in `docs/legal/ASSESSMENT.md`); weakened safeguards, hidden network cal
 Allowed. Say in the pull request which tool and for what, read and understand everything you submit, and make sure it
 contains no copied third-party text (CLA.md section 8). A large pull request you cannot explain may be closed.
 
-## The pull request
+## The pull request (owner only, for now)
+
+The rest of this file describes how the owner's own changes are made and how outside contributions could work once the agreement is resolved. Do not send one yet.
+
 
 Branch from the branch named in the issue (usually the development branch, not `main`). Complete the template, including the
 contributor statement lines (the check `Contributor statement present` fails without them). Tests, privacy scan, dependency

@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 REFERENCE = REPO / "docs" / "legal" / "reference" / "POLYFORM-NONCOMMERCIAL-1.0.0.md"
-LICENCE = REPO / "src" / "rolekeel" / "legal" / "COMMUNITY-LICENCE-0.3-DRAFT.txt"
+LICENCE = REPO / "src" / "rolekeel" / "legal" / "COMMUNITY-LICENCE-0.4-DRAFT.txt"
 OUT = REPO / "docs" / "legal" / "diff-from-polyform.txt"
 BEGIN, END = "=== LICENCE TEXT BEGINS ===", "=== LICENCE TEXT ENDS ==="
 MARK = re.compile(r"\[(CHANGED|ADDED|DELETED) (M\d+)(?::[^\]]*)?\]")
@@ -77,12 +77,12 @@ def build():
     for kind, _, _ in rows.values():
         kinds[kind] = kinds.get(kind, 0) + 1
     out = [
-        "Line diff: the unmodified standard text -> the Rolekeel Community Licence 0.3-draft (licence text only)",
+        "Line diff: the unmodified standard text -> the Rolekeel Community Licence 0.4-draft (licence text only)",
         "DRAFT, NOT LEGALLY REVIEWED, NOT IN FORCE. Made by scripts/make_licence_diff.py; do not edit by hand.",
         "",
         "from: docs/legal/reference/POLYFORM-NONCOMMERCIAL-1.0.0.md (unmodified, as published, version 1.0.0)",
         f"      sha256 {digest(REFERENCE)}",
-        "to:   the part of src/rolekeel/legal/COMMUNITY-LICENCE-0.3-DRAFT.txt between its two LICENCE TEXT marker lines",
+        "to:   the part of src/rolekeel/legal/COMMUNITY-LICENCE-0.4-DRAFT.txt between its two LICENCE TEXT marker lines",
         f"      sha256 of that part {hashlib.sha256(chr(10).join(body).encode('utf-8')).hexdigest()}",
         "",
         f"Modifications listed in the table of the licence file: {len(rows)} "

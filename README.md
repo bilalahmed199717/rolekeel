@@ -234,10 +234,16 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSING.md](LICENSING.md).
 
 - **Up to commit `8e7b8e3` and release `v0.1.0`:** published under the [MIT Licence](LICENSE). That stands.
 - **Everything added later:** **not MIT**, and no licence is in force yet. The proposed licence is the
-  [Rolekeel Community Licence 0.3-draft](src/rolekeel/legal/COMMUNITY-LICENCE-0.3-DRAFT.txt), one text, a **draft, not
-  legally reviewed, not approved**. The aim: free for your own job search and career (earning a salary from the job you
-  find is fine) and for unpaid help to a friend or relative; free to study, change and share without charge; written
-  permission needed for recruitment, placement or career services run for or by an organisation, resale, paid hosting
-  and other commercial exploitation; commercial licensing reserved. It is source-available, not open source. Where the
-  text comes from and what was changed: [LICENSING](LICENSING.md) and [LICENCE-EVALUATION](docs/legal/LICENCE-EVALUATION.md).
+  [Rolekeel Community Licence 0.4-draft](src/rolekeel/legal/COMMUNITY-LICENCE-0.4-DRAFT.txt), one text, a **draft, not
+  legally reviewed, not approved**. The aim: free worldwide for an individual's own job search and career (earning a
+  salary from the job you find is fine) and for unpaid help to other individuals; free to study, change and share
+  non-commercially, with changed versions marked as unofficial; **organisations need written permission, also for
+  internal use** (an employee or student searching for their own next job on their own device and account is an
+  individual and is fine; a careers office running Rolekeel for its students is not, without permission); recruitment,
+  placement and career services, resale, paid hosting and other commercial exploitation need written permission;
+  commercial licensing reserved. It is source-available, not open source. Where the text comes from and what was
+  changed: [LICENSING](LICENSING.md) and [LICENCE-EVALUATION](docs/legal/LICENCE-EVALUATION.md).
+- **Contributions:** Rolekeel does **not accept outside code, documentation or data contributions yet**. Issues (bug
+  reports, feature requests, source reports, licence questions) are welcome; pull requests from outside contributors
+  will be closed politely. The contributor agreement ([CLA.md](CLA.md)) is a draft and not in use.
 - Third-party components: [THIRD_PARTY_NOTICES](src/rolekeel/legal/THIRD_PARTY_NOTICES.txt).

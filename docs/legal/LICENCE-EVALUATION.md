@@ -1,7 +1,23 @@
 # Licence evaluation for work after the MIT boundary
 
 **DRAFT - NOT LEGALLY REVIEWED. Not legal advice.** Prepared 2026-12-11, revised 2026-12-12 for the Rolekeel Community
-Licence 0.3-draft. Nothing here is in force.
+Licence 0.4-draft. Nothing here is in force.
+
+## What changed since 0.3 (owner's final policy decisions, 2026-12-12)
+
+- **Organisations need separate written permission, also for internal use** (reverses reading (a) of 0.3 and the standard
+  "Noncommercial Organizations" grant). M10 now says so; M11 no. 1 defines organisational use; M22 defines "individual" and
+  "organization". The boundary: an employee or student using it only for their own job search or career, on their own device
+  and account, outside any task for the organisation, is an individual and free (M8, M11).
+- M6, M7: only an individual's noncommercial purposes; organisational use is carved out. M8: the clause "on time for which your
+  employer pays you" is removed and replaced by the own-device, own-account boundary.
+- M9: help for "friends and relatives" widened to other individuals, without payment or advantage, outside any organisation.
+- M5 tightened: a shared changed version is marked unofficial and must not use the name Rolekeel, its logo or branding.
+- M20: outside contributions are not accepted yet; CLA.md is a draft not in use.
+- Reading (b) (help to strangers outside an organisation is no service) is kept as policy; white-labelling is not a separate
+  rule (a renamed free fork is allowed, a commercial one is an Excluded Use). Both are now the owner's decisions, not open points.
+- M numbers are unchanged; no modification was added or removed (still 22). The identifier is
+  `LicenseRef-Rolekeel-Community-0.4-draft AND MIT`.
 
 How to read the marks: **[V]** verified against a primary text (URL given); **[I]** my interpretation, for a lawyer to
 confirm; **[Q]** open question or owner decision; **[N]** not read, general knowledge only.
@@ -10,10 +26,11 @@ confirm; **[Q]** open question or owner decision; **[N]** not read, general know
 
 1. Rolekeel stays public, source-available, community-supported, free for individual job seekers worldwide.
 2. Free for an individual's own job search, **including earning a salary** from the job found, and for unpaid help to
-   friends and relatives.
+   other individuals (friends, relatives and others) outside any organisation.
 3. Non-commercial community improvements and sharing of changed versions are allowed under the licence conditions.
-4. Institutional recruitment, placement and career services (schools, universities, public bodies, charities too),
-   resale, paid hosting and other commercial exploitation need separate written permission.
+4. **Any organisation's use** (company, agency, school, university, public body, charity, any institution, also internal),
+   recruitment, placement and career services, resale, paid hosting and other commercial exploitation need separate written
+   permission. An individual's personal use inside such a setting (own job search, own device and account) stays free.
 5. Commercial licensing (or acquisition) stays possible for the owner.
 6. Code up to commit `8e7b8e3` and `v0.1.0` stays MIT; the boundary must never be misrepresented. Third-party licences are kept.
 7. No licence keys, activation, DRM, accounts or telemetry; no paid services.
@@ -37,7 +54,7 @@ confirm; **[Q]** open question or owner decision; **[N]** not read, general know
   provenance; whether that is enough is question 10 in `QUESTIONS_FOR_A_LAWYER.md`. **[I]** The text also still says
   nothing that suggests the PolyForm project endorses it.
 - SPDX lists the identifier `PolyForm-Noncommercial-1.0.0` <https://spdx.org/licenses/PolyForm-Noncommercial-1.0.0.html>
-  **[V]**. It does not apply to the modified text, which has its own identifier `LicenseRef-Rolekeel-Community-0.3-draft`.
+  **[V]**. It does not apply to the modified text, which has its own identifier `LicenseRef-Rolekeel-Community-0.4-draft`.
 - The earlier custom draft (`docs/legal/alternatives/CUSTOM-PERSONAL-USE-DRAFT-v0.1.txt`).
 - GitHub Terms of Service, section D <https://docs.github.com/en/site-policy/github-terms/github-terms-of-service> **[V]**.
 
@@ -47,39 +64,38 @@ The first draft (0.2) kept the standard text verbatim and put "Additional Terms"
 left contradictions inside one licence: the standard text permitted every noncommercial purpose and every use by a
 charity, school or public body, while the additional terms excluded placement services for the same users. The standard
 text has no purpose limit on distribution, says "without any anticipated commercial application" in Personal Uses, and
-leaves "noncommercial" undefined. Version 0.3 removes the override and edits each affected clause in place. The 22
+leaves "noncommercial" undefined. Versions 0.3 and 0.4 remove the override and edit each affected clause in place. The 22
 modifications (M1 to M22) are listed in the table at the top of the licence file, marked inline, and diffed by
 `scripts/make_licence_diff.py` into `docs/legal/diff-from-polyform.txt`. The clauses in short:
 
-| Standard clause | Treatment in 0.3 |
+| Standard clause | Treatment in 0.4 |
 |---|---|
 | Acceptance, Copyright License, Patent License, Fair Use, Patent Defense, Violations | **Unchanged**, word for word. Violations: 32 days to come into compliance after written notice. |
 | Distribution License | **M2, M3.** Only for a permitted purpose and free of charge; each recipient gets a licence directly from the licensor (licensees cannot sublicense). |
 | Notices | **M4.** The example notice of another party is deleted; the Required Notice line is at the top of the text. |
 | Changes and New Works License | **M5.** Changed versions must be marked as changed and must not pose as official. |
-| Noncommercial Purposes | **M6.** Still "any noncommercial purpose", but not an Excluded Use. |
-| Personal Uses | **M7.** Same carve-out. Unchanged otherwise, including "without any anticipated commercial application", which no longer matters for a job search because Own Career Use is a separate permission (M8). |
-| (new) Own Career Use, Helping Friends and Relatives | **M8, M9.** Own job search is permitted although a salary may follow; unpaid help for a friend or relative. |
-| Noncommercial Organizations | **M10.** Kept: an organisation may use the software for its own affairs, but not for an Excluded Use. This is an edit of the clause itself, not an override. |
-| (new) Excluded Uses | **M11.** (1) recruitment, staffing, placement, career-advice, coaching or similar service for or on behalf of an organisation or business (any kind of institution too) or as a business; (2) selling, renting, leasing, sublicensing, or distributing for payment; (3) hosted or managed service for payment or as part of a commercial offer. Written permission lifts them. |
+| Noncommercial Purposes | **M6.** "Any noncommercial purpose" of an individual, but not an Excluded Use. |
+| Personal Uses | **M7.** Same carve-out (organisational use included). Unchanged otherwise, including "without any anticipated commercial application", which no longer matters for a job search because Own Career Use is a separate permission (M8). |
+| (new) Own Career Use, Helping Other Individuals | **M8, M9.** Own job search is permitted although a salary may follow, also for an employee or student on their own device and account; unpaid help for other individuals outside any organisation. |
+| Noncommercial Organizations | **M10.** Reversed (0.4): the standard grant is replaced; every organisation needs written permission, also for its own internal use. An edit of the clause itself, not an override. |
+| (new) Excluded Uses | **M11.** (1) organisational use, with the individual-in-an-organisation boundary; (2) recruitment, staffing, placement, career-advice, coaching or similar service for or on behalf of an organisation or business, or as a business; (3) selling, renting, leasing, sublicensing, or distributing for payment; (4) hosted or managed service for payment or as part of a commercial offer; other commercial exploitation. Written permission lifts them. |
 | No Other Rights | **M12.** Keeps the standard sentences; adds commercial licences, transfer, a written-permission route, and protection of earlier grants. |
 | No Liability | **M13, M14.** The standard sentence is kept and made subject to the liability that German law does not let a contract exclude, and the rest as for a gift. |
 | Definitions | **M22.** Licensor named; "permitted purpose" is a closed list, so anything not named is not permitted. |
 | (new) Statutory Rights, Your Data, What Rolekeel Does Not Do, Boundary, Third-Party and Microsoft, Contributions, Version/Law/Contact | **M15 to M21.** |
 
-**Readings chosen where the approved policy is silent (marked here so the owner can change them; also in
-`QUESTIONS_FOR_A_LAWYER.md`):** (a) an organisation named in the standard text may still use the software for its own
-internal affairs; (b) an individual who helps strangers without payment and outside any organisation or business is not
-in Excluded Use 1; (c) the separate ban on white-labelling (clause 4.4 of the 0.2 Additional Terms) is **dropped as its own rule** in 0.3, a change
-the owner has not yet approved (a changed version must not pose as official and commercial rebranding is already an Excluded Use,
-but a free, unofficial, renamed fork is allowed); (d) any commercial use not
-named as permitted is not permitted, so it needs written permission without a separate "other commercial exploitation" clause.
+**Readings of 0.3, now decided by the owner (2026-12-12):** (a) *reversed*: an organisation may NOT use the software for its
+own internal affairs without written permission; (b) *kept as policy*: an individual who helps strangers without payment and
+outside any organisation or business is not in Excluded Use 2; (c) the separate white-label ban is *dropped as its own rule*
+(a changed version must not pose as official or use the name, logo or branding, and commercial rebranding is an Excluded Use,
+but a free, unofficial, renamed fork is allowed); (d) *kept*: any commercial use not named as permitted needs written permission.
+Nothing more is asked of the owner on these.
 
 ## 4. Options
 
 | Option | For | Against |
 |---|---|---|
-| **(a) One text derived from the standard noncommercial text, 22 marked modifications, renamed** (version 0.3, recommended) | Built on an established, widely read text; every difference is marked inline, tabulated and diffed by a script; no clause overrides another; lawyers review one document plus a diff. | Needs a lawyer's confirmation that renamed derivation with provenance kept outside the text meets the standard text's own condition; a modified text is no longer the familiar standard licence; not OSI open source. |
+| **(a) One text derived from the standard noncommercial text, 22 marked modifications, renamed** (version 0.4, recommended) | Built on an established, widely read text; every difference is marked inline, tabulated and diffed by a script; no clause overrides another; lawyers review one document plus a diff. | Needs a lawyer's confirmation that renamed derivation with provenance kept outside the text meets the standard text's own condition; a modified text is no longer the familiar standard licence; not OSI open source. |
 | (b) the earlier custom draft (`alternatives/`) | Exactly the owner's wording; private-change-only. | A custom text is harder to trust, to translate and to review; every ambiguity is held against the drafter under standard-terms law (section 305c BGB, see `OPEN_QUESTIONS.md` B6). Also reads as an unusual licence to contributors. |
 | (c1) PolyForm Strict / Internal Use / Small Business | Established. | Strict forbids distribution and changes (no community); the others allow business use the owner excludes. **[V by `OPEN_QUESTIONS.md`, list not re-read]** |
 | (c2) Prosperity Public License 3.0 or similar "noncommercial with trial" licences | Established. | Not read **[N]**; same undefined-noncommercial issue; adds a commercial trial period the owner did not ask for. |
@@ -87,7 +103,7 @@ named as permitted is not permitted, so it needs written permission without a se
 | (c4) AGPL-3.0 plus a commercial licence | Truly open source; dual licensing is the standard way to sell exceptions. May fit the EU product rules' open-source exceptions better (see `OPEN_QUESTIONS.md` A1, A2). | Allows agencies, hosting and commercial use if the source is shared; conflicts with intent 3. |
 | (c5) CC BY-NC 4.0 | Familiar. | Creative Commons advises against its licences for software **[N]**. |
 
-**Recommendation: (a), version 0.3.** It expresses the intent in one text without a contradicting second document. The
+**Recommendation: (a), version 0.4.** It expresses the intent in one text without a contradicting second document. The
 earlier form (the standard text verbatim plus overriding additional terms, 0.2) is rejected because it contradicted
 itself. Reasons for not (b): reviewability and trust. Reasons for not (c3)/(c4): they do not forbid agency or commercial
 use, or they give the commercial rights up later.
@@ -123,17 +139,17 @@ exists; GitHub D.3-D.6 as paraphrased.
 Own Career Use); that the edited organisations clause is valid and enforceable; effect of GitHub D.5 outside GitHub;
 that existing MIT forks stay MIT; that standard-terms law makes the liability clause the weak spot.
 
-**Owner decisions 2026-12-12:** unpaid help for friends and relatives allowed; changed versions may be shared without
-charge; institutional services, resale, paid hosting and other commercial use need written permission; one coherent
-licence with every change identified; no postal address published.
+**Owner decisions 2026-12-12 (final):** individual use free worldwide; unpaid help to other individuals allowed; organisations
+need written permission, also internally; changed versions may be shared non-commercially, marked unofficial; commercial use
+needs written permission; outside contributions closed for now; one coherent licence with every change identified; no postal
+address published.
 
-**Open for the owner or a lawyer:** see `QUESTIONS_FOR_A_LAWYER.md`. For the owner alone: the four readings chosen where
-the policy is silent (end of section 3), and approval of the final text.
+**Open for the owner or a lawyer:** see `QUESTIONS_FOR_A_LAWYER.md`. For the owner alone: approval of the final text.
 
 ## 7. Decisions list for the owner
 
-1. Approve option (a) version 0.3, or choose another.
-2. Confirm or change the four readings at the end of section 3.
+1. Approve option (a) version 0.4, or choose another.
+2. (The four readings of section 3 are decided.)
 3. Commission legal review (German software and standard-terms law) before the text is made effective.
 4. Decide on a postal address only if a lawyer says an imprint is required (question 7).
 
