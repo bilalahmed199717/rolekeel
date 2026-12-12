@@ -1941,5 +1941,305 @@
   "note": "Link only: Rolekeel never reads it. A community and job board for international schools and educators. Read its terms before you register.",
   "status": "ok",
   "checked": "2026-12-11"
+ },
+ {
+  "id": "stu-prospects",
+  "name": "Prospects: jobs and work experience",
+  "url": "https://www.prospects.ac.uk/jobs-and-work-experience",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "student and graduate board",
+  "note": "Link only: Graduate jobs, internships and placements, with advice by degree subject (UK).",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "stu-gradcracker",
+  "name": "Gradcracker",
+  "url": "https://www.gradcracker.com/",
+  "countries": [
+   "GB"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "student and graduate board",
+  "note": "Link only: Graduate jobs, internships and placements in engineering and technology (UK).",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "stu-absolventa",
+  "name": "Absolventa",
+  "url": "https://www.absolventa.de/",
+  "countries": [
+   "DE",
+   "AT"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "student and graduate board",
+  "note": "Link only: Entry-level jobs, trainee programmes and internships for graduates (German-speaking countries).",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "stu-praktikum",
+  "name": "praktikum.info",
+  "url": "https://www.praktikum.info/",
+  "countries": [
+   "DE"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "student and graduate board",
+  "note": "Link only: Internships and working-student jobs in Germany.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "stu-studentjob-nl",
+  "name": "StudentJob Netherlands",
+  "url": "https://www.studentjob.nl/",
+  "countries": [
+   "NL"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "student and graduate board",
+  "note": "Link only: Student jobs, internships and first jobs in the Netherlands.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "stu-studentconsulting",
+  "name": "Student Consulting",
+  "url": "https://www.studentconsulting.com/",
+  "countries": [
+   "SE"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "student and graduate board",
+  "note": "Link only: Part-time and extra jobs for students in Sweden.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "stu-1jeune",
+  "name": "1jeune1solution",
+  "url": "https://www.1jeune1solution.gouv.fr/",
+  "countries": [
+   "FR"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: The French government's portal for young people: jobs, apprenticeships, internships and aid.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "stu-jobteaser",
+  "name": "JobTeaser",
+  "url": "https://www.jobteaser.com/",
+  "countries": [
+   "FR",
+   "ES",
+   "IT",
+   "DE",
+   "NL",
+   "GB",
+   "BE"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "student and graduate board",
+  "note": "Link only: Internships and first jobs offered through university career centres in Europe.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "stu-jobberman",
+  "name": "Jobberman",
+  "url": "https://www.jobberman.com/",
+  "countries": [
+   "NG"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Jobs including entry-level and graduate trainee posts in Nigeria.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "early-career"
+  ]
+ },
+ {
+  "id": "stu-brightermonday",
+  "name": "BrighterMonday",
+  "url": "https://www.brightermonday.co.ke/",
+  "countries": [
+   "KE",
+   "UG"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "specialist job board",
+  "note": "Link only: Jobs including entry-level and internship posts in Kenya and Uganda.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "early-career"
+  ]
+ },
+ {
+  "id": "stu-erasmusintern",
+  "name": "Erasmus Intern",
+  "url": "https://erasmusintern.org/",
+  "countries": [
+   "AT",
+   "BE",
+   "BG",
+   "HR",
+   "CY",
+   "CZ",
+   "DK",
+   "EE",
+   "FI",
+   "FR",
+   "DE",
+   "GR",
+   "HU",
+   "IE",
+   "IT",
+   "LV",
+   "LT",
+   "LU",
+   "MT",
+   "NL",
+   "PL",
+   "PT",
+   "RO",
+   "SK",
+   "SI",
+   "ES",
+   "SE",
+   "IS",
+   "LI",
+   "NO"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "student and graduate board",
+  "note": "Link only: Traineeships and internships across Europe for students and recent graduates.",
+  "status": "refused",
+  "checked": "2026-12-12",
+  "stage": [
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "cc-careersportal",
+  "name": "CareersPortal (Ireland)",
+  "url": "https://careersportal.ie/",
+  "countries": [
+   "IE"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Career, course and apprenticeship information in Ireland.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "career-change",
+   "student",
+   "early-career"
+  ]
+ },
+ {
+  "id": "ref-unhcr",
+  "name": "UNHCR: livelihoods and economic inclusion",
+  "url": "https://www.unhcr.org/what-we-do/build-better-futures/livelihoods-and-economic-inclusion",
+  "countries": [
+   "*"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "association",
+  "note": "Link only: The refugee agency's pages on work, training and employer partnerships for refugees.",
+  "status": "refused",
+  "checked": "2026-12-12",
+  "stage": [
+   "newcomer"
+  ]
+ },
+ {
+  "id": "ref-canada",
+  "name": "Canada: refugees and work",
+  "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/refugees.html",
+  "countries": [
+   "CA"
+  ],
+  "professions": [
+   "any"
+  ],
+  "kind": "public employment service",
+  "note": "Link only: Official information for refugees, including work permits and settlement services.",
+  "status": "ok",
+  "checked": "2026-12-12",
+  "stage": [
+   "newcomer"
+  ]
  }
 ]

@@ -168,6 +168,9 @@ def answer_group(ws, group_id, answer):
             for vacancy_id in found["ids"]:
                 discovery.dismiss(ws, vacancy_id, f"{shortlist.GROUP_DISMISSAL} {kind} work")
         return {"settled": len(found["ids"])}
+    if group_id.startswith("note:") and answer == "no":  # the postings that ask it are ones you would not take
+        for vacancy_id in found["ids"]:
+            discovery.dismiss(ws, vacancy_id, f"{shortlist.GROUP_DISMISSAL}: {found['question'][:80]}")
     for member in found["members"]:
         answer_requirement(ws, member["id"], member["type"], member["ask"], answer)
     profile = ws.profile()

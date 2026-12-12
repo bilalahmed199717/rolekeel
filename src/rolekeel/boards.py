@@ -90,11 +90,19 @@ def _arrangement(value):
 
 
 _KINDS_STATED = (
-    ("working-student", r"working[ _-]?student|werkstudent|studentische"),
-    ("internship", r"\bintern(?:ship)?\b|praktik(?:um|ant)"),
-    ("temporary", r"\btemporary\b|(?<!un)\bbefristet"),
-    ("part-time", r"part[ _-]?time|teilzeit|\bdeltid\b|minijob"),
-    ("full-time", r"full[ _-]?time|vollzeit|\bheltid\b"),
+    ("working-student", r"working[ _-]?student|werkstudent|studentische|studentjobb|studentenjob|studentjob|job étudiant|"
+                        r"trabajo para estudiantes|emprego para estudantes|lavoro per studenti|praca dla studentów"),
+    ("internship", r"\bintern(?:ship)?\b|praktik(?:um|ant|plats)|\bstagiaire|\bstagiair|prácticas|pasant[íi]a|"
+                   r"est[áa]gi(?:o|ári[oa])|tirocin\w+|stażyst\w*|\bstaż\b"),
+    ("temporary", r"\btemporary\b|(?<!un)\bbefristet|visstid|vikariat|tillfällig|tijdelijk|durée déterminée|\bcdd\b|"
+                  r"\btemporal\b|\btemporário|tempo determinad|tymczasow|czas określony|sommarjobb|sommerjob|ferienjob|"
+                  r"summer job"),
+    ("part-time", r"part[ _-]?time|teilzeit|\bdeltid\b|minijob|\bhalvtid|temps partiel|tiempo parcial|jornada parcial|"
+                  r"meio[ -]período|tempo parcial|tempo parziale|deeltijd|niepełny etat|extrajobb|sidojobb|bijbaan|"
+                  r"nebenjob|nebentätigkeit|side job|timanställ|timarbete|aushilfe|auf abruf|vid behov|on[- ]call|"
+                  r"casual (?:work|job|staff|position)"),
+    ("full-time", r"full[ _-]?time|vollzeit|\bheltid\b|temps plein|tiempo completo|jornada completa|tempo integral|"
+                  r"tempo pieno|voltijd|pełny etat"),
 )
 
 

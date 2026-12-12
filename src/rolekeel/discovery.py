@@ -328,6 +328,8 @@ def by_field(job, profile, target, source, lanes, judge=fitness.relevance):
     wanted = set().union(*map(occupations.families, searched))
     if fit["level"] == fitness.ON and (near or not wanted or wanted & set(fit["fields"])):
         why = fit["reasons"][0]
+    elif fit.get("kind_target") or fit.get("entry_degree"):  # the kind of job you look for, or a way in for your studies
+        why = fit["reasons"][0]
     elif near and fit["level"] in (fitness.ON, fitness.ADJACENT):
         why = "its title is close to one you search for"
     else:
