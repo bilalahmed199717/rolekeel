@@ -210,6 +210,23 @@ def _index_keys(record):
     return keys
 
 
+def employer_history(vacancy, records):
+    """-> what the history says about this EMPLOYER, whatever the vacancy: {"count", "last_on", "last_status", "titles"}
+    or None. That a company was applied to before is not that this vacancy was; `check` answers the second question."""
+    if records is None:
+        return None
+    index = records if isinstance(records, Index) else Index(records)
+    mine = vacancy.get("company")
+    rows = [r for r in index.records if r.get("status") in APPLIED_STATUSES | {"rejected", "withdrawn"}
+            and employer_match(mine, r.get("company"))]
+    if not rows:
+        return None
+    rows.sort(key=lambda r: str(r.get("applied_on") or r.get("status_on") or ""))
+    last = rows[-1]
+    return {"count": len(rows), "last_on": str(last.get("applied_on") or ""), "last_status": str(last.get("status") or ""),
+            "titles": [str(r.get("title") or "") for r in rows[-3:]]}
+
+
 def check(vacancy, records):
     """-> {"decision": ..., "evidence": [(record id, strength, basis)]}. `records` is None if history is unreadable; an
     `Index` of the history may be passed instead when many vacancies are checked."""

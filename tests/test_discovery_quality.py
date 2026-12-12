@@ -1,0 +1,77 @@
+"""Career stage in the order, the employer seen before versus the same vacancy, and notes that are not questions.
+
+All people and employers are fictional; no test uses the network."""
+import unittest
+from datetime import date
+
+from helpers import WorkspaceCase
+
+from rolekeel import duplicates, shortlist, storage
+
+DAY = date(2030, 3, 4)
+HISTORY = [{"id": "p1", "company": "Fictional Works GmbH", "title": "Data Analyst", "status": "rejected",
+            "applied_on": "2030-01-10", "origin": "imported"},
+           {"id": "p2", "company": "Fictional Works", "title": "Support Engineer", "status": "applied",
+            "applied_on": "2030-02-01", "origin": "imported"}]
+
+
+class EmployerHistory(unittest.TestCase):
+    def test_an_employer_seen_before_is_reported_with_its_own_numbers(self):
+        found = duplicates.employer_history({"company": "Fictional Works AG", "title": "Cook"}, HISTORY)
+        self.assertEqual((found["count"], found["last_on"], found["last_status"]), (2, "2030-02-01", "applied"))
+
+    def test_another_employer_and_an_unreadable_history_report_nothing(self):
+        self.assertIsNone(duplicates.employer_history({"company": "Other Studio", "title": "Cook"}, HISTORY))
+        self.assertIsNone(duplicates.employer_history({"company": "Fictional Works", "title": "Cook"}, None))
+
+    def test_a_seen_status_alone_is_not_an_application(self):
+        self.assertIsNone(duplicates.employer_history({"company": "Fictional Works"}, [{"company": "Fictional Works", "status": "seen"}]))
+
+
+class Stage(WorkspaceCase):
+    DEMO = False
+
+    def add(self, vacancy_id, **fields):
+        data = {"company": vacancy_id, "title": "Analyst", "country": "DE", "description": "English.", **fields}
+        self.ws.add_vacancy(vacancy_id, data)
+
+    def build(self, profile):
+        storage.write_text(self.ws.profile_path, profile)
+        items, _ = shortlist.build(self.ws, today=DAY)
+        return {i["id"]: i for i in items}
+
+    def test_a_student_sees_a_posting_for_students_before_one_that_says_nothing(self):
+        by = self.build('name = "Test Person"\nemployment_types = ["working-student"]\n[background]\nstudent = "yes"\n')
+        self.add("plain", company="Fictional One", title="Data Analyst")
+        self.add("student", company="Fictional Two", title="Working Student Data Analyst")
+        by = self.build('name = "Test Person"\nemployment_types = ["working-student"]\n[background]\nstudent = "yes"\n')
+        self.assertLess(by["student"]["order"], by["plain"]["order"])
+
+    def test_someone_experienced_is_not_ordered_by_stage(self):
+        self.add("plain", company="Fictional One", title="Data Analyst")
+        self.add("student", company="Fictional Two", title="Working Student Data Analyst")
+        by = self.build('name = "Test Person"\nyears_experience = 8\n')
+        self.assertEqual(by["student"]["order"][4], by["plain"]["order"][4])  # the stage part is level for them
+
+    def test_the_employer_is_named_as_seen_before_without_a_question(self):
+        self.add("job", company="Fictional Works", title="Warehouse Planner")
+        self.ws.tracker_path.write_text(__import__("json").dumps(HISTORY), encoding="utf-8")
+        by = self.build('name = "Test Person"\n')
+        item = by["job"]
+        self.assertEqual(item["employer_history"]["count"], 2)
+        self.assertTrue(any("applied to this employer 2 time" in t for t in item["reasons_plain"]["against"]))
+        self.assertFalse(any("applied to this employer" in q for q in item["uncertain"]))
+
+
+class Notes(WorkspaceCase):
+    DEMO = False
+
+    def test_a_standing_permit_condition_and_a_foreign_language_posting_are_notes_not_answers(self):
+        self.assertEqual(shortlist.question_kind("Your permission to work in DE has conditions: student permit"), "check")
+        self.assertEqual(shortlist.question_kind("The posting is written in German, which your profile does not list."), "check")
+        self.assertEqual(shortlist.question_kind("Weekly hours are not stated; your limit in DE is 20."), "check")
+        self.assertEqual(shortlist.question_kind("Are you willing to have a background check?"), "answer")
+
+
+if __name__ == "__main__":
+    unittest.main()

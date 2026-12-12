@@ -127,7 +127,11 @@ BEST, WORTH, STRETCH, ASIDE = 0, 1, 2, 3
 BUCKETS = ("best matches", "worth a look", "a stretch", "set aside")
 _VERIFY = re.compile(r"Nobody has checked|Last confirmed open|could not be read at the last check", re.I)
 _CHECK = re.compile(r"language of the posting was not recognised|appears to be in [\w ]+\. There are no wording rules|"
-                    r"Only the start of the advert", re.I)
+                    r"Only the start of the advert|"
+                    # a standing condition of the person's own permit, and a posting in a language that is not theirs: a note to
+                    # follow up on the posting, not a question one answer settles; both stay REVIEW reasons
+                    r"Your permission to work in [\w ]{1,40} has conditions|Weekly hours are not stated; your limit|"
+                    r"is written in [\w ]+, which your profile does not list", re.I)
 _KM = re.compile(r"about (\d[\d,.]*) km from you", re.I)
 _EMPLOYMENT_TYPE = re.compile(r"Employment type '([\w -]+)' is not one you listed", re.I)
 
@@ -245,9 +249,20 @@ def _same_posting(item):
             duplicates._fold(town).strip())
 
 
+def _stage(vacancy, profile):
+    """0 a posting meant for someone at the person's career stage (a student or beginner is shown posts worded for
+    beginners and the types of work they listed), 1 nothing said, 2 a senior posting. Nobody else is ordered by it."""
+    if not relevance.early_career(profile):
+        return 1
+    signal = relevance.entry_signal(vacancy.get("title"), vacancy.get("description") or "")
+    wanted = [str(t).casefold() for t in profile.get("employment_types", [])]
+    kind = str(vacancy.get("employment_type") or "").casefold()
+    return 0 if signal == "entry" or (kind and kind in wanted and kind != "full-time") else 2 if signal == "senior" else 1
+
+
 def _order(item):
     parts = item["_parts"]
-    return (item["grade"], parts["away"], parts["far"], parts["named"], parts["asks"], parts["decision"], parts["review"],
+    return (item["grade"], parts["away"], parts["far"], parts["named"], parts["stage"], parts["asks"], parts["decision"], parts["review"],
             parts["verification"], parts["lane"], parts["priority"], parts["skills"], parts["questions"], parts["age"], item["id"])
 
 
@@ -376,6 +391,7 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
             left_out["applied before"] += 1
             continue
         questions = [text for severity, text in result["reasons"] if severity == "review"]
+        employer = duplicates.employer_history(vacancy, seen_before)
         if duplicate["decision"] == duplicates.NEEDS_REVIEW:
             seen = ", ".join(str(e[0]) for e in duplicate["evidence"]) or duplicate.get("note", "")
             questions.append(f"You may have applied to this before ({seen}).")
@@ -426,12 +442,17 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
         if away:
             grade = min(grade + 1, STRETCH) if grade < ASIDE else grade
             weigh.append(f"names {', '.join(away)}, not where you live or may work")
+        if employer:  # the employer, not necessarily this vacancy: said plainly and never counted as a question
+            when = f", last on {employer['last_on']}" if employer["last_on"] else ""
+            weigh.append(f"you applied to this employer {employer['count']} time(s) before{when} "
+                         f"({employer['last_status']}); that does not make this vacancy a repeat")
         asks = sum(kind == "answer" for kind in kinds)
         if asks:
             weigh.append(f"asks you {asks} question(s)")
         if verification in (discovery.OPEN_NOW, discovery.OPEN_STALE):
             good.append(f"confirmed open on {entry.get('checked_on')}")
-        parts = {"unrelated": fit["level"] == relevance.UNRELATED, "named": not fit.get("title_match"), "away": bool(away), "far": bool(km_away(questions) and km_away(questions) >= BEYOND_COMMUTE_KM and
+        parts = {"unrelated": fit["level"] == relevance.UNRELATED, "named": not fit.get("title_match"),
+                 "stage": _stage(vacancy, profile), "away": bool(away), "far": bool(km_away(questions) and km_away(questions) >= BEYOND_COMMUTE_KM and
                                                    str(profile.get("location", {}).get("relocate", "")) == "no"),
                  "asks": asks > 0,
                  "decision": result["decision"] != screening.ELIGIBLE,
@@ -445,6 +466,7 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
         items.append({"id": vacancy_id, "company": vacancy["company"], "title": vacancy["title"],
                       "location": vacancy.get("location", ""), "url": vacancy.get("url", ""),
                       "decision": result["decision"], "verification": verification, "relevance": fit,
+                      "employer_history": employer,
                       "experience_gap": gap, "why": why, "meets": satisfied(vacancy, profile), "uncertain": questions,
                       "notes": [text for severity, text in result["reasons"] if severity == "note"],
                       "confirm": list(dict.fromkeys(r["quote"] for r in result["requirements"] if r.get("routine")
