@@ -14,7 +14,7 @@ v0.2.0 is not released. It is being built as a standalone Windows desktop app. T
 
 - a window and an installer, so Python is not needed;
 - a choice of where your data folder lives, with backup and restore;
-- an upgrade from v0.1 that makes a checked copy of your data first and asks before changing anything;
+- an upgrade from v0.1 that makes a checked copy of your data first and asks before changing anything, and a way back: the installer keeps one checked copy of the program it replaces, and a rollback restores your pre-upgrade data into a new folder and the old program into another new folder, deleting nothing;
 - it works without any AI service; a model's advice stays optional;
 - a setup for any country and profession, not only the examples in v0.1;
 - job sources with their terms shown, public pages to open by hand where no program may read a source;
@@ -28,15 +28,16 @@ The screenshots in [docs/screenshots](screenshots/README.md) show this unrelease
 
 ## How it has been tested
 
-Tested by the author, with fictional data, in sandboxed folders on Windows 11: the automated test suite, installing over a v0.1 data folder and upgrading in place, the packaged app's demo workflow, several display scalings, keyboard-only use, starting offline, damaged backups, and leaving the app open for a while. Test counts are not quoted here because they change with every commit.
+Tested by the author, with fictional data, in sandboxed folders on Windows 11: the automated test suite, installing over a v0.1 data folder and upgrading in place, the packaged app's demo workflow, several display scalings, keyboard-only use, starting offline, damaged backups, rolling back to the previous version, leaving the app open for a while, forced low-memory runs (the data files stayed byte for byte unchanged), and checking that closing or killing the app leaves no background process behind. All of this was done on fictional replicas, never on anyone's real data. Test counts are not quoted here because they change with every commit.
 
 ## What has not been tested
 
 - a clean Windows 10 machine;
-- a machine without the Microsoft WebView2 runtime;
+- a machine without the Microsoft WebView2 runtime (a broken runtime was only simulated; the app then opens the page in the default browser);
 - how Windows SmartScreen and Defender treat the installer (it is unsigned);
-- low memory and slow disks;
+- slow disks, and the very lowest memory limits, where the window engine cannot start and the browser is used instead;
 - the Windows scheduled task the app can create;
-- native file dialogs at high display scaling.
+- native file dialogs at high display scaling (page scaling of 125% and 150% was checked);
+- the rollback confirmation in a live window (it is covered by automated tests).
 
 Results the program gives are indicative. See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), [ROADMAP.md](ROADMAP.md) and [FEEDBACK.md](FEEDBACK.md).

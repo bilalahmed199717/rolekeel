@@ -1,0 +1,48 @@
+name: Bug report
+description: Something does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use fictional data only. Do not paste your CV, a real vacancy text with personal details, e-mail content, keys,
+        tokens or paths that contain your user name. A security problem goes to the private route in SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Commands or clicks, with fictional input. `rolekeel demo` data is a good start.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Rolekeel version
+      description: "Output of `rolekeel --version` (v0.1.0 or a commit)."
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and Python version
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output or error text
+      description: Remove anything personal first.
+      render: text
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send
+      options:
+        - label: I removed personal data, keys, tokens and real names from everything above.
+          required: true

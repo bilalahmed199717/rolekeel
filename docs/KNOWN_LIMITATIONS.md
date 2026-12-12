@@ -7,10 +7,11 @@ These apply to the upcoming v0.2.0 build shown in the screenshots unless a line 
 - **Results are indicative.** Reading rules are fixed patterns, not understanding. They can miss or misread a line. Read the posting.
 - **Seven reading languages.** Requirements are read in seven languages; postings in other languages get manual review.
 - **No permitted automated source for many regulated professions** (for example nursing, teaching and the trades in most countries). For those, the program offers public pages to open yourself, import and paste.
-- **First start with a very large data set is slow.** About 1,000 postings took roughly 37 seconds once in testing; later starts were much faster. Small test, indicative.
+- **Reading a very large data set takes a while.** With about 1,000 stored postings the first screen appeared after a few seconds and filled in while the postings were read; reading all of them took about half a minute once, and later starts were faster. Unread postings are shown as not yet read and never count as suitable. Small test, indicative.
+- **Going back loses later changes.** A rollback restores the copy taken before the upgrade. Changes made afterwards stay in a safety backup, not in the restored folder, and the old version cannot read profile keys that only the new version saves.
 - **Small tests of usefulness.** In a small test with four fresh users, one still received few useful postings out of ten. There is no evidence yet that it improves anyone's interview rate.
 - **Cover letters.** The "why this position" text must be written or confirmed by you. Salutations for some languages are customary, not sourced.
-- **Rough edges.** Some screens have two buttons for the same action; backup needs a folder chosen first; restore uses two dialogs; some error text is raw; some requirement types (for example language test scores) have no answer control.
-- **Not tested** on a clean Windows 10 machine, without WebView2, with low memory, with real SmartScreen or Defender behaviour, or with file dialogs at 150% scaling.
+- **Rough edges.** Some wording is still technical, a few requirement types need a manual answer, and some everyday tasks take more clicks than they should. Open an issue if one costs you time.
+- **Not tested** on a clean Windows 10 machine, on a machine without WebView2, with real SmartScreen or Defender behaviour, on slow disks, or with file dialogs at 150% scaling. With very little free memory the window engine is skipped and the browser is used, with a notice.
 - **One person, one computer.** The tracker is not for teams.
 - **No code that submits or sends.** You send every application yourself.

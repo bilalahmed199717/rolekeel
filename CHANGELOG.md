@@ -8,6 +8,7 @@ Documentation only; no change to the software.
 - Added screenshots of the upcoming, unreleased Windows app, on fictional data, in `docs/screenshots/`.
 - Added `docs/DOCUMENTATION-LICENCE.md`: the new documentation and screenshots are offered under CC BY-NC 4.0; the software stays under MIT.
 - `CONTRIBUTING.md`: issues are welcome; pull requests are not being accepted for now.
+- Refreshed `docs/STATUS.md`, `docs/ROADMAP.md` and `docs/KNOWN_LIMITATIONS.md` to match the current local build; added issue forms for bug reports and feature requests under `.github/ISSUE_TEMPLATE/`.
 
 ## 0.1.0 (2026-12-07)
 

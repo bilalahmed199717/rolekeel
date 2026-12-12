@@ -1,0 +1,28 @@
+name: Feature request
+description: Say what would help a job seeker. Pull requests are not being accepted for now (see CONTRIBUTING.md).
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Rolekeel never submits an application or sends a message on a person's behalf. Proposals that change that will not
+        be accepted. Use fictional data only.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does a job seeker have today? In which country and profession?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you change?
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send
+      options:
+        - label: The text above contains no personal data and no text copied from a site whose terms forbid it.
+          required: true
