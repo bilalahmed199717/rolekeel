@@ -3155,6 +3155,22 @@ async function dataScreen() {
       }, { class: "primary" }, "Working")));
   };
 
+  const backBox = el("div", { class: "stack" });
+  const showBack = (r) => backBox.replaceChildren(
+    el("p", { role: "status" }, el("strong", { text: r.answer })),
+    ...r.lines.map((line) => el("p", { class: "wrap", text: line })),
+    ...r.reasons.map((line) => el("p", { class: "wrap", text: "Why not: " + line })),
+    r.ok ? el("p", { class: "muted", text: "Going back keeps this version installed and your current data as it is. It makes two new folders: your data as it was before the upgrade, and the previous program. Nothing is deleted or overwritten." }) : null,
+    r.ok ? el("div", { class: "row" }, actionButton("Go back to the previous version", async () => {
+      const done = await askServer("/api/rollback/go-back");
+      backBox.replaceChildren(
+        el("p", { role: "status" }, el("strong", { text: "Done. This version is still installed and your data is unchanged." })),
+        el("p", { class: "wrap", text: "Previous program: " + done.program }),
+        el("p", { class: "wrap", text: "Your data as it was before the upgrade: " + done.data }),
+        el("p", { class: "wrap", text: "A fresh checked copy of your current data: " + done.safety }),
+        el("p", { class: "wrap", text: "What was done and how to undo it: " + done.readme }));
+    }, null, "Going back")) : null);
+
   const out = [heading("Your data"),
     s.can_choose ? null : muted("Choosing folders needs the installed Rolekeel app for Windows."), waiting,
     card("Where your data is kept",
@@ -3183,6 +3199,10 @@ async function dataScreen() {
         }, { class: picked["restore-file"] ? "primary" : "", disabled: !picked["restore-file"] }, "Restoring"),
         el("details", null, el("summary", { text: "Restore into a different folder" }),
           el("div", { class: "row" }, choose("Choose empty folder", "restore-folder"))))),
+    card("Go back to the previous version",
+      el("p", { text: "If the last upgrade did not suit you: Rolekeel checks that the copies it saved are complete, tells you what you made since (it stays in your current data), and on your confirmation unpacks the previous program and your data from before the upgrade into new folders. Nothing is overwritten or deleted." }),
+      el("div", { class: "row" }, actionButton("Check whether I can go back", async () => showBack(await api("/api/rollback/check", {})), null, "Checking")),
+      backBox),
     card("Copies for you",
       el("p", { text: "A folder of your choice for exports, for example your applications as a spreadsheet." }),
       chosenLine("Export folder", s.export_folder),

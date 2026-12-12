@@ -26,10 +26,38 @@ FORMAT = 2  # 1: 0.1 (workspace.json without "format"); 2: this version
 MANIFEST = "rolekeel-backup.json"  # the name datafolder.restore() requires
 LOG = "upgrade-log.json"
 
-BACK_TO_OLD = ("If you go back to Rolekeel 0.1.0: it still reads this folder as long as you only looked at things here. "
-               "Once you have saved changes with this version (a profile, facts, approvals, vacancies), 0.1.0 may refuse "
-               "some files. To go back safely, restore the safety copy into a new folder (Your data, Restore a backup, "
-               "or rolekeel data --restore) and use that folder with 0.1.0.")
+BACK_TO_OLD = ("To go back to the previous version, program and data: in Rolekeel open Your data, Go back to the previous "
+               "version (or run rolekeel-cli rollback --check). It checks the saved copies, shows what you made after the "
+               "upgrade, and on your confirmation unpacks both into new folders; nothing is overwritten or deleted. "
+               "Rolekeel 0.1.0 may refuse files this version saved (a profile, facts, approvals), which is why the data "
+               "is restored from the copy made before the upgrade.")
+
+
+OLDER_DATA = ("This data folder is from an older version; open Rolekeel once to upgrade it (your data is untouched). "
+              "Or add --upgrade-data to this command: Rolekeel then saves a checked copy first.")
+
+CONFIRMED = set()  # data folders whose take-over was confirmed in this process (the window's own question)
+
+
+def _key(root):
+    return os.path.normcase(str(Path(root).resolve()))
+
+
+def confirmed(root):
+    return _key(root) in CONFIRMED
+
+
+def gate(root):
+    """For a start that asks nothing -> True when take_over has to run (a damaged mark: a copy is made and the folder is
+    left unchanged; data of a later version: it refuses), False when there is nothing to do. Data of an earlier version
+    that nobody confirmed stops here, before anything is written, not even a log entry."""
+    try:
+        kind = state(root)
+    except WorkspaceError:
+        return True
+    if kind == "old" and not confirmed(root):
+        raise WorkspaceError(OLDER_DATA)
+    return kind not in ("none", "current")
 
 
 class UpgradeBlocked(WorkspaceError):
@@ -135,8 +163,8 @@ def _existing(path):
     return next(p for p in (path, *path.parents) if p.exists())
 
 
-def _name(now=None):
-    return f"rolekeel-backup-before-0.2-{(now or datetime.now()):%Y-%m-%d-%H%M%S}.zip"
+def _name(now=None, label="before-0.2"):
+    return f"rolekeel-backup-{label}-{(now or datetime.now()):%Y-%m-%d-%H%M%S}.zip"
 
 
 def verify(archive_path, files, folders, root):
@@ -167,15 +195,15 @@ def verify(archive_path, files, folders, root):
                                  "data and start Rolekeel again.")
 
 
-def _write_copy(root, files, folders, folder):
+def _write_copy(root, files, folders, folder, label="before-0.2"):
     """-> the checked copy's path. The file only gets its real name after it verified; a failure removes only what this
     call made."""
     folder.mkdir(parents=True, exist_ok=True)
-    final = folder / _name()
+    final = folder / _name(label=label)
     number = 1
     while final.exists():
         number += 1
-        final = folder / _name().replace(".zip", f"-{number}.zip")
+        final = folder / _name(label=label).replace(".zip", f"-{number}.zip")
     partial = final.with_suffix(".zip.partial")
     try:
         with zipfile.ZipFile(partial, "x", zipfile.ZIP_DEFLATED, strict_timestamps=False) as archive:
@@ -183,7 +211,7 @@ def _write_copy(root, files, folders, folder):
                 archive.writestr(name + "/", b"")
             for name in files:
                 archive.write(Path(root) / name, name)
-            archive.writestr(MANIFEST, json.dumps({"schema": 1, "files": len(files), "made_by": "rolekeel upgrade",
+            archive.writestr(MANIFEST, json.dumps({"schema": 1, "files": len(files), "made_by": "rolekeel " + ("upgrade" if label == "before-0.2" else label),
                                                    "sha256": files}, indent=1))
         verify(partial, files, folders, root)
         os.replace(partial, final)
@@ -209,7 +237,7 @@ def earlier_copy(root, files, folders):
     return None
 
 
-def make_copy(root, files, folders, size):
+def make_copy(root, files, folders, size, label="before-0.2"):
     """Try each place in turn. -> the path of the verified copy."""
     last = None
     for place in backup_places(root):
@@ -219,7 +247,7 @@ def make_copy(root, files, folders, size):
             if shutil.disk_usage(where).free < size * 1.1 + 50_000_000:
                 last = UpgradeBlocked(f"There is not enough free space on the drive of {place}.")
                 continue
-            return _write_copy(root, files, folders, place)
+            return _write_copy(root, files, folders, place, label)
         except WorkspaceError as error:  # includes UpgradeBlocked and a place the sandbox refuses
             last = error
         except OSError as error:
@@ -285,12 +313,53 @@ def pending_approvals(root):
     return [v for v in approved if v not in sent]
 
 
+def approval_status(root, vacancy_ids):
+    """What this version does with each approval that was never recorded as sent -> {vacancy: "valid" | "void"}.
+    "valid": the approval's digest equals the digest of the package as this version builds it, so recording it works
+    exactly as before. "void": it does not, so approvals.record_submitted refuses it ("the package changed after
+    approval") and it has to be given again. Reads only; the same test the recording itself makes."""
+    from . import approvals
+    from .workspace import Workspace
+    found = {}
+    try:
+        ws = Workspace(root)
+        ledger = approvals.ledger(ws)
+    except (OSError, ValueError, WorkspaceError):
+        return {v: "void" for v in vacancy_ids}
+    for vacancy in vacancy_ids:
+        try:
+            current = approvals.review(ws, vacancy)["digest"]
+        except (OSError, ValueError, KeyError, WorkspaceError):
+            found[vacancy] = "void"  # the package cannot be built now; recording it would be refused as well
+            continue
+        mine = [r for r in ledger if r.get("vacancy") == vacancy and r.get("kind") == "approval"
+                and r.get("digest") == current and (ws.is_demo or not r.get("simulated"))]
+        found[vacancy] = "valid" if mine else "void"
+    return found
+
+
+def _approval_text(result):
+    waiting = result.get("pending") or []
+    if not waiting:
+        return ""
+    status = result.get("pending_status") or {}
+    void = [v for v in waiting if status.get(v, "void") != "valid"]
+    valid = [v for v in waiting if v not in void]
+    names = lambda items: ", ".join(items[:5]) + ("..." if len(items) > 5 else "")
+    text = f" You had approved {len(waiting)} application(s) that were not recorded as sent."
+    if void:
+        text += (f" For {names(void)} the approval no longer counts: approvals are bound to the exact package, this version "
+                 "builds the package differently, so the old approval does not match and recording it as sent would be "
+                 "refused. Open each one, review it and approve it again before you send it. Nothing was sent or recorded.")
+    if valid:
+        text += (f" For {names(valid)} the approval still matches the package exactly, so nothing has to be done "
+                 "(as long as you do not change that application).")
+    return text
+
+
 def notice(result):
     if result["status"] == "upgraded":
-        waiting = result.get("pending") or []
-        again = (f" You had approved {len(waiting)} application(s) that were not yet recorded as sent ({', '.join(waiting[:5])}"
-                 f"{'...' if len(waiting) > 5 else ''}). The approval is kept in your history, but this version checks the "
-                 "package more strictly, so it may need to be approved again: open each one before you send it." if waiting else "")
+        again = _approval_text(result)
         return (f"Your data from an earlier version of Rolekeel ({result['files']} files in {result['root']}) was taken "
                 f"over. Before anything was changed, Rolekeel saved a checked copy of all of it as {result['backup']}. "
                 "Your records were not rewritten, moved or deleted; the folder only got a version mark." + again + " " + BACK_TO_OLD)
@@ -367,7 +436,8 @@ def run(root, now=None):
         raise UpgradeBlocked("Something changed in your data folder during the upgrade, so the version mark was taken "
                              "back. Your safety copy is kept. Nothing was lost.")
     _note({**entry, "state": "done", "backup": str(copy), "files": len(files)})
-    return {"status": "upgraded", "root": str(root), "backup": str(copy), "files": len(files), "pending": pending}
+    return {"status": "upgraded", "root": str(root), "backup": str(copy), "files": len(files), "pending": pending,
+            "pending_status": approval_status(root, pending) if pending else {}}
 
 
 NOTICES = []  # what this run did to old data, for the window's banner and the command line
@@ -377,6 +447,7 @@ def take_over(root):
     """For every way of starting that has no question to ask: copy, stamp, remember the notice. -> the result."""
     import sys
     result = run(root)
+    CONFIRMED.add(_key(root))  # the caller has asked (the window) or was told explicitly (--upgrade-data)
     text = notice(result)
     if text and text not in NOTICES:
         NOTICES.append(text)

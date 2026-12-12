@@ -48,6 +48,7 @@ def everything(root):
 
 class Old(WorkspaceCase):
     VERSION = "v0.1.0"
+    APPROVAL, APPROVAL_TEXT = "void", "the approval no longer counts"  # what this version does with an approved, unsent package
 
     def setUp(self):
         super().setUp()
@@ -129,8 +130,13 @@ class TakingOver(Old):
         result = upgrade.run(self.root)
         self.assertEqual(result["pending"], ["beta-engineer"])
         text = upgrade.notice(result)
-        self.assertIn("may need to be approved again", text)
+        self.assertNotIn("may need", text)  # exact, not "may"
         self.assertIn("beta-engineer", text)
+        self.assertEqual(result["pending_status"], {"beta-engineer": self.APPROVAL})
+        self.assertIn(self.APPROVAL_TEXT, text)
+        if self.APPROVAL == "void":  # and recording it as sent really is refused, so the notice is not a guess
+            with self.assertRaises(WorkspaceError):
+                approvals.record_submitted(Workspace.open(self.root), "beta-engineer")
         ledger = approvals.ledger(Workspace.open(self.root))
         self.assertEqual([r["kind"] for r in ledger], ["approval", "submitted", "approval"])  # nothing erased
 
@@ -139,8 +145,9 @@ class TakingOver(Old):
         for part in ("checked copy", "0.1.0", "restore", "refuse"):
             self.assertIn(part, text)
 
-    def test_every_way_of_starting_does_it_and_the_window_shows_the_notice(self):
-        Workspace.open(self.root)  # the command line, the browser start, the daily run
+    def test_the_window_takes_over_after_its_question_and_shows_the_notice(self):
+        upgrade.take_over(self.root)  # what the window does after OK
+        Workspace.open(self.root)
         self.assertEqual(upgrade.state(self.root), "current")
         self.assertEqual(len(upgrade.NOTICES), 1)
         self.assertEqual(service.overview(Workspace.open(self.root))["notices"], upgrade.NOTICES)
@@ -153,6 +160,7 @@ class TakingOver(Old):
 
 class TheScriptPackageBeforeTheDesktopApp(TakingOver):
     VERSION = "script-package-92f5652"
+    APPROVAL, APPROVAL_TEXT = "valid", "the approval still matches the package exactly"
 
 
 class WhenThingsGoWrong(Old):
@@ -218,11 +226,11 @@ class WhenThingsGoWrong(Old):
         real = upgrade._write_copy
         calls = []
 
-        def first_fails(root, files, folders, folder):
+        def first_fails(root, files, folders, folder, *rest):
             calls.append(folder)
             if len(calls) == 1:
                 raise upgrade.UpgradeBlocked("first place refused")
-            return real(root, files, folders, folder)
+            return real(root, files, folders, folder, *rest)
 
         with mock.patch.object(upgrade, "_write_copy", first_fails):
             result = upgrade.run(self.root)

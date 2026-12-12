@@ -75,14 +75,18 @@ class Workspace:
 
     # ------------------------------------------------------------------------------------------------ lifecycle
     @classmethod
-    def open(cls, explicit=None, upgrade_old=True):
-        """`upgrade_old`: a folder written by an earlier version is first copied (checked) and stamped, whatever starts
-        Rolekeel (window, browser start, command line, daily run). The window does it earlier, with a question."""
+    def open(cls, explicit=None, upgrade_old=None):
+        """`upgrade_old`: None (every start that asks nothing: command line, daily run, browser start) stops at a folder
+        written by an earlier version, before anything is written; True takes it over (copied and checked first, then
+        stamped), which only the window's question and `--upgrade-data` do; False leaves it alone (the installer's
+        commands, which only name the folder)."""
         ws = cls(default_path(explicit))
         refuse_inside_source(ws.root)
         if not ws.marker_path.is_file():
             raise WorkspaceError("No workspace found. Create one with: rolekeel init  (or try: rolekeel demo)")
         if upgrade_old:
+            upgrade.take_over(ws.root)
+        elif upgrade_old is None and upgrade.gate(ws.root):
             upgrade.take_over(ws.root)
         return ws
 

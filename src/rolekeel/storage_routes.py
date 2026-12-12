@@ -5,7 +5,7 @@ from a request. Changes are confirmed on screen.
 """
 from pathlib import Path
 
-from . import datafolder, recovery, sandbox, schedule, settings
+from . import datafolder, recovery, rollback, sandbox, schedule, settings
 from .schema import WorkspaceError
 
 PURPOSES = {"data": "folder", "backup": "folder", "export": "folder", "restore-folder": "folder",
@@ -180,6 +180,27 @@ def recover(server, body):
         return recovery.recover(server.workspace, name)
 
 
-ROUTES = {"/api/storage/recover": recover, "/api/storage/choose": choose, "/api/storage/move": move, "/api/storage/backup": backup,
+def rollback_check(server, body):
+    """Reads only: can Rolekeel go back to the previous version, and what would be missing there."""
+    result = rollback.check(server.workspace.root)
+    return {**result, "text": rollback.report(result)}
+
+
+def rollback_apply(server, body):
+    """One confirmation in the system box; its yes stands for the typed words ROLL BACK of the command line."""
+    _idle(server)
+    result = rollback.check(server.workspace.root)
+    if not result["ok"]:
+        raise WorkspaceError("Going back is not possible, and nothing was changed: " + " ".join(result["reasons"]))
+    _confirm(server, "Go back to the previous version of Rolekeel?\n\n" + "\n".join(result["lines"])
+             + "\n\nRolekeel first saves a fresh checked copy of your current data, then makes two NEW folders: your data as it "
+               "was before the upgrade, and the previous program. This version stays installed and nothing is changed or deleted.")
+    with server.writing:
+        _idle(server)
+        done = rollback.apply(server.workspace.root, None, rollback.CONFIRM)
+    return done
+
+
+ROUTES = {"/api/rollback/check": rollback_check, "/api/rollback/go-back": rollback_apply, "/api/storage/recover": recover, "/api/storage/choose": choose, "/api/storage/move": move, "/api/storage/backup": backup,
           "/api/storage/restore": restore, "/api/storage/export-folder": set_export_folder,
           "/api/storage/export": export_history, "/api/storage/open": open_folder, "/api/vacancy/save-as": save_as}
