@@ -347,6 +347,59 @@ def _plain(sentence, span):
     return not (DOUBT.search(rest) or PREFERRED.search(rest) or _HEDGE.search(rest))
 
 
+def _from_text(where, names):
+    edge = set()
+    return _countries(where, names, edge), edge
+
+
+def _entry(kind, allowed, sentence, plain, edge=()):
+    return (kind, WORLD if allowed == WORLD else frozenset(allowed), sentence.strip()[:200], plain, frozenset(edge))
+
+
+@functools.lru_cache(maxsize=30000)
+def _sentence(sentence, wish):
+    """-> what one sentence says about scope, residency and right to work. It depends on the sentence and on whether the
+    posting only wishes it (a preferred section) and on nothing else, so a sentence that many postings share is read
+    once. The entries are immutable."""
+    found = []
+    add = lambda *args: found.append(_entry(*args))
+    negated = _NEGATED.search(sentence)
+    if _WORLDWIDE.search(sentence) and not _FOR_A_WHILE.search(sentence) and not negated:
+        add("scope", WORLD, sentence, True)
+    if negated or _NOT_ASKED.search(sentence) or _PRIVACY.search(sentence):
+        return tuple(found)
+    low = sentence.lower()
+    masked, names = _mask(sentence)
+    named_here = _SOME_PLACE.search(masked)
+    for word, allowed in _COMPOUND:
+        if word in low and _COMPOUND_REMOTE.search(sentence):
+            add("scope", allowed, sentence, not PREFERRED.search(sentence))
+    for kind, patterns in (("scope", _SCOPE), ("residency", _RESIDENCY), ("right", _RIGHT)) if named_here else ():
+        for pattern in patterns:
+            match = pattern.search(masked)
+            if not match or kind == "scope" and _FOR_A_WHILE.search(sentence):
+                continue
+            if wish and kind != "scope":
+                continue  # a wish restricts nobody
+            if kind == "residency" and _ABOUT_PAY.search(sentence):
+                continue
+            plain = _plain(masked, match.span("where"))
+            if kind == "residency" and _NOUN.search(match.group(0)):
+                plain = plain and bool(re.search(r"erforderlich|voraus|zwingend|voraussetzung|required|mandatory|"
+                                                 r"essential|must|nur\b|ausschließlich|only|obligatoire|requis|"
+                                                 r"obligatorio|imprescindible|obrigatório|verplicht|obbligatori", sentence, re.I))
+            where = match.group("where")
+            # "must live in Hamburg" asks more than the country: whether you are in the town is judged by `compare`
+            town = kind == "residency" and not any(_plain_name(names[int(n)]).lower() in _NAMES
+                                                   for n in _TOKEN.findall(where))
+            here, edge = _from_text(where, names)
+            add("town" if town else kind, here, sentence, plain, edge)
+            break
+    if (_HERE.search(sentence) or _BARE_PERMIT.search(sentence)) and not wish:
+        found.append(("right", None, sentence.strip()[:200], _plain(sentence, (0, 0)), frozenset()))
+    return tuple(found)
+
+
 @functools.lru_cache(maxsize=4000)
 def _read(title, location, description):
     found = []
@@ -375,40 +428,7 @@ def _read(title, location, description):
     wishes = {s.text for s in parsed if s.section == document.PREFERRED_SECTION}
     for sentence in sentences(_undot(description)):
         wish = wished(sentence) or any(sentence in text or text in sentence for text in wishes)
-        negated = _NEGATED.search(sentence)
-        if _WORLDWIDE.search(sentence) and not _FOR_A_WHILE.search(sentence) and not negated:
-            add("scope", WORLD, sentence, True)
-        if negated or _NOT_ASKED.search(sentence) or _PRIVACY.search(sentence):
-            continue
-        low = sentence.lower()
-        masked, names = _mask(sentence)
-        named_here = _SOME_PLACE.search(masked)
-        for word, allowed in _COMPOUND:
-            if word in low and _COMPOUND_REMOTE.search(sentence):
-                add("scope", allowed, sentence, not PREFERRED.search(sentence))
-        for kind, patterns in (("scope", _SCOPE), ("residency", _RESIDENCY), ("right", _RIGHT)) if named_here else ():
-            for pattern in patterns:
-                match = pattern.search(masked)
-                if not match or kind == "scope" and _FOR_A_WHILE.search(sentence):
-                    continue
-                if wish and kind != "scope":
-                    continue  # a wish restricts nobody
-                if kind == "residency" and _ABOUT_PAY.search(sentence):
-                    continue
-                plain = _plain(masked, match.span("where"))
-                if kind == "residency" and _NOUN.search(match.group(0)):
-                    plain = plain and bool(re.search(r"erforderlich|voraus|zwingend|voraussetzung|required|mandatory|"
-                                                     r"essential|must|nur\b|ausschließlich|only|obligatoire|requis|"
-                                                     r"obligatorio|imprescindible|obrigatório|verplicht|obbligatori", sentence, re.I))
-                where = match.group("where")
-                # "must live in Hamburg" asks more than the country: whether you are in the town is judged by `compare`
-                town = kind == "residency" and not any(_plain_name(names[int(n)]).lower() in _NAMES
-                                                       for n in _TOKEN.findall(where))
-                here, edge = from_text(kind, where, names)
-                add("town" if town else kind, here, sentence, plain, edge)
-                break
-        if (_HERE.search(sentence) or _BARE_PERMIT.search(sentence)) and not wish:
-            found.append(("right", None, sentence.strip()[:200], _plain(sentence, (0, 0)), frozenset()))
+        found.extend(_sentence(sentence, wish))
     return tuple(dict.fromkeys(found))
 
 

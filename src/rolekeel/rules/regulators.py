@@ -111,6 +111,21 @@ def _compile():
 
 
 _COMPILED = _compile()
+
+
+def _gate():
+    """One pattern that matches wherever any regulator's acronym or name does: a sentence it does not match names no
+    regulator, so the loops below can be skipped for it (the same answer, one search instead of about 130)."""
+    parts = []
+    for _, _, written, _, named in _COMPILED:
+        if written is not None:
+            parts.append(written.pattern)
+        if named is not None:
+            parts.append(f"(?i:{named.pattern})")
+    return re.compile("|".join(parts))
+
+
+_GATE = _gate()
 _BY_CODE = {entry[0]: entry for entry in _COMPILED}
 FIELD = {code: field for code, field, _, _ in REGULATORS}
 
@@ -164,7 +179,7 @@ def _near_cue(sentence, start, end, extra=None):
 def registrations(sentence, extra_cue=None):
     """-> [(codes, any_of, span)]: registrations with named regulators; one entry when a choice ("NMC or NMBI") joins them."""
     found = []
-    for code, _, written, _, named in _COMPILED:
+    for code, _, written, _, named in (_COMPILED if _GATE.search(sentence) else ()):
         for part in (written, named):
             match = part.search(sentence) if part else None
             # "the DHA licensing exam" is an exam, not a registration with the DHA

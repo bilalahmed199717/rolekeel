@@ -4,6 +4,7 @@ These are worded as short facts ("Alternate weekends", "NMC registration") far m
 sentence of the posting is read, apart from its benefits and what it says about the employer. Nothing here looks at a
 profile, and nothing read here is ever taken as proof that you lack it.
 """
+import functools
 import re
 
 from . import document, experience, regulators
@@ -112,6 +113,53 @@ def without_routine(text):
     return text
 
 
+def _fresh(found):
+    """Entries a reader returns, copied one level down: a caller may change what it gets without touching the cache."""
+    return [(kind, text, mandatory, {k: (list(v) if isinstance(v, (list, set)) else v) for k, v in data.items()})
+            for kind, text, mandatory, data in found]
+
+
+@functools.lru_cache(maxsize=30000)
+def _sentence(text, preferred):
+    """-> what one sentence of a posting holds of hours, registration and checks. It depends on the sentence and on
+    whether it stands under a "preferred" heading, so a sentence that many postings share is read once."""
+    found = []
+    mandatory = not preferred and not wished(text) and not _OF_USE.search(text)
+    if not _NOT_A_DUTY.search(text):
+        weekly = _WEEKLY.search(text)
+        if weekly:  # the number of hours is its own question: "permanent nights, 20 hours a week" asks both
+            number = int(re.search(r"\d{1,2}", weekly.group()).group())
+            low, high = hours_range(text, weekly.start(), number, number)
+            found.append(("hours", text, mandatory, {"low": low, "high": high, "internship": False}))
+        if _DUTY.search(text):
+            found.append(("hours", text, mandatory, {"duty": True, "part": "duty", "routine": True}))
+    if _NOT_HELD.search(text) or re.match(r"(?i)benefits:", text):
+        return tuple(found)
+    mine = regulators.read(text)
+    for kind, data, _ in mine:
+        found.append((kind, text, mandatory, {**data, "typed": True}))
+    if not any(k == "licence" and d.get("name") == "professional registration" for k, d, _ in mine):
+        for pattern, field in _REGISTRATION:
+            if pattern.search(text):
+                field = field or ("health" if _HEALTH_WORDS.search(text) else
+                                  "social sciences" if _SOCIAL_WORDS.search(text) else "")
+                found.append(("licence", text, mandatory, {"name": "professional registration", "field": field}))
+                break
+    if (_DRIVING.search(text) and not _NO_DRIVING.search(text)
+            and not any(k == "licence" and d.get("name") == "driving licence" for k, d, _ in mine)):
+        found.append(("licence", text, mandatory, {"name": "driving licence"}))
+    # a sentence that also names a condition of this one job is asked about that, not passed as routine
+    checks = sorted((name for name, pattern in _CHECKS.items() if pattern.search(text)),
+                    key=_ROUTINE_CHECKS.__contains__)
+    for position, name in enumerate(checks):  # each check is asked and answered by itself
+        found.append(("certification", text, mandatory, {"name": name, "check": name, "field": "",
+                                                         "routine": name in _ROUTINE_CHECKS,
+                                                         **({"part": name} if position else {})}))
+    if _CREDENTIAL.search(text) and (not checks or checks[0] in _ROUTINE_CHECKS):
+        found.append(("certification", text, mandatory, {"name": text, "field": "", "part": "credential"}))
+    return tuple(found)
+
+
 def read(description):
     """-> [(kind, sentence, mandatory, data)] with kind hours, licence or certification."""
     found = []
@@ -119,37 +167,5 @@ def read(description):
         text = sentence.text
         if sentence.section in (document.BENEFITS, document.ABOUT) or experience.not_about_you(text):
             continue
-        mandatory = sentence.section != document.PREFERRED_SECTION and not wished(text) and not _OF_USE.search(text)
-        if not _NOT_A_DUTY.search(text):
-            weekly = _WEEKLY.search(text)
-            if weekly:  # the number of hours is its own question: "permanent nights, 20 hours a week" asks both
-                number = int(re.search(r"\d{1,2}", weekly.group()).group())
-                low, high = hours_range(text, weekly.start(), number, number)
-                found.append(("hours", text, mandatory, {"low": low, "high": high, "internship": False}))
-            if _DUTY.search(text):
-                found.append(("hours", text, mandatory, {"duty": True, "part": "duty", "routine": True}))
-        if _NOT_HELD.search(text) or re.match(r"(?i)benefits:", text):
-            continue
-        mine = regulators.read(text)
-        for kind, data, _ in mine:
-            found.append((kind, text, mandatory, {**data, "typed": True}))
-        if not any(k == "licence" and d.get("name") == "professional registration" for k, d, _ in mine):
-            for pattern, field in _REGISTRATION:
-                if pattern.search(text):
-                    field = field or ("health" if _HEALTH_WORDS.search(text) else
-                                      "social sciences" if _SOCIAL_WORDS.search(text) else "")
-                    found.append(("licence", text, mandatory, {"name": "professional registration", "field": field}))
-                    break
-        if (_DRIVING.search(text) and not _NO_DRIVING.search(text)
-                and not any(k == "licence" and d.get("name") == "driving licence" for k, d, _ in mine)):
-            found.append(("licence", text, mandatory, {"name": "driving licence"}))
-        # a sentence that also names a condition of this one job is asked about that, not passed as routine
-        checks = sorted((name for name, pattern in _CHECKS.items() if pattern.search(text)),
-                        key=_ROUTINE_CHECKS.__contains__)
-        for position, name in enumerate(checks):  # each check is asked and answered by itself
-            found.append(("certification", text, mandatory, {"name": name, "check": name, "field": "",
-                                                             "routine": name in _ROUTINE_CHECKS,
-                                                             **({"part": name} if position else {})}))
-        if _CREDENTIAL.search(text) and (not checks or checks[0] in _ROUTINE_CHECKS):
-            found.append(("certification", text, mandatory, {"name": text, "field": "", "part": "credential"}))
+        found += _fresh(_sentence(text, sentence.section == document.PREFERRED_SECTION))
     return found

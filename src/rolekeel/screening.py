@@ -229,16 +229,49 @@ def use_relevance(provider, version):
     _SEEN.clear()
 
 
-def assess(vacancy, profile, extra=(), titles=(), store=None):
-    """The decision for one vacancy; the same input is only read once while the program runs (see `_assess`).
-
-    `store` (see `cache.opened`) additionally keeps answers on disk, for lists. Without it nothing is read from disk,
-    which is what an approval review relies on."""
+def _keys(vacancy, profile, extra, titles):
+    """-> (profile as it is read, the text the reading of this posting is keyed by, the key of the whole answer)."""
     if _relevance is relevance.relevance:  # a plugged-in judge may read anything, so it gets the whole profile
         profile = {name: profile[name] for name in PROFILE_READ if name in profile}
     reading = json.dumps([cache.rules_version(), _relevance_version, vacancy, profile, list(extra)], sort_keys=True,
                          default=str)
     key = hashlib.sha256(f"{reading}{json.dumps(list(titles), default=str)}".encode()).hexdigest()
+    return profile, reading, key
+
+
+class Prepared:
+    """What the key of an answer holds besides the posting (profile, titles, rules), worked out once for many postings:
+    `key(vacancy)` is the key `assess` uses (a test checks that they agree)."""
+
+    def __init__(self, profile, titles=(), extra=()):
+        if _relevance is relevance.relevance:
+            profile = {name: profile[name] for name in PROFILE_READ if name in profile}
+        dump = lambda value: json.dumps(value, sort_keys=True, default=str)
+        self.head = f"[{dump(cache.rules_version())}, {dump(_relevance_version)}, "
+        self.tail = f", {dump(profile)}, {dump(list(extra))}]"
+        self.titles = json.dumps(list(titles), default=str)
+
+    def key(self, vacancy):
+        reading = f"{self.head}{json.dumps(vacancy, sort_keys=True, default=str)}{self.tail}"
+        return hashlib.sha256(f"{reading}{self.titles}".encode()).hexdigest()
+
+
+def peek(vacancy, profile, extra=(), titles=(), store=None, prepared=None):
+    """The answer `assess` would give, when it is known already (read in this run, or stored on disk): else None. Nothing
+    is read here, so a list can show what is known and say what is not. `prepared`: see `Prepared`."""
+    key = prepared.key(vacancy) if prepared is not None else _keys(vacancy, profile, extra, titles)[2]
+    found = _SEEN.get(key)
+    if found is None and store is not None:
+        return store.get(key)
+    return None if found is None else copy.deepcopy(found)
+
+
+def assess(vacancy, profile, extra=(), titles=(), store=None):
+    """The decision for one vacancy; the same input is only read once while the program runs (see `_assess`).
+
+    `store` (see `cache.opened`) additionally keeps answers on disk, for lists. Without it nothing is read from disk,
+    which is what an approval review relies on."""
+    profile, reading, key = _keys(vacancy, profile, extra, titles)
     found = _SEEN.get(key)
     if found is None and store is not None:
         stored = store.get(key)

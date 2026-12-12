@@ -85,8 +85,32 @@ def _signal_patterns(pack):
     return found
 
 
+_NO_UNION = False
+_BACKREFERENCE = re.compile(r"\\[1-9]|\(\?P=")
+
+
+def _signal_union(pack):
+    """One pattern that matches wherever any of the pack's signal patterns does, or False when they cannot be joined.
+    A text it does not match uses no signal, which is the common case for a text in another language."""
+    found = pack.__dict__.get("_signal_union")
+    if found is None:
+        patterns = _signal_patterns(pack)
+        found = False
+        if patterns and len({p.flags for p in patterns}) == 1 and not any(
+                _BACKREFERENCE.search(p.pattern) for p in patterns):
+            try:
+                found = re.compile("|".join(p.pattern for p in patterns), patterns[0].flags)
+            except re.error:
+                found = False
+        pack.__dict__["_signal_union"] = found
+    return found
+
+
 def signals(pack, text):
     """How many kinds of this language's requirement wording the text uses (a figure and a unit of years count as one)."""
+    union = _signal_union(pack)
+    if union and not union.search(text):
+        return 0
     return sum(1 for pattern in _signal_patterns(pack) if pattern.search(text))
 
 
@@ -99,11 +123,24 @@ def _scores(text):
     return scores
 
 
+@functools.lru_cache(maxsize=40000)
+def _builtin_leads(text):
+    """-> (the score of the best of English and German, whether it beats every language pack even when each pack's wording
+    is counted at its most). Then the ranking is settled without reading the wording of the packs at all."""
+    tokens = words(text)
+    own = sorted((sum(1 for t in tokens if t in stop) for stop in _builtin_stopwords().values()), reverse=True)
+    ceiling = max((pack.score(tokens) + 3 * len(_signal_patterns(pack)) for pack in PACKS.values()), default=-1)
+    top = own[0] if own else -1
+    return top, top > max(ceiling, own[1] if len(own) > 1 else -1)
+
+
 @functools.lru_cache(maxsize=4000)
 def detect(text):
     """The pack of the language a posting is mostly written in, or None (English, German, or not recognised)."""
     text = str(text)
     if len(words(text)) < 4:
+        return None
+    if _builtin_leads(text)[1]:  # English or German clearly leads: no pack can win
         return None
     scores = _scores(text)
     ranked = sorted(scores, key=scores.get, reverse=True)
@@ -116,6 +153,9 @@ def detect(text):
 
 def sentence_pack(sentence, default):
     """The pack for one sentence: its own language when the evidence is clear, else the posting's."""
+    top, clear = _builtin_leads(sentence)
+    if clear:  # English or German clearly leads: the answer is "no pack", or the posting's own if the lead is slight
+        return None if top >= 3 else default
     scores = _scores(sentence)
     ranked = sorted(scores, key=scores.get, reverse=True)
     best, runner = ranked[0], scores[ranked[1]]
@@ -167,10 +207,15 @@ def headings():
 
 
 def families(text):
+    return set(_families(text))
+
+
+@functools.lru_cache(maxsize=20000)  # the same phrases come back in every posting
+def _families(text):
     found = set()
     for pack in PACKS.values():
         found |= engine.fields_in(text, pack)
-    return found
+    return frozenset(found)
 
 
 # ------------------------------------------------------------------------------------------------ language demands
