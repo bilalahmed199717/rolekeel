@@ -1,6 +1,6 @@
 # SBOM of the Windows desktop package
 
-Made by `scripts/make_sbom.py` from the built files (build stamp `6dbcc0a0429d6150`). Licence identifiers
+Made by `scripts/make_sbom.py` from the built files (build stamp `cd9b46dcb2a881c7`). Licence identifiers
 are our reading of the shipped texts, not legal advice. `unknown`: the file states no version.
 
 | Component | Version | Licence | Files | Copied from |
@@ -31,6 +31,6 @@ are our reading of the shipped texts, not legal advice. `unknown`: the file stat
 | webview2-sdk | 1.0.3856.49 | BSD-3-Clause | 5 | build environment package |
 | zlib | 1.3.1 | Zlib | 0 | inside another file |
 
-Modules inside the two programs (count over both): bottle 2, cffi 32, clr 2, clr_loader 30, phonenumbers 1188, proxy_tools 2, pycparser 10, pypdf 110, pythonnet 2, rolekeel 196, typing_extensions 2, webview 84; Python standard library 590.
+Modules inside the two programs (count over both): bottle 2, cffi 32, clr 2, clr_loader 30, phonenumbers 1188, proxy_tools 2, pycparser 10, pypdf 110, pythonnet 2, rolekeel 200, typing_extensions 2, webview 84; Python standard library 590.
 
 Not in the package: the Microsoft Edge WebView2 Runtime (the user's Windows provides it), any font file and any icon other than `rolekeel.ico`, which `scripts/make_assets.py` draws.

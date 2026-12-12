@@ -2,9 +2,9 @@
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
  "version": 1,
- "serialNumber": "urn:uuid:01536499-6218-5c2b-8d9e-2743afa5a03a",
+ "serialNumber": "urn:uuid:cdf31dc3-bf98-533b-8ce7-6929d0e4e0f5",
  "metadata": {
-  "timestamp": "2026-12-12T17:19:36Z",
+  "timestamp": "2026-12-12T18:49:56Z",
   "component": {
    "type": "application",
    "name": "Rolekeel",
@@ -13,7 +13,7 @@
   "properties": [
    {
     "name": "rolekeel:build.stamp",
-    "value": "6dbcc0a0429d6150e0527c2fc8e369a6071824caf6036c8437145e603a8cf6b0"
+    "value": "cd9b46dcb2a881c794d7253711d0ed0a8a053258471f78a5688f1b8d348df17c"
    }
   ]
  },
@@ -339,7 +339,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "78db0c72e9968f09a0f38217cef611975c542c19bd8b9183112e18621cdbcade"
+       "content": "a6bf29ef3b84bfa8f15f54ff1a75dd7d535f7207c922baa533e445453d8ea5f7"
       }
      ],
      "properties": [
@@ -1169,7 +1169,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "9596cd37ad0c9b5ecfaaf4ede2efa94ada89f6d814f1af47b18208f9385a9934"
+       "content": "2678c0db076c0da3246c59699fab81ab7d59e1029b64cf5e74003116225314de"
       }
      ],
      "properties": [
@@ -1201,7 +1201,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "c5c4470f60088b2e7e82ab84835e86a97064990fcea9fa6196b9842d04d64a56"
+       "content": "f12c37ef8af652b1a759194ee9401a64d80489c81c402432321af1b4073c23ee"
       }
      ],
      "properties": [
@@ -1617,7 +1617,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "10e06fffc9cfe2325a68eb0fda9da96af757e3816574056bf8bad3e4106eb9d9"
+       "content": "f042de9fc7eb1615ca2392558bb7602ef3c8d7fd8334eaf085255305c7b4f3d5"
       }
      ],
      "properties": [
@@ -1633,7 +1633,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "dcdd1481adb97a57c552d12614a309dea42d81170f8a16db2ac6fa4adf1b03aa"
+       "content": "eba662fb3022b92766425215f454333c4304bffe9b1cf35b0cedf949953e455b"
       }
      ],
      "properties": [
