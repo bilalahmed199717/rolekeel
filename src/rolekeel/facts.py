@@ -41,17 +41,27 @@ def is_degree(name):
 
 def load(ws):
     """-> list of facts; [] when there is no facts.toml."""
+    def read(path):
+        try:
+            return _structure(path.read_text(encoding="utf-8-sig"))
+        except UnicodeDecodeError as error:
+            raise WorkspaceError(f"facts.toml is not readable text: {error}")
     try:
-        text = ws.facts_path.read_text(encoding="utf-8-sig")
+        items = storage.parsed(ws.facts_path, read)  # parsed once until the file changes
     except FileNotFoundError:
         return []
-    except UnicodeDecodeError as error:
-        raise WorkspaceError(f"facts.toml is not readable text: {error}")
-    return parse(ws, text)
+    _evidence(ws, items)  # files may come and go without the list changing
+    return items
 
 
 def parse(ws, text):
     """-> the checked facts in `text`. Reads evidence files in the workspace; writes nothing."""
+    items = _structure(text)
+    _evidence(ws, items)
+    return items
+
+
+def _structure(text):
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
@@ -71,6 +81,12 @@ def parse(ws, text):
         for key in ("also", "details", *LINE_WORDINGS):
             if not (isinstance(item.get(key, []), list) and all(isinstance(a, str) for a in item.get(key, []))):
                 raise WorkspaceError(f"{where}: '{key}' is a list of texts.")
+    return items
+
+
+def _evidence(ws, items):
+    for number, item in enumerate(items, start=1):
+        where = f"facts.toml, fact {number}"
         if item["status"] == "verified":
             evidence = (ws.root / str(item.get("evidence") or "")).resolve()
             if not item.get("evidence") or ws.root.resolve() not in evidence.parents or not evidence.is_file():

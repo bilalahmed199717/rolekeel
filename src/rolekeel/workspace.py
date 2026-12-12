@@ -111,8 +111,13 @@ class Workspace:
         return bool(storage.read_json(self.marker_path).get("demo"))
 
     def profile(self):
+        # the file is read and checked once until it (or facts.toml) changes; today's date is applied each time
+        data = storage.parsed(self.profile_path, self._read_profile, extra=(storage.stamp_of(self.facts_path),))
+        return authorisation.normalise(data)
+
+    def _read_profile(self, path):
         try:
-            data = tomllib.loads(self.profile_path.read_text(encoding="utf-8-sig"))
+            data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
         except FileNotFoundError:
             raise WorkspaceError("profile.toml is missing")
         except tomllib.TOMLDecodeError as error:
@@ -127,7 +132,7 @@ class Workspace:
             held = []  # a damaged facts.toml is reported where it is read
         if held:
             data["shown_facts"] = held
-        return authorisation.normalise(data)
+        return data
 
     @staticmethod
     def check_id(vacancy_id):

@@ -9,6 +9,7 @@ import os
 import random
 import re
 import time
+import threading
 import tomllib
 from datetime import date, datetime
 from pathlib import Path
@@ -217,6 +218,38 @@ def _replace(path, text):
 
 def write_json(path, data):
     write_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+_PARSED, _PARSED_LOCK, _PARSED_MOST = {}, threading.Lock(), 64
+
+
+def stamp_of(path):
+    """What identifies the file as it is now (a write always replaces it, so its stamp changes), or None."""
+    try:
+        found = os.stat(path)
+    except OSError:
+        return None
+    return found.st_mtime_ns, found.st_size
+
+
+def parsed(path, make, extra=()):
+    """`make(path)` parsed once and kept until the file changes (or `extra`, e.g. the stamp of another file it depends
+    on); a copy is returned, so that no caller can change what is kept. Errors are never kept."""
+    import copy
+    key = (str(path), stamp_of(path), tuple(extra))
+    if key[1] is None:
+        return make(path)
+    with _PARSED_LOCK:
+        if key in _PARSED:
+            return copy.deepcopy(_PARSED[key])
+    value = make(path)
+    with _PARSED_LOCK:
+        for old in [k for k in _PARSED if k[0] == key[0]]:
+            del _PARSED[old]
+        while len(_PARSED) >= _PARSED_MOST:
+            del _PARSED[next(iter(_PARSED))]
+        _PARSED[key] = copy.deepcopy(value)
+    return value
 
 
 def read_user_text(path):

@@ -18,6 +18,7 @@ import json
 import os
 import secrets
 import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -102,6 +103,7 @@ class Job:
                 return
             self.state.update(running=True, done=0, total=len(configuration[0]), current="", sources=[], error="",
                               count=0, cancelling=False, phase="reading", folder="", stopped=False, kept=0)
+        service.SEARCHING.set()
         boards.WATCH["stop"].clear()
         boards.WATCH["count"] = lambda n: self.update(count=n)
 
@@ -120,6 +122,7 @@ class Job:
                 self.update(sources=found, done=len(configuration[0]), stopped=asked,
                             kept=sum(s.get("listed", 0) for s in found if "resting_until" not in s))
                 self.update(current="reading the new postings")
+                service.SEARCHING.clear()  # the lists are built now, not shown as they were
                 with contextlib.suppress(Exception):  # only a head start: the lists read whatever is missing
                     service.daily_list(ws)
             except (WorkspaceError, OSError, ValueError) as error:
@@ -130,6 +133,7 @@ class Job:
                 self.update(error="The run stopped unexpectedly. Nothing already saved is lost.")
             finally:
                 boards.WATCH["count"] = None
+                service.SEARCHING.clear()
                 self.update(running=False, current="", cancelling=False)
 
         threading.Thread(target=work, daemon=True).start()
@@ -440,6 +444,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.server.job.snapshot()
             with self.server.writing:  # one change at a time
                 result = POST[path](self.server.workspace, body)
+            service.changed()
             self.server.warmer.poke()
             return result
 
@@ -470,6 +475,8 @@ def create(workspace, port=None, token=None, report=print, confirm=window.confir
     server.run_command, server.imap, server.job = run_command, imap, Job()
     server.last_seen = time.monotonic()
     server.warmer = Warmer(server)
+    sys.setswitchinterval(0.001)  # a screen that opens many files must not wait 5 ms for each one behind a long search
+    discovery.PACE["on"] = True
     return server
 
 
