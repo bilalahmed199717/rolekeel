@@ -26,10 +26,18 @@ _FILLER = re.compile(r"\([^)]*\)|\b(?:hybrid|on[- ]?site|office|hq|headquarters|
 _REMOTE = re.compile(r"\b(?:remote|anywhere|worldwide|home[- ]?(?:office|based))\b", re.I)
 
 
-def _key(name):
-    text = unicodedata.normalize("NFKD", str(name).casefold())
-    text = "".join(c for c in text if not unicodedata.combining(c))
-    return " ".join(re.sub(r"[^\w]+", " ", text).split())
+_NOT_WORD = re.compile(r"[^\w]+")
+
+
+def _spelling(name):
+    text = str(name).casefold()
+    if not text.isascii():  # for plain ASCII the normalisation and the accent strip change nothing
+        text = unicodedata.normalize("NFKD", text)
+        text = "".join(c for c in text if not unicodedata.combining(c))
+    return " ".join(_NOT_WORD.sub(" ", text).split())
+
+
+_key = lru_cache(maxsize=20000)(_spelling)  # the places of a list of postings repeat; the gazetteer uses _spelling
 
 
 RANK = {}  # place -> its place in the list by size (0 is the largest), filled with the gazetteer
@@ -45,7 +53,7 @@ def _gazetteer():
         name, country, latitude, longitude, others = line.split(";")
         place = (name, country, float(latitude), float(longitude))
         RANK[place] = len(RANK)  # the file lists the largest places first
-        for spelling in {_key(n) for n in [name, *others.split("|")]}:
+        for spelling in {_spelling(n) for n in [name, *others.split("|")]}:
             if spelling:
                 found.setdefault(spelling, []).append(place)
     return found
