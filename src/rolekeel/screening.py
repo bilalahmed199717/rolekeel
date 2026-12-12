@@ -158,8 +158,14 @@ def _as_requirements(findings, profile, kind=""):
         item = _item(about, severity != "note" or bool(covered), status, quoted.group(1) if quoted else "",
                      text[:quoted.start()].rstrip(": ") if quoted else text)
         fact = _missing_fact(about, text, profile) if status == "unknown" and item["mandatory"] else ""
+        if "your answer that you hold it" in text:  # your yes to a test result: shown, so that it can be taken back
+            item["answered"] = "yes"
+        elif "you answered that you hold no such result" in text:
+            item["answered"] = "no"
         if fact:
             item["fact"] = fact
+            if fact == "test_scores" and item["quote"]:  # "do you hold this result?" has a plain answer
+                item.update(answerable=True, answers=["yes", "no"])
         found.append(item)
     return found
 
@@ -310,7 +316,7 @@ def _assess(vacancy, profile, extra):
     severities = {severity for severity, _ in reasons}
     decision = BLOCKED if "block" in severities else REVIEW if "review" in severities else ELIGIBLE
     requirements = compare.tidy(_as_requirements(spoken, profile, "language") + needs
-                                + _as_requirements([r for r in places + said if r[0] != "note"], profile) + whereabouts)
+                                + _as_requirements([r for r in places + said if r[0] != "note" or "your answer that you hold it" in r[1]], profile) + whereabouts)
     waiting = sorted({r["fact"] for r in requirements if r.get("fact") and r["mandatory"] and r["status"] == "unknown"})
     return {"waiting_on": waiting, "decision": decision, "reasons": reasons,
             "experience_gap": gap, "requirements": requirements,

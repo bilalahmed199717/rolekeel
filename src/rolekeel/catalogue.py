@@ -204,10 +204,25 @@ def _abbreviations():
 STAGES = ("student", "early-career", "career-change", "newcomer")
 
 
-def stage_of(profile):
-    """-> the stages that apply to this profile: empty for someone with two years of experience or more."""
+def _changing_field(profile, titles):
+    """True when the titles searched for belong to families that neither your qualifications nor the work you have done
+    for a year or more are in, nor next to: a clear change of direction, never a guess from one word."""
+    background = (profile or {}).get("background") or {}
+    past = set()
+    for area, years in (background.get("experience") or {}).items():
+        if isinstance(years, (int, float)) and not isinstance(years, bool) and years >= 1:
+            past |= occupations.families(str(area))
+    for text in [*(profile or {}).get("qualifications", []), *background.get("study_fields", [])]:
+        past |= occupations.families(str(text))
+    target = set().union(*map(occupations.families, [str(t) for t in titles])) if titles else set()
+    return bool(past and target and not target & (past | occupations.neighbours(past)))
+
+
+def stage_of(profile, titles=()):
+    """-> the stages that apply to this profile: students and people under two years of experience are starting out; a
+    person whose titles are in neither a field of their own past nor one next to it is changing career."""
     if not relevance.early_career(profile or {}):
-        return set()
+        return {"career-change"} if _changing_field(profile, titles) else set()
     student = str(((profile or {}).get("background") or {}).get("student") or "").casefold() == "yes"
     return set(STAGES) if student else set(STAGES) - {"student"}
 
@@ -364,7 +379,7 @@ def guide(ws, country="", profession="", titles_text=""):
         titles = titles or read_from
 
     try:
-        stage = stage_of(ws.profile())
+        stage = stage_of(ws.profile(), titles)
     except (WorkspaceError, OSError, ValueError):
         stage = set()
 
@@ -376,7 +391,8 @@ def guide(ws, country="", profession="", titles_text=""):
                 if e["id"] not in seen and "*" not in e["countries"]:
                     seen.add(e["id"])
                     rows.append(e)
-        rows.sort(key=lambda e: (not e["specific"], not e["starting"]))
+        # pages for your own profession first, its register before a page for beginners; then beginners' pages
+        rows.sort(key=lambda e: (not e["specific"], not (e["starting"] and not e["specific"])))
         return rows
 
     label = ", ".join(GROUPS[g][0] for g in groups if g in GROUPS) or "any occupation"

@@ -1116,6 +1116,9 @@ async function vacancyScreen(ctx) {
         : r.type === "hours" || r.routine ? el("div", { class: "row" }, answer("yes", "Yes, I can"), answer("no", "No"))
         // a right to work or residence is held or not: nothing is "related"
         : ["authorisation", "residence"].includes(r.type) ? el("div", { class: "row" }, answer("yes", "Yes, I have it"), answer("no", "No"))
+        // a test score or certificate is held or not; the result itself belongs in the Profile, under Languages
+        : r.fact === "test_scores" ? el("div", { class: "row" }, answer("yes", "Yes, I have it"), answer("no", "No"),
+          el("button", { type: "button", text: "Enter my result in Profile", onclick: () => go("profile") }))
         : el("div", { class: "row" }, answer("yes", "Yes"), answer("partly", "Only related"), answer("no", "No, nothing like it"));
       return [el("div", { class: "wrap", text: line(r, i) }),
         r.mandatory ? "required" : "preferred", badge(text, text, kind), el("div", { class: "wrap muted", text: plain(r.why) }), choice];
@@ -2348,6 +2351,7 @@ function guidedForm(values) {
     years_experience: input({ type: "number", min: "0", step: "any", value: String(values.years_experience ?? "") }),
     skills: el("textarea", { rows: "7", value: values.skills.join("\n") }),
     qualifications: el("textarea", { rows: "4", value: values.qualifications.join("\n") }),
+    test_scores: el("textarea", { rows: "2", placeholder: "IELTS 6.5", value: Object.entries(values.test_scores || {}).map(([k, v]) => k.toUpperCase() + " " + v).join("\n") }),
     search_countries: countryChips(values.search_countries, { regions: true }),
     exclude_employers: el("textarea", { rows: "3", value: (values.exclude_employers || []).join("\n") }),
     exclude_titles: el("textarea", { rows: "3", value: (values.exclude_titles || []).join("\n") }),
@@ -2369,6 +2373,7 @@ function guidedForm(values) {
     authorisations: f.authorisations.values(),
     years_experience: f.years_experience.value, skills: lines(f.skills.value), qualifications: lines(f.qualifications.value),
     languages: Object.fromEntries([...languages.children].map((row) => row.read()).filter(([name, level]) => name && level)),
+    test_scores: Object.fromEntries(lines(f.test_scores.value).map((line) => line.split(/\s+/)).filter((p) => p.length > 1).map((p) => [p.slice(0, -1).join(" "), p[p.length - 1].replace(",", ".")])),
     // region names defined under Advanced are kept as written
     search_countries: [...f.search_countries.values(), ...(f.search_countries.pending() ? [f.search_countries.pending()] : [])],
     arrangements: arrangements.values(), employment_types: employment.values(),
@@ -2392,7 +2397,8 @@ function guidedForm(values) {
     group("Languages",
       muted("Your level in each language: none, A1 to C2, or native. Enter \"none\" for a language you do not speak but see in postings."),
       languages,
-      el("button", { type: "button", text: "Add language", onclick: () => { const row = languageRow("", "none"); languages.append(row); row.querySelector("input").focus(); } })),
+      el("button", { type: "button", text: "Add language", onclick: () => { const row = languageRow("", "none"); languages.append(row); row.querySelector("input").focus(); } }),
+      field("Language test results", f.test_scores, "Only if you have taken one: IELTS, TOEFL, TOEIC, CELPIP, PTE or Duolingo, one per line with the overall score, for example IELTS 6.5. A level from a certificate such as Goethe, DELF or DELE goes in the language row above.")),
     group("Background", el("div", { class: "fields" },
       field("Years of experience", f.years_experience, "Relevant work experience. 0 is fine; leave empty if unsure."),
       field("Skills", f.skills, "One per line. Only skills you really have."),
@@ -3043,8 +3049,8 @@ async function sourcesScreen(ctx) {
       el("div", { class: "row" }, el("span", { class: "muted", text: "Or choose a type:" }), kind,
         el("button", { type: "button", text: "Add", "aria-label": "Add a source of the chosen type", disabled: off, onclick: async () => (await addChecked({ kind: kind.value }))?.focusFirst() })),
       muted("Check a site's terms before you add it."),
-      muted("UK health service jobs are not read automatically. Search them on the NHS Jobs website and add the ones you want under Vacancies."),
-      safeLink("https://www.jobs.nhs.uk", "Open the NHS Jobs website")),
+      ...(data.uk ? [muted("UK health service jobs are not read automatically. Search them on the NHS Jobs website and add the ones you want under Vacancies."),
+        safeLink("https://www.jobs.nhs.uk", "Open the NHS Jobs website")] : [])),
     healthCard(health),
     guideCard(health),
     card("Your sources", none, sourceBox, el("div", { class: "row" }, saveButton())),
