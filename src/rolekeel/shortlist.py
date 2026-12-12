@@ -15,7 +15,7 @@ dismissed, a step down. The reason is always written beside it.
 import re
 from datetime import date
 
-from . import cache, discovery, duplicates, places, relevance, screening, tracker
+from . import boards, cache, discovery, duplicates, places, relevance, screening, tracker
 from .location import expand
 from .schema import WorkspaceError, code, is_country_code
 
@@ -358,6 +358,7 @@ def _quiet(items):
 
 def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before, outside, unread=None):
     lane_kind = discovery.lane_kinds(ws)
+    income_words = [w.casefold() for w in discovery.income_titles(ws)]
     for vacancy_id in ws.vacancy_ids():
         try:
             vacancy = ws.vacancy(vacancy_id)
@@ -412,7 +413,9 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
         fit, gap = result["relevance"], result["experience_gap"]
         # a job found by an immediate-income lane that is not in the person's occupation is a different kind of
         # recommendation: it is shown on its own track, graded by its own fit (level, distance), never "in your field"
-        track = "income" if lane_kind.get(entry.get("lane")) == "income" and fit["level"] in (relevance.UNRELATED, relevance.UNKNOWN) else "career"
+        track = ("income" if lane_kind.get(entry.get("lane")) == "income" and fit["level"] in (relevance.UNRELATED, relevance.UNKNOWN)
+                 and (any(w in str(vacancy.get("title") or "").casefold() for w in income_words)
+                      or boards.employment_kinds(str(vacancy.get("title") or ""))) else "career")  # the TITLE is the kind of job
         why = []
         if entry.get("found_by"):
             why.append(f"not one of your job titles, taken because {entry['found_by']}")
@@ -441,7 +444,7 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
         kinds = [question_kind(text) for text in questions]
         if track == "income":
             grade, good, weigh = reach({**result, "relevance": {**fit, "level": relevance.ON}}, profile, questions)
-            good = [g for g in good if g != "in your field"]
+            good = [g for g in good if not g.startswith("in your field")]
             good.insert(0, f"immediate-income lane '{entry.get('lane')}', kept apart from your career roles")
         else:
             grade, good, weigh = reach(result, profile, questions)

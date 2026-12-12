@@ -91,6 +91,12 @@ class IncomeLane(Stage):
         self.assertNotIn("in your field", by["cash"]["why"])
         self.assertLess(by["career"]["order"], by["cash"]["order"])  # the career track comes first, whatever the grades
 
+    def test_a_posting_that_only_mentions_the_lane_in_its_text_is_not_an_income_job(self):
+        self.setup_lanes("income")
+        self.add("arch", company="Fictional Cloud", title="Solutions Architect", description="We hire a working student too.")
+        self.lane_state("arch")
+        self.assertEqual(self.build(self.PROFILE)["arch"]["track"], "career")
+
     def test_the_income_track_stays_visible_beside_a_short_career_list(self):
         from rolekeel import service
         self.setup_lanes("income")
