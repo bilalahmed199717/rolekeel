@@ -1,6 +1,6 @@
 # Contributing
 
-Issues and pull requests are welcome.
+Issues are welcome (see [docs/FEEDBACK.md](docs/FEEDBACK.md)). Pull requests with code, documentation or data are not being accepted at the moment, while the ownership and licensing of contributions are settled.
 
 ## Setup
 

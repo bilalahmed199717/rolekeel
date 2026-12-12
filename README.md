@@ -5,6 +5,8 @@ and situation, and it helps you apply carefully: it screens vacancies against fa
 already applied to through it, checks your documents and keeps the record. It works without AI; a model's advice is
 optional (see [Compatibility](#compatibility) for what has been tested). It never applies for you.
 
+> **Status.** Rolekeel v0.1.0 and the public branch dev/v0.2.0 up to commit 8e7b8e3 are published under the MIT Licence and stay so. Later work on v0.2.0 is not published; when it is, it is intended to be source-available for free personal use with commercial and organisational use needing permission; no licence for that later work has been granted yet and the terms are still being settled. Details, roadmap and limits: [docs/STATUS.md](docs/STATUS.md). Screenshots of the upcoming Windows app (fictional data): [docs/screenshots](docs/screenshots/README.md).
+
 > Rolekeel can be configured for candidates in different countries. It does **not** cover every country's job
 > boards, and it does **not** decide whether you are legally eligible to work anywhere.
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Documentation only; no change to the software.
+
+- Added `docs/STATUS.md`, `docs/ROADMAP.md`, `docs/KNOWN_LIMITATIONS.md` and `docs/FEEDBACK.md`, and a status note in the README that separates the published MIT-licensed versions from later, unpublished work on v0.2.0.
+- Added screenshots of the upcoming, unreleased Windows app, on fictional data, in `docs/screenshots/`.
+- Added `docs/DOCUMENTATION-LICENCE.md`: the new documentation and screenshots are offered under CC BY-NC 4.0; the software stays under MIT.
+- `CONTRIBUTING.md`: issues are welcome; pull requests are not being accepted for now.
+
 ## 0.1.0 (2026-12-07)
 
 First public version: a small core extracted and generalised from a private personal system.
