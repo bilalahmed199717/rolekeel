@@ -25,7 +25,8 @@ def gap(language):
         f"[Your own words (in {NAMES[language]}): what you did there]"
 
 MARKER = re.compile(r"\[Your own words[^\]]*\]")
-ENTRIES, LINES, FIRST_LINES = 3, 2, 3  # the first job may say more
+ENTRIES, LINES, FIRST_LINES = 2, 2, 3  # two fit paragraphs; the first may say more
+WORD_BUDGET = 330  # words after the greeting and before the closing: with the address block, one page
 _STUDY = re.compile(r"\b([bm]\.\s?(sc|a|eng)|bsc|msc|bachelor|master|diplom|studium)", re.I)
 _MONTHS = {"en": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
                   "November", "December"),
@@ -50,6 +51,7 @@ TEXT = {
            "gap": "[Your own words: what you did there]",
            "lead_skills": "Your posting mentions {skills}. Here is the part of my background that shows this.",
            "lead": "Here is the part of my background that is closest to the role.",
+           "more_skills": "It also asks for {skills}.",
            "now": "{since}, I have worked as {role}{at}. In this role, ", "cur": "I currently work as {role}{at}. In this role, ",
            "then": "{when}, I worked as {role}{at}. In this role, ",
            "now_list": "{since}, I have worked as {role}{at}. In this role:",
@@ -67,6 +69,7 @@ TEXT = {
            "gap": "[Your own words (in German): what you did there]",
            "lead_skills": "Ihre Ausschreibung nennt {skills}. Dazu aus meinem Werdegang:",
            "lead": "Aus meinem Werdegang, soweit er für die Stelle wichtig ist:",
+           "more_skills": "Außerdem nennt sie {skills}.",
            "now_list": "{since} bin ich als {role}{at} tätig{tail}. Aus dieser Tätigkeit:",
            "cur_list": "Derzeit bin ich als {role}{at} tätig{tail}. Aus dieser Tätigkeit:",
            "then_list": "{when} war ich als {role}{at} tätig{tail}. Zu meinen Aufgaben gehörten unter anderem:",
@@ -83,6 +86,7 @@ TEXT.update({
     "fr": {"subject": "Candidature au poste de {title}", "reference": ", réf. {ref}", "hello": "Madame, Monsieur,",
            "apply": "Je candidate au poste de {title} chez {company}.", "lead_skills": "Votre annonce mentionne {skills}. "
            "Voici la partie de mon parcours qui s'y rapporte :", "lead": "Voici la partie de mon parcours la plus proche du poste :",
+           "more_skills": "Elle mentionne aussi {skills}.",
            "now_list": "{since}, je travaille comme {role}{at}. Dans ce poste :",
            "cur_list": "Actuellement, je travaille comme {role}{at}. Dans ce poste :",
            "then_list": "{when}, j'ai travaillé comme {role}{at}. Mes missions comprenaient :",
@@ -97,6 +101,7 @@ TEXT.update({
            "apply": "Me dirijo a ustedes para presentar mi candidatura al puesto de {title} en {company}.",
            "lead_skills": "Su oferta menciona {skills}. Esta es la parte de mi trayectoria que lo demuestra:",
            "lead": "Esta es la parte de mi trayectoria más cercana al puesto:",
+           "more_skills": "También menciona {skills}.",
            "now_list": "{since}, trabajo como {role}{at}. En este puesto:",
            "cur_list": "Actualmente trabajo como {role}{at}. En este puesto:",
            "then_list": "{when}, trabajé como {role}{at}. Mis funciones incluyeron:",
@@ -110,6 +115,7 @@ TEXT.update({
            "apply": "Venho candidatar-me à vaga de {title} em {company}.",
            "lead_skills": "O anúncio menciona {skills}. Segue a parte do meu percurso que o demonstra:",
            "lead": "Segue a parte do meu percurso mais próxima da vaga:",
+           "more_skills": "Também menciona {skills}.",
            "now_list": "{since}, trabalho como {role}{at}. Neste cargo:",
            "cur_list": "Atualmente, trabalho como {role}{at}. Neste cargo:",
            "then_list": "{when}, trabalhei como {role}{at}. As minhas funções incluíram:",
@@ -123,6 +129,7 @@ TEXT.update({
            "apply": "Mi candido per la posizione di {title} presso {company}.",
            "lead_skills": "Il vostro annuncio cita {skills}. Ecco la parte del mio percorso che lo dimostra:",
            "lead": "Ecco la parte del mio percorso più vicina alla posizione:",
+           "more_skills": "Cita anche {skills}.",
            "now_list": "{since} lavoro come {role}{at}. In questo ruolo:",
            "cur_list": "Attualmente lavoro come {role}{at}. In questo ruolo:",
            "then_list": "{when} ho lavorato come {role}{at}. Le mie attività comprendevano:",
@@ -136,6 +143,7 @@ TEXT.update({
            "apply": "Hierbij solliciteer ik naar de functie {title} bij {company}.",
            "lead_skills": "In uw vacature worden {skills} genoemd. Dit is het deel van mijn achtergrond dat dat laat zien:",
            "lead": "Dit is het deel van mijn achtergrond dat het dichtst bij de functie ligt:",
+           "more_skills": "Er worden ook {skills} genoemd.",
            "now_list": "{since} werk ik als {role}{at}. In deze functie:",
            "cur_list": "Op dit moment werk ik als {role}{at}. In deze functie:",
            "then_list": "{when} werkte ik als {role}{at}. Mijn taken omvatten:",
@@ -358,32 +366,247 @@ def _experience(entry, language, words):
     return [("body", written(bare))]
 
 
+# ---------------------------------------------------------------------------------------------------- the contact
+# A name is used in the salutation only when the posting itself names a contact person after a label. A first name never
+# tells the gender, so without a title in the posting the salutation uses the full name.
+_LABEL = (r"contact(?:\s+person)?|hiring\s+manager|recruiter|your\s+contact|ansprechpartner(?:in)?|ansprechperson|kontakt|"
+          r"ihr\s+kontakt|personne\s+à\s+contacter|contact\s+(?:rh|recrutement)|persona\s+de\s+contacto|contacto|"
+          r"pessoa\s+de\s+contacto|responsável|referente|persona\s+di\s+riferimento|contatto|contactpersoon")
+_TITLE = (r"mr|ms|mrs|miss|dr|herr|frau|monsieur|madame|mme|m|sr|sra|señor|señora|signor|signora|sig|sig\.ra|"
+          r"dhr|mevr|mevrouw|heer")
+_NAME = r"[^\W\d_][^\W\d_'’-]+(?:[ \t]+(?:van|von|de|der|den|da|di|del|le|la|el|al)?[ \t]*[^\W\d_][^\W\d_'’-]+){1,2}"
+_CONTACT = re.compile(rf"(?<!\w)(?:{_LABEL})[ \t]*[:\-–][ \t]*(?:({_TITLE})\.?[ \t]+)?({_NAME})", re.I)
+_NOT_A_NAME = frozenset("""team teams hr human resources people careers career recruiting recruitment recruiter hiring
+    department abteilung personalabteilung personal talent acquisition office service support info information
+    gmbh ltd inc llc mbh the our your please apply via online portal""".split())
+_GENDER_OF = {"mr": "m", "herr": "m", "monsieur": "m", "m": "m", "sr": "m", "señor": "m", "signor": "m", "sig": "m",
+              "dhr": "m", "heer": "m", "ms": "f", "mrs": "f", "miss": "f", "frau": "f", "madame": "f", "mme": "f",
+              "sra": "f", "señora": "f", "signora": "f", "sig.ra": "f", "mevr": "f", "mevrouw": "f", "dr": "dr"}
+_SALUTATION = {
+    "en": {"m": "Dear Mr {surname},", "f": "Dear Ms {surname},", "dr": "Dear Dr {surname},", "": "Dear {name},"},
+    "de": {"m": "Sehr geehrter Herr {surname},", "f": "Sehr geehrte Frau {surname},", "dr": "Guten Tag Dr. {surname},",
+           "": "Guten Tag {name},"},
+    "fr": {"m": "Monsieur {surname},", "f": "Madame {surname},", "dr": "Bonjour Dr {surname},", "": "Bonjour {name},"},
+    "es": {"m": "Estimado señor {surname}:", "f": "Estimada señora {surname}:", "dr": "Estimado/a Dr. {surname}:",
+           "": "Estimado/a {name}:"},
+    "pt": {"m": "Prezado Sr. {surname},", "f": "Prezada Sra. {surname},", "dr": "Prezado(a) Dr. {surname},",
+           "": "Prezado(a) {name},"},
+    "it": {"m": "Gentile Signor {surname},", "f": "Gentile Signora {surname},", "dr": "Gentile Dr. {surname},",
+           "": "Gentile {name},"},
+    "nl": {"m": "Geachte heer {surname},", "f": "Geachte mevrouw {surname},", "dr": "Geachte Dr. {surname},",
+           "": "Geachte {name},"},
+}
+
+
+def named_contact(description):
+    """-> (title as the posting wrote it, full name) of the contact person a posting names after an explicit label
+    ("Contact: Anna Meyer", "Ansprechpartnerin: Frau Anna Meyer"), else ("", "")."""
+    for found in _CONTACT.finditer(str(description or "")):
+        title, name = found.group(1) or "", re.sub(r"\s+", " ", found.group(2)).strip()
+        words = name.replace("-", " ").split()
+        # every part of a name starts with a capital letter (or is a particle); "Contact: our recruiting team" is no name
+        if (len(name) > 40 or any(w.casefold() in _NOT_A_NAME for w in words)
+                or any(not (w[0].isupper() or w.casefold() in ("van", "von", "de", "der", "den", "da", "di", "del", "le", "la", "el", "al"))
+                       for w in words)):
+            continue
+        return title.rstrip("."), name
+    return "", ""
+
+
+def salutation(language, title, name):
+    """The greeting to a named contact. With a title the posting printed: "Dear Ms Meyer,"; without one, the whole name."""
+    kind = _GENDER_OF.get(title.casefold().rstrip("."), "")
+    return _SALUTATION[language][kind].format(surname=name.split()[-1], name=name)
+
+
+# ------------------------------------------------------------------------------------------------ your motivation
+# Paragraphs you wrote yourself about why you want a kind of job, saved once and offered as an editable suggestion in
+# the marked place of a letter. Rolekeel never writes one for you, never edits one and never adds one to a letter without
+# the mark: the mark stays until you delete it for this application.
+MOTIVATION_FILE = "motivation.json"
+_EMPLOYER_TYPES = {
+    "startup": r"start-?up|scale-?up", "public sector": r"public sector|government|ministry|council|municipal|"
+    r"öffentlicher dienst|behörde|gemeinde|stadt\b|département|ministère|ayuntamiento|ministerio|prefeitura|comune|gemeente",
+    "hospital": r"hospital|clinic|klinik|krankenhaus|hôpital|clinique|hospital|ospedale|ziekenhuis|care home|pflege",
+    "university": r"universit|hochschule|college|école|escuela|universidade|università|hogeschool|institute|institut",
+    "school": r"\bschool|schule|gymnasium|grundschule|école|lycée|escuela|colegio|escola|scuola|liceo", "agency": r"agency|agentur|agence|agencia|agência|agenzia|bureau",
+    "ngo": r"\bngo\b|non-?profit|charity|foundation|stiftung|verein|association|asociación|fundación|ong\b",
+    "large company": r"\bgroup\b|corporation|\bag\b|\bplc\b|international|konzern|multinational",
+    "small business": r"family|familienunternehmen|small business|mittelstand|pme|pequeña empresa|studio|\bshop\b|boutique"}
+
+
+def _tags(text):
+    return [t for t in dict.fromkeys(re.sub(r"\s+", " ", t).strip().casefold() for t in re.split(r"[,;\n]", str(text or ""))) if t]
+
+
+def motivations(ws):
+    """-> your saved paragraphs: [{"id", "name", "text", "language", "tags"}], in the order you saved them."""
+    from . import storage
+    path = ws.root / MOTIVATION_FILE
+    if not path.is_file():
+        return []
+    try:
+        data = storage.read_json(path)
+    except (ValueError, OSError):
+        return []
+    rows = data.get("paragraphs") if isinstance(data, dict) else None
+    return [{"id": str(r["id"]), "name": str(r.get("name") or ""), "text": str(r["text"]), "language": str(r.get("language") or ""),
+             "tags": [str(t) for t in r.get("tags", [])]}
+            for r in rows or [] if isinstance(r, dict) and r.get("id") and str(r.get("text", "")).strip()]
+
+
+def save_motivation(ws, name, text, tags=(), language="", ident=""):
+    """Save (or, with `ident`, replace) one paragraph exactly as you wrote it. -> the saved list."""
+    from . import storage
+    from .schema import WorkspaceError
+    text = str(text or "").strip()
+    if not text:
+        raise WorkspaceError("Write the paragraph first: it is kept exactly as you write it.")
+    if len(text) > 3000:
+        raise WorkspaceError("A saved paragraph is at most 3000 characters: a letter has to fit on one page.")
+    language = str(language or "").strip().lower()
+    if language and language not in TEXT:
+        raise WorkspaceError("The language of a paragraph is one of: " + ", ".join(TEXT) + ", or empty.")
+    if isinstance(tags, str):
+        tags = _tags(tags)
+    rows = motivations(ws)
+    name = str(name or "").strip()[:80] or f"Paragraph {len(rows) + 1}"
+    if ident:
+        if not any(r["id"] == str(ident) for r in rows):
+            raise WorkspaceError("That paragraph is no longer saved.")
+        rows = [{**r, "name": name, "text": text, "language": language, "tags": _tags(", ".join(tags))}
+                if r["id"] == str(ident) else r for r in rows]
+    else:
+        used = {r["id"] for r in rows}
+        number = 1
+        while f"m{number}" in used:
+            number += 1
+        rows.append({"id": f"m{number}", "name": name, "text": text, "language": language, "tags": _tags(", ".join(tags))})
+    storage.write_json(ws.root / MOTIVATION_FILE, {"paragraphs": rows})
+    return rows
+
+
+def remove_motivation(ws, ident):
+    from . import storage
+    rows = [r for r in motivations(ws) if r["id"] != str(ident)]
+    storage.write_json(ws.root / MOTIVATION_FILE, {"paragraphs": rows})
+    return rows
+
+
+def motivation_route(ws, body):
+    """The one route of the screen: action "list" (default), "save" or "remove" -> {"paragraphs": [...]}."""
+    action = str(body.get("action") or "list")
+    if action == "save":
+        rows = save_motivation(ws, body.get("name"), body.get("text"), body.get("tags") or "", body.get("language") or "",
+                               body.get("paragraph") or "")
+    elif action == "remove":
+        rows = remove_motivation(ws, body.get("paragraph"))
+    else:
+        rows = motivations(ws)
+    return {"paragraphs": rows}
+
+
+def suggest(paragraphs, *, language, country_names, profession_words, employer_text):
+    """-> (the saved paragraph that fits this letter best or None, why). A paragraph in another language than the letter
+    is never offered (it would be a stray line in the document). Tags say what a paragraph is for: a profession or
+    job-title word, a country, a kind of employer. A paragraph without tags is general and fits weakly."""
+    best, best_score, why = None, 0.0, ""
+    text = " ".join(employer_text.split()).casefold()
+    kinds = {k for k, pattern in _EMPLOYER_TYPES.items() if re.search(pattern, text, re.I)}
+    from . import wording
+    for row in paragraphs:
+        said = row["language"] or wording.guess(row["text"])
+        if said and said != language:
+            continue
+        score, hits = 0.0, []
+        for tag in row["tags"]:
+            if tag in country_names:
+                score += 3; hits.append(tag)
+            elif tag in profession_words:
+                score += 3; hits.append(tag)
+            elif tag in kinds or (tag in _EMPLOYER_TYPES and re.search(_EMPLOYER_TYPES[tag], text, re.I)):
+                score += 2; hits.append(tag)
+            elif len(tag) > 3 and re.search(rf"(?<!\w){re.escape(tag)}(?!\w)", text):
+                score += 1; hits.append(tag)
+        if not row["tags"]:
+            score = 0.5
+        if score > best_score:
+            best, best_score = row, score
+            why = ("matches " + ", ".join(hits)) if hits else "saved without tags, so it is offered as a general one"
+    return best, why
+
+
+# ------------------------------------------------------------------------------------------- plain, factual wording
+# Phrases that inflate or fill ("passionate", "perfect fit"). They are looked for in lines you wrote and in a saved
+# paragraph, and only reported: your own words are never changed.
+CLICHES = {
+    "en": r"passionate|perfect fit|team player|hard-?working|results-?driven|dynamic|go-getter|self-starter|think outside|"
+          r"synerg|leverage|proven track record|highly motivated|thrilled|excited to|world-class|best-in-class",
+    "de": r"leidenschaftlich|perfekt(?:e[rn]?)? (?:passt|passend)|teamplayer|hochmotiviert|dynamisch|ergebnisorientiert|"
+          r"über den tellerrand|bestens geeignet|begeistert",
+    "fr": r"passionné|candidat idéal|esprit d'équipe|dynamique|orienté résultats|hautement motivé|ravi de",
+    "es": r"apasionad|candidato ideal|trabajo en equipo|dinámic|orientad[oa] a resultados|altamente motivad|encantad[oa] de",
+    "pt": r"apaixonad|candidato ideal|trabalho em equipa|trabalho em equipe|dinâmic|orientad[oa] para resultados|altamente motivad",
+    "it": r"appassionat|candidato ideale|gioco di squadra|dinamic|orientat[oa] ai risultati|altamente motivat",
+    "nl": r"gepassioneerd|perfecte match|teamplayer|dynamisch|resultaatgericht|zeer gemotiveerd|enthousiast om"}
+
+
+def inflated(text, language):
+    """The cliché or inflating phrases a text contains."""
+    return sorted({m.group(0).casefold() for m in re.finditer(CLICHES.get(language, CLICHES["en"]), str(text), re.I)})
+
+
+def word_count(blocks):
+    return sum(len(text.split()) for kind, text in blocks if kind in ("body", "bullet"))
+
+
+def _as_posted(names, text):
+    """A skill in the posting's own spelling ("PostgreSQL" as the posting writes it), else as the quoted lines spell it."""
+    return _as_written(names, text)
+
+
+def _order_skills(found, required):
+    return sorted(found, key=lambda k: (k not in required, k.casefold()))
+
+
+def suggestion_mark(language, name):
+    """The marked place when a saved paragraph is offered: it still blocks approval until you delete the mark."""
+    base = blank(language)[:-1]
+    label = str(name or "").replace("]", ")").replace('"', "'")
+    return (f'{base}. Suggested from your saved paragraph "{label}": edit the paragraph below for this employer, '
+            "then delete this mark to confirm it for this application]")
+
+
 def compose(language, *, title, company, place, reference, date_line, experience, education, extras, tongues,
-            vocabulary, asked, overrides=None):
+            vocabulary, asked, overrides=None, contact=("", ""), motivation=None, education_first=False,
+            required=frozenset(), posting_text=""):
     """-> (the letter's blocks after the sender, the posting's skills that the quoted lines name).
 
-    Everything about the person arrives already worded for `language`: see cvgen.letter."""
+    Everything about the person arrives already worded for `language`: see cvgen.letter. The letter is an opening, up to
+    two paragraphs of what fits the posting (each introduced by what the posting asks for, in its own words, only when
+    a quoted line shows it), your studies (first, when work experience is short) and a closing. `motivation` is a saved
+    paragraph of yours offered after the mark, or None."""
     words = {**TEXT[language], **(overrides or {})}
-    quoted = " . ".join(line for entry in experience for line in entry["lines"])
-    shown = sorted(set(skills.mentioned(quoted, vocabulary)) & asked, key=str.casefold)
-    labels = [_as_written(vocabulary[k], quoted) or k for k in shown]
+    shown, bridged = [], set()
     if language == "fr" and re.match(r"[AEIOUHÀÂÉÈÊÎÔÛ]", title):  # "au poste d'Adjointe", not "de Adjointe"
         words = {k: v.replace("de {title}", "d'{title}") for k, v in words.items()}
     subject = words["subject"].format(title=title) + (words["reference"].format(ref=reference) if reference else "")
+    hello = salutation(language, *contact) if contact[1] else words["hello"]
+    if contact[1] and words["bye"] == "Yours faithfully,":  # "Dear Ms Berg" is closed with "Yours sincerely"
+        words["bye"] = "Yours sincerely,"
     blocks = [("dateline", date_line), ("recipient", company)]
     if place:
         blocks.append(("recipient", place))
-    blocks += [("subject", subject), ("body", words["hello"]),
+    blocks += [("subject", subject), ("body", hello),
                # German: "bei" only before a name with a legal form; any other would need an article
                ("body", words["apply"].format(title=title, company=company,
-                                              at=f" bei {company}" if _FIRM.search(company) else "")), ("body", words["blank"])]
-    if experience:
-        blocks.append(("body", words["lead_skills"].format(skills=listing(labels, language))
-                       if labels else words["lead"]))
-        for entry in experience:
-            blocks += _experience(entry, language, words)
-    paragraph = []
-    if education:
+                                              at=f" bei {company}" if _FIRM.search(company) else ""))]
+    if motivation:
+        blocks += [("body", suggestion_mark(language, motivation["name"])), ("body", motivation["text"])]
+    else:
+        blocks.append(("body", words["blank"]))
+
+    def study_blocks(lines):
         key = "studying" if education["ongoing"] and education["start"] else "studied"
         name = ", ".join(x for x in (education["name"], education["organisation"]) if x)
         started = education["start"]
@@ -395,7 +618,26 @@ def compose(language, *, title, company, place, reference, date_line, experience
         if language == "de" and education["name"].startswith(("Ausbildung", "Studium")):  # not twice
             sentence = re.sub(r"^(Meine?|Mein) (laufende[s]? )?(Ausbildung|Studium): ",
                               "Laufend: " if key == "studying" else "Abgeschlossen: ", sentence)
-        paragraph.append(sentence)
+        return [("body", sentence), *(("bullet", line.strip().rstrip(".")) for line in lines)]
+
+    if education and education_first:  # a student or career changer: studies, placements and projects lead
+        blocks += study_blocks(education.get("lines", []))
+    if experience:
+        for number, entry in enumerate(experience):
+            own = set(skills.mentioned(" . ".join(entry["lines"]), vocabulary)) & asked
+            new = _order_skills(own - bridged, required)
+            labels = [_as_posted(vocabulary[k], posting_text) or _as_written(vocabulary[k], " . ".join(entry["lines"])) or k
+                      for k in new]
+            if not bridged and not number:
+                blocks.append(("body", words["lead_skills"].format(skills=listing(labels, language)) if labels else words["lead"]))
+            elif labels:
+                blocks.append(("body", words["more_skills"].format(skills=listing(labels, language))))
+            bridged |= set(new)
+            shown += new
+            blocks += _experience(entry, language, words)
+    paragraph = []
+    if education and not education_first:
+        paragraph += [text for kind, text in study_blocks([]) if kind == "body"]
     if extras:
         paragraph.append(words["also"].format(items=listing(extras, language)))
     if tongues:

@@ -1473,6 +1473,37 @@ function forgetDrafts(id) {
   for (const kind of ["cv", "letter"]) state.drafts.delete(kind + ":" + id);
 }
 
+/* Paragraphs you wrote yourself about why you want a kind of job. A letter offers the best fit as a suggestion in its
+   marked place; it stays marked until you delete the mark for that application. Nothing here is written for you. */
+function motivationPanel() {
+  const host = el("div");
+  const draw = (rows) => {
+    state.motivation = rows;
+    const name = input({ "aria-label": "Name of the paragraph", placeholder: "Name, for example: Hospital work", maxlength: "80" });
+    const tags = input({ "aria-label": "Tags", placeholder: "Tags: profession, country, kind of employer (hospital, school, startup, public sector ...)" });
+    const language = select(DOCUMENT_LANGUAGES, "en", { "aria-label": "Language of the paragraph" });
+    const text = el("textarea", { rows: "4", maxlength: "3000", required: true, "aria-label": "Your paragraph",
+      placeholder: "Why this kind of job and employer, in your own words and your own language" });
+    host.replaceChildren(
+      rows.length ? list(rows.map((r) => el("span", null, el("strong", { text: r.name }),
+        " (" + (DOCUMENT_LANGUAGES.find((l) => l[0] === r.language)?.[1] || "any language") + (r.tags.length ? "; " + r.tags.join(", ") : "; no tags: a general one") + "): "
+        + (r.text.length > 140 ? r.text.slice(0, 140) + "..." : r.text) + " ",
+        actionButton("Remove", async () => {
+          if (!await ask("Remove the paragraph \"" + r.name + "\"? It cannot be brought back.")) return;
+          draw((await api("/api/motivation", { action: "remove", paragraph: r.id })).paragraphs);
+        }, { "aria-label": "Remove the paragraph " + r.name }, "Removing")))) : muted("Nothing saved yet."),
+      form("Save the paragraph", async () => {
+        draw((await api("/api/motivation", { action: "save", name: name.value, tags: text.value ? tags.value : "", language: language.value, text: text.value })).paragraphs);
+        message("Saved. A letter offers it when its tags fit the job.");
+      }, el("div", { class: "fields" }, field("Name", name), field("Tags", tags, "Separate with commas. A paragraph with no tags is offered only as a general one."),
+        field("Language", language, "A letter offers only paragraphs in its own language."), field("Paragraph", text))));
+  };
+  const box = el("details", null, el("summary", { text: "Your saved motivation paragraphs" }),
+    muted("A letter cannot say why you want this job: only you can. Save paragraphs once; the best fit is offered, unchanged, in the marked place of a letter, and the letter still needs your decision for each application."), host);
+  box.addEventListener("toggle", async () => { if (box.open && !host.childElementCount) draw(state.motivation || (await api("/api/motivation", { action: "list" })).paragraphs); });
+  return box;
+}
+
 function draftCard(id, files, problems) {
   const has = (name) => files.includes("documents/" + id + "/" + name);
   const key = (kind) => kind + ":" + id;
@@ -1545,7 +1576,8 @@ function draftCard(id, files, problems) {
       make("letter", "a cover letter", "cover-letter-draft.docx", "/api/vacancy/letter"),
       has("cv-draft.docx") || has("cover-letter-draft.docx") ? folderButton(id) : null),
     problems.some((p) => p.includes("cover-letter-draft.docx") && p.includes("[Your own words"))
-      ? muted("The cover letter has marked places for your own words. Fill them in Word, save, then press \"Check the documents again\".") : null,
+      ? muted("The cover letter has marked places for your own words. Fill them in Word, save, then press \"Check the documents again\". A suggestion from your saved paragraphs stays marked until you delete the mark.") : null,
+    motivationPanel(),
     has("cv-draft.docx") ? shown(state.drafts.get(key("cv"))) : null,
     has("cover-letter-draft.docx") ? shown(state.drafts.get(key("letter"))) : null);
 }
