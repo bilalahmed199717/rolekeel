@@ -63,13 +63,19 @@ reviewed or in force. No private repository is planned. Clause numbers below mea
     self-employment before any commercial licensing; trade mark search for "Rolekeel"; GitHub's terms on what others may
     do with a public repository (D.6 read for the CLA, the rest not read); job source terms, see `docs/SOURCES.md` (Arbeitnow is still open).
 
-## C. Owner decisions (not legal questions first)
+## C. Owner decisions (made 2026-12-12)
 
-- Free sharing of unchanged copies and of changed versions (PolyForm default, clause 5; the earlier custom draft allowed
-  only private changes): keep?
-- May a person help a friend or relative without payment? May universities or non-profit career services use it?
-- Include or exclude the PolyForm "Noncommercial Organizations" permission?
-- Is searching for one's own freelance work included (draft: yes, clause 3)?
+- Unpaid help for a friend or relative: allowed (draft clause 3.3).
+- Sharing of changed versions and non-commercial community improvements: allowed, as in PolyForm (clause 5).
+- Institutional recruitment, placement and career services (schools, universities, public bodies, charities too),
+  resale, paid hosting and other commercial exploitation: separate written permission (clause 4). Whether that can be
+  enforced against a body PolyForm names in "Noncommercial Organizations" is a question for a lawyer (clause 2.2).
+- Searching for one's own freelance work is included (clause 3.1).
+- Postal address: not published. The draft names the project's GitHub pages as the contact for notices. Section 5 DDG
+  (read 2026-12-12 at gesetze-im-internet.de) requires name, address and e-mail for "geschaeftsmaessige, in der Regel
+  gegen Entgelt angebotene digitale Dienste". Interpretation, not advice: a free, non-commercial project page is
+  probably outside it, but a landing page, downloads site or any offer of commercial licences probably is inside it,
+  and then a postal address and e-mail are required. Decide before such a page goes up.
 
 ## Existing models compared
 

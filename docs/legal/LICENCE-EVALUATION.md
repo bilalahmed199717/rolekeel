@@ -119,7 +119,9 @@ exists; GitHub D.3-D.6 as paraphrased.
 terms can validly narrow the organisations clause and override PolyForm on conflict; effect of GitHub D.5 outside GitHub;
 that existing MIT forks stay MIT; that standard-terms law makes the liability clause the weak spot.
 
-**Open for the owner or a lawyer (not decided here):**
+**Owner decisions 2026-12-12:** items 1 and 3 yes (friends and relatives; changed versions may be shared), item 2 no (institutional services need permission), address not published (see `OPEN_QUESTIONS.md` C). Remaining open for a lawyer: whether this holds against the PolyForm organisations clause.
+
+**Open for the owner or a lawyer:**
 1. May a person help a friend or relative free of charge? (draft: no, written permission; section 4.1 alternative marked.)
 2. May universities or non-profit career services use it for their clients free of charge? (draft: no.)
 3. Allow free sharing of **changed** versions (PolyForm default, draft follows it) or only private changes?

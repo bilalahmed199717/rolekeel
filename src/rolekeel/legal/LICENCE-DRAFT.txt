@@ -10,7 +10,9 @@ withdraws or narrows the MIT Licence described in section 1. Rolekeel after that
 Required Notice: Copyright (c) 2026 Bilal Ahmed Khanzada (https://github.com/bilalahmed199717/rolekeel)
 
 In short (the numbered sections and the PolyForm text decide, not this summary)
-  - Free for you, a person, for your own job search and career, including earning a salary from the job you find.
+  - Free for you, a person, for your own job search and career, including earning a salary from the job you find,
+    and for unpaid help you give a friend or relative with theirs.
+  - Free to improve, change and share (changed versions marked as such) for these purposes.
   - Not for running a recruitment, staffing, placement or paid coaching service, for selling, renting or hosting it
     for others, or for re-branding it, without written permission. Commercial licences stay available from the owner.
   - Source-available: you can read it. It is not "open source" in the sense of the Open Source Definition.
@@ -28,8 +30,9 @@ In short (the numbered sections and the PolyForm text decide, not this summary)
 2. What applies
 2.1 The Licensed Material is offered under the PolyForm Noncommercial License 1.0.0 (file
     POLYFORM-NONCOMMERCIAL-1.0.0.txt, unchanged, also at https://polyformproject.org/licenses/noncommercial/1.0.0)
-    together with these Additional Terms. "Licensor" in the PolyForm text is Bilal Ahmed Khanzada [TO ADD: postal
-    address and contact e-mail for legal notices].
+    together with these Additional Terms. "Licensor" in the PolyForm text is Bilal Ahmed Khanzada 
+    (contact for notices under this licence: the issue and private-reporting pages of the project at
+    https://github.com/bilalahmed199717/rolekeel; a postal address is added only if the law requires one).
 2.2 If the PolyForm text and these Additional Terms differ, these Additional Terms apply. They only clarify, narrow
     or add; they never take away a right that statute gives you.
 2.3 The PolyForm text is not changed. The name "PolyForm" is used only to identify that text.
@@ -39,31 +42,34 @@ In short (the numbered sections and the PolyForm text decide, not this summary)
     permitted purpose. That includes looking for employment, self-employment or freelance work for yourself.
 3.2 It is not made commercial because you hope for, or later earn, a salary, fees or other income from a position or
     work you obtain this way.
-3.3 It stays permitted on a computer or in time for which your employer pays you, as far as your employer allows it
+3.3 Helping a friend or relative with their own job search or career, without payment or any other advantage for
+    you, is a permitted purpose too.
+3.4 It stays permitted on a computer or in time for which your employer pays you, as far as your employer allows it
     and the use concerns your own career.
 
 4. What is not a permitted purpose (written permission from the Licensor is needed)
 Whether or not money is paid, and whether or not the user is a charity, school, public body or other organisation
 named in the PolyForm section "Noncommercial Organizations", you may not:
-4.1 use the Licensed Material to find, assess, place or advise candidates, clients or other people, in particular as a
-    recruitment or staffing agency, a job placement or career service, or a coaching service;
+4.1 use the Licensed Material on behalf of an organisation or as a service to find, assess, place or advise
+    candidates, clients or other people, in particular as a recruitment or staffing agency, a job placement or career
+    service (of a school, university, public body, charity or any other institution too), or a coaching service. Section
+    3.3 (unpaid help for a friend or relative) is not such a service;
 4.2 sell, rent, lease or sublicense it, or distribute it, or a changed version, for payment or as part of a product or
     service for which anything is charged;
 4.3 offer it to others as a hosted or managed service, or let others use your installation, for payment or as part of
     a commercial offer;
 4.4 offer it, or something built from it, under another name or brand (white-labelling), or use "Rolekeel" in a way
     that suggests that the work is the official version or is endorsed by the Licensor.
-[OWNER DECISION on 4.1: this draft excludes every use for other people, free of charge too. The alternative is to
-allow free help for a friend or relative, and free career services of non-profit organisations. See
-docs/legal/LICENCE-EVALUATION.md.]
+[Owner decision 2026-12-12: unpaid help for friends and relatives is allowed (3.3); institutional recruitment,
+placement and career services, resale, paid hosting and other commercial exploitation need separate written permission.]
 
 5. Copies and changed versions
 5.1 The PolyForm sections "Distribution License" and "Changes and New Works License" apply, within section 4 above.
     Anyone who passes on a copy must pass on the PolyForm text (or its URL), the "Required Notice" line above and
     this file.
 5.2 A changed version must be plainly marked as changed and must not be presented as the official Rolekeel.
-[OWNER DECISION on 5: this follows PolyForm (free sharing of copies and of changes for permitted purposes). The
-earlier custom draft allowed only private changes and no redistribution of changed versions.]
+[Owner decision 2026-12-12: non-commercial community improvements and sharing of changed versions are allowed, as in
+PolyForm, within section 4.]
 
 6. Commercial licences and transfer
 6.1 The Licensor may grant other licences, including commercial and exclusive ones, or transfer his rights (the PolyForm
