@@ -6,6 +6,7 @@ stays as it was. A restore always goes into a new folder.
 import csv
 import hashlib
 import io
+import json
 import os
 import shutil
 import sys
@@ -13,7 +14,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from . import cache, sandbox, settings, storage, tracker
+from . import cache, sandbox, settings, storage, tracker, upgrade
 from .schema import WorkspaceError
 from .workspace import Workspace, source_checkout_above
 
@@ -105,6 +106,18 @@ def _refuse_override():
                              "Remove it, start Rolekeel again, and then change the folder.")
 
 
+class _Hashing:
+    """A file being read, whose bytes are also fed to a hash."""
+
+    def __init__(self, handle, digest):
+        self.handle, self.digest = handle, digest
+
+    def read(self, size=-1):
+        block = self.handle.read(size)
+        self.digest.update(block)
+        return block
+
+
 def _undo(files, folders):
     """Take away what a failed move or restore created, and nothing else, so that it can be tried again."""
     for path in reversed(files):
@@ -127,7 +140,8 @@ def preview(ws, text):
     """What choosing this folder would do. Changes nothing."""
     _refuse_override()
     target = check_folder(text, ws.root)
-    existing = _check_writable(target)
+    # data of an earlier version is not written to, not even a test file, before the checked copy of it
+    existing = _check_writable(target) if not (is_workspace(target) and upgrade.needs_upgrade(target)) else target
     try:
         os.listdir(ws.root)
         files = list(_files(ws.root))
@@ -188,8 +202,10 @@ def switch(ws, text):
 def start_at(text):
     """The installer's choice: use the data that is there, or create an empty data folder."""
     path = check_folder(text)
-    _check_writable(path)
-    ws = Workspace.open(path) if is_workspace(path) else Workspace.create(path)
+    if not (is_workspace(path) and upgrade.needs_upgrade(path)):
+        _check_writable(path)  # data of an earlier version is not written to, not even a test file, before its copy
+    # data of an earlier version is only named here; the first start of the program takes it over, after asking
+    ws = Workspace.open(path, upgrade_old=False) if is_workspace(path) else Workspace.create(path)
     settings.save(workspace=ws.root)
     return ws
 
@@ -271,16 +287,30 @@ def restore(archive_path, destination, current=None):
                 if name.startswith(("/", "\\")) or ".." in parts or ":" in name:
                     raise WorkspaceError("The backup holds an unsafe file name and was not restored.")
             _make(target, folders)
+            try:  # a backup that lists a hash for every file is checked against it
+                wanted = json.loads(archive.read(_MANIFEST).decode("utf-8")).get("sha256") or {}
+            except ValueError:
+                wanted = {}
             for entry in entries:
-                if entry.filename == _MANIFEST or entry.is_dir():
+                if entry.filename == _MANIFEST:
+                    continue
+                if entry.is_dir():
+                    _make(target / entry.filename.rstrip("/"), folders)  # an empty folder belongs to the layout
                     continue
                 out = target / entry.filename
                 _make(out.parent, folders)
                 files.append(out)
+                digest = hashlib.sha256()
                 with archive.open(entry) as source, open(out, "xb") as sink:
-                    shutil.copyfileobj(source, sink)
-    except (OSError, ValueError, zipfile.BadZipFile) as error:
+                    shutil.copyfileobj(_Hashing(source, digest), sink)
+                if entry.filename in wanted and wanted[entry.filename] != digest.hexdigest():
+                    raise WorkspaceError(f"{entry.filename} in the backup is damaged. Nothing was restored.")
+            if wanted and set(wanted) - set(names):
+                raise WorkspaceError("The backup is missing files it lists. Nothing was restored.")
+    except (OSError, ValueError, zipfile.BadZipFile, WorkspaceError) as error:
         _undo(files, folders)
+        if isinstance(error, WorkspaceError) and not isinstance(error, OSError):
+            raise
         raise WorkspaceError(f"The backup could not be restored: {error}")
     for name in ("vacancies", "documents", "assessments", "prompts"):
         (target / name).mkdir(exist_ok=True)

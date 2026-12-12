@@ -10,7 +10,7 @@ import tomllib
 from importlib import resources
 from pathlib import Path
 
-from . import authorisation, facts, sandbox, settings, storage
+from . import authorisation, facts, sandbox, settings, storage, upgrade
 from .schema import WorkspaceError, check_profile, check_vacancy
 
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
@@ -75,11 +75,15 @@ class Workspace:
 
     # ------------------------------------------------------------------------------------------------ lifecycle
     @classmethod
-    def open(cls, explicit=None):
+    def open(cls, explicit=None, upgrade_old=True):
+        """`upgrade_old`: a folder written by an earlier version is first copied (checked) and stamped, whatever starts
+        Rolekeel (window, browser start, command line, daily run). The window does it earlier, with a question."""
         ws = cls(default_path(explicit))
         refuse_inside_source(ws.root)
         if not ws.marker_path.is_file():
             raise WorkspaceError("No workspace found. Create one with: rolekeel init  (or try: rolekeel demo)")
+        if upgrade_old:
+            upgrade.take_over(ws.root)
         return ws
 
     @classmethod
@@ -102,7 +106,7 @@ class Workspace:
             _copy_resources(demo_resource("vacancies"), ws.vacancies)
             _copy_resources(demo_resource("documents"), ws.documents)
         storage.write_json(ws.tracker_path, records)
-        storage.write_json(ws.marker_path, {"schema": 1, "demo": bool(demo)})
+        storage.write_json(ws.marker_path, {"schema": 1, "demo": bool(demo), "format": upgrade.FORMAT})
         return ws
 
     # ------------------------------------------------------------------------------------------------ reading

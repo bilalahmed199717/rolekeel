@@ -478,7 +478,7 @@ function heading(title, ...extra) {
 
 function chrome(overview) {
   $("who").textContent = (overview.profile_filled ? overview.name : "Profile not filled in") + " · version " + overview.version;
-  const notes = [];
+  const notes = [...(overview.notices || [])]; // what happened to data of an earlier version
   if (overview.demo) notes.push("Demo workspace: the person and the vacancies are fictional.");
   if (overview.fictional) notes.push("The profile still describes the fictional demo person. Replace it with your own facts.");
   const damaged = overview.damaged || [];

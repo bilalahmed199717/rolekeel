@@ -30,7 +30,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
-; the DRAFT Rolekeel Community Licence 0.3-draft (one text), marked not legally reviewed and not in force:
+; the DRAFT Rolekeel Community Licence 0.4-draft (one text), marked not legally reviewed and not in force:
 ; not for publication in this state
 LicenseFile={#Source}\licences\Rolekeel.txt
 UninstallDisplayName={#AppName}
@@ -51,6 +51,10 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"
 Type: filesandordirs; Name: "{app}\_internal"
 ; an earlier installation made by the script-based package: only when its marker file is there
 Type: filesandordirs; Name: "{app}\runtime"; Check: OldScriptInstall
+; its shortcuts point into the runtime folder removed here; they are made again below (the desktop one if chosen), so
+; that there is exactly one of each. The names are the ones the old package used, which is the app's own name.
+Type: files; Name: "{userprograms}\{#AppName}.lnk"; Check: OldScriptInstall
+Type: files; Name: "{userdesktop}\{#AppName}.lnk"; Check: OldScriptInstall
 Type: files; Name: "{app}\setup_rolekeel.py"; Check: OldScriptInstall
 Type: files; Name: "{app}\Uninstall Rolekeel.cmd"; Check: OldScriptInstall
 Type: files; Name: "{app}\READ ME FIRST.txt"; Check: OldScriptInstall
