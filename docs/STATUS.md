@@ -1,0 +1,42 @@
+# Status
+
+## Licence status
+
+Rolekeel v0.1.0 and the public branch dev/v0.2.0 up to commit 8e7b8e3 are published under the MIT Licence and stay so. Later work on v0.2.0 is not published; when it is, it is intended to be source-available for free personal use with commercial and organisational use needing permission; no licence for that later work has been granted yet and the terms are still being settled.
+
+## What v0.1.0 is
+
+The first public version: a command-line script package (Python 3.11 or newer) released under the MIT Licence. It screens vacancies against facts you have verified, detects duplicates, checks text documents, records a human approval bound to the exact package, and keeps a local tracker. It never submits an application or sends a message. See the [README](../README.md) and [CHANGELOG](../CHANGELOG.md).
+
+## What v0.2.0rc1 is
+
+Release candidate 0.2.0rc1 is the standalone Windows desktop app, with its feature scope frozen: from here only blocking
+defects are fixed, and everything else waits for 0.2.1 or later. It has a window and an installer (Python is included), a
+choice of where your data lives with backup and restore, a checked upgrade from v0.1 with a way back, a setup for any country
+and profession, job sources shown with their terms, a shortlist with reasons, CV and cover-letter drafting from your recorded
+facts, a record of applications and outcomes, and optional AI advice that is off by default. It sends nothing and an approval
+counts only for exactly the package you reviewed.
+
+**Supported platform:** Windows 10 and 11, 64-bit. Linux and macOS: the command-line version only, tested by continuous
+integration but not used interactively.
+
+**Where to get it:** the installer and its SHA-256 checksum are attached to the release page once the licence decision
+below is made. Until then the v0.2.0 source is not published; v0.1.0 stays available and stays MIT.
+
+The screenshots in [docs/screenshots](screenshots/README.md) show the release candidate on fictional data.
+
+## How it has been tested
+
+Tested by the author, with fictional data, in sandboxed folders on Windows 11: the automated test suite, installing over a v0.1 data folder and upgrading in place, the packaged app's demo workflow, several display scalings, keyboard-only use, starting offline, damaged backups, rolling back to the previous version, leaving the app open for a while, forced low-memory runs (the data files stayed byte for byte unchanged), and checking that closing or killing the app leaves no background process behind. All of this was done on fictional replicas, never on anyone's real data. Test counts are not quoted here because they change with every commit.
+
+## What has not been tested
+
+- a clean Windows 10 machine;
+- a machine without the Microsoft WebView2 runtime (a broken runtime was only simulated; the app then opens the page in the default browser);
+- how Windows SmartScreen and Defender treat the installer (it is unsigned);
+- slow disks, and the very lowest memory limits, where the window engine cannot start and the browser is used instead;
+- the Windows scheduled task the app can create;
+- native file dialogs at high display scaling (page scaling of 125% and 150% was checked);
+- the rollback confirmation in a live window (it is covered by automated tests).
+
+Results the program gives are indicative. See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), [ROADMAP.md](ROADMAP.md) and [FEEDBACK.md](FEEDBACK.md).

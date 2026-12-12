@@ -1,37 +1,22 @@
 name: Feature request
-description: Propose a change or an addition before you write code.
-labels: ["enhancement", "needs-triage"]
+description: Say what would help a job seeker. Pull requests are not being accepted for now (see CONTRIBUTING.md).
+labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Rolekeel keeps its safeguards deterministic and never submits an application or sends a message on a person's
-        behalf (CONTRIBUTING.md, rule 4). Proposals that change that will not be accepted. A feature that needs a new
-        runtime dependency needs an issue like this one first.
+        Rolekeel never submits an application or sends a message on a person's behalf. Proposals that change that will not
+        be accepted. Use fictional data only.
   - type: textarea
     id: problem
     attributes:
-      label: What problem does a job seeker have today?
+      label: What problem does a job seeker have today? In which country and profession?
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
       label: What would you change?
-    validations:
-      required: true
-  - type: textarea
-    id: alternatives
-    attributes:
-      label: Alternatives, including doing nothing
-  - type: dropdown
-    id: help
-    attributes:
-      label: Would you write it?
-      options:
-        - "Yes, if the idea is accepted"
-        - "Not sure"
-        - "No, I am only suggesting it"
     validations:
       required: true
   - type: checkboxes

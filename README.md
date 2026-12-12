@@ -1,61 +1,80 @@
 ![Rolekeel: Your AI. Your Career. Your Control.](assets/banner.png)
 
-**Rolekeel is a configurable, privacy-first, provider-independent employment toolkit.** You set up your own country
-and situation, and it helps you apply carefully: it screens vacancies against facts you have verified, remembers what you
-already applied to through it, checks your documents and keeps the record. It works without AI; a model's advice is
-optional (see [Compatibility](#compatibility) for what has been tested). It never applies for you.
+**Rolekeel is a free Windows desktop app for managing your own job search.** It finds vacancies from public job sources you
+choose, compares each one with facts you have confirmed about yourself, shows what is still open to you and why, prepares
+your CV and tracks every application. It works fully without AI and without an account. It never applies for you: you read,
+approve and send every application yourself.
 
-> Rolekeel can be configured for candidates in different countries. It does **not** cover every country's job
-> boards, and it does **not** decide whether you are legally eligible to work anywhere.
+> **Release candidate 0.2.0rc1.** This page describes the Windows app. Rolekeel can be set up for people in any country, but
+> it does **not** cover every country's job boards and it does **not** decide whether you are legally allowed to work
+> anywhere. The command-line version 0.1.0 is still available below.
 
-## The problem
+<p align="center"><img src="docs/screenshots/01-today-shortlist.png" alt="Rolekeel's Today screen with a shortlist of vacancies, on fictional data" width="860"></p>
 
-Applying well means repeating careful steps: Is this vacancy new to me? Do I actually meet the language and permit
-requirements? Does my CV say only true things, with the right phone number? Did I already send this one? AI
-assistants help with the writing but forget the history, guess facts, and are happy to "just submit it".
+## Download and install (Windows 10 or 11, 64-bit)
 
-## The approach
+1. Open the **[Releases](https://github.com/bilalahmed199717/rolekeel/releases)** page and download `Rolekeel-Setup-0.2.0rc1.exe`
+   and its `.sha256` file.
+2. Check the download: in PowerShell run `Get-FileHash .\Rolekeel-Setup-0.2.0rc1.exe -Algorithm SHA256` and compare the result
+   with the `.sha256` file.
+3. Run the installer. **It is not code signed**, so Windows SmartScreen will warn ("More info", then "Run anyway"). You choose
+   two folders: one for the program and a separate one for your data. No administrator rights are needed and Python is included.
+4. Updating or removing the program never touches your data folder. Inside the app, **Your data** backs up, moves and restores it.
 
-- **Your situation, your configuration.** Where you live, where you may work, where you need sponsorship, remote
-  restrictions, languages, salary and exclusions are settings, not built-in assumptions.
-- **Rules decide, models advise.** Eligibility, duplicates, checks and approval are plain code.
-- **Your data is stored locally** by default, in a folder outside the repository. A remote AI model receives
-  selected information only if you enable it.
-- **You approve the exact package** and you submit it yourself. The approval counts only for exactly that content: change a
-  file and you must approve again.
-- **Unknown is not yes.** Unclear requirements go to you; unreadable history is never "new".
+The window uses Microsoft Edge WebView2, which Windows 11 includes. Without it Rolekeel opens in your browser instead.
+Linux and macOS are not supported by the installer; the command-line version runs there (see below).
 
-## The app (development branch, not released yet)
+## What it does
 
-A window with light and dark themes for the daily work: setup, job sources, shortlist, vacancies, application review
-and approval, tracking, statistics, skill gaps, CV drafts and the daily schedule. No terminal or file editing is needed.
-It runs on your computer only, and it has no way to send an application.
+- **Set-up for you, not for one country.** Where you live, where you may work, languages, permits, remote restrictions,
+  salary and exclusions are settings. Nothing about any country or person is built in.
+- **Job sources you choose.** Employer career pages (Greenhouse, Lever, Ashby, Personio, Recruitee, Workable), public job
+  boards and feeds (Jobicy, Himalayas, Remotive, Remote OK, JobTech, Teaching Vacancies, RSS) and Arbeitnow, which stays off
+  until you accept its terms. Find an employer's own job page by name, or paste a posting copied from LinkedIn, Indeed or any
+  site that does not allow automated reading; Rolekeel never fetches those.
+- **A shortlist with reasons.** Vacancies are screened against your confirmed facts and ordered by professional relevance and
+  your career stage. Each shows what fits, what to weigh and the few things only you can answer once. Career roles and
+  immediate-income jobs (student or side jobs) can sit in separate lanes.
+- **Duplicates and history.** It knows what you applied to before, separates "same vacancy" from "same employer", and imports
+  your past applications.
+- **Documents.** CV drafts built only from your recorded facts, cover-letter skeletons, document checks and skill gaps.
+- **Approval you control.** The exact package is approved by you and only that package; you send it yourself.
+- **Source health.** See which sources work, are quiet or fail, and read many sources faster without asking any one site more
+  than one thing at a time.
+- **Safe upgrades.** A checked backup before any data upgrade and a rollback to the previous version.
+- **No AI required.** Optional AI advice (local models or your own provider) is off by default.
 
-**Windows desktop app.** An installer (`Rolekeel-Setup-<version>.exe`) puts Rolekeel in its own window with its own
-icon. Python is included, no administrator rights are needed, and you choose two folders: one for the program and a
-separate one for your data. Updating or removing the program leaves your data alone. Inside the app, **Your data** moves
-that folder (copy, check, switch; the old one is kept), backs it up, restores it and exports your application history.
-No ready-made download is published yet and nothing is code signed, so Windows warns before first use.
+## Privacy and where your data lives
 
-```bash
-python -m pip install pywebview pyinstaller pillow pypdf phonenumbers   # build tools, in a virtual environment
-python scripts/build_desktop.py                                         # the installer needs Inno Setup 6 or newer
-```
+Your data stays in the folder you chose, on your computer. There is no account, no telemetry and no licence key. The app
+listens on your computer only. It contacts only the public job sources you added and, when you press a button, the address
+of a posting you gave it. Nothing about you is sent to an AI service unless you switch one on. Rolekeel has no code that
+sends an application or a message. Details: [SECURITY.md](SECURITY.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-The window uses Microsoft Edge WebView2, which Windows 11 includes; without it Rolekeel opens in a browser window.
+## Known limitations
 
-**With Python already installed:**
+- **Read every posting.** Screening misses requirements; many results are marked for review, because the rules leave what
+  they cannot decide to you. Wording rules exist for English and German; other languages are flagged for you to read.
+- **Job coverage is yours to build.** Many professions and countries have no permitted automated source (for example most
+  nursing, trades and teaching jobs outside England). Use the manual import and your own employer list there.
+- **Sources change.** A board name can stop existing; the Source health table says so. Arbeitnow limits how often it is read.
+- **First start with many postings** reads each posting once and can take a minute; later starts are fast.
+- **Not tested yet:** a clean Windows 10 machine, real SmartScreen behaviour, native dialogs at 125% and 150% scaling, a slow disk.
+- The tracker is for one person on one computer. No form filling or submitting.
 
-```bash
-python scripts/build_app.py        # writes dist/Rolekeel.pyzw: one file, needs only Python 3.11 or newer
-python dist/Rolekeel.pyzw          # or double-click it; or, after pip install: rolekeel app
-```
+All of it, with what is planned: [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md), [docs/ROADMAP.md](docs/ROADMAP.md),
+[docs/STATUS.md](docs/STATUS.md).
 
-Run this way, the window is drawn by the Edge or Chrome you already have (any browser works as a fallback).
+## Feedback and contributing
 
-## Quick start
+Bug reports, feature requests, source problems and licence questions are welcome as
+[issues](https://github.com/bilalahmed199717/rolekeel/issues); see [docs/FEEDBACK.md](docs/FEEDBACK.md). Rolekeel does **not**
+accept outside code, documentation or data yet ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
-Python 3.11 or newer. No other dependencies, no account, no AI service.
+## Command line and Python
+
+The original 0.1.0 command-line version is still here. It needs Python 3.11 or newer and nothing else.
+
 
 ```bash
 git clone https://github.com/bilalahmed199717/rolekeel
@@ -212,12 +231,8 @@ Read [SECURITY.md](SECURITY.md).
 
 ## Roadmap
 
-Planned, not built yet, in rough order:
-
-1. Better requirement reading: experience in a named field, other required languages, local-only restrictions.
-2. More permitted job sources (Recruitee, Workable, d.vinci, Teamtailor).
-3. An installer that does not need Python.
-4. Run and report the experimental assistants.
+Next, in rough order (details in [docs/ROADMAP.md](docs/ROADMAP.md)): a code-signed installer, more permitted job sources
+for professions without one, regional CV and letter formats, more wording-rule languages, and an agreed contribution process.
 
 ## Project background
 

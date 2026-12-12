@@ -1,6 +1,6 @@
 name: Bug report
 description: Something does not work as documented.
-labels: ["bug", "needs-triage"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
@@ -24,14 +24,13 @@ body:
     id: version
     attributes:
       label: Rolekeel version
-      description: "Output of `rolekeel --version`, or the version shown in the window."
+      description: "Output of `rolekeel --version` (v0.1.0 or a commit)."
     validations:
       required: true
   - type: input
     id: environment
     attributes:
       label: Operating system and Python version
-      description: For the installed Windows app, say so.
     validations:
       required: true
   - type: textarea

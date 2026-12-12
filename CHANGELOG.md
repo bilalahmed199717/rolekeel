@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.2.0 (unreleased, development)
+## 0.2.0rc1 (release candidate)
+
+First release candidate of the standalone Windows app. Feature scope is frozen: from here only blocking defects are fixed. The
+list below is everything added since 0.1.0.
 
 Search lanes can be marked `kind = "income"` in `sources.toml` for immediate-income work (student jobs, side jobs). Such a lane's
 titles name a kind of job, not your occupation, so a job found only by it is never called "in your field": it gets its own
@@ -210,6 +213,15 @@ Fixes after testing:
 - The Vacancies screen says which missing profile facts keep jobs open; documents can be removed (moved aside)
 - Fixed: typed input lost on redraw, filter discarded without sources, double question when closing during a search
 - Measured limits: [docs/LIMITATIONS.md](docs/LIMITATIONS.md)
+
+## Documentation updates published on `main` in December 2026 (no change to the software)
+
+- Added `docs/STATUS.md`, `docs/ROADMAP.md`, `docs/KNOWN_LIMITATIONS.md` and `docs/FEEDBACK.md`, and a status note in the README that separates the published MIT-licensed versions from later, unpublished work on v0.2.0.
+- Added screenshots of the upcoming, unreleased Windows app, on fictional data, in `docs/screenshots/`.
+- Added `docs/DOCUMENTATION-LICENCE.md`: the new documentation and screenshots are offered under CC BY-NC 4.0; the software stays under MIT.
+- `CONTRIBUTING.md`: issues are welcome; pull requests are not being accepted for now.
+- Refreshed `docs/STATUS.md`, `docs/ROADMAP.md` and `docs/KNOWN_LIMITATIONS.md` to match the current local build; added issue forms for bug reports and feature requests under `.github/ISSUE_TEMPLATE/`.
+
 
 ## 0.1.0 (2026-12-07)
 

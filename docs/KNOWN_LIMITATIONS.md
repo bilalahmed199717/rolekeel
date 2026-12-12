@@ -1,0 +1,23 @@
+# Known limitations
+
+These apply to release candidate 0.2.0rc1 (Windows 10 and 11, 64-bit) unless a line says v0.1.0. The v0.1.0 limitations are in the [README](../README.md).
+
+- **Unsigned installer.** Windows SmartScreen is expected to warn when you run it.
+- **Not legal advice.** Rolekeel knows no country's immigration, tax or employment law. `ELIGIBLE` means that nothing in your settings and the posting's wording stops the vacancy; it is not a statement that you may work there. Questions about your right to work, sponsorship or visa are yours to answer.
+- **Results are indicative.** Reading rules are fixed patterns, not understanding. They can miss or misread a line. Read the posting.
+- **Seven reading languages.** Requirements are read in seven languages; postings in other languages get manual review.
+- **No permitted automated source for many regulated professions** (for example nursing, teaching and the trades in most countries). For those, the program offers public pages to open yourself, import and paste.
+- **Reading a very large data set takes a while.** With about 1,000 stored postings the first screen appeared after a few seconds and filled in while the postings were read; reading all of them took about half a minute once, and later starts were faster. Unread postings are shown as not yet read and never count as suitable. Small test, indicative.
+- **Going back loses later changes.** A rollback restores the copy taken before the upgrade. Changes made afterwards stay in a safety backup, not in the restored folder, and the old version cannot read profile keys that only the new version saves.
+- **Small tests of usefulness.** In a small test with four fresh users, one still received few useful postings out of ten. There is no evidence yet that it improves anyone's interview rate.
+- **Cover letters.** The "why this position" text must be written or confirmed by you. Salutations for some languages are customary, not sourced.
+- **Rough edges.** Some wording is still technical, a few requirement types need a manual answer, and some everyday tasks take more clicks than they should. Open an issue if one costs you time.
+- **Not tested** on a clean Windows 10 machine, on a machine without WebView2, with real SmartScreen or Defender behaviour, on slow disks, or with file dialogs at 150% scaling. With very little free memory the window engine is skipped and the browser is used, with a notice.
+- **One person, one computer.** The tracker is not for teams.
+- **No code that submits or sends.** You send every application yourself.
+- **Sources change and are shared politely.** A board name can stop existing (the Source health table says so). Sources are read
+  a few at a time but never more than one request at once to the same site; a source read recently is skipped for a few hours,
+  and Arbeitnow, which you must opt in to, is read at most every 15 minutes.
+- **"Best matches" is deliberately short.** It needs a title you look for, or for a beginner a posting worded for their stage. A
+  job that merely touches your field is under "worth a look", so check that list too.
+- **Job titles decide the immediate-income lane.** A student-job posting that does not say so in its title stays on the career track.
