@@ -8,7 +8,7 @@ import time
 import types
 import unittest
 
-from helpers import WorkspaceCase
+from helpers import WorkspaceCase, start_server
 
 from rolekeel import discovery, server, service, storage
 from rolekeel.workspace import Workspace
@@ -18,12 +18,9 @@ class Served(WorkspaceCase):
     def setUp(self):
         super().setUp()
         self.asked, self.answer, self.opened, self.commands, self.registered = [], True, [], [], False
-        self.app = server.create(self.ws, port=0, token="secret-token", report=lambda text: None,
-                                 confirm=lambda text: self.asked.append(text) or self.answer, opener=self.opened.append,
-                                 run_command=self.run_command, imap=self.imap)
-        threading.Thread(target=self.app.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
-        self.addCleanup(self.app.server_close)
-        self.addCleanup(self.app.shutdown)
+        self.app = start_server(self, self.ws, token="secret-token",
+                                confirm=lambda text: self.asked.append(text) or self.answer, opener=self.opened.append,
+                                run_command=self.run_command, imap=self.imap)
         self.port = self.app.server_address[1]
 
     def request(self, method, path, body=None, headers=None, token="secret-token"):
@@ -65,6 +62,8 @@ class RealConfirmationBox(unittest.TestCase):
 
         user32 = ctypes.windll.user32
         answers, seen = [], {}
+        os.environ["ROLEKEEL_ALLOW_BROWSER"] = "1"  # this test is about the real box
+        self.addCleanup(os.environ.pop, "ROLEKEEL_ALLOW_BROWSER", None)
         asking = threading.Thread(target=lambda: answers.append(window.confirm("Rolekeel test. Closes by itself.")),
                                   daemon=True)
         asking.start()

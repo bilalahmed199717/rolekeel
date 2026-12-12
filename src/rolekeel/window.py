@@ -11,7 +11,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from . import sandbox
+from . import lifecycle, sandbox
 
 _NAMES = ("msedge", "microsoft-edge", "google-chrome", "chrome", "chromium", "chromium-browser", "brave-browser")
 _WINDOWS = ("Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe")
@@ -46,6 +46,9 @@ def main():
 
 def _tell(text):
     """An error with no console to print to."""
+    if lifecycle.blocked("a message box"):
+        print(text, file=sys.stderr)
+        return
     try:
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, text[:1000], "Rolekeel", 0x10)
@@ -55,6 +58,8 @@ def _tell(text):
 
 def _system_confirm(text):
     """A Windows yes/no box, "No" preselected, in front of everything. A web request cannot answer it."""
+    if lifecycle.blocked("a confirmation box (answered No)"):
+        return False  # test mode: nothing is approved by a box nobody sees
     import ctypes
     yes_no, question, second_default, foreground, topmost = 0x4, 0x20, 0x100, 0x10000, 0x40000
     return ctypes.windll.user32.MessageBoxW(None, text[:1000], "Rolekeel: please confirm",
@@ -67,6 +72,8 @@ confirm = _system_confirm if os.name == "nt" else None
 
 def open_folder(path):
     sandbox.check(path, "That folder")
+    if lifecycle.blocked("the folder window"):
+        return
     if os.name == "nt":
         os.startfile(path)  # a folder inside the workspace, never a path taken from a request
         return
@@ -75,6 +82,8 @@ def open_folder(path):
 
 
 def open_window(url):
+    if lifecycle.blocked("a browser window"):
+        return
     browser = app_browser()
     if browser:
         try:

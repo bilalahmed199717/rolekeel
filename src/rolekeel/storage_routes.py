@@ -3,6 +3,7 @@
 A folder or file is only ever chosen in a dialog of the operating system, opened here and held here: no path is taken
 from a request. Changes are confirmed on screen.
 """
+import shutil
 from pathlib import Path
 
 from . import datafolder, recovery, sandbox, schedule, settings
@@ -111,8 +112,15 @@ def backup(server, body):
             synced = "\n\nThis folder is inside OneDrive, which copies it to the internet." if "onedrive" in str(chosen).casefold() else ""
             _confirm(server, f"Create the folder\n{chosen}\nand save a backup of your data there?\n\nThe backup is one .zip file "
                              f"with your personal data. It is not encrypted.{synced}")
+    folder = Path(chosen)
+    before = set(folder.glob("rolekeel-backup-*.zip")) if folder.is_dir() else set()
     with server.writing:
-        target = datafolder.backup(server.workspace, chosen)
+        try:
+            target = datafolder.backup(server.workspace, chosen)
+        except MemoryError:  # never leave half a backup that looks like a whole one
+            for leftover in set(folder.glob("rolekeel-backup-*.zip")) - before:
+                leftover.unlink(missing_ok=True)
+            raise
     return {"saved": str(target)}
 
 
@@ -126,7 +134,16 @@ def restore(server, body):
     with server.writing:
         _idle(server)
         old = server.workspace
-        server.workspace = datafolder.restore(source, target, old.root)
+        existed = Path(target).is_dir()
+        fresh = not existed or not any(Path(target).iterdir())  # restore only goes into a new or empty folder
+        try:
+            server.workspace = datafolder.restore(source, target, old.root)
+        except MemoryError:  # take back what the half-done restore made there, and nothing else
+            if fresh:
+                shutil.rmtree(target, ignore_errors=True)
+                if existed:
+                    Path(target).mkdir(exist_ok=True)
+            raise
     server.picked.clear()
     note = _follow_schedule(server, old, server.workspace)
     return {"data": str(server.workspace.root), "previous": str(old.root), "schedule": note}

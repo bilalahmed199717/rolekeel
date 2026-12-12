@@ -16,6 +16,7 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
+from . import lifecycle, sandbox
 from .schema import WorkspaceError
 
 APP_ID = "Rolekeel.Desktop"
@@ -166,6 +167,8 @@ def unusable_data_folder():
 
 def _choose_folder(title):
     """Windows' folder dialog, usable before any window exists -> the path, or ""."""
+    if lifecycle.blocked("a folder dialog"):
+        return ""
     import ctypes
     from ctypes import wintypes
 
@@ -192,6 +195,8 @@ def _choose_folder(title):
 
 def _ask_recovery(path):
     """-> a folder the person chose, or "" to close without changing anything."""
+    if lifecycle.blocked("the data-folder question"):
+        return ""
     import ctypes
     from . import storage
     ok_cancel, warning, foreground = 0x1, 0x30, 0x10000
@@ -210,6 +215,8 @@ def _ask_recovery(path):
 
 def _ask_upgrade(text):
     """OK to go on, Cancel to close without changing anything."""
+    if lifecycle.blocked("the upgrade question (answered Cancel)"):
+        return False
     import ctypes
     ok_cancel, information, foreground = 0x1, 0x40, 0x10000
     return ctypes.windll.user32.MessageBoxW(None, text[:1200], TITLE, ok_cancel | information | foreground) == 1
@@ -224,6 +231,8 @@ def _take_over(ask, tell):
     from .workspace import default_path
     path = default_path()
     try:
+        if sandbox.active() and not sandbox._within(sandbox.final(path), sandbox.root()):
+            return True  # test mode never looks at older data outside its sandbox
         if upgrade.state(path) != "old":
             return True
         plan = upgrade.preview(path)
@@ -308,6 +317,8 @@ def _answer(ask):
 
 def _picker(webview, window):
     def pick(kind, name):
+        if lifecycle.blocked("a file or folder dialog"):
+            return ""  # as if cancelled
         if kind == "folder":
             return _answer(lambda: window.create_file_dialog(webview.FileDialog.FOLDER))
         if kind == "backup":
@@ -331,7 +342,8 @@ def close(app, wait=WAIT_FOR_WRITE):
     finally:
         if got:
             app.writing.release()
-    app.server_close()
+    from . import server
+    server.release(app)  # the search, the background reading and the socket (closes it)
 
 
 WEBVIEW2_PAGE = "https://developer.microsoft.com/microsoft-edge/webview2/"
@@ -349,29 +361,43 @@ class ViewFailed(Exception):
     """The window's browser engine could not be started."""
 
 
+class TooLittleMemory(ViewFailed):
+    """The window's engine (the .NET runtime and WebView2) needs several hundred MB and ends the whole program without any
+    message when it runs out; with less than lifecycle.WINDOW_MIN_MB free it is not started."""
+
+
+def memory_view_notice(room):
+    return (f"Rolekeel opened in your browser because this computer has only about {room} MB of free memory, too little "
+            "for Rolekeel's own window. Your data was not touched. Close other programs and start Rolekeel again for "
+            "its own window; choosing folders and saving copies of documents is not available here until then.")
+
+
 def _simulated_failure():
     """Testers can make the engine fail, to see what the person would see (sandbox only)."""
     from . import sandbox
     return sandbox.active() and os.environ.get("ROLEKEEL_SIMULATE_WEBVIEW2") == "broken"
 
 
-def show_in_browser(ws, report=None):
+def show_in_browser(ws, report=None, watch=False):
     """The same pages, served the same way, shown by the default browser. Runs until the window has not called for a
     while."""
     from . import server
     from . import window as shell
     app = server.create(ws, report=report or log)
+    if watch:
+        lifecycle.watched_start(app, app.shutdown)
     app.warmer.start()
-    shell.open_window(server.address(app))
+    shell.open_window(server.address(app))  # in test mode this only writes a line to the log
     server.stop_when_unused(app)
     try:
         app.serve_forever()
     finally:
-        app.server_close()
+        server.release(app)
 
 
-def show(webview, ws):
-    """Run the server and the window until the window is closed."""
+def show(webview, ws, watch=False):
+    """Run the server and the window until the window is closed. `watch`: a test-mode start also ends when the process
+    that started it is gone or when nothing has called for a long time (lifecycle.py)."""
     from . import server
     from . import window as shell
 
@@ -393,6 +419,11 @@ def show(webview, ws):
 
     view.events.closing += closing
     app.pick, app.close_window = _picker(webview, view), quit_from_page
+    if watch:
+        def end_window():
+            asked_in_page.set()  # nobody is there to answer a question
+            view.destroy()
+        lifecycle.watched_start(app, end_window)
     thread = threading.Thread(target=app.serve_forever, daemon=True)
     thread.start()
     try:
@@ -406,6 +437,35 @@ def show(webview, ws):
         close(app)
 
 
+def _marker():
+    return log_file().parent / "window-start.txt"
+
+
+def _mark_window_start():
+    """The window's engine can end the program with no message (out of memory in the .NET runtime). A note written
+    before it starts and removed when the window closes shows the next start that the last one did not finish."""
+    from . import upgrade
+    try:
+        path = _marker()
+        if path.exists():
+            text = ("The last start of Rolekeel's window ended unexpectedly, most likely because the computer ran short "
+                    "of memory. Your data was not changed. If it repeats, close other programs before starting.")
+            log("previous window start did not finish")
+            if text not in upgrade.NOTICES:
+                upgrade.NOTICES.append(text)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"{datetime.now():%Y-%m-%d %H:%M:%S} window starting\n", encoding="utf-8")
+    except (OSError, WorkspaceError):
+        pass
+
+
+def _clear_window_start():
+    try:
+        _marker().unlink(missing_ok=True)
+    except (OSError, WorkspaceError):
+        pass
+
+
 def default_path_for_message():
     from .workspace import default_path
     return default_path()
@@ -416,6 +476,22 @@ def main(argv=None):
     if argv:
         return run_command(argv)
     from . import window as shell
+    try:
+        return _start(shell)
+    except MemoryError:
+        log("start failed: not enough memory\n" + traceback.format_exc())
+        shell._tell(f"Rolekeel could not start.\n\n{lifecycle.NOT_ENOUGH_MEMORY}\n\nDetails: {log_file()}")
+        return 1
+
+
+def _start(shell):
+    try:
+        sandbox.verify_locations()  # test mode fails closed, before anything is read or shown
+    except WorkspaceError as error:
+        log(f"start refused: {error}")
+        print(f"Rolekeel did not start: {error}", file=sys.stderr)
+        return 3
+    lifecycle.check_memory(log)  # short of memory: a notice in the window and a reduced mode, before any heavy work
     if os.name == "nt":
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)  # the taskbar shows Rolekeel
@@ -436,12 +512,19 @@ def main(argv=None):
         ws = _open_workspace()
         if ws is not None:
             try:
-                show(webview, ws)
+                room = lifecycle.room_mb()
+                if room is not None and room < lifecycle.WINDOW_MIN_MB:
+                    raise TooLittleMemory(f"only about {room} MB free")
+                _mark_window_start()
+                show(webview, ws, watch=True)
+                _clear_window_start()
             except ViewFailed as failure:  # keep going in the browser: the person's work is not blocked by it
                 from . import upgrade
                 log(f"the window could not be started: {failure}")
-                upgrade.NOTICES.append(view_notice("could not be started"))
-                show_in_browser(ws)
+                _clear_window_start()
+                upgrade.NOTICES.append(memory_view_notice(room) if isinstance(failure, TooLittleMemory)
+                                       else view_notice("could not be started"))
+                show_in_browser(ws, watch=True)
     except Exception as error:  # no console: the person has to see why nothing opened
         log("start failed\n" + traceback.format_exc())
         try:
@@ -453,7 +536,8 @@ def main(argv=None):
             where = default_path_for_message()
         except Exception:
             where = ""
-        said = storage.describe(where, error) if where and storage.is_folder_error(error) else str(error)
+        said = (lifecycle.NOT_ENOUGH_MEMORY if lifecycle.is_memory_error(error) else
+                storage.describe(where, error) if where and storage.is_folder_error(error) else str(error))
         shell._tell(f"Rolekeel could not start.\n\n{said}{details}")
         return 1
     return 0
