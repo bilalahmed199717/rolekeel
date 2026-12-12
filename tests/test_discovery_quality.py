@@ -91,6 +91,19 @@ class IncomeLane(Stage):
         self.assertNotIn("in your field", by["cash"]["why"])
         self.assertLess(by["career"]["order"], by["cash"]["order"])  # the career track comes first, whatever the grades
 
+    def test_the_income_track_stays_visible_beside_a_short_career_list(self):
+        from rolekeel import service
+        self.setup_lanes("income")
+        self.add("cash", company="Fictional Cafe", title="Working Student Barista")
+        for n in range(3):
+            self.add(f"c{n}", company=f"Fictional Data {n}", title="Data Analyst")
+        self.lane_state("cash")
+        self.build(self.PROFILE)
+        items, left = shortlist.build(self.ws, today=DAY)
+        shown = service._compose(self.ws, items, left, 2)["items"]
+        self.assertEqual([i["track"] for i in shown].count("career"), 2)
+        self.assertIn("income", [i["track"] for i in shown])
+
     def test_a_career_lane_keeps_the_old_reading(self):
         self.setup_lanes("career")
         self.add("cash", company="Fictional Cafe", title="Working Student Barista")

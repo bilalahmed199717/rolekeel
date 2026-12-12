@@ -18,7 +18,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from . import (__version__, upgrade, boardfinder, countries, analytics, appstate, approvals, area, boards, cache, careers, catalogue, cvgen, cvimport, discovery, documents, duplicates, employers, facts, followups, forms, history, picker,
-               mail, manualimport, notify, places, postings, reading, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker, wording)
+               mail, manualimport, notify, places, postings, reading, recovery, requirements, sandbox, schedule, screening, shortlist, skills, sourcehealth, storage, tracker, wording)
 from .rules import compare
 from .schema import WorkspaceError, check_profile
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
@@ -285,7 +285,9 @@ def _compose(ws, items, left_out, limit):
         item["uncertain"] = [_named(text, names) for text in item["uncertain"]]
     profile = ws.profile()
     shown = [i for i in items if i["grade"] < shortlist.ASIDE]
-    return {"items": items[:limit], "total": len(items), "left_out": left_out,
+    career = [i for i in items if i.get("track") != "income"]
+    income = [i for i in items if i.get("track") == "income"]  # their own section: never pushed out by a long career list
+    return {"items": career[:limit] + income[:25], "total": len(items), "left_out": left_out,
             "buckets": {name: sum(i["bucket"] == name for i in items) for name in shortlist.BUCKETS},
             "confirmations": shortlist.confirmations(items, profile)[:12],
             "noisy_sources": sorted({i["source"] for i in items if i["noisy"]}),

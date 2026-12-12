@@ -827,7 +827,7 @@ async function todayScreen(ctx) {
             ["To weigh", why.against.length ? list(plainAll(why.against)) : null]];
   };
   let lastBucket = "";
-  const asideRows = [];
+  const asideRows = [], incomeRows = [];
   for (const item of data.items) {
     const card_ = el("article", { class: "card" },
       el("div", { class: "row spread" },
@@ -848,12 +848,18 @@ async function todayScreen(ctx) {
           onclick: () => go(vacancyRoute(item.id)),
         }),
         safeLink(item.url, "Open posting")));
+    if (item.track === "income") { incomeRows.push(card_); continue; }
     if (item.bucket === "set aside") { asideRows.push(card_); continue; }
     if (item.bucket !== lastBucket) {
       lastBucket = item.bucket;
       out.push(el("h3", { text: item.bucket[0].toUpperCase() + item.bucket.slice(1) + " (" + (data.buckets[item.bucket] ?? "") + ")" }));
     }
     out.push(card_);
+  }
+  if (incomeRows.length) {
+    out.push(el("details", { open: incomeRows.length <= 12 },
+      el("summary", { text: "Immediate-income jobs (" + incomeRows.length + "): your income lane, kept apart from your career roles" }),
+      incomeRows));
   }
   if (asideRows.length) {
     out.push(el("details", null,

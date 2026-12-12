@@ -181,6 +181,8 @@ def command_fetch(args):
 
 def command_source_health(args):
     ws = Workspace.open(args.workspace)
+    if args.measure:  # writes source_health.json, so only when asked; looking at the shortlist elsewhere changes nothing
+        sourcehealth.record_productivity(ws, shortlist.build(ws)[0])
     found = sourcehealth.report(ws)
     if args.json:
         out(json.dumps(found, indent=2, ensure_ascii=False))
@@ -1011,7 +1013,8 @@ def parser():
         (("--accept-terms",), {"action": "store_true", "help": "you have read the terms of a source that asks for it"}))
     add("sources", command_sources, "show what each source last delivered")
     add("source-health", command_source_health, "how each source is doing over time (active, quiet, unreachable ...); advice only",
-        (("--json",), {"action": "store_true"}))
+        (("--json",), {"action": "store_true"}),
+        (("--measure",), {"action": "store_true", "help": "first count how many of each source's jobs are on your shortlist (takes a while)"}))
     add("find-boards", command_find_boards,
         "look for an employer's own public job list by name (Greenhouse, Lever, Ashby, Personio); only when you run it",
         (("names",), {"nargs": "*", "metavar": "NAME", "help": "employer names"}),
