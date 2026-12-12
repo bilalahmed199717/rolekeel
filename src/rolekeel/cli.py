@@ -261,6 +261,44 @@ def command_posting(args):
     out(f"Added vacancies/{result['id']}.json")
 
 
+def command_add_pasted(args):
+    """Several postings you copied yourself from a job site -> a preview, and (without --dry-run) the complete ones added."""
+    ws = Workspace.open(args.workspace)
+    text = sys.stdin.read() if args.file == "-" else storage.read_user_text(sandbox.check(args.file, "That file"))
+    found = service.import_preview(ws, {"text": text, "address": args.address or ""})
+    rows, links = found["rows"], found["links"]
+    if not rows and not links:
+        raise WorkspaceError("Nothing to read in that text. Put a line of --- between postings.")
+    out(f"Found {len(rows)} vacancy(ies) and {len(links)} web address(es) in the pasted text. Nothing is requested from any site.")
+    for row in rows:
+        f = row["fields"]
+        out(f"{row['number']}. {f.get('title', '(no title)')} | {f.get('company', '(no company)')} | "
+            f"{f.get('location', '-')} | {f.get('employment_type', '-')} | source: {row['source']['name'] or 'not given'}")
+        if row["missing"]:
+            out(f"     not found: {', '.join(row['missing'])}")
+        for note in row["notes"]:
+            out(f"     note: {note['text']}")
+    for item in links:
+        out(f"  address to open yourself: {item['source']}: {item['title'] or item['url']}")
+    todo = [r for r in rows if r["suggest"] == "add"]
+    unfit = [r for r in rows if r["suggest"] == "fix"]
+    if args.dry_run:
+        out(f"Dry run: {len(todo)} would be added, {len(rows) - len(todo) - len(unfit)} skipped as already known, "
+            f"{len(unfit)} cannot be added until a company, title or text is given. Nothing was changed.")
+        return 1 if unfit else 0
+    result = service.import_add(ws, {"rows": [r["fields"] for r in todo], "links": [i["url"] for i in links]}) if todo or links else {"added": [], "problems": [], "links_saved": 0}
+    for one in result["added"]:
+        out(f"Added vacancies/{one['id']}.json")
+    for problem in result["problems"]:
+        out(f"Not added (number {problem['number']}): {problem['error']}")
+    if links:
+        out(f"{result['links_saved']} address(es) kept as 'open it, copy it, paste it' reminders.")
+    skipped = len(rows) - len(todo)
+    if skipped:
+        out(f"{skipped} not added (already saved or applied, or incomplete). Add one by hand with 'posting --add --yes' if you want it.")
+    return 1 if unfit or result["problems"] else 0
+
+
 def command_verify(args):
     ws = Workspace.open(args.workspace)
     if args.seen:
@@ -922,6 +960,10 @@ def parser():
         (("--url",), {"help": "https address of the page; read once, only if robots.txt allows"}),
         (("--add",), {"action": "store_true"}), (("--yes",), {"action": "store_true", "help": "add although it looks stored"}),
         (("--company",), {}), (("--title",), {}))
+    add("add-pasted", command_add_pasted, "add several postings you copied from a job site (LinkedIn, Indeed ...) and pasted into a file",
+        (("file",), {"help": "a text file, or - for standard input; postings divided by a line of ---"}),
+        (("--address",), {"help": "web address of the page, when the file holds one posting"}),
+        (("--dry-run",), {"action": "store_true", "help": "show what was found; change nothing"}))
     add("careers", command_careers, "which directions fit your facts, and what would open more postings")
     add("skills", command_skills, "which skills postings ask for that you do not list", lane)
     add("mail", command_mail, "suggest outcomes from e-mail (read-only, changes nothing)",

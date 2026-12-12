@@ -784,6 +784,11 @@ async function todayScreen(ctx) {
   out.push(head);
   out.push(readingNote(data.reading));
   watchReading(data.reading, "today");
+  if (data.to_paste && data.to_paste.length) {
+    out.push(el("details", { open: !data.items.length },
+      el("summary", { text: "Waiting for you to paste (" + data.to_paste.length + "): saved addresses of postings that are not read, not judged and not recommendations" }),
+      list(data.to_paste.map((u) => [(u.title || "Posting") + " ", el("span", { class: "muted", text: u.source + ": open it, copy the posting, paste it under Vacancies, Add vacancies. " }), safeLink(u.url, "Open the page")]))));
+  }
   if (data.unread && data.unread.length) {
     out.push(el("details", { open: !data.items.length },
       el("summary", { text: "Not read yet (" + data.unread_total + "): these postings are not judged yet and are not recommendations" }),
@@ -938,6 +943,85 @@ function addJobForm(open) {
   return { node: el("details", { class: "card", open }, el("summary", { text: "Add a job" }), body), dirty };
 }
 
+/* Vacancies copied from sites that do not allow automated reading: pasted text, and addresses to open yourself. */
+function pastedVacanciesCard(waiting, open) {
+  const pasted = el("textarea", { rows: "8", "aria-label": "Pasted postings", placeholder: "Paste one posting, or several divided by a line of ---" });
+  const address = input({ type: "url", placeholder: "https://", "aria-label": "Address of the page you copied from" });
+  const addresses = el("textarea", { rows: "4", "aria-label": "Web addresses, one per line", placeholder: "One web address per line" });
+  const result = el("div", { "aria-live": "polite" });
+  const waitingBox = el("div");
+  let current = waiting || [];
+  const drawWaiting = () => waitingBox.replaceChildren(current.length ? el("section", null,
+    el("h3", { text: "Waiting for you to open and paste (" + current.length + ")" }),
+    muted("These are not read, not judged and not recommendations. Open each one in your own browser, copy the posting and paste it above."),
+    list(current.map((u) => [
+      u.title ? u.title + " " : "", el("span", { class: "muted", text: (u.title ? "(title taken from the address) " : "") + u.source + " " }),
+      safeLink(u.url, "Open the page"), " ",
+      el("button", { type: "button", class: "quiet", text: "Remove", "aria-label": "Remove the address from " + u.source + (u.title ? ": " + u.title : ""),
+        onclick: async () => { current = (await api("/api/import/links/remove", { url: u.url })).links; drawWaiting(); } })]))) : "");
+  drawWaiting();
+  const check = actionButton("Check the pasted text", async () => {
+    if (!pasted.value.trim()) throw new Error("Paste a posting first.");
+    const found = await api("/api/import/preview", { text: pasted.value, address: address.value.trim() });
+    if (!found.rows.length && !found.links.length) throw new Error("Nothing readable in that text.");
+    showPreview(found);
+  }, null, "Reading");
+  const showPreview = (found) => {
+    const rows = found.rows.map((r) => ({ r, add: el("input", { type: "checkbox", "aria-label": "Add number " + r.number }),
+      title: input({ value: r.fields.title || "", "aria-label": "Job title, number " + r.number }),
+      company: input({ value: r.fields.company || "", "aria-label": "Company, number " + r.number }),
+      location: input({ value: r.fields.location || "", "aria-label": "Location, number " + r.number }) }));
+    for (const x of rows) x.add.checked = x.r.suggest === "add";
+    const chosen = () => rows.filter((x) => x.add.checked);
+    const addButton = actionButton("Add the ticked vacancies", async () => {
+      const picked = chosen();
+      if (!picked.length && !found.links.length) throw new Error("Tick at least one vacancy.");
+      const urls = found.links.map((l) => l.url);
+      const body = picked.map((x) => {
+        const row = { ...x.r.fields, title: x.title.value.trim(), company: x.company.value.trim(), location: x.location.value.trim() };
+        delete row.salary_text;
+        if (!row.location) delete row.location;
+        return row;
+      });
+      const done = picked.length ? await api("/api/import/add", { rows: body, links: urls }) : { added: [], problems: [], links_saved: (await api("/api/import/links", { text: urls.join("\n") })).saved };
+      pasted.value = "";
+      result.replaceChildren(done.problems.length ? list(done.problems.map((p) => "Number " + p.number + " was not added: " + p.error)) : "");
+      await changed(plural(done.added.length, "vacancy", "vacancies") + " added." + (found.links.length ? " Addresses kept as reminders; they are not opened." : ""));
+    }, { class: "primary" }, "Adding");
+    result.replaceChildren(
+      el("p", { class: "muted", role: "status", text: "Found " + plural(found.rows.length, "vacancy", "vacancies") + (found.links.length ? " and " + plural(found.links.length, "address", "addresses") : "")
+        + ". Check each row, change what is wrong, and tick what you want. Nothing has been added yet." }),
+      found.rows.length ? table(["Add", "Job title", "Company", "Location", "Type", "Source", "Not found", "Notes"], rows.map((x) => [
+        x.add, x.title, x.company, x.location,
+        [x.r.fields.employment_type || "", x.r.fields.arrangement ? " " + x.r.fields.arrangement : ""],
+        x.r.source.name ? x.r.source.name + (x.r.source.restricted ? " (opened by you)" : "") : "not given",
+        x.r.missing.length ? x.r.missing.join(", ") : "nothing",
+        x.r.notes.length ? list(x.r.notes.map((n) => n.text)) : (x.r.removed ? "Removed " + plural(x.r.removed, "line") + " of page furniture." : "")])) : "",
+      found.links.length ? el("div", null, el("p", { text: found.links.length + " address(es) found. They are kept as reminders and never requested:" }),
+        list(found.links.map((l) => [l.source + ": " + (l.title || l.url) + " - " + l.instruction]))) : "",
+      el("div", { class: "row" }, addButton));
+  };
+  const saveLinks = actionButton("Save the addresses", async () => {
+    if (!addresses.value.trim()) throw new Error("Paste at least one web address first.");
+    const done = await api("/api/import/links", { text: addresses.value });
+    current = done.links;
+    addresses.value = "";
+    drawWaiting();
+    message(plural(done.saved, "address") + " saved" + (done.already_saved ? ", " + done.already_saved + " already in your vacancies" : "") + (done.ignored ? ", " + plural(done.ignored, "line") + " without an address ignored" : "") + ". Rolekeel does not open them.");
+  }, null, "Saving");
+  return el("details", { class: "card", open: open || current.length ? "open" : null },
+    el("summary", { text: "Add vacancies from LinkedIn, Indeed, StepStone and other sites" }),
+    muted("Open the posting yourself in your browser, select everything on the page, copy it, and paste it here. Rolekeel never opens these sites for you, and nothing you paste is followed or sent anywhere. Put a line of --- between postings to paste several at once."),
+    el("div", { class: "fields" },
+      field("Pasted postings", pasted, "Page furniture such as Easy Apply, Save and the applicant count is removed; you see what was found before anything is added.", "full"),
+      field("Address of the page (optional)", address, "Only used to name the source and to spot a vacancy you already have. It is not opened.")),
+    el("div", { class: "row" }, check), result,
+    el("h3", { text: "Or start with links" }),
+    muted("Paste web addresses from a job alert or your browser, one per line. They are kept as a to-do list and never opened by Rolekeel."),
+    el("div", { class: "fields" }, field("Web addresses", addresses, "", "full")),
+    el("div", { class: "row" }, saveLinks), waitingBox);
+}
+
 const NO_QUERY = { text: "", decision: "", status: "", relevance: "", freshness: "", arrangement: "", sort: "" };
 const RELEVANCE = { on: "your field", adjacent: "related field", unrelated: "other field", unknown: "field unclear" };
 const SORTS = [["", "Best match first"], ["newest", "Newest first"], ["company", "Company A to Z"], ["title", "Job title A to Z"]];
@@ -986,6 +1070,7 @@ async function vacanciesScreen({ onDirty }) {
   const { items } = data;
   let searches = data.searches || [];
   const adding = addJobForm(!items.length);
+  const importing = pastedVacanciesCard(data.to_paste, false);
   onDirty(adding.dirty);
   const results = el("div");
   const count = el("p", { class: "muted", role: "status" });
@@ -1039,7 +1124,7 @@ async function vacanciesScreen({ onDirty }) {
   drawSaved();
   draw();
   watchReading(data.reading, "vacancies");
-  return [heading("Vacancies"), readingNote(data.reading), adding.node, waitingCard(data.waiting),
+  return [heading("Vacancies"), readingNote(data.reading), importing, adding.node, waitingCard(data.waiting),
     el("section", { class: "card" },
       el("div", { class: "fields" },
         field("Search", controls.text),

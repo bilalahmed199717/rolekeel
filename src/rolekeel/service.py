@@ -18,7 +18,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from . import (__version__, upgrade, boardfinder, countries, analytics, appstate, approvals, area, boards, cache, careers, catalogue, cvgen, cvimport, discovery, documents, duplicates, employers, facts, followups, forms, history, picker,
-               mail, notify, places, postings, reading, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker, wording)
+               mail, manualimport, notify, places, postings, reading, recovery, requirements, sandbox, schedule, screening, shortlist, skills, storage, tracker, wording)
 from .rules import compare
 from .schema import WorkspaceError, check_profile
 from .workspace import FICTIONAL_NAMES, PLACEHOLDER_NAME
@@ -290,6 +290,7 @@ def _compose(ws, items, left_out, limit):
             "confirmations": shortlist.confirmations(items, profile)[:12],
             "noisy_sources": sorted({i["source"] for i in items if i["noisy"]}),
             "worth_reading": len(shown),
+            "to_paste": manualimport.waiting_items(ws)[:100],
             "lanes": [lane_["name"] for lane_ in lanes_of(ws)]}
 
 
@@ -601,10 +602,11 @@ def documents_folder(ws, vacancy_id):
 
 def vacancies(ws):
     reader = reading.reader_for(ws)
+    waiting = {"to_paste": manualimport.waiting_items(ws)[:100]}
     if reader is not None and reader.sync():
         return {**_while_reading(ws, reader, "vacancies", lambda: _vacancies(ws, reader)),
-                "searches": appstate.load(ws)["searches"]}
-    return {**remembered(ws, "vacancies", lambda: _vacancies(ws)), "searches": appstate.load(ws)["searches"]}
+                "searches": appstate.load(ws)["searches"], **waiting}
+    return {**remembered(ws, "vacancies", lambda: _vacancies(ws)), "searches": appstate.load(ws)["searches"], **waiting}
 
 
 NOT_READ = "NOT_READ"
@@ -862,6 +864,60 @@ def read_posting(ws, body):
     same = _same_stored(ws, fields) if fields.get("title") and fields.get("company") else None
     return {**found, "fields": fields,
             "duplicate": {k: same[k] for k in ("id", "company", "title")} if same else None}
+
+
+# ------------------------------------------------------------------------------------- vacancies copied from other sites
+def import_preview(ws, body):
+    """Pasted postings -> one row per vacancy found, with what is missing and what you already have. Nothing is stored
+    and nothing is requested."""
+    return manualimport.preview(ws, _text(body.get("text") or "", "text", 5_000_000),
+                                _text(body.get("address") or "", "address", 2000).strip(),
+                                lambda vacancy: _same_stored(ws, vacancy))
+
+
+def import_add(ws, body):
+    """Add the rows you confirmed. A row that cannot be added is reported; the others are still added."""
+    rows = manualimport.check_rows(body.get("rows"))
+    added, problems = [], []
+    for number, row in enumerate(rows, 1):
+        try:
+            added.append({"number": number, "id": add_vacancy(ws, {**row, "confirm": True})["id"], "url": row.get("url", "")})
+        except WorkspaceError as error:
+            problems.append({"number": number, "error": str(error)})
+    if added:  # an address that was waiting for this posting is done
+        manualimport.drop_links(ws, [a["url"] for a in added if a["url"]])
+    saved = 0
+    if isinstance(body.get("links"), list):
+        items, _ = manualimport.classify_addresses("\n".join(str(u) for u in body["links"][:manualimport.MOST_LINKS]))
+        before = len(manualimport.stored_links(ws))
+        saved = len(manualimport.save_links(ws, items)) - before
+    return {"added": added, "problems": problems, "links_saved": saved}
+
+
+def import_links(ws, body=None):
+    """The addresses waiting to be opened and pasted."""
+    return {"links": manualimport.waiting_items(ws)}
+
+
+def import_links_add(ws, body):
+    """Save a list of web addresses as "open it, copy it, paste it" reminders. No address is requested, whatever site."""
+    items, ignored = manualimport.classify_addresses(_text(body.get("text") or "", "addresses", 500_000))
+    have = set()
+    for vacancy_id in ws.vacancy_ids():
+        try:
+            have.add(duplicates.canonical_url(ws.vacancy(vacancy_id).get("url"), loose=True))
+        except (WorkspaceError, ValueError):
+            continue
+    fresh = [i for i in items if duplicates.canonical_url(i["url"], loose=True) not in have]
+    before = len(manualimport.stored_links(ws))
+    manualimport.save_links(ws, fresh)
+    return {"links": manualimport.waiting_items(ws), "saved": len(manualimport.stored_links(ws)) - before,
+            "already_saved": len(items) - len(fresh), "ignored": ignored}
+
+
+def import_links_remove(ws, body):
+    manualimport.drop_links(ws, [str(body.get("url") or "")])
+    return {"links": manualimport.waiting_items(ws)}
 
 
 def discovery_guide(ws, country="", profession="", titles=""):

@@ -15,7 +15,7 @@ class SavedSearches(WorkspaceCase):
         with self.assertRaises(WorkspaceError):
             appstate.save_search(self.ws, {"name": " ", "query": {}})
         (self.ws.root / "app.json").write_text("{broken", encoding="utf-8")
-        self.assertEqual(appstate.load(self.ws), {"searches": [], "notify": True})
+        self.assertEqual(appstate.load(self.ws), {"searches": [], "notify": True, "links": []})
 
 
 class Notification(unittest.TestCase):

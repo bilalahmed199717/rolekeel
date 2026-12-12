@@ -2,6 +2,14 @@
 
 ## 0.2.0 (unreleased, development)
 
+Manual vacancy import, for sites that do not allow automated reading (LinkedIn, Indeed, StepStone, Xing, Glassdoor, Monster and
+similar): you open the posting yourself, copy it and paste it into Vacancies, Add vacancies (or `rolekeel add-pasted FILE`, with
+`--dry-run`). Page furniture in English and German is removed, the header is read into company, place, work arrangement, kind
+of employment and pay (a field that cannot be read stays empty and is listed as not found), and several postings divided by a
+line of `---` are shown in one table to check, edit and tick before anything is added, with a note when you already have the
+vacancy or applied to the employer before. Web addresses of such sites can be pasted as a list: they are kept as "open it, copy
+it, paste it" reminders, never requested, never judged and never recommended.
+
 Window fixes after an independent test:
 
 - Guided setup has no German default any more (one English language row, neutral placeholders; the Germany job board is offered
