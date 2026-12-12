@@ -4,9 +4,10 @@
 against the official text. "Not read" means the point rests on general knowledge only.
 
 **What is drafted.** Rolekeel stays public and source-available. Code up to commit `8e7b8e3` and `v0.1.0` stays MIT. Later
-work is proposed under the unchanged PolyForm Noncommercial License 1.0.0 plus the Rolekeel Additional Terms
-(`src/rolekeel/legal/LICENCE-DRAFT.txt`), with a Contributor Licence Agreement draft (`CLA.md`). None of it is legally
-reviewed or in force. No private repository is planned. Clause numbers below mean the Additional Terms.
+work is proposed under the Rolekeel Community Licence 0.3-draft (`src/rolekeel/legal/COMMUNITY-LICENCE-0.3-DRAFT.txt`), one text
+derived from a standard noncommercial licence with 22 marked modifications, with a Contributor Licence Agreement draft
+(`CLA.md`). None of it is legally reviewed or in force. No private repository is planned. This file is the long list; the
+one-page list to hand to a lawyer is `QUESTIONS_FOR_A_LAWYER.md`. Clause names below mean sections of the licence text.
 
 ## A. Blocking
 
@@ -27,9 +28,9 @@ reviewed or in force. No private repository is planned. Clause numbers below mea
    rights (Article 3(48)), which this draft does not. *Decide:* is Rolekeel in scope now, or once anything is sold?
 3. **Anthropic consumer terms, section 11, "Non-commercial use only"** (see [OWNERSHIP.md](OWNERSHIP.md)). *Decide:*
    may software built under a consumer plan be commercially licensed or sold? Which plan was used?
-4. **Protectability and what is being licensed** (OWNERSHIP.md). *Decide:* wording of clause 1.2; what may be promised
+4. **Protectability and what is being licensed** (OWNERSHIP.md). *Decide:* wording of section Boundary and Earlier Versions; what may be promised
    to a buyer or exclusive licensee (warranty of title is risky); whether an exclusive deal is realistic.
-5. **MIT boundary.** Code up to `8e7b8e3` stays MIT, and later files contain much of it. *Decide:* clauses 1.1 and 2.1; how to
+5. **MIT boundary.** Code up to `8e7b8e3` stays MIT, and later files contain much of it. *Decide:* the section Boundary and Earlier Versions; how to
    mark the boundary (file headers, `LICENSING.md`); that anyone may continue the MIT version commercially.
 
 ## B. The licence text (German standard business terms)
@@ -38,21 +39,21 @@ reviewed or in force. No private repository is planned. Clause numbers below mea
    Inclusion needs notice and a reasonable chance to read; surprising or ambiguous clauses count against the drafter
    ([305c](https://www.gesetze-im-internet.de/bgb/__305c.html)); unfair or unclear ones are void
    ([307](https://www.gesetze-im-internet.de/bgb/__307.html)). A void clause is replaced by statute, not narrowed.
-7. **Liability (clause 10).** [309 no. 7](https://www.gesetze-im-internet.de/bgb/__309.html) forbids excluding liability
+7. **Liability (sections No Liability, M13 and M14).** [309 no. 7](https://www.gesetze-im-internet.de/bgb/__309.html) forbids excluding liability
    for injury and gross negligence; intent cannot be waived ([276 (3)](https://www.gesetze-im-internet.de/bgb/__276.html)).
    The draft copies the donor's standard ([521](https://www.gesetze-im-internet.de/bgb/__521.html),
    [524](https://www.gesetze-im-internet.de/bgb/__524.html); 523 not read). *Decide:* gift, loan or licence of its own
    kind, and whether the limit holds in standard terms. Consumer digital-product rules
    ([327 ff.](https://www.gesetze-im-internet.de/bgb/__327.html)) need a price or personal data; Rolekeel takes neither.
-8. **Statutory exceptions (clause 7).** [69d](https://www.gesetze-im-internet.de/urhg/__69d.html),
+8. **Statutory exceptions (section Statutory Rights).** [69d](https://www.gesetze-im-internet.de/urhg/__69d.html),
    [69e](https://www.gesetze-im-internet.de/urhg/__69e.html), [69g (2)](https://www.gesetze-im-internet.de/urhg/__69g.html).
 9. **German version.** Needed in practice for German consumers: the whole licence, and the installer page. Decide which
    language prevails; an English-only term may be held not transparent. No rule requiring German was read.
-10. **Choice of law** (clause 13.2): Rome I Article 6 for consumers abroad (not read). The draft has no court clause.
+10. **Choice of law** (section This Version, Law and Contact): Rome I Article 6 for consumers abroad (not read). The draft has no court clause.
 11. **Grant and scope** ([31 UrhG](https://www.gesetze-im-internet.de/urhg/__31.html): unnamed uses are read narrowly).
     Section 33 UrhG, protection of earlier licensees on a sale (not read).
-12. **Microsoft code** (clause 11.2). The Python distribution's licence text requires end users to agree to protective
-    terms. Check clause 11.2 against Microsoft's Visual C++ and Windows SDK terms (not read).
+12. **Microsoft code** (section Third-Party Components and Microsoft Code). The Python distribution's licence text requires end users to agree to protective
+    terms. Check that section against Microsoft's Visual C++ and Windows SDK terms (not read).
 13. **Third-party notices.** Check completeness, in particular liblzma, libffi and the pywebview parts
     (`WebBrowserInterop*.dll`, `pywebview-android.jar`), and the CC BY 4.0 link in place of its full text (GeoNames). The Unicode CLDR notice (Unicode License v3) is included in full.
 14. **Contributions.** `CLA.md` is a draft (`0.1-draft`), not reviewed and not adopted; how acceptance is recorded is
@@ -65,12 +66,12 @@ reviewed or in force. No private repository is planned. Clause numbers below mea
 
 ## C. Owner decisions (made 2026-12-12)
 
-- Unpaid help for a friend or relative: allowed (draft clause 3.3).
-- Sharing of changed versions and non-commercial community improvements: allowed, as in PolyForm (clause 5).
+- Unpaid help for a friend or relative: allowed (Helping Friends and Relatives, M9).
+- Sharing of changed versions and non-commercial community improvements: allowed, (Distribution and Changes sections, M2, M3, M5).
 - Institutional recruitment, placement and career services (schools, universities, public bodies, charities too),
-  resale, paid hosting and other commercial exploitation: separate written permission (clause 4). Whether that can be
-  enforced against a body PolyForm names in "Noncommercial Organizations" is a question for a lawyer (clause 2.2).
-- Searching for one's own freelance work is included (clause 3.1).
+  resale, paid hosting and other commercial exploitation: separate written permission (Excluded Uses, M11). The "Noncommercial Organizations" clause of the standard text is edited, not overridden (M10); whether
+  that edit is enforceable is a question for a lawyer.
+- Searching for one's own freelance work is included (Own Career Use, M8).
 - Postal address: not published. The draft names the project's GitHub pages as the contact for notices. Section 5 DDG
   (read 2026-12-12 at gesetze-im-internet.de) requires name, address and e-mail for "geschaeftsmaessige, in der Regel
   gegen Entgelt angebotene digitale Dienste". Interpretation, not advice: a free, non-commercial project page is
@@ -81,7 +82,7 @@ reviewed or in force. No private repository is planned. Clause numbers below mea
 
 | Model | Position |
 |---|---|
-| [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) | **Used as the base, unchanged.** It leaves a salaried job search unclear, so clause 3 states that own career use is permitted |
+| [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) | **Used as the base, modified and renamed** (the standard text requires removing its name from a changed text; see `LICENCE-EVALUATION.md` section 2). It leaves a salaried job search unclear and lets institutions use it freely, so those clauses are edited |
 | [PolyForm Strict](https://polyformproject.org/licenses) | no distribution or changes; same gap; not used |
 | PolyForm Internal Use, Small Business, Shield, Perimeter | allow business use the owner does not want to allow |
 | MIT (earlier versions) | allows resale; stays for the code up to `8e7b8e3` |

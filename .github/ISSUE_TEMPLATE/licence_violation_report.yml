@@ -1,35 +1,26 @@
-name: Licence concern (public; private route preferred)
-description: Rolekeel code or data may be used in a way its licence does not allow. Read docs/LICENCE-VIOLATIONS.md first.
+name: Licence concern, question or commercial-licence enquiry
+description: A suspected licence violation, a question about the licence, or a request for permission or a commercial licence. No postal address or e-mail is published; this issue page is the contact.
 labels: ["licence", "needs-triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        **Private reporting is preferred** (Security tab, "Report a vulnerability"): it keeps a misunderstanding from
-        becoming a public dispute. Use this public form only if you cannot use that route.
+        **Suspected violation:** private reporting is preferred (Security tab, "Report a vulnerability"; see
+        docs/LICENCE-VIOLATIONS.md). Use this public form only if you cannot. Report observations, not accusations; do not
+        name or contact an individual and do not post personal details.
 
-        Report observations, not accusations. Do not name or contact an individual, do not post personal details and do
-        not call anyone a thief or a pirate. Many cases are an honest mistake, a missing notice or a different reading of
-        the licence. Process: docs/LICENCE-VIOLATIONS.md.
-  - type: input
-    id: where
+        **Commercial licence or written permission** (for example recruitment, placement or career services for an
+        organisation, resale, paid hosting): say who you are as an organisation and what you want to do. Do not put
+        confidential terms, prices or personal data in this public issue. The maintainer will answer here and say how to
+        continue. Nothing is promised: the licence is still a draft, not legally reviewed and not in force, and a licence beyond it would be a separate written agreement.
+  - type: dropdown
+    id: kind
     attributes:
-      label: Where did you see it?
-      description: Address of the page, repository, package or product.
-    validations:
-      required: true
-  - type: textarea
-    id: observed
-    attributes:
-      label: What you observed
-      description: Factual only. Which files, functions or data look the same, and what is missing (licence text, notice, attribution)?
-    validations:
-      required: true
-  - type: textarea
-    id: evidence
-    attributes:
-      label: Evidence
-      description: Addresses, commit hashes, file paths and the date you looked. Do not attach archives or copies of someone else's code.
+      label: What is this?
+      options:
+        - "Commercial licence or written permission enquiry"
+        - "Suspected licence violation"
+        - "Question about the licence"
     validations:
       required: true
   - type: dropdown
@@ -43,10 +34,17 @@ body:
         - "Not sure"
     validations:
       required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: For a violation, facts only (where you saw it, which files or data, what is missing, addresses, commit hashes, the date you looked; no copies of someone else's code). For an enquiry, the intended use.
+    validations:
+      required: true
   - type: checkboxes
     id: confirm
     attributes:
       label: Before you send
       options:
-        - label: I have read docs/LICENCE-VIOLATIONS.md, I describe facts only and I have not contacted or named a person.
+        - label: I describe facts only, I have not contacted or named a person, and this issue contains no confidential or personal data.
           required: true

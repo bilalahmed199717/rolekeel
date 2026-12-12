@@ -1,0 +1,198 @@
+ROLEKEEL COMMUNITY LICENCE
+Version 0.3-draft
+
+*** DRAFT - NOT LEGALLY REVIEWED - NOT IN FORCE ***
+
+This text is a proposal for review by a lawyer and for approval by the owner. Until the owner approves a final version it is
+not an offer and gives nobody any permission for the work it is meant to cover. Nothing in it withdraws or narrows the MIT
+Licence for Rolekeel up to commit 8e7b8e3 and release v0.1.0 (see "Boundary and earlier versions" in the licence text).
+Rolekeel after that boundary is NOT licensed under MIT. It is source-available, not open source.
+
+Required Notice: Copyright (c) 2026 Bilal Ahmed Khanzada (https://github.com/bilalahmed199717/rolekeel)
+
+IN SHORT (the licence text below decides, not this summary)
+  - Free for you, a person, for your own job search and career, including earning a salary from the job you find, and for
+    unpaid help you give a friend or relative with theirs.
+  - Free to study, improve, change and share, for these purposes and without charge. A changed version must say that it
+    is changed and must not pose as the official Rolekeel.
+  - Written permission from the owner is needed for: recruitment, staffing, placement or career services run for or by an
+    organisation (a school, university, public body or charity too), selling, renting or sublicensing, paid or commercial
+    hosting, and any other commercial exploitation. Commercial licences stay possible, as a separate agreement.
+  - No account, no licence key, no activation, no tracking.
+  - Third-party components keep their own licences. MIT rights already granted are never withdrawn.
+
+HOW THIS TEXT WAS MADE (drafting notes, not part of the licence; deleted when a final version is adopted)
+The licence text is a published standard noncommercial licence text with the modifications listed below. The standard text
+carries a condition that a changed version must not use its name or address, so this file does not use them. Where the
+standard text comes from, its unmodified copy and a machine-made line diff are kept outside this licence, in the folder
+docs/legal/ of the repository (see LICENCE-EVALUATION.md there, section 2).
+Every changed, deleted or added passage of the licence text is marked inline with [CHANGED Mn], [ADDED Mn] or
+[DELETED Mn: reason]; every passage without a mark is word for word the standard text. The marks and this note are removed
+from the final text.
+
+MODIFICATIONS TO THE STANDARD BASE TEXT
+  No   Kind     Where                            What and why
+  M1   CHANGED  Title and address line           Own name and repository address; the standard name and address may not stay in a changed text.
+  M2   CHANGED  Distribution License             Copies only for a permitted purpose and free of charge; the standard text has no purpose limit here.
+  M3   ADDED    Distribution License             Each recipient gets a licence directly from the licensor, because licensees cannot sublicense.
+  M4   DELETED  Notices                          The example notice of another party; the real notice is the Required Notice line at the top.
+  M5   ADDED    Changes and New Works License    Changed versions must be marked and must not pose as official.
+  M6   CHANGED  Noncommercial Purposes           "Any noncommercial purpose" no longer covers an Excluded Use.
+  M7   CHANGED  Personal Uses                    The same carve-out for Excluded Uses.
+  M8   ADDED    Own Career Use                   Own job search is permitted although income may follow (the standard text leaves this unclear).
+  M9   ADDED    Helping Friends and Relatives    Unpaid help for a friend or relative is permitted.
+  M10  CHANGED  Noncommercial Organizations      Kept, but no longer covers an Excluded Use. This replaces the former override.
+  M11  ADDED    Excluded Uses                    The uses that need written permission, for everyone, organisations included.
+  M12  ADDED    No Other Rights                  Commercial licences, transfer, written permission; earlier grants are kept.
+  M13  CHANGED  No Liability                     The standard sentence is kept and made subject to statutory liability.
+  M14  ADDED    No Liability                     Liability that German law does not allow to be excluded, and the rest as for a gift.
+  M15  ADDED    Statutory Rights                 Rights the law gives you and contract cannot remove.
+  M16  ADDED    Your Data and Results            The licensor claims no right in what you enter or create.
+  M17  ADDED    What Rolekeel Does Not Do        No eligibility or legal advice; check every document yourself.
+  M18  ADDED    Boundary and Earlier Versions    MIT up to commit 8e7b8e3 and v0.1.0 stands; what this licence covers.
+  M19  ADDED    Third-Party Components           Third-party licences prevail for their parts; Microsoft redistribution conditions.
+  M20  ADDED    Contributions                    Contributions are governed by CLA.md.
+  M21  ADDED    This Version, Law and Contact    Version binding, German law, source-available status, no enforcement technology, contact route.
+  M22  ADDED    Definitions                      The licensor named; "permitted purpose" defined as a closed list.
+
+=== LICENCE TEXT BEGINS ===
+# Rolekeel Community Licence 0.3-draft [CHANGED M1: title]
+
+<https://github.com/bilalahmed199717/rolekeel> [CHANGED M1: address]
+
+## Acceptance
+
+In order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.
+
+## Copyright License
+
+The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose.  However, you may only distribute the software according to [Distribution License](#distribution-license) and make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license).
+
+## Distribution License
+
+The licensor grants you an additional copyright license to distribute copies of the software for any permitted purpose, free of charge.  Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license). [CHANGED M2: purpose limit and free of charge]
+
+Anyone who gets a copy of the software from you under these terms gets a license for it from the licensor directly, on these terms. [ADDED M3]
+
+## Notices
+
+You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software. [DELETED M4: the words "For example:" at the end of this sentence]
+
+[DELETED M4: the example notice of another party; the notice for this software is the Required Notice line at the top of this text]
+
+## Changes and New Works License
+
+The licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.
+
+A changed version that you distribute must say plainly that it was changed, by whom and when, and must not be presented as the official Rolekeel or as made, approved or endorsed by the licensor.  It may say truthfully that it is based on Rolekeel. [ADDED M5]
+
+## Patent License
+
+The licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.
+
+## Noncommercial Purposes
+
+Any noncommercial purpose, other than an Excluded Use, is a permitted purpose. [CHANGED M6: carve-out of Excluded Uses]
+
+## Personal Uses
+
+Personal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose, other than an Excluded Use. [CHANGED M7: carve-out of Excluded Uses]
+
+## Own Career Use [ADDED M8]
+
+Using the software for your own job search, applications, training, career planning and career records, including looking for employment, self-employment or freelance work for yourself, is a permitted purpose, other than an Excluded Use.  It is not made commercial because you hope for, or later earn, a salary, fees or other income from a position or work you get this way.  It stays permitted on a computer or in time for which your employer pays you, as far as your employer allows it and the use concerns your own career. [ADDED M8]
+
+## Helping Friends and Relatives [ADDED M9]
+
+Helping a friend or relative with their own job search or career, without payment or any other advantage for you, is a permitted purpose. [ADDED M9]
+
+## Noncommercial Organizations
+
+Use by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding, other than an Excluded Use. [CHANGED M10: carve-out of Excluded Uses]
+
+## Excluded Uses [ADDED M11]
+
+Each of the following is an Excluded Use.  It is not a permitted purpose under any section of these terms, whether or not anyone pays, whoever you are and whoever you work for, including a body named in Noncommercial Organizations, unless the licensor has given you permission in writing: [ADDED M11]
+
+1. Using the software as, or as part of, a recruitment, staffing, placement, career-advice, coaching or similar service that finds, assesses, places or advises candidates, clients or other people for or on behalf of an organization or a business, including a school, university, public body, charity or other institution, or as a business.  Helping a friend or relative under Helping Friends and Relatives is not such a service. [ADDED M11]
+
+2. Selling, renting, leasing or sublicensing the software, or distributing it or a changed version for payment or as part of a product or service for which anything is charged. [ADDED M11]
+
+3. Offering the software to others as a hosted or managed service, or letting others use your installation, for payment or as part of a commercial offer. [ADDED M11]
+
+## Fair Use
+
+You may have "fair use" rights for the software under the law. These terms do not limit them.
+
+## No Other Rights
+
+These terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else.  These terms do not imply any other licenses.
+
+The licensor may grant other licenses, including commercial and exclusive ones, and may transfer his rights.  Such a license or transfer does not take away a license already granted to you under these terms for a version you have received.  A license or permission beyond these terms is a separate agreement in writing, and nothing here obliges the licensor to grant one. [ADDED M12]
+
+## Patent Defense
+
+If you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.
+
+## Violations
+
+The first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licenses, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice.  Otherwise, all your licenses end immediately.
+
+## No Liability
+
+***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim, except as the next paragraph says.*** [CHANGED M13: exception added]
+
+The licensor is liable without limit for damage caused intentionally or by gross negligence, for injury to life, body or health caused by negligence, where he has fraudulently concealed a defect or given a guarantee, and wherever liability cannot be limited by law, including under the Product Liability Act (ProdHaftG).  In other cases he is not liable for damage caused by slight negligence, as is the case for a person who gives something free of charge (sections 521, 523 and 524 of the German Civil Code).  Claims for defects exist only as far as the law gives them for something provided free of charge.  This paragraph also protects persons who help the licensor perform these terms. [ADDED M14]
+
+## Statutory Rights [ADDED M15]
+
+Nothing in these terms limits a right that the law gives you and that cannot be excluded by contract.  For computer programs under German law this includes the backup copy (section 69d (2) UrhG), observing, studying and testing how the program works (section 69d (3)), the copies and changes needed for the intended use including correcting errors (section 69d (1)), and decompiling for interoperability under section 69e.  Contract terms against section 69d (2) or (3) or section 69e are void (section 69g (2)).  Consumers keep every mandatory right under the law of the country where they usually live. [ADDED M15]
+
+## Your Data and Results [ADDED M16]
+
+The licensor claims no right in what you enter or in the CVs, letters, reports and records you create with the software.  Where a result contains text that ships with the software (for example a template), you may use that text as part of the result for any purpose. [ADDED M16]
+
+## What Rolekeel Does Not Do [ADDED M17]
+
+The software helps you check and keep track.  It does not decide whether you are eligible for a job or allowed to work anywhere, it does not give legal advice, and its reading of a vacancy can be wrong.  Read every posting and every document yourself before you send it.  Job sources you add are third-party services with their own terms. [ADDED M17]
+
+## Boundary and Earlier Versions [ADDED M18]
+
+Rolekeel up to and including commit 8e7b8e3 and release v0.1.0 was published under the MIT Licence (the file LICENSE in the repository, and MIT-earlier-versions.txt).  Those permissions stand, including for the same material where it is still part of a later version.  Where these terms and the MIT Licence differ for that material, you may rely on the MIT Licence. [ADDED M18]
+
+The software under these terms is the work added after that commit, in the parts in which the licensor holds copyright or another right that he can license.  He does not claim that every part is protected by copyright or that he alone holds rights in it, and nothing here restricts what the law lets you do with a part in which nobody holds rights. [ADDED M18]
+
+## Third-Party Components and Microsoft Code [ADDED M19]
+
+Third-party components and data keep their own licenses (THIRD_PARTY_NOTICES.txt).  These terms do not limit a right they give you, and for those components their terms prevail. [ADDED M19]
+
+The Windows packages contain Microsoft Distributable Code (for example the Visual C++ runtime) and the WebView2 loader.  You may use them only as part of Rolekeel on Microsoft platforms, may not change or remove Microsoft's notices, may not use Microsoft's trademarks to suggest endorsement, and may not use that code in malicious, deceptive or unlawful programs.  Anyone who passes Rolekeel on passes on these conditions. [ADDED M19]
+
+## Contributions [ADDED M20]
+
+A contribution to the Rolekeel repository is governed by the Contributor Licence Agreement in CLA.md, not by these terms. [ADDED M20]
+
+## This Version, Law and Contact [ADDED M21]
+
+These terms apply to the version of Rolekeel they were delivered with.  The licensor cannot change them afterwards for that version without your agreement.  A later version may come with other terms. [ADDED M21]
+
+German law applies, excluding the UN Sales Convention, without limiting the mandatory consumer protection of the country where you usually live.  If a provision is invalid, the rest stands. [ADDED M21]
+
+Rolekeel after the boundary is source-available, not open source: these terms limit who may use it and for what.  Reading it, forking it on GitHub and sending suggestions is welcome within these terms.  The software contains no activation, license key, copy protection, account requirement or telemetry for these terms. [ADDED M21]
+
+Notices, license questions and requests for permission or for a commercial license go through the issue pages of the project at the address above; no postal address is given. [ADDED M21]
+
+## Definitions
+
+The **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms. In these terms the licensor is Bilal Ahmed Khanzada. [ADDED M22: licensor named]
+
+**You** refers to the individual or entity agreeing to these terms.
+
+**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization.  **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.
+
+**Your licenses** are all the licenses granted to you for the software under these terms.
+
+**Use** means anything you do with the software requiring one of your licenses.
+
+A **permitted purpose** is a purpose that Noncommercial Purposes, Personal Uses, Own Career Use, Helping Friends and Relatives or Noncommercial Organizations says is permitted.  Nothing else is a permitted purpose. [ADDED M22]
+=== LICENCE TEXT ENDS ===

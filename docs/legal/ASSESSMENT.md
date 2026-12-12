@@ -170,8 +170,8 @@ quoted in *Cofemel*), any German case on open-source licences, and the version h
 - The 15 commits after `8e7b8e3` are not on the public remote (the local `origin` push URL is set to a disabled value).
   When this was first read, `LICENSE`, `pyproject.toml`, `scripts/build_desktop.py` and `README.md` still said MIT for
   everything. **Updated on the working branch (2026-12-11):** `LICENSE` now states that MIT covers only the code up to
-  `8e7b8e3`; `pyproject.toml`, `README.md`, `LICENSING.md` and the installer's licence page (the draft Additional Terms
-  and the unchanged PolyForm text, marked draft and not in force) say that later work is not MIT. **UNRESOLVED:** the
+  `8e7b8e3`; `pyproject.toml`, `README.md`, `LICENSING.md` and the installer's licence page (the draft Rolekeel
+  Community Licence 0.3-draft, one text, marked draft and not in force) say that later work is not MIT. **UNRESOLVED:** the
   built installer was not inspected; check its licence page and the About window after the build, and before anything
   is pushed.
 - At the time read, the repository showed no public pull requests or issues, and its contributor list began with the owner
