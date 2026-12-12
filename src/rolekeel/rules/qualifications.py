@@ -27,7 +27,7 @@ _BASE = [
     # master's level, first-cycle long degrees and postgraduate diplomas
     (r"(?<!scrum )(?<!project )\bmaster(?:['’]?s)?\b(?!\s+(?:data|class|chef|plumber|craftsman|scrum|of ceremonies))|\bm\.?\s?sc\b|\bm\.?\s?eng\b|"
      r"\bm\.?\s?tech\b|\bmba\b|\bpgdm\b|\bpgdbm\b|\bmca\b|\bm\.?\s?com\b|\bm\.?\s?phil\b|\bll\.?\s?m\b|\bmpa\b|\bmph\b|\bmfa\b|"
-     r"\bm\.?\s?ed\b|\bm\.?\s?res\b|\bm\.?a\.?(?=\s+(?:in|of)\b)|\bm\.?\s?s\.?(?=\s+in\b)|\bmbbs\b|\bpost[- ]?graduate\b|"
+     r"(?-i:\bMEd\b)|\bm(?:\.\s?|\s)ed\b|\bm\.?\s?res\b|\bm\.?a\.?(?=\s+(?:in|of)\b)|\bm\.?\s?s\.?(?=\s+in\b)|\bmbbs\b|\bpost[- ]?graduate\b|"
      r"\bgraduate (?:diploma|certificate)\b|\bstaatsexamen\b|\bmagister\b|\bdiplom(?:-?ingenieur|-?informatiker|-?kauf\w+)?\b"
      r"(?!\s*\(fh\))(?!\s+(?:of|in)\s+(?:higher|engineering technology))|\bdipl\.?-?\s?ing\.?(?!\s*\(fh\))|"
      r"\bintegrated master\b|\bcivilingenj\w+|\bmagisterexamen\b|\bm\.?\s?arch\b", 7),

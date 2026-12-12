@@ -288,7 +288,8 @@ def _names(phrase, title):
 
 def _wanted(phrase, title):
     """A wanted title matches word by word; an excluded one only as written (see _names), so it excludes no more."""
-    return bool(_names(phrase, title)) or any(titles.words_match(x, title) for x in _variants(phrase))
+    return (bool(_names(phrase, title)) or any(titles.words_match(x, title) for x in _variants(phrase))
+            or titles.fuzzy_match(phrase, title))
 
 
 def lane_of(title, source, lanes):

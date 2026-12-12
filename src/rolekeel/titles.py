@@ -8,6 +8,8 @@ suggested and marked as close, never matched.
 import re
 from functools import lru_cache
 
+from . import occupations
+
 _GENDER = re.compile(r"\(\s*(?:[mwfdx]\s*[/|,*]\s*){1,3}[mwfdx]\s*\)|\(all genders\)|"
                      r"(?<=\w)(?:\s?[:*_]|/-?)(?:in(?:nen)?|r)\b|(?<=\w)\(in\)", re.I)
 # one spelling for what is written several ways
@@ -81,6 +83,46 @@ def words_match(phrase, title):
     if not _SENIOR & set(words):
         wanted = [w for w in wanted if w != "junior"] or wanted
     return bool(wanted) and all(_holds(w, words) for w in wanted)
+
+
+# ------------------------------------------------------------------------------- short and compound words
+_FUZZY_MIN = 8        # a shorter word is never compared by its letters ("intern" and "interne" are different words)
+_FUZZY_DICE = 0.6     # share of letter triples two words must have in common
+_FUZZY_PREFIX = 5     # ... and they begin alike this far, or one holds the other whole
+
+
+@lru_cache(maxsize=8192)
+def _triples(word):
+    return frozenset(word[i:i + 3] for i in range(len(word) - 2))
+
+
+@lru_cache(maxsize=16384)
+def _alike(wanted, word):
+    """Do two words of at least eight letters name the same thing in a language that builds words by compounding?
+    "lagerarbetare" and "lagermedarbetare"; "truckförare" inside "motviktstruckförare"."""
+    if wanted == word:
+        return True
+    if len(wanted) < _FUZZY_MIN or len(word) < _FUZZY_MIN:
+        return False
+    if wanted in word or word in wanted:
+        return True
+    if wanted[:_FUZZY_PREFIX] != word[:_FUZZY_PREFIX]:
+        return False
+    a, b = _triples(wanted), _triples(word)
+    return 2 * len(a & b) / (len(a) + len(b)) >= _FUZZY_DICE
+
+
+def fuzzy_match(phrase, title):
+    """Does a title that Rolekeel has no field words for name the wanted title by its letters? Every word of the wanted
+    title must be in the posting's title, as it is or as a compound or a near spelling of it. A title Rolekeel can
+    read is never judged this way: a shared English word says nothing."""
+    if occupations.families(title):
+        return False
+    words = plain(title).split()
+    wanted = [w for w in plain(phrase).split() if w not in _FILL]
+    if not wanted or not words or not any(len(w) >= _FUZZY_MIN for w in wanted):
+        return False
+    return all(any(_alike(w, x) for x in words) if len(w) >= _FUZZY_MIN else w in words for w in wanted)
 
 
 # ------------------------------------------------------------------------------------------------------- neighbours

@@ -389,7 +389,7 @@ def _licence(need, facts, quote=""):
         return _driving(need, facts)
     kind = need["name"].split()[0]
     # the same licence under its German names
-    words = ("forklift", "stapler", "flurförder") if kind == "forklift" else (kind,)
+    words = ("forklift", "stapler", "flurförder", "truckkort", "truckförar", "truckbevis") if kind == "forklift" else (kind,)
     if facts.licences is not None:
         if any(any(w in held for w in words) for held in facts.licences):
             return MET, f"you hold a {need['name']}"

@@ -10,6 +10,7 @@ import functools
 import re
 
 from . import boards, occupations
+from . import titles as title_words
 
 ON, ADJACENT, UNRELATED, UNKNOWN = "on", "adjacent", "unrelated", "unknown"
 
@@ -83,6 +84,9 @@ def shares_stem(titles, title):
     read, a shared English word ("engineer") says nothing."""
     if occupations.families(title):
         return None  # a title Rolekeel can read is judged by what it says, never by letters it shares
+    for target in titles:
+        if title_words.fuzzy_match(target, title):  # compound or near spelling of the whole wanted title
+            return target
     have = [_stem(w) for w in _words(title) if len(w) >= _LONG_WORD]
     for target in titles:
         for mine in (_stem(w) for w in _words(target) if len(w) >= _LONG_WORD):
