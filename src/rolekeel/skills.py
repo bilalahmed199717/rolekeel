@@ -69,11 +69,23 @@ def _pattern(names):
     return re.compile(rf"(?<![\w+#.&-])(?:{'|'.join(parts)})(?![\w+#&])(?!{JOINED})")
 
 
+_FOLDED = {}
+
+
+def _folded(words):
+    """-> [(key, names, the names in lower case)] of a vocabulary, worked out again only when it has changed."""
+    signature = (id(words), len(words), sum(map(len, words.values())))
+    if _FOLDED.get("signature") != signature:
+        _FOLDED.clear()
+        _FOLDED.update(signature=signature, rows=[(k, tuple(v), tuple(n.casefold() for n in v)) for k, v in words.items()])
+    return _FOLDED["rows"]
+
+
 def mentioned(text, words):
     """-> the skills a text names."""
     low = text.casefold()  # a name that is nowhere in the text needs no pattern
-    return [key for key, names in words.items()
-            if any(n.casefold() in low for n in names) and _pattern(tuple(names)).search(text)]
+    return [key for key, names, folded in _folded(words)
+            if any(n in low for n in folded) and _pattern(names).search(text)]
 
 
 # "No experience with Docker yet" is not evidence of Docker

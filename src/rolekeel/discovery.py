@@ -343,6 +343,19 @@ def by_field(job, profile, target, source, lanes, judge=fitness.relevance):
     return why, lane
 
 
+# --------------------------------------------------------------------------------------------------------- pacing
+# While a window is open the search runs beside it. A thread that only computes keeps the interpreter for as long as it
+# may, and every file a screen opens then waits for it to let go; so the long loops of a search step aside a moment
+# every few milliseconds (a search that nobody watches, such as the daily run, does not).
+PACE = {"on": False, "every": 0.025, "pause": 0.0015, "at": 0.0}
+
+
+def breathe():
+    if PACE["on"] and time.perf_counter() - PACE["at"] > PACE["every"]:
+        time.sleep(PACE["pause"])
+        PACE["at"] = time.perf_counter()
+
+
 # --------------------------------------------------------------------------------------------------------------- state
 def load(ws, strict=False):
     """What is known about the postings. While the file is damaged, readers see the last good copy (or nothing);
@@ -736,6 +749,7 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
         queue.append({"id": boards.slug(job), "job": job, "seen_on": (seen_on or since.get(boards.slug(job)) or today.isoformat())})
 
     for position, job in enumerate(todo):
+        breathe()
         if cancelled():  # the rest of what was read is kept to be compared by the next search
             summary["stopped"] = True
             for later in todo[position:]:
@@ -787,6 +801,7 @@ def _take_in(ws, source, lanes, state, stored, today, jobs, error, limit=None, m
     # beyond your titles, the closest to your field first
     order = []
     for item in fresh:
+        breathe()
         if cancelled():
             break
         order.append(_before_limit(item[3], item[4], profile, searched, judge))
@@ -892,6 +907,7 @@ def _remember_left_out(ws, key, source, left, searched, today, verifiable, summa
     """Keep what the filters (or the limit) left out of this reading, so nothing disappears without a word."""
     rows = []
     for why, vacancy_id, lane, job in left:
+        breathe()
         title = str(job.get("title") or "")
         near = (why in ("limit", "arrangement", "employment_type") or titles.close(title, searched)
                 or bool(searched and profile is not None
@@ -1094,6 +1110,7 @@ def run(ws, sources, lanes, today=None, everything=False, limit=None, match=None
         summaries.append(_take_in(ws, source, lanes, state, stored, today, jobs, error, limit, match, meanwhile,
                                   share(source, number), cancelled=cancelled))
         room -= len(summaries[-1]["added"])
+        jobs = None  # a long reading is let go before the state is merged and written
         with storage.locked(path, timeout=60):  # what was read is not thrown away over a short wait
             current = load(ws, strict=True)
             _merge(current, state, before, key)

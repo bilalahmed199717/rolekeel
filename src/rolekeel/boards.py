@@ -590,12 +590,15 @@ def from_file(path):
         raise WorkspaceError(f"{name} cannot be read: {error.strerror or error}.")
     try:
         data = json.loads(text)
+        starts_like_xml = False
     except ValueError as error:
+        starts_like_xml = text.lstrip().startswith("<")
         shape = ("It looks like XML or an RSS feed: add it as a source of kind rss with its https address instead."
-                 if text.lstrip().startswith("<") else
+                 if starts_like_xml else
                  "It looks like a table (CSV): convert it to JSON first." if name.lower().endswith((".csv", ".tsv")) else
                  f"It is not valid JSON ({error}).")
         raise WorkspaceError(how + shape)
+    del text  # the postings are held once, not twice, while a long file is judged
     if not (isinstance(data, list) and all(isinstance(item, dict) for item in data)):
         raise WorkspaceError(how + "This file holds JSON, but not a list of vacancies.")
     return [item for item in data if item.get("company") and item.get("title") and item.get("description")]

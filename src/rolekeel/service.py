@@ -4,12 +4,14 @@ Nothing here submits or sends. An approval is recorded only through approvals.py
 """
 import base64
 import binascii
+import copy
 import hashlib
 import json
 import os
 import re
 import shutil
 import sys
+import threading
 import time
 import tomllib
 from datetime import date, datetime
@@ -124,7 +126,85 @@ def _apply_standing(ws, items):
     return done
 
 
+_ANSWERS, _ANSWERS_LOCK, _FLIGHTS = {}, threading.Lock(), {}
+
+
+def revision(ws):
+    """Changes whenever anything a list reads changes: the files of the workspace, the vacancies, the assessments, the
+    folders of documents, and the day. (Nothing a list reads lives outside the workspace.)"""
+    stamps = [str(date.today()), cache.rules_version()]
+    for folder in (ws.root, ws.vacancies, ws.assessments, ws.documents):
+        try:
+            with os.scandir(folder) as found:
+                for entry in found:
+                    if entry.name.endswith((".lock", ".tmp")) or storage.is_temporary(entry.name):
+                        continue
+                    if folder == ws.root and entry.is_dir():  # backups and the shortcut cache change on their own
+                        continue
+                    info = entry.stat()
+                    stamps.append((str(folder), entry.name, info.st_mtime_ns, info.st_size if entry.is_file() else 0))
+        except OSError:
+            stamps.append((str(folder), None))
+    return hash(tuple(sorted(map(str, stamps))))
+
+
+# While a search runs, the postings it takes in change the lists again and again. A list that is slow to build then keeps
+# showing its last answer while the new one is built in the background: but never after you changed something yourself.
+SEARCHING = threading.Event()
+_CHANGES = [0]
+
+
+def changed():
+    """Something was changed by you (not by a search): every list is built again before it is shown."""
+    _CHANGES[0] += 1
+
+
+def remembered(ws, name, make):
+    """`make()` once per revision of the workspace, for a list that costs seconds to build. A copy is returned. One
+    build at a time per list: a second request for it waits for the first one and then reads its answer."""
+    key = (str(ws.root), name)
+    with _ANSWERS_LOCK:
+        gate = _FLIGHTS.setdefault(key, threading.Lock())
+        found = _ANSWERS.get(key)
+    if found and SEARCHING.is_set() and found[2] == _CHANGES[0] and found[0] != revision(ws):
+        if gate.acquire(blocking=False):  # nobody builds it yet: build it beside the search, show the last answer
+            def refresh():
+                try:
+                    _build(ws, key, make)
+                except Exception:
+                    pass
+                finally:
+                    gate.release()
+            threading.Thread(target=refresh, daemon=True).start()
+        return copy.deepcopy(found[1])
+    with gate:
+        return _build(ws, key, make)
+
+
+def _build(ws, key, make):
+    before, changes = revision(ws), _CHANGES[0]
+    with _ANSWERS_LOCK:
+        found = _ANSWERS.get(key)
+    if found and found[0] == before:
+        return copy.deepcopy(found[1])
+    value = make()
+    after = revision(ws)
+    with _ANSWERS_LOCK:
+        if after == before:  # something changed while it was built (even by itself): not kept
+            _ANSWERS[key] = (before, copy.deepcopy(value), changes)
+        else:
+            if SEARCHING.is_set():  # only ever shown as the last answer, until a build that holds
+                _ANSWERS[key] = (None, copy.deepcopy(value), changes)
+            else:
+                _ANSWERS.pop(key, None)
+    return value
+
+
 def daily_list(ws, lane=None, limit=25):
+    return remembered(ws, f"shortlist:{lane or ''}:{limit}", lambda: _daily_list(ws, lane, limit))
+
+
+def _daily_list(ws, lane=None, limit=25):
     items, left_out = shortlist.build(ws, lane=lane or None)
     if _apply_standing(ws, items):
         items, left_out = shortlist.build(ws, lane=lane or None)
@@ -453,6 +533,10 @@ def documents_folder(ws, vacancy_id):
 
 
 def vacancies(ws):
+    return {**remembered(ws, "vacancies", lambda: _vacancies(ws)), "searches": appstate.load(ws)["searches"]}
+
+
+def _vacancies(ws):
     profile, records = ws.profile(), tracker.records(ws)
     index = None if records is None else duplicates.Index(records)
     state, today = discovery.load(ws)["vacancies"], date.today()
@@ -506,7 +590,7 @@ def follow_up(ws, vacancy_id, action, on=""):
 
 
 def skill_gaps(ws, lane=None):
-    return skills.gaps(ws, lane=lane or None)
+    return remembered(ws, f"skills:{lane or ''}", lambda: skills.gaps(ws, lane=lane or None))
 
 
 def draft_cv(ws, vacancy_id, replace=False, template=None, paper=None, language=None, region=None, profession=None):
@@ -581,7 +665,7 @@ def save_area(ws, body):
 
 
 def career_advice(ws):
-    return careers.recommend(ws)
+    return remembered(ws, "careers", lambda: careers.recommend(ws))
 
 
 def start_facts(ws):

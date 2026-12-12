@@ -579,6 +579,15 @@ def requirements(vacancy, profile):
             item["answerable"] = True
             item["answers"] = list(ANSWERS)  # "partly" is shown to you as "related"
             given = answered.get(answer_key(item["type"], about, vacancy.get("company")))
+            if not given and need["type"] == "hours" and not need.get("duty"):
+                # the same hours said in another sentence of the posting: one answer settles both
+                for other in read:
+                    if (other is not need and other["type"] == "hours" and not other.get("duty")
+                            and (other["low"], other["high"]) == (need["low"], need["high"])):
+                        given = answered.get(answer_key("hours", f"{other['quote']} [{other['part']}]" if other.get("part")
+                                                        else other["quote"], vacancy.get("company")))
+                        if given:
+                            break
             if given in ANSWERS:
                 item["status"], item["why"] = ANSWERS[given]
                 if need["type"] == "hours" or need.get("routine"):
@@ -598,6 +607,12 @@ def tidy(rows):
     among the reasons, and the question itself is the row of the sentence that asks for the right to work."""
     kept = []
     for row in rows:
+        twin = next((o for o in kept if row.get("type") == "hours" == o.get("type") and not row.get("duty")
+                     and row.get("status") == o.get("status") and row.get("why") == o.get("why")
+                     and row.get("answered") == o.get("answered") and bool(row.get("routine")) == bool(o.get("routine"))), None)
+        if twin is not None:  # the same hours named in two sentences are one question; what is asked stays asked
+            twin["mandatory"] = bool(twin["mandatory"] or row["mandatory"])
+            continue
         if (row.get("type") == "authorisation" and row.get("status") == "unknown" and not row.get("answerable")
                 and not row.get("fact")):
             continue
