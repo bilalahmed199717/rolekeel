@@ -20,6 +20,11 @@ counts only for exactly the package you reviewed.
 **Supported platform:** Windows 10 and 11, 64-bit. Linux and macOS: the command-line version only, tested by continuous
 integration but not used interactively.
 
+**Continuous integration** ([runs](https://github.com/bilalahmed199717/rolekeel/actions/workflows/ci.yml)): the test suite passes on Windows, Linux and macOS with Python 3.11 and 3.14.
+At the release tag `v0.2.0-rc1` itself it passed only on Windows with Python 3.14: the other five jobs failed because of
+faults in the tests (a safety guard that misread Linux and macOS file deletions, a folder name that could collide, and
+timing assumptions). The tests were fixed afterwards; the program code is the same as in the release.
+
 **Where to get it:** the [v0.2.0-rc1 release](https://github.com/bilalahmed199717/rolekeel/releases/tag/v0.2.0-rc1) has the
 Windows installer and its SHA-256 checksum, and its source is in this repository at the tag `v0.2.0-rc1`. v0.1.0 stays
 available and stays MIT.

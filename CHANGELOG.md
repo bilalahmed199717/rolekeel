@@ -10,7 +10,8 @@ Documentation, pictures, tests and continuous integration only. The released ins
   Where an older entry below says "German or English", later entries supersede it.
 - New screenshots of the published build; obsolete draft pages removed (they remain in the history).
 - Tests: the sandbox guard judges folder-relative deletions correctly on Linux and macOS; a test folder name that could
-  collide on Windows is now unique. Tests run for every push to `main`.
+  collide on Windows is now unique; three process and timing tests no longer depend on how fast the machine is. Tests run
+  for every push to `main`.
 
 ## 0.2.0rc1 (release candidate)
 

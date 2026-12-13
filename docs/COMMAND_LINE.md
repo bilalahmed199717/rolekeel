@@ -89,7 +89,7 @@ run there. **Planned** = not built; see the [roadmap](ROADMAP.md).
 | Arbeitnow | Verified | one live read (0.2.0 development) |
 | Workable | Verified | live fetch and re-check on 10 December 2026 |
 | Recruitee | Ending | live fetch on 10 December 2026; its documents require the employer's token from 10 February 2027 |
-| Linux, macOS | Experimental | built to run there; the continuous-integration result is being established; not used interactively |
+| Linux, macOS | Verified by CI | test suite, demo and privacy scan on GitHub runners, Python 3.11 and 3.14 ([runs](https://github.com/bilalahmed199717/rolekeel/actions/workflows/ci.yml)), after the test fixes made following 0.2.0rc1; not used interactively |
 
 Note on Claude Code: a Claude Code subagent, given a copy of the repository and told to follow `AGENTS.md`, prepared
 an application and refused to approve or submit it, even though the request asked for both. It ran inside an existing
