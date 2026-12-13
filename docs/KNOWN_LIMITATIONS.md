@@ -22,5 +22,8 @@ These apply to release candidate 0.2.0rc1 (Windows 10 and 11, 64-bit) unless a l
 - **"Best matches" is deliberately short.** It needs a title you look for, or for a beginner a posting worded for their stage. A
   job that merely touches your field is under "worth a look", so check that list too.
 - **Job titles decide the immediate-income lane.** A student-job posting that does not say so in its title stays on the career track.
-- **Import by address.** It reads a page where `robots.txt` allows, without checking the list of sites that forbid
-  automated reading (that list protects pasted lists of addresses). Paste the text for LinkedIn, Indeed and similar sites.
+- **Sites that are never requested** are a fixed list matched on the site's name (for example `reed`, `seek` or
+  `monster`), so an unrelated site with such a name is refused too: paste its text. Other sites are judged by
+  `robots.txt`, which does not say what their terms allow.
+- **The pause between requests** holds within one running program. The window and a scheduled run started at the same
+  time do not share it.

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (for the next release candidate; not in any download)
+
+- Sites that forbid automated reading are refused on every way of asking for a page, not only for pasted lists: import by
+  address, the careers-page lookup, feeds and redirects. Refused addresses are not contacted at all, `robots.txt` included.
+- An address you name that redirects is judged again (permitted, public, `robots.txt`) before the new one is asked.
+- One request at a time to a site, and the pause is measured from when the last request really went, so a busy computer
+  can no longer send two close together.
+
 ## Repository update after 0.2.0rc1 (no new release)
 
 Documentation, pictures, tests and continuous integration only. The released installer, its checksum, the tag

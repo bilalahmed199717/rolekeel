@@ -12,20 +12,12 @@ import urllib.parse
 from datetime import date
 
 from . import boards, duplicates, places, postings, tracker
+from .access import RESTRICTED_SITES, source_of  # noqa: F401  (re-exported)
 from .schema import WorkspaceError
 
-# Sites that do not allow automated reading (login walls, bot checks, terms). Their addresses are never requested.
-# (name used in the address, name shown)
-RESTRICTED_SITES = (("linkedin", "LinkedIn"), ("indeed", "Indeed"), ("stepstone", "StepStone"), ("xing", "Xing"),
-                    ("glassdoor", "Glassdoor"), ("monster", "Monster"), ("ziprecruiter", "ZipRecruiter"),
-                    ("naukri", "Naukri"), ("bayt", "Bayt"), ("jobstreet", "JobStreet"), ("seek", "Seek"),
-                    ("reed", "Reed"), ("totaljobs", "Totaljobs"), ("computrabajo", "Computrabajo"),
-                    ("rozee", "Rozee"), ("kununu", "kununu"), ("arbeitsagentur", "Bundesagentur fuer Arbeit"),
-                    ("smartrecruiters", "SmartRecruiters"), ("lnkd", "LinkedIn"))
 MOST_LINKS = 200
 MOST_STORED_LINKS = 500
 MOST_ROWS = 100
-_SECOND_LEVEL = {"co", "com", "org", "net", "ac", "gov", "edu"}
 _TRACKING_PARAMS = re.compile(r"(?:utm_\w*|refid|trackingid|trk|tracking\w*|ref|referrer|src|source|gclid|fbclid|"
                               r"originalsubdomain|eboost|lipi|midtoken|midsig|otptoken|trkemail|ebp|mcid|mid)$", re.I)
 _URL = re.compile(r"https?://[^\s<>\"'“”]+", re.I)
@@ -48,28 +40,6 @@ def clean_address(text):
     keep = [q for q in parts.query.split("&") if q and not _TRACKING_PARAMS.match(q.split("=", 1)[0])]
     host_part = parts.netloc.rsplit("@", 1)[-1]  # never keep a user name or password written into an address
     return urllib.parse.urlunsplit((parts.scheme.lower(), host_part, parts.path, "&".join(keep), ""))
-
-
-def _brand(host):
-    labels = host.lower().strip(".").split(".")
-    if len(labels) >= 3 and labels[-2] in _SECOND_LEVEL and len(labels[-1]) == 2:
-        return labels[-3]
-    return labels[-2] if len(labels) >= 2 else labels[0]
-
-
-def source_of(url):
-    """-> {"name", "restricted"} for an address. A restricted site is one Rolekeel never requests."""
-    try:
-        host = (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
-    except ValueError:
-        host = ""
-    if not host:
-        return {"name": "", "restricted": False}
-    brand = _brand(host)
-    for key, name in RESTRICTED_SITES:
-        if brand == key or key == "lnkd" and host == "lnkd.in":
-            return {"name": name, "restricted": True}
-    return {"name": host[4:] if host.startswith("www.") else host, "restricted": False}
 
 
 _GENERIC_SEGMENTS = {"jobs", "job", "view", "viewjob", "search", "collections", "stellenangebote", "stellenangebot",

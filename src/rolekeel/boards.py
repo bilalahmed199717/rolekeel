@@ -29,7 +29,7 @@ import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import storage, wording
+from . import access, storage, wording
 from .rules.stated import COUNTRIES
 from .schema import WorkspaceError
 
@@ -44,6 +44,9 @@ SECONDS_BETWEEN = 1.0
 # longer where a host refused that pace: www.arbeitnow.com answered 429 at the 15th request, and not at 5 s apart
 SLOWER = {"www.arbeitnow.com": 5.0}
 _asked, _turn = {}, threading.Lock()
+_one_at_a_time = {}  # host -> the lock a request to it holds from before the pause until its answer is read
+MOST_REDIRECTS = 5
+_REDIRECTS = (301, 302, 303, 307, 308)
 
 
 class SourceError(WorkspaceError):
@@ -401,15 +404,57 @@ def _check_name(board):
 
 
 def _wait_turn(url):
-    """Leave SECONDS_BETWEEN between two requests to one host, within this program."""
+    """Leave SECONDS_BETWEEN between two requests to one host, within this program. The pause is measured from when
+    the last one really went, not from when it was planned to: a thread that wakes late does not shorten the next one."""
+    host = urllib.parse.urlsplit(url).netloc.lower()
+    while True:
+        with _turn:
+            now = time.monotonic()
+            last = _asked.get(host)
+            wait = 0 if last is None else last + SLOWER.get(host, SECONDS_BETWEEN) - now
+            if wait <= 0:
+                _asked[host] = now
+                return
+        time.sleep(wait)
+
+
+def _host_lock(url):
+    """-> the lock of this address's host, so that a second request to it starts only when the first has been read."""
     host = urllib.parse.urlsplit(url).netloc.lower()
     with _turn:
-        now = time.monotonic()
-        gap = SLOWER.get(host, SECONDS_BETWEEN)
-        at = max(now, _asked.get(host, -gap) + gap)
-        _asked[host] = at
-    if at > now:
-        time.sleep(at - now)
+        return _one_at_a_time.setdefault(host, threading.RLock())
+
+
+class Restricted(SourceError):
+    """An address Rolekeel does not request (access.refusal). Never read as "there is no robots file"."""
+
+    def __init__(self, message):
+        super().__init__(message, "restricted")
+
+
+class Moved(SourceError):
+    """An address a person named answered with a redirect: the new one is judged before it is asked."""
+
+    def __init__(self, url):
+        super().__init__("The page has moved.")
+        self.url = url
+
+
+class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
+    """A redirect is a request too. An address a person named is not followed here at all (read_named does it, with
+    every check); a source's own redirect is followed only to an address that may be requested."""
+
+    def redirect_request(self, request, fp, code, message, headers, newurl):
+        if getattr(_reading, "named", False):
+            return None  # urllib then raises the 3xx, which download turns into Moved
+        reason = access.refusal(newurl)
+        if reason:
+            raise Restricted("The source redirected to an address that is not requested. " + reason)
+        _wait_turn(newurl)
+        return super().redirect_request(request, fp, code, message, headers, newurl)
+
+
+urllib.request.install_opener(urllib.request.build_opener(_CheckedRedirects()))
 
 
 class Unchanged(SourceError):
@@ -473,7 +518,15 @@ def _plain_network(error):
 def download(url, timeout=30):
     if not url.startswith("https://"):
         raise WorkspaceError("Sources are read over https only.")
-    _wait_turn(url)
+    reason = access.refusal(url)
+    if reason:
+        raise Restricted(reason)
+    with _host_lock(url):
+        _wait_turn(url)
+        return _answer_of(url, timeout)
+
+
+def _answer_of(url, timeout):
     headers, known = {"User-Agent": AGENT}, (getattr(_reading, "known", None) or {}).get(url) or {}
     for field, header, name in _VALIDATORS:
         if _validator(known.get(field)):
@@ -493,10 +546,16 @@ def download(url, timeout=30):
     except urllib.error.HTTPError as error:
         if error.code == 304 and len(headers) > 1:
             raise Unchanged()
+        if error.code in _REDIRECTS and getattr(_reading, "named", False):
+            target = error.headers.get("Location") if error.headers else None
+            if target:
+                raise Moved(urllib.parse.urljoin(url, target))
         wait = error.headers.get("Retry-After") if error.headers else None
         kind = "gone" if error.code in (404, 410) else "refused" if error.code in (401, 403, 429) else "unreachable"
         raise SourceError(f"The source answered {error.code}" + (f" (retry after {wait} s)." if wait else "."), kind,
                           int(wait) if str(wait or "").isdigit() else 0)
+    except SourceError:
+        raise
     except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError) as error:
         raise SourceError(f"Could not read the source: {_plain_network(error)}. Check your internet connection, "
                           "then try again later.")
@@ -542,6 +601,26 @@ def robots_allow(url, timeout=30, fetch=None):
         if re.match(pattern, path):
             best = max(best, (len(rule), allowed))
     return best[1]
+
+
+def read_named(url, timeout, get, robots_message):
+    """An address a person gave, or that a source names per employer: permitted, allowed by its site's robots.txt, and
+    the same again for every address it redirects to, before that address is asked."""
+    for _ in range(MOST_REDIRECTS + 1):
+        reason = access.refusal(url)
+        if reason:
+            raise Restricted(reason)
+        if not robots_allow(url, timeout, get):
+            raise SourceError(robots_message, "refused")
+        before = getattr(_reading, "named", False)
+        _reading.named = True
+        try:
+            return get(url, timeout)
+        except Moved as moved:
+            url = moved.url
+        finally:
+            _reading.named = before
+    raise SourceError("The address redirects too many times. Open it yourself and paste the text.")
 
 
 def _json(data):
@@ -700,10 +779,8 @@ def fetch(kind, board, timeout=30, company="", get=None, countries=(), pages=Non
     if kind == "rss":
         if not str(board).startswith("https://"):
             raise WorkspaceError("For rss, give the feed's https address.")
-        if not robots_allow(board, timeout, get):
-            raise SourceError("The site's robots.txt does not allow reading this feed.", "refused")
         try:
-            data = get(board, timeout)
+            data = read_named(board, timeout, get, "The site's robots.txt does not allow reading this feed.")
         except SourceError as error:
             if error.kind == "gone":
                 raise SourceError("There is no feed at that address (404). Check it for a typing mistake.", "gone")
@@ -721,10 +798,11 @@ def fetch(kind, board, timeout=30, company="", get=None, countries=(), pages=Non
     if kind == "jobicy":
         return _jobicy_feed(_check_name(board), board, timeout, company, get, most, resume, deadline)
     url = _URLS[kind].format(_check_name(board))
-    if kind in ("personio", "recruitee") and not robots_allow(url, timeout, get):  # each employer has its own host
-        raise SourceError("This employer's site does not allow automated reading (robots.txt).", "refused")
     try:
-        data = get(url, timeout)
+        if kind in ("personio", "recruitee"):  # each employer has its own host
+            data = read_named(url, timeout, get, "This employer's site does not allow automated reading (robots.txt).")
+        else:
+            data = get(url, timeout)
     except SourceError as error:
         if kind == "recruitee" and error.kind == "refused" and "401" in str(error):
             raise SourceError("Recruitee now asks for the employer's token (401). Rolekeel uses none: remove this "

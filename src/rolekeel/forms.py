@@ -11,7 +11,7 @@ import shutil
 import tomllib
 import urllib.parse
 
-from . import boards, discovery, facts, places, sandbox, storage
+from . import access, boards, discovery, facts, places, sandbox, storage
 from .schema import WorkspaceError, check_vacancy
 
 
@@ -141,6 +141,8 @@ def detect_source(address):
     if re.fullmatch(r"[a-z0-9-]+\.teamtailor\.com", host):
         return {"kind": "rss", "board": f"https://{host}/jobs.rss"}
     if re.search(r"(\.rss|\.xml|\.atom|/feed|/rss)/?$", parts.path, re.I) and parts.scheme == "https":
+        if access.source_of(text)["restricted"]:  # a feed address of a site that forbids automated reading
+            raise WorkspaceError(access.refusal(text))
         return {"kind": "rss", "board": text}
     if host in ("remotive.com", "www.remotive.com"):
         return {"kind": "remotive", "board": "all"}

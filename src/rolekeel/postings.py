@@ -6,7 +6,6 @@ is missing. A page address is fetched only over https, once, and only when the s
 text or saving the page yourself needs no request at all and is always the safer way.
 """
 import html as html_lib
-import ipaddress
 import json
 import re
 import urllib.parse
@@ -281,22 +280,12 @@ def looks_like_page(text):
 
 
 def fetch_page(url, get=None, timeout=30):
-    """One page you name. Refused: anything but https, a local or private address, a site whose robots.txt says no."""
-    parts = urllib.parse.urlsplit(str(url or "").strip())
-    host = (parts.hostname or "").lower()
-    if parts.scheme != "https" or not host or "." not in host and ":" not in host:
-        raise WorkspaceError("Give the page's https address, or paste its text instead.")
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        address = None
-    if address is not None and not address.is_global or host.endswith((".local", ".localhost", ".internal")):
-        raise WorkspaceError("That address is on your own network. Paste the posting's text instead.")
-    get = get or boards.download
-    if not boards.robots_allow(parts.geturl(), timeout, get):
-        raise WorkspaceError("That site's robots.txt does not allow automated reading of this page. Open it yourself "
-                             "and paste the text, or save the page and import the file.")
-    return get(parts.geturl(), timeout).decode("utf-8", "replace")
+    """One page you name. Refused: anything but https, a local or private address, a site that forbids automated
+    reading, and a page its site's robots.txt closes - at the address given and at every one it redirects to."""
+    url = str(url or "").strip()
+    return boards.read_named(url, timeout, get or boards.download,
+                             "That site's robots.txt does not allow automated reading of this page. Open it yourself "
+                             "and paste the text, or save the page and import the file.").decode("utf-8", "replace")
 
 
 def read(text="", url="", page_file=None, get=None):

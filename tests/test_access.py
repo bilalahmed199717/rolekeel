@@ -1,0 +1,160 @@
+# Rolekeel - Copyright (c) 2026 Bilal Ahmed Khanzada. Licence: Rolekeel Community Licence 0.4 (provisional, not legally reviewed), not MIT. See LICENSING.md.
+# SPDX-License-Identifier: LicenseRef-Rolekeel-Community-0.4
+"""One rule for every request: what may be asked, redirects included, and one paced request at a time per site."""
+import email.message
+import threading
+import time
+import types
+import unittest
+import urllib.error
+import urllib.request
+from unittest import mock
+
+import helpers  # noqa: F401  (the sandbox)
+from rolekeel import access, boards, employers, forms, postings
+from rolekeel.schema import WorkspaceError
+
+RESTRICTED = ("https://www.linkedin.com/jobs/view/1", "https://de.indeed.com/viewjob?jk=1", "https://lnkd.in/abc",
+              "https://www.stepstone.de/stellenangebote--x.html", "https://WWW.LINKEDIN.COM./jobs/view/1")
+
+
+class Net:
+    """Stands in for the network: answers by address, records every address asked."""
+
+    def __init__(self, answers):
+        self.answers, self.asked = answers, []
+
+    def __call__(self, url, timeout=30):
+        self.asked.append(url)
+        if url.endswith("/robots.txt"):
+            return self.answers.get(url, b"User-agent: *\nAllow: /\n")
+        answer = self.answers[url]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+class RestrictedSites(unittest.TestCase):
+    def test_nothing_is_requested_robots_txt_included(self):
+        net = Net({})
+        for url in RESTRICTED:
+            for way in (lambda: postings.fetch_page(url, net), lambda: postings.read("", url, get=net),
+                        lambda: employers.detect_in_page(url, net), lambda: boards.fetch("rss", url, get=net)):
+                with self.assertRaisesRegex(WorkspaceError, "does not allow automated reading"):
+                    way()
+        for feed in ("https://www.indeed.com/rss", "https://www.linkedin.com/jobs/feed"):  # not stored as a source
+            with self.assertRaisesRegex(WorkspaceError, "does not allow automated reading"):
+                forms.detect_source(feed)
+        self.assertEqual(net.asked, [])
+
+    def test_the_downloader_itself_refuses_them(self):
+        with mock.patch("urllib.request.urlopen") as opened:
+            with self.assertRaises(boards.Restricted):
+                boards.download(RESTRICTED[0])
+        opened.assert_not_called()
+
+    def test_the_sources_rolekeel_reads_are_not_on_the_list(self):
+        for address in boards._URLS.values():
+            self.assertEqual(access.refusal(address.format("acme")), "", address)
+
+
+class Redirects(unittest.TestCase):
+    START = "https://jobs.example.com/a"
+
+    def test_a_redirect_to_a_refused_address_is_never_asked(self):
+        for target in (RESTRICTED[0], "http://jobs.example.org/a", "https://127.0.0.1/a", "https://printer.local/a"):
+            net = Net({self.START: boards.Moved(target)})
+            with self.assertRaises(WorkspaceError):
+                postings.fetch_page(self.START, net)
+            self.assertEqual(net.asked, ["https://jobs.example.com/robots.txt", self.START], target)
+
+    def test_the_robots_file_of_the_new_address_is_followed(self):
+        other = "https://careers.example.org/b"
+        net = Net({self.START: boards.Moved(other),
+                   "https://careers.example.org/robots.txt": b"User-agent: *\nDisallow: /\n"})
+        with self.assertRaisesRegex(WorkspaceError, "robots.txt"):
+            postings.fetch_page(self.START, net)
+        self.assertNotIn(other, net.asked)
+
+    def test_a_permitted_redirect_is_followed_and_an_endless_one_is_not(self):
+        other = "https://careers.example.org/b"
+        net = Net({self.START: boards.Moved(other), other: b"the page"})
+        self.assertEqual(postings.fetch_page(self.START, net), "the page")
+        with self.assertRaisesRegex(WorkspaceError, "too many times"):
+            postings.fetch_page(self.START, Net({self.START: boards.Moved(self.START)}))
+
+    def test_a_robots_file_that_redirects_to_a_refused_site_gives_no_permission(self):
+        def get(url, timeout=30):
+            raise boards.Restricted("refused")
+        self.assertFalse(boards.robots_allow(self.START, fetch=get))
+
+    def test_the_downloader_turns_a_redirect_of_a_named_address_into_a_new_question(self):
+        headers = email.message.Message()
+        headers["Location"] = "/elsewhere"
+
+        def urlopen(request, timeout=None):
+            raise urllib.error.HTTPError(request.full_url, 302, "Found", headers, None)
+
+        with mock.patch("urllib.request.urlopen", urlopen), mock.patch.object(boards, "_wait_turn", lambda url: None), \
+                mock.patch.object(boards._reading, "named", True, create=True):
+            with self.assertRaises(boards.Moved) as moved:
+                boards.download(self.START)
+        self.assertEqual(moved.exception.url, "https://jobs.example.com/elsewhere")
+
+    def test_the_redirect_handler_of_every_download_checks_each_hop(self):
+        opener = urllib.request._opener
+        handler = next(h for h in opener.handlers if isinstance(h, boards._CheckedRedirects))
+        request = urllib.request.Request("https://api.lever.co/v0/postings/x")
+
+        def hop(url):
+            return handler.redirect_request(request, None, 302, "Found", email.message.Message(), url)
+
+        with mock.patch.object(boards, "_wait_turn", lambda url: None):
+            for target in (RESTRICTED[1], "http://api.lever.co/x", "https://10.0.0.1/x"):
+                with self.assertRaises(boards.Restricted):
+                    hop(target)
+            self.assertEqual(hop("https://api.eu.lever.co/v0/postings/x").full_url,
+                             "https://api.eu.lever.co/v0/postings/x")
+            with mock.patch.object(boards._reading, "named", True, create=True):
+                self.assertIsNone(hop("https://api.eu.lever.co/v0/postings/x"))
+
+
+class OneAtATime(unittest.TestCase):
+    def test_a_slow_answer_is_not_overlapped_by_the_next_request_to_the_same_site(self):
+        under_way, most, lock = [0], [0], threading.Lock()
+
+        def answer(url, timeout):
+            with lock:
+                under_way[0] += 1
+                most[0] = max(most[0], under_way[0])
+            time.sleep(0.05)
+            with lock:
+                under_way[0] -= 1
+            return b""
+
+        with mock.patch.object(boards, "SECONDS_BETWEEN", 0.01), mock.patch.dict(boards._asked, clear=True), \
+                mock.patch.object(boards, "_answer_of", answer):
+            threads = [threading.Thread(target=boards.download, args=("https://jobs.example.com/x",)) for _ in range(4)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        self.assertEqual(most[0], 1)
+
+    def test_the_pause_holds_when_a_thread_wakes_late(self):
+        now, went = [1000.0], []
+
+        def sleep(seconds):  # a busy machine: every sleep ends half a second late
+            now[0] += seconds + 0.5
+
+        clock = types.SimpleNamespace(monotonic=lambda: now[0], sleep=sleep)
+        with mock.patch.object(boards, "SECONDS_BETWEEN", 0.08), mock.patch.dict(boards._asked, clear=True), \
+                mock.patch.object(boards, "time", clock):
+            for _ in range(4):
+                boards._wait_turn("https://jobs.example.com/x")
+                went.append(now[0])
+        self.assertTrue(all(b - a >= 0.08 for a, b in zip(went, went[1:])), went)
+
+
+if __name__ == "__main__":
+    unittest.main()

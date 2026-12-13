@@ -191,19 +191,29 @@ class Concurrency(Base):
 
 class Spacing(Base):
     def test_two_threads_on_one_host_keep_the_pause_between_requests(self):
-        # What each thread is told to wait is checked on a still clock: when a busy machine wakes it says nothing
-        # about the rule.
-        waits = []
-        clock = types.SimpleNamespace(monotonic=lambda: 1000.0, sleep=waits.append)
+        # On a clock that only moves when somebody sleeps: what a busy machine does to real time says nothing about
+        # the rule (tests/test_access.py covers threads that wake late).
+        now, went, lock = [1000.0], [], threading.Lock()
+
+        def sleep(seconds):
+            with lock:
+                now[0] += seconds
+
+        def ask():
+            boards._wait_turn("https://api.lever.co/v0/postings/x")
+            with lock:
+                went.append(boards._asked["api.lever.co"])
+
+        clock = types.SimpleNamespace(monotonic=lambda: now[0], sleep=sleep)
         with mock.patch.object(boards, "SECONDS_BETWEEN", 0.08), mock.patch.dict(boards._asked, clear=True), \
                 mock.patch.object(boards, "time", clock):
-            threads = [threading.Thread(target=boards._wait_turn, args=("https://api.lever.co/v0/postings/x",))
-                       for _ in range(4)]
+            threads = [threading.Thread(target=ask) for _ in range(4)]
             for thread in threads:
                 thread.start()
             for thread in threads:
                 thread.join()
-        self.assertEqual([round(wait, 6) for wait in sorted(waits)], [0.08, 0.16, 0.24])  # the first goes at once
+            last = boards._asked["api.lever.co"]
+        self.assertGreaterEqual(last - 1000.0, 3 * 0.08 - 1e-9)  # four requests, three pauses
 
     def test_arbeitnow_keeps_its_own_slower_pace_and_its_fifteen_minutes(self):
         self.assertEqual(boards.SLOWER["www.arbeitnow.com"], 5.0)

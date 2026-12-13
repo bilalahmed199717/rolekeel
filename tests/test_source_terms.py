@@ -23,12 +23,17 @@ class Robots(unittest.TestCase):
 
 class Limits(unittest.TestCase):
     def test_requests_to_one_host_are_spaced(self):
-        waited = []
-        with mock.patch.object(boards, "_asked", {}), mock.patch.object(boards.time, "monotonic", return_value=100.0), \
-                mock.patch.object(boards.time, "sleep", waited.append):
+        now, waited = [100.0], []
+
+        def sleep(seconds):  # the clock moves only when somebody sleeps
+            waited.append(seconds)
+            now[0] += seconds
+
+        with mock.patch.object(boards, "_asked", {}), mock.patch.object(boards.time, "monotonic", lambda: now[0]), \
+                mock.patch.object(boards.time, "sleep", sleep):
             for url in ("https://a.example/1", "https://b.example/1", "https://a.example/2", "https://a.example/3"):
                 boards._wait_turn(url)
-        self.assertEqual(waited, [1.0, 2.0])
+        self.assertEqual(waited, [1.0, 1.0])  # the other host is not held up; each pause follows the last request
 
 
 class JobicyOnceAnHour(helpers.WorkspaceCase):
