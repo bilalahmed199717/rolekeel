@@ -48,6 +48,7 @@ class WatchingTheParent(WorkspaceCase):
         self.assertIn("running", app.stdout.readline())
         self.assertIsNone(app.poll())
         launcher.kill()
+        launcher.wait(10)  # collect it: outside Windows an uncollected process still counts as there
         gone = time.monotonic()
         app.wait(15)
         self.assertLess(time.monotonic() - gone, 6)
@@ -59,7 +60,7 @@ class WatchingTheParent(WorkspaceCase):
         app = spawn(self, [sys.executable, "-m", "rolekeel", "app", "--no-window", "--port", "0",
                            "--exit-with-parent", str(launcher.pid)],
                     env=app_environment(self.ws.root), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        app.wait(20)
+        app.wait(90)  # start-up included, which is slow on hosted macOS runners
 
     def test_without_a_sandbox_or_the_flag_nothing_is_watched(self):
         with helpers.without_sandbox():
@@ -85,9 +86,11 @@ class WatchingTheParent(WorkspaceCase):
         stopped = threading.Event()
         fake = mock.Mock(last_seen=time.monotonic() - 600)
         fake.job.snapshot.return_value = {"running": True}
-        lifecycle.guard(fake, stopped.set, idle=1, interval=0.05, hard_exit=False)
+        thread = lifecycle.guard(fake, stopped.set, idle=1, interval=0.05, hard_exit=False)
         self.assertFalse(stopped.wait(0.5))
-        fake.last_seen = time.monotonic()  # (the thread ends with the test process; it is a daemon)
+        fake.job.snapshot.return_value = {"running": False}  # the search is over: now it may close
+        self.assertTrue(stopped.wait(5))
+        thread.join(5)
         fake.job.snapshot.return_value = {"running": False}
 
 
