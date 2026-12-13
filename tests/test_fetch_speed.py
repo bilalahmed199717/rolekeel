@@ -4,6 +4,7 @@ import io
 import json
 import threading
 import time
+import types
 import unittest
 import urllib.error
 import urllib.request
@@ -190,20 +191,19 @@ class Concurrency(Base):
 
 class Spacing(Base):
     def test_two_threads_on_one_host_keep_the_pause_between_requests(self):
-        stamps, lock = [], threading.Lock()
-        with mock.patch.object(boards, "SECONDS_BETWEEN", 0.08), mock.patch.dict(boards._asked, clear=True):
-            def ask():
-                boards._wait_turn("https://api.lever.co/v0/postings/x")
-                with lock:
-                    stamps.append(time.monotonic())
-            threads = [threading.Thread(target=ask) for _ in range(4)]
+        # What each thread is told to wait is checked on a still clock: when a busy machine wakes it says nothing
+        # about the rule.
+        waits = []
+        clock = types.SimpleNamespace(monotonic=lambda: 1000.0, sleep=waits.append)
+        with mock.patch.object(boards, "SECONDS_BETWEEN", 0.08), mock.patch.dict(boards._asked, clear=True), \
+                mock.patch.object(boards, "time", clock):
+            threads = [threading.Thread(target=boards._wait_turn, args=("https://api.lever.co/v0/postings/x",))
+                       for _ in range(4)]
             for thread in threads:
                 thread.start()
             for thread in threads:
                 thread.join()
-        stamps.sort()
-        gaps = [b - a for a, b in zip(stamps, stamps[1:])]
-        self.assertTrue(all(gap >= 0.07 for gap in gaps), gaps)
+        self.assertEqual([round(wait, 6) for wait in sorted(waits)], [0.08, 0.16, 0.24])  # the first goes at once
 
     def test_arbeitnow_keeps_its_own_slower_pace_and_its_fifteen_minutes(self):
         self.assertEqual(boards.SLOWER["www.arbeitnow.com"], 5.0)
@@ -498,7 +498,7 @@ class Timing(Base):
         sources = employers(40)
 
         def fetch(kind, board, **_):
-            time.sleep(0.02)
+            time.sleep(0.1)  # large enough to outweigh the fixed cost of a run on a slow machine
             return listing(1)
 
         started = time.monotonic()
