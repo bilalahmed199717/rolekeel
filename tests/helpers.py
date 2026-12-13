@@ -29,6 +29,7 @@ os.environ.pop("ROLEKEEL_HOME", None)
 strayed = []  # file operations that left the sandbox
 _CHANGES = {"os.mkdir", "os.remove", "os.rename", "os.rmdir", "os.chmod", "os.utime", "os.truncate", "shutil.rmtree"}
 _LOOKS = {"os.listdir", "os.scandir"}
+_DIR_FD = {"os.remove": 1, "os.rmdir": 1, "os.mkdir": 2, "os.chmod": 2, "os.utime": 3}  # where the folder handle is
 
 
 def strays(path, writing):
@@ -48,6 +49,10 @@ def _watch(event, args):
         writing = any(c in mode for c in "wax+") if isinstance(mode, str) else bool(flags & (os.O_WRONLY | os.O_RDWR))
     elif event in _CHANGES or event in _LOOKS:
         path, writing = args[0], event in _CHANGES
+        at = _DIR_FD.get(event)
+        if (at is not None and len(args) > at and isinstance(args[at], int) and args[at] >= 0
+                and isinstance(path, (str, bytes)) and not os.path.isabs(path)):
+            return  # a name inside an open folder (how shutil.rmtree works on Linux and macOS); that folder was checked
     else:
         return
     if isinstance(path, (str, bytes, os.PathLike)) and strays(path, writing):
