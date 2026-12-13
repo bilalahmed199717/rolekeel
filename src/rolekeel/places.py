@@ -198,8 +198,26 @@ def assess(line, recorded="", profile=None):
     return None
 
 
+def _country_list(text):
+    """-> the countries of a line that lists them ("Canada, France, UK, USA", or a hundred of them), else an empty set.
+    A list is three countries or more with hardly anything else in it; "town, state, country" is not one. A line that
+    also names a region is not answered here: "APAC, Canada, USA" allows more than its countries."""
+    items = [item.strip() for item in re.split(r"[,;|/•]", _clean(str(text or ""))) if item.strip()]
+    found = set()
+    for item in items:
+        known = countries.lookup(item)
+        if len(known) == 1 and (len(item) > 3 or item.upper() in ("UK", "US", "USA", "UAE")):
+            found |= known
+        elif _REGION.fullmatch(item):
+            return set()
+    return found if len(found) >= 3 and len(found) >= 0.8 * len(items) else set()
+
+
 def named(text):
     """-> the countries a location line names, or an empty set when any part of it is not understood."""
+    listed = _country_list(text)
+    if listed:
+        return listed
     found = set()
     for part in _SPLIT.split(str(text or "")):
         if _OPEN_ENDED.search(part):

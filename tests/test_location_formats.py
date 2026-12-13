@@ -11,6 +11,19 @@ def read(line):
     return [(one["status"], one["countries"]) for one in places.resolve(line)]
 
 
+class CountryLists(unittest.TestCase):
+    def test_a_list_of_countries_is_read_to_its_end(self):
+        self.assertEqual(places.named("Canada,  France,  UK,  USA"), {"CA", "FR", "GB", "US"})
+        long = "Antigua and Barbuda, Argentina, Australia, Austria, Bahrain, Belgium, Brazil, Canada, Denmark, India"
+        self.assertIn("IN", places.named(long))
+        mixed = "APAC, LATAM, Canada, China, USA"
+        self.assertEqual(places.named(mixed), set())
+        self.assertIn("IN", places.restriction(mixed))
+        for line in ("Atlanta, Georgia, US", "Dover, DE", "Berlin, Germany", "Austin, TX, USA"):
+            self.assertNotEqual(places.named(line), {"GE", "US"}, line)
+            self.assertFalse(places._country_list(line), line)
+
+
 class BoardFormats(unittest.TestCase):
     def test_country_code_country_first_office_word_and_street_address(self):
         for line, country in (("DE-Berlin", "DE"), ("GB-London", "GB"), ("IN-Bengaluru", "IN"), ("CA-Toronto", "CA"),

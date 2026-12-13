@@ -272,9 +272,23 @@ def _stage(vacancy, profile):
     return 0 if signal == "entry" or (kind and kind in wanted and kind != "full-time") else 2 if signal == "senior" else 1
 
 
+def _closeness(fit, title, wanted):
+    """How near the occupation is: 0 your field and your kind of role ("Growth Analyst" for a data analyst), 1 your field
+    by its title, 2 your field only by the wording of the posting, 3 next to your field or unclear."""
+    if fit["level"] != relevance.ON or relevance.teaches_only(title, wanted):
+        return 3
+    if fit.get("from_text"):
+        return 2
+    heads = {words[-1] for words in (re.findall(r"\w+", t.casefold()) for t in wanted) if words and len(words[-1]) >= 5}
+    return 0 if any(word.endswith(head) for word in re.findall(r"\w+", str(title).casefold()) for head in heads) else 1
+
+
 def _order(item):
     parts = item["_parts"]
-    return (parts["track"], item["grade"], parts["away"], parts["far"], parts["named"], parts["stage"], parts["asks"], parts["decision"], parts["review"],
+    # the occupation comes before the career stage: an entry-level job next to your field is below a job in it, though a
+    # posting for senior people stays below both
+    return (parts["track"], item["grade"], parts["away"], parts["far"], parts["named"], parts["stage"] == 2, parts["close"],
+            parts["stage"], parts["asks"], parts["decision"], parts["review"],
             parts["verification"], parts["lane"], parts["priority"], parts["skills"], parts["questions"], parts["age"], item["id"])
 
 
@@ -368,6 +382,7 @@ def _quiet(items):
 
 
 def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, status, seen_before, outside, unread=None):
+    titles = target_titles(ws)
     lane_kind = discovery.lane_kinds(ws)
     income_words = [w.casefold() for w in discovery.income_titles(ws)]
     for vacancy_id in ws.vacancy_ids():
@@ -480,6 +495,7 @@ def _collect(ws, today, lane, items, left_out, assess, profile, state, lanes, st
         parts = {"track": track == "income", "unrelated": fit["level"] == relevance.UNRELATED, "named": not fit.get("title_match"),
                  "stage": _stage(vacancy, profile), "away": bool(away), "far": bool(km_away(questions) and km_away(questions) >= BEYOND_COMMUTE_KM and
                                                    str(profile.get("location", {}).get("relocate", "")) == "no"),
+                 "close": _closeness(fit, vacancy.get("title"), titles),
                  "asks": asks > 0,
                  "decision": result["decision"] != screening.ELIGIBLE,
                  "review": duplicate["decision"] == duplicates.NEEDS_REVIEW, "priority": -priority(result),

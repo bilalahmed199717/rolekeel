@@ -345,7 +345,7 @@ _EITHER = re.compile(r"\(senior\)|junior\s*(?:/|or|oder|bis|-)\s*senior|all leve
 _EXECUTIVE = re.compile(r"\bhead\b|\bdirector\b|\bprincipal\b|\bchief\b|\bvp\b|(?:abteilungs|bereichs)leit|"
                         r"\bleitung\b|\bengineering manager\b|direktör|\bdirecteur|\bdirectrice|\bdiretor|direttore|dyrektor|kierownik|"
                         r"\bjefe de\b|\bgerente\b", re.I)
-_SENIOR = re.compile(r"\bsenior\b|\bsr\b|\blead\b(?![- ]gen)|\bstaff\b|teamlead|team lead|(?<!beg)(?<!halb)leiter(?:in)?\b|"
+_SENIOR = re.compile(r"\bsenior\b|\bsr\b|\blead(?:er)?\b(?![- ]gen)|\bexpert(?:e|in)?\b(?![- ]system)|\bstaff\b|teamlead|team lead|(?<!beg)(?<!halb)leiter(?:in)?\b|"
                      r"\berfaren\b|\bervaren\b|sénior|sênior|expérimenté|\bconfirmé|doświadczon|\bstarszy\b|\besperto\b", re.I)
 
 

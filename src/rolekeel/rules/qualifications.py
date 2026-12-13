@@ -41,7 +41,7 @@ _BASE = [
      r"\bmeister(?:brief|prüfung)?\b|\bfachwirt\b|\bshort[- ]cycle\b", 5),
     (r"\bhnc\b|\bapprentice(?:ship)?\b|\bausbildung\b|\bberufsausbildung\b|\bberufsabschluss\b|\bvocational (?:diploma|training|qualification)\b|"
      r"\bnvq\b|\bcertificate (?:iv|iii) in\b|\btrade (?:certificate|qualification)\b|\bfachausbildung\b", 4),
-    (r"\ba[- ]levels?\b|\babitur\b|\bhigh school (?:diploma|graduate)\b|\bgcse\b|\bsecondary school\b|\bbaccalaur\w+|"
+    (r"\ba[- ]levels?\b|\babitur\b|\bhigh school (?:diploma|graduate)\b|\bgcses?\b|\bschool[- ]leaving (?:certificate|qualification)|\bsecondary school\b|\bbaccalaur\w+|"
      r"\bhsc\b|\bssc\b|\bintermediate\b(?=\s*(?:\(|certificate|\bf\.?sc\b))|\bf\.?\s?sc\b|\bmatric(?:ulation)?\b|\bged\b", 3),
 ]
 _extra = []  # entries added by language packs and by `register`

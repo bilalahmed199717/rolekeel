@@ -123,6 +123,8 @@ def _study_field(need, facts):
     return UNKNOWN, f"the study field asked ({asked}) is not one your qualifications show", "background.study_fields"
 
 
+_SUBJECTS = re.compile(r"\bmath|\benglish\b|\bscience|\bgrade\b|\ba[*]?\s*-\s*c\b|\b9\s*-\s*4\b", re.I)
+_PAPERS = re.compile(r"certificat|diploma|licen[cs]|registration", re.I)
 _LEADING = re.compile(r"leitung|leiter|führung|\blead|\bhead\b|director|supervis|manag(?:ing|er)\b|\bchef", re.I)
 
 
@@ -500,6 +502,10 @@ def _certification(need, facts):
     if any(_words(q) and _words(q) <= asked and max(_levels(q), default=0) >= max(_levels(need["name"]), default=0)
            for q in _finished(facts)):
         return MET, "your qualifications show it"
+    # a completed degree is above any school-leaving certificate; grades in named subjects are another matter
+    if (qualifications.isced(need["name"]) == 3 and facts.level >= DEGREE_LEVELS.index("bachelor")
+            and not _SUBJECTS.search(need["name"]) and len(_PAPERS.findall(need["name"])) <= 1):  # nothing else asked
+        return MET, f"your {DEGREE_LEVELS[facts.level]} level covers it"
     return UNKNOWN, "a certificate is asked that your qualifications do not show", "qualifications"
 
 

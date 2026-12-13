@@ -10,13 +10,15 @@ public RSS feed, with the links attributed), rss (any RSS or
 Atom feed you give, including Teamtailor career sites), arbeitnow (Germany-focused board, newest pages first; link
 back to it; commercial use of its API needs its agreement), jobicy (remote work; credit Jobicy and use its links) and himalayas (remote work; the same,
 see its API terms), jobtech (the Swedish Public Employment Service's own search API, CC0, no key), teaching-vacancies
-(school jobs in England from the Department for Education's API, Open Government Licence, no key). "file" reads a list you already have. Only add sources whose terms allow this use. To add one, write a parser and register it here.
+(school jobs in England from the Department for Education's API, Open Government Licence, no key), us-seasonal
+(temporary non-farm work in the United States, from the data feed the Department of Labor publishes for job sites). "file" reads a list you already have. Only add sources whose terms allow this use. To add one, write a parser and register it here.
 """
 import contextlib
 import email.utils
 import hashlib
 import html
 import http.client
+import io
 import json
 import re
 import socket
@@ -26,7 +28,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timezone
+import zipfile
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from . import access, settings, storage, wording
@@ -386,6 +389,55 @@ def _weworkremotely(board, root):
         yield job
 
 
+_SEASONAL_UNZIPPED = 60_000_000  # one day's file was 20 MB in December 2026
+_MAIL_OR_PHONE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<!\d)(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]\d{4}(?!\d)")
+
+
+def _us_date(text):
+    try:
+        return datetime.strptime(str(text or ""), "%d-%b-%Y").date()
+    except ValueError:
+        return None
+
+
+def _us_seasonal(board, data):
+    """The U.S. Department of Labor's H-2B records. Only what describes the job is read: the records also name contacts,
+    e-mail addresses, telephone and tax numbers, and none of those is kept. The posting's page says how to apply."""
+    for item in data:
+        value = lambda key: "" if item.get(key) in (None, "None", "N/A") else str(item.get(key)).strip()
+        number, start = value("caseNumber"), _us_date(item.get("tempneedStart"))
+        if not re.fullmatch(r"[A-Z0-9-]{6,40}", number) or (start and start < date.today()):
+            continue  # work that has begun is no longer recruiting
+        title, town = value("tempneedJobtitle"), value("jobCity")
+        title, town = (t.title() if t.isupper() else t for t in (title, town))
+        wage = value("wageFrom") and f"Pay: ${value('wageFrom')} per {value('wagePer').lower() or 'hour'}."
+        months = value("jobMinexpmonths")
+        facts = ["Temporary, seasonal work" + (f" from {start.isoformat()}" if start else "")
+                 + (f" to {_us_date(item.get('tempneedEnd')).isoformat()}" if _us_date(item.get("tempneedEnd")) else "")
+                 + ".", wage,
+                 f"Experience required: {months} months." if months.isdigit() and int(months) else "",
+                 value("jobMinspecialreq"), value("jobDuties")]
+        hours = value("jobHoursTotal")
+        yield {"title": title, "company": value("empBusinessName"), "country": "US", "arrangement": "onsite",
+               "location": ", ".join(filter(None, (town, value("jobState"), "United States"))),
+               "url": f"https://seasonaljobs.dol.gov/jobs/{number}", "requisition_id": number,
+               "description": _MAIL_OR_PHONE.sub("[on the posting]", "\n".join(plain_text(f) for f in facts if f)),
+               "published": _day(item.get("dateAcceptanceLtrIssued")),
+               "employment_type": "full-time" if hours.isdigit() and int(hours) >= 35 else ""}
+
+
+def _zipped_json(data):
+    """-> the one JSON file inside a zip, refused when it would unpack to more than the limit."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            entry = archive.infolist()[0]
+            if entry.file_size > _SEASONAL_UNZIPPED:
+                raise SourceError("The source's file is larger than Rolekeel reads.")
+            return _json(archive.read(entry))
+    except (zipfile.BadZipFile, IndexError):
+        raise SourceError("The source did not answer with the expected data.")
+
+
 class Listing(list):
     """The usable vacancies, plus `ids`: every number the source listed, including entries too incomplete to import.
 
@@ -408,7 +460,8 @@ def parse(kind, board, payload, company=""):
                "personio": _personio, "jobicy": _jobicy, "recruitee": _recruitee, "workable": _workable,
                "arbeitnow": _arbeitnow, "himalayas": _himalayas,
                "jobtech": _jobtech, "teaching-vacancies": _teaching, "remotive": _remotive, "remoteok": _remoteok,
-               "weworkremotely": _weworkremotely}
+               "weworkremotely": _weworkremotely,
+               "us-seasonal": _us_seasonal}
     try:
         jobs = list(_feed(board, payload, company) if kind == "rss" else parsers[kind](board, payload))
         found = Listing({k: v for k, v in job.items() if v not in ("", None)} for job in jobs
@@ -714,7 +767,8 @@ _URLS = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs?conte
          "teaching-vacancies": "https://teaching-vacancies.service.gov.uk/api/v1/jobs.json",
          "remotive": "https://remotive.com/api/remote-jobs",
          "remoteok": "https://remoteok.com/api",
-         "weworkremotely": "https://weworkremotely.com/remote-jobs.rss"}
+         "weworkremotely": "https://weworkremotely.com/remote-jobs.rss",
+         "us-seasonal": "https://api.seasonaljobs.dol.gov/datahub-search/sjCaseData/zip/h2b/{}"}
 _SINGLE = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs/{}",
            "lever": "https://api.lever.co/v0/postings/{}/{}",
            "lever-eu": "https://api.eu.lever.co/v0/postings/{}/{}"}
@@ -722,7 +776,8 @@ _SINGLE = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs/{}"
 COMPLETE = ("greenhouse", "lever", "lever-eu", "ashby", "personio")
 # recruitee and workable boards were read live, but nothing says their lists are whole, so absence there closes nothing
 LIVE = COMPLETE + ("rss", "jobicy", "arbeitnow", "himalayas", "recruitee", "workable", "jobtech",
-                   "teaching-vacancies", "remotive", "remoteok", "weworkremotely")  # presence: it is open
+                   "teaching-vacancies", "remotive", "remoteok", "weworkremotely",
+                   "us-seasonal")  # presence: it is open
 # Documented for the employer's own careers site, or not clearly for third-party programs (docs/SOURCES.md): read when
 # the user adds one, never offered as a source. "rss" stands for the Teamtailor feeds found in listings.
 UNCLEAR = ("greenhouse", "lever", "lever-eu", "ashby", "personio", "recruitee", "workable", "rss")
@@ -731,7 +786,8 @@ UNCLEAR = ("greenhouse", "lever", "lever-eu", "ashby", "personio", "recruitee", 
 # the quarter of an hour is our own caution.
 # Remotive asks for no more than 4 reads a day (its API notice), RemoteOK names no figure: an hour is our caution.
 # We Work Remotely names no figure: an hour is our caution.
-LEAST_SECONDS = {"jobicy": 3600, "arbeitnow": 900, "remotive": 21600, "remoteok": 3600, "weworkremotely": 3600}
+# The U.S. seasonal file is made once a day.
+LEAST_SECONDS = {"us-seasonal": 43200, "jobicy": 3600, "arbeitnow": 900, "remotive": 21600, "remoteok": 3600, "weworkremotely": 3600}
 # Sources that ask to be named and linked: shown next to their vacancies.
 CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("Jobicy", "https://jobicy.com"),
           "himalayas": ("Himalayas", "https://himalayas.app"), "remotive": ("Remotive", "https://remotive.com"),
@@ -739,7 +795,8 @@ CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("J
           "teaching-vacancies": ("Teaching Vacancies. Contains public sector information licensed under the "
                                  "Open Government Licence v3.0", "https://teaching-vacancies.service.gov.uk"),
           "nhs-jobs": ("NHS Jobs", "https://www.jobs.nhs.uk"),
-          "weworkremotely": ("We Work Remotely", "https://weworkremotely.com")}
+          "weworkremotely": ("We Work Remotely", "https://weworkremotely.com"),
+          "us-seasonal": ("SeasonalJobs.dol.gov, U.S. Department of Labor", "https://seasonaljobs.dol.gov")}
 # The most pages one search reads of a paged list, newest first, whatever budget you set: Arbeitnow sends 50 to 300
 # entries a page and has refused a long reading; Teaching Vacancies and Jobicy send 100, as does one JobTech request.
 PAGES = {"arbeitnow": 14, "teaching-vacancies": 60}
@@ -863,6 +920,16 @@ def fetch(kind, board, timeout=30, company="", get=None, countries=(), pages=Non
         return _search(board, timeout, company, get, countries)
     if kind == "weworkremotely":
         return parse(kind, board, _xml(get(_URLS[kind], timeout)), company)
+    if kind == "us-seasonal":  # a file per day; today's may not be there yet
+        for back in range(4):
+            day = datetime.now(timezone.utc).date() - timedelta(days=back)
+            try:
+                data = get(_URLS[kind].format(day.isoformat()), timeout)
+            except SourceError as error:
+                if error.kind == "gone" and back < 3:
+                    continue
+                raise
+            return parse(kind, board, _zipped_json(data), company)
     if kind == "jobtech":
         return _jobtech_search(_words(board, kind), timeout, company, get, most, resume, deadline)
     if kind == "jobicy":

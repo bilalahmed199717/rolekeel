@@ -35,6 +35,9 @@ _TRACKING = re.compile(r"(?:utm_\w*|refid|referrer|referer|source|src|trk|tracki
 _URL_IDS = [re.compile(r"gh_jid=(\d+)"), re.compile(r"[?&](?:id|jobid|job_id|jid|reqid)=([\w-]{4,})", re.I),
             re.compile(r"[-/](\d{5,})(?=[/?#.\-]|$)")]
 
+# a US Department of Labor case number: its middle part is the filing day, so only the whole number names a job
+_CASE_NUMBER = re.compile(r"\b[a-z]{1,2}(?:-[a-z])?-\d{3}-\d{5}-\d{6}\b")
+
 
 def _fold(value, umlauts=True):
     """Lower case, one Unicode form, accents removed from Latin letters. Other writing systems are left intact."""
@@ -123,7 +126,8 @@ def canonical_url(url, loose=False):
 
 def _identity(record):
     url = canonical_url(record.get("url"))
-    ids = {m.group(1).lower() for rx in _URL_IDS for m in rx.finditer(url)}
+    rest = _CASE_NUMBER.sub("", url)
+    ids = {m.group(1).lower() for rx in _URL_IDS for m in rx.finditer(rest)} | set(_CASE_NUMBER.findall(url))
     if record.get("requisition_id"):
         ids.add(str(record["requisition_id"]).lower())
     return url, ids

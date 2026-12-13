@@ -124,6 +124,12 @@ class Suggestions(unittest.TestCase):
         self.assertEqual(self.suggest("data analyst"),
                          ["himalayas", "jobicy", "weworkremotely", "remotive", "remoteok"])
 
+    def test_us_seasonal_work_is_offered_only_for_that_kind_of_work(self):
+        self.assertIn("us-seasonal", self.suggest("landscape laborer", "United States"))
+        self.assertIn("us-seasonal", self.suggest("housekeeper", "United States"))
+        self.assertNotIn("us-seasonal", self.suggest("data analyst", "United States"))
+        self.assertNotIn("us-seasonal", self.suggest("housekeeper"))
+
     def test_where_you_live_is_enough_to_be_offered_its_sources(self):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, "profile.toml").write_text('[location]\ncountry = "GB"\n', encoding="utf-8")

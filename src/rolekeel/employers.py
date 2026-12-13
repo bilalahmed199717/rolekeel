@@ -14,7 +14,8 @@ from .duplicates import canonical_company, employer_match
 from .schema import WorkspaceError
 
 AGGREGATORS = ("arbeitnow", "jobicy", "himalayas", "rss", "file", "jobtech", "teaching-vacancies",
-               "nhs-jobs", "remotive", "remoteok", "weworkremotely")  # other kinds are one employer's own page
+               "nhs-jobs", "remotive", "remoteok", "weworkremotely",
+               "us-seasonal")  # other kinds are one employer's own page
 _ADDRESS = re.compile(r"https://[^\s\"'<>()\[\]]+")
 _MOST = 500
 _BOARD_WORDS = re.compile(r"^(?:join|careers?|jobs?)(?=.{3})|(?<=.{3})(?:careers?|jobs?)$")

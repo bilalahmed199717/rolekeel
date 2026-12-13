@@ -180,8 +180,9 @@ def reasons(vacancy, profile):
         if not vacancy.get("remote_countries"):
             from . import places  # it uses expand() from this module
 
-            line = str(vacancy.get("location") or "")[:80]
-            limit = places.restriction(line)
+            whole = str(vacancy.get("location") or "")
+            line = whole[:80]  # what is shown; a list of countries is read to its end
+            limit = places.restriction(whole)
             said = geography.scope(vacancy)
             if said == geography.WORLD or said and residence in said:
                 eligible_place = True
@@ -191,7 +192,7 @@ def reasons(vacancy, profile):
             elif places.remote_includes(line, residence):
                 eligible_place = True
                 found.append(("note", f'Remote; its location "{line}" includes where you live.'))
-            elif residence and residence in places.named(line):  # a country or city, not just a region such as EMEA
+            elif residence and residence in places.named(whole):  # a country or city, not just a region such as EMEA
                 eligible_place = True
                 found.append(("note", f'Remote; its location "{line}" includes where you live.'))
             elif (limit and residence and residence not in limit and relocate == "no"

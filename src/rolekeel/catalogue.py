@@ -425,7 +425,7 @@ def guide(ws, country="", profession="", titles_text=""):
     chosen = bool(country or profession or typed)
     named = [s[1] if s[0] == "country" else s[2] for s in scopes]
     return {"countries": named, "groups": groups, "titles": titles[:6], "sections": sections, "read_from": read_from[:6],
-            "automatic": automatic(every, groups) if chosen else discovery.suggest_sources(ws), "steps": STEPS}
+            "automatic": automatic(every, groups, titles) if chosen else discovery.suggest_sources(ws), "steps": STEPS}
 
 
 SELF_HELP = [
@@ -434,13 +434,15 @@ SELF_HELP = [
     "Open what you find, then use Import a posting for single jobs and Add from address for employers' careers pages."]
 
 
-def automatic(countries, groups):
+def automatic(countries, groups, titles=()):
     """The sources Rolekeel can read that fit a country and profession you ask about (not your saved profile)."""
     found = []
     if "SE" in countries:
         found.append({"kind": "jobtech", "board": "", "because": "the Swedish employment service; type your job title as the search words"})
     if "GB" in countries and "education" in groups:
         found.append({"kind": "teaching-vacancies", "board": "england", "because": "school jobs in England"})
+    if "US" in countries and discovery.seasonal_work(titles):
+        found.append({"kind": "us-seasonal", "board": "all", "because": "temporary non-farm jobs in the United States"})
     if "DE" in countries:
         found.append({"kind": "arbeitnow", "board": "germany", "because": "a job board for Germany; off until you confirm its terms"})
     if set(groups) & {"tech", "office", "creative"}:

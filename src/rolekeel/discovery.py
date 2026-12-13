@@ -30,7 +30,7 @@ SHRUNK_DAYS = 3
 KEPT_LEFT_OUT = 100  # postings per source that can still be taken in after a filter left them out
 NEW_DAYS, RECENT_DAYS, OLD_AFTER_DAYS = 3, 14, 30
 WINDOWS = ("arbeitnow", "jobicy", "himalayas", "rss", "jobtech", "teaching-vacancies", "remotive", "remoteok",
-           "nhs-jobs", "weworkremotely")  # only the newest entries are listed
+           "nhs-jobs", "weworkremotely", "us-seasonal")  # only the newest entries are listed
 LANE_KEYS = ("name", "titles", "exclude_titles", "kind")
 LANE_KINDS = ("career", "income")  # "income": immediate-income work, kept apart from the occupation you are building
 SOURCE_KEYS = ("kind", "board", "match", "limit", "lane", "company", "anywhere")
@@ -600,7 +600,7 @@ _TOO_SOON = {
     "jobicy": "the source asks to be read at most once an hour",
     "remotive": "the source asks to be read at most every six hours",
     "remoteok": "the source asks to be read at most once an hour",
-    "weworkremotely": "it was read less than an hour ago",
+    "weworkremotely": "it was read less than an hour ago", "us-seasonal": "its file is made once a day",
     "arbeitnow": "Arbeitnow was asked less than 15 minutes ago, and asking for its whole list again that soon risks "
                  "being refused; nothing known about its jobs has changed, and changed settings apply at the next reading",
 }
@@ -1457,6 +1457,15 @@ _REMOTE_WORK = {occupations.SOFTWARE, occupations.DATA, occupations.IT_OPS, occu
                 occupations.FINANCE, occupations.HR, occupations.OFFICE, occupations.CULTURE}
 
 
+_SEASONAL = re.compile(r"landscap|groundskeep|seasonal|attendant|lifeguard|forestry|\blabou?rer|\bresort\b|\bcook\b|"
+                       r"\bkitchen|\bserver\b|\bwait(?:er|ress)", re.I)
+
+
+def seasonal_work(wanted):
+    """Is one of these titles the kind of work the US seasonal-jobs feed lists?"""
+    return any(occupations.HOSPITALITY in occupations.families(t) or _SEASONAL.search(t) for t in wanted)
+
+
 def suggest_sources(ws, limit=16, titles_text=""):
     """Public sources you have not added that cover your titles and countries. Nothing is requested or saved.
 
@@ -1483,6 +1492,9 @@ def suggest_sources(ws, limit=16, titles_text=""):
     if "GB" in countries:
         if any(occupations.EDUCATION in families[t] for t in wanted):
             found.append(("teaching-vacancies", "england", "school jobs in England"))
+    if "US" in countries and seasonal_work(wanted):
+        found.append(("us-seasonal", "all", "temporary non-farm jobs in the United States (landscaping, hospitality, "
+                                            "recreation), from the Department of Labor's feed"))
     asked = target.get("arrangements")
     if "remote" in (asked or ["remote"]):
         # unasked, remote boards are offered only for work that is commonly done remotely, not for a ward or a workshop
@@ -1499,7 +1511,7 @@ def suggest_sources(ws, limit=16, titles_text=""):
     used = {(s["kind"], s["board"].casefold()) for s in sources}
     # these read one list whatever the board says
     whole = {s["kind"] for s in sources if s["kind"] in ("arbeitnow", "teaching-vacancies", "weworkremotely",
-                                                         "remotive", "remoteok")}
+                                                         "remotive", "remoteok", "us-seasonal")}
     return [{"kind": k, "board": b, "because": why} for k, b, why in found
             if (k, b.casefold()) not in used and k not in whole][:limit]
 

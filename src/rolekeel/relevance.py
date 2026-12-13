@@ -195,6 +195,12 @@ def _target(titles, title):
                                                      _words(t) and _words(t) <= have)), None)
 
 
+_TEACHES = re.compile(r"\b(?:trainer(?:in)?|dozent(?:in)?|instructor|lecturer|tutor|coach|formateur|formatrice)\b", re.I)
+def teaches_only(title, titles):
+    """A trainer or lecturer post for someone who looks for no teaching work."""
+    return bool(_TEACHES.search(str(title))) and bool(titles) and not any(_TEACHES.search(t) for t in titles)
+
+
 _PLACED = frozenset(("working-student", "internship"))
 
 
@@ -283,6 +289,8 @@ def relevance(vacancy, profile, titles=()):
     mentioned = [s.strip() for s in profile.get("skills", []) if len(s.strip()) > 1 and _mentions(s.strip(), text)]
     specific = [s for s in mentioned if s.casefold() not in _GENERIC_SKILLS]
     wanted = _target(titles, title)
+    if wanted and teaches_only(title, titles):
+        wanted = None  # "Trainer for data analyst courses" teaches the job you look for; it is not that job
     stemmed = None if wanted else shares_stem(titles, title)
 
     theirs, source = occupations.families(title), "title"
