@@ -49,10 +49,25 @@ _SPLIT = re.compile(r"[;|/•\n]|\bor\b|\band\b|\boder\b|\bund\b|\bou\b|\bet\b|&
 _NOT_PLACES = {"central", "mobile", "apac", "international", "field", "flexible", "mitte", "other", "various"}
 
 
+# "DE-Berlin", "IN-Bengaluru", "US-SF-HQ": the country code employer job boards put in front
+_PREFIXED = re.compile(r"^\s*([A-Z]{2})-([A-Z]\S*(?:[ -][^,]*)?)")
+_POSTCODE = re.compile(r"^(?:[A-Z]{1,2}-)?\d{4,6}\s+(?=\D)")
+
+
+def _rearranged(segments):
+    """A street address ("Hauptstr. 7, 10249 Berlin"): the town is the last part, its postcode aside."""
+    if len(segments) > 1 and re.search(r"\d", segments[0]):
+        town = _POSTCODE.sub("", segments[-1])
+        if not re.search(r"\d", town) and area.lookup(town):
+            return [town]
+    return segments
+
+
 def _clean(part):
     """The part without words that are no place ("Remote", "Hybrid", "Greater ... Area")."""
     return re.sub(r"\b(?:remote|hybrid|on[- ]?site|office|hq|headquarters|greater|metro|metropolitan|area|only|based|region|"
-                  r"homeoffice|home[- ]?office|télétravail|teletrabajo|remoto|telewerken)\b", " ", part, flags=re.I)
+                  r"homeoffice|home[- ]?office|télétravail|teletrabajo|remoto|telewerken|büro|oficina|bureau|ufficio|kontor|"
+                  r"escritório|biuro|ncr)\b", " ", part, flags=re.I)
 
 
 def _segments(part):
@@ -70,9 +85,17 @@ def _label(found):
 def resolve_part(part, recorded=""):
     """One place of a location line. -> {"text", "status": resolved | ambiguous | conflict | unknown,
     "countries": [codes, the likeliest first], "evidence": how it was settled, "place": the town name}."""
-    segments = _segments(part)
     result = {"text": part.strip(), "status": "unknown", "countries": [], "evidence": "", "place": "", "also": [],
               "known_in": []}
+    prefixed = _PREFIXED.match(part)
+    if prefixed and countries.lookup(prefixed[1]) == {prefixed[1]}:
+        town = next(iter(_segments(prefixed[2])), "")
+        found = {r[1] for r in area.lookup(town)} if town else set()
+        # "CA-San Francisco" is California, not Canada: a code that is also a state needs the town to be in the country
+        if prefixed[1] in found or not found and not subdivisions.read(prefixed[1]):
+            result.update(status="resolved", countries=[prefixed[1]], evidence="the country code in front", place=town or prefixed[1])
+            return result
+    segments = _rearranged(_segments(part))
     if not segments:
         return result
     head, rest = segments[0], segments[1:]
@@ -82,6 +105,11 @@ def resolve_part(part, recorded=""):
     result["known_in"] = list(place_countries)
     largest = {c: min(area.RANK[r] for r in rows if r[1] == c) for c in place_countries}
     as_country = countries.lookup(head)
+    # "India, Hyderabad": the country first, then a town in it, and no second country
+    if as_country and len(as_country) == 1 and rest and not any(countries.lookup(s) for s in rest) \
+            and as_country <= {r[1] for r in area.lookup(rest[0])}:
+        result.update(status="resolved", countries=sorted(as_country), evidence="the country named", place=rest[0])
+        return result
     if as_country and (not place_countries or set(place_countries) <= as_country) and not rest:
         result.update(status="resolved" if len(as_country) == 1 else "ambiguous", countries=sorted(as_country),
                       evidence="the country named")

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- More job-board location formats are understood: a country code in front ("IN-Bengaluru"), the country first
+  ("India, Hyderabad"), office words ("Mannheim Büro") and street addresses with a postcode.
+
 ## 0.2.0rc2 (release candidate)
 
 - Sites that forbid automated reading are refused on every way of asking for a page, not only for pasted lists: import by
