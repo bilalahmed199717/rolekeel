@@ -2,9 +2,9 @@
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
  "version": 1,
- "serialNumber": "urn:uuid:62b60681-de66-53ce-aa8b-a771065f0d85",
+ "serialNumber": "urn:uuid:d3cbbe37-d254-503b-a40d-8ee2c7c0b524",
  "metadata": {
-  "timestamp": "2026-12-12T23:04:11Z",
+  "timestamp": "2026-12-13T00:33:10Z",
   "component": {
    "type": "application",
    "name": "Rolekeel",
@@ -13,7 +13,7 @@
   "properties": [
    {
     "name": "rolekeel:build.stamp",
-    "value": "90779ac2084faaaea3a43ab1aa335df197958136c8740d44bf491f97c16e8f80"
+    "value": "5dbce515b125d5de511eb66cbcb9b4f9a418d8e01d20ae6c0813b350f8d9e2cb"
    }
   ]
  },
@@ -339,7 +339,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "ce277e9338ee6cd7b56ab1d9ac8319cda4e8f2f14a76cd69cac51d5c3794429b"
+       "content": "0c9440b3cc78a0d95e43467ed792cdab5ce634a3a9a4eedb572d11b57f20bbbb"
       }
      ],
      "properties": [
@@ -871,7 +871,7 @@
    "version": "0.2.0rc1",
    "licenses": [
     {
-     "expression": "LicenseRef-Rolekeel-Community-0.4-draft AND MIT"
+     "expression": "LicenseRef-Rolekeel-Community-0.4 AND MIT"
     }
    ],
    "components": [
@@ -1101,11 +1101,11 @@
     },
     {
      "type": "file",
-     "name": "_internal/rolekeel/legal/COMMUNITY-LICENCE-0.4-DRAFT.txt",
+     "name": "_internal/rolekeel/legal/COMMUNITY-LICENCE-0.4.txt",
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "33c0624e46963ab165bbb1372c1be3fb430754394786c2fcf9f96d8af5f72eb5"
+       "content": "4a3b4f6ab099a7024c49142cb86cb4d933c99b1b3ab9fb26bcfafb83dc023cd7"
       }
      ],
      "properties": [
@@ -1201,7 +1201,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "10904be50b528b85dc764526eee731d0810af1d5066e968b31c3649b50e71fe0"
+       "content": "d31ba375a8fd1f08ed2f38ba061dc454d119cd9b2c3454de02077045236bc4ea"
       }
      ],
      "properties": [
@@ -1553,7 +1553,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "33c0624e46963ab165bbb1372c1be3fb430754394786c2fcf9f96d8af5f72eb5"
+       "content": "4a3b4f6ab099a7024c49142cb86cb4d933c99b1b3ab9fb26bcfafb83dc023cd7"
       }
      ],
      "properties": [
@@ -1617,7 +1617,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "7013d51d9a40dd35ac0ee60af9480d8b877fe1b5b14775260433c1baf74105dd"
+       "content": "bafd0e817692e771036402c35c248bf5e8b7473af6beb5ad1b62c759a15ea39d"
       }
      ],
      "properties": [
@@ -1633,7 +1633,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "7519ab7cfe1ad34afaf3ed1edc3365d2995f16ad6954f06cb9fb64cbe353583d"
+       "content": "3c2b83a2630f1febc629df4b4d1fc19e13eef5d7b93eb1fa3e908853bf95ea5e"
       }
      ],
      "properties": [
