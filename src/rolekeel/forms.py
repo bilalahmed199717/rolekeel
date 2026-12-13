@@ -88,7 +88,7 @@ SOURCE_KINDS = (
     ("greenhouse", "Greenhouse careers page"), ("lever", "Lever careers page"), ("lever-eu", "Lever careers page (EU)"),
     ("ashby", "Ashby careers page"), ("personio", "Personio careers page"), ("recruitee", "Recruitee careers page (until February 2027)"),
     ("workable", "Workable careers page"), ("arbeitnow", "Arbeitnow job board (Germany)"),
-    ("remotive", "Remotive remote jobs"), ("remoteok", "Remote OK remote jobs"), ("jobicy", "Jobicy remote jobs"), ("himalayas", "Himalayas remote jobs"),
+    ("remotive", "Remotive remote jobs"), ("remoteok", "Remote OK remote jobs"), ("weworkremotely", "We Work Remotely remote jobs"), ("jobicy", "Jobicy remote jobs"), ("himalayas", "Himalayas remote jobs"),
     ("jobtech", "Platsbanken (Swedish Public Employment Service)"),
     ("teaching-vacancies", "Teaching Vacancies (school jobs in England)"),
     ("rss", "RSS or Atom feed"), ("file", "A file on this computer"),
@@ -161,6 +161,8 @@ def detect_source(address):
     keyword = " ".join(query.get("keyword", [])).strip()
     if host in ("jobs.nhs.uk", "www.jobs.nhs.uk", "beta.jobs.nhs.uk") and 0 < len(keyword) <= 80:
         raise WorkspaceError(boards.RETIRED["nhs-jobs"].replace(", then remove this source", ""))
+    if host in ("weworkremotely.com", "www.weworkremotely.com"):
+        return {"kind": "weworkremotely", "board": "all"}
     if re.fullmatch(r"(?:[a-z0-9-]+\.)?smartrecruiters\.com", host):
         raise WorkspaceError("SmartRecruiters pages cannot be read automatically: its documentation does not say that "
                              "outside programs may read a company's postings. Open the postings you like and use "

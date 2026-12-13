@@ -122,8 +122,8 @@ class MoreSources(WorkspaceCase):
             '[target]\ntitles = ["data analyst"]\ncountries = ["DE", "SE"]\n\n[[source]]\nkind = "arbeitnow"\n'
             'board = "germany"\n', encoding="utf-8")
         self.assertEqual([(s["kind"], s["board"]) for s in discovery.suggest_sources(self.ws)],
-                         [("jobtech", "data analyst"), ("himalayas", "data analyst"), ("remotive", "all"),
-                          ("remoteok", "all")])
+                         [("jobtech", "data analyst"), ("himalayas", "data analyst"), ("jobicy", "data analyst"),
+                          ("weworkremotely", "all"), ("remotive", "all"), ("remoteok", "all")])
 
 
 if __name__ == "__main__":

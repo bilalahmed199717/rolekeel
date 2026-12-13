@@ -5,11 +5,17 @@ from datetime import date
 from pathlib import Path
 
 import helpers  # noqa: F401  (every test module runs in the sandbox)
-from rolekeel import boards, discovery, employers, forms, screening, titles
+from rolekeel import boards, discovery, employers, forms, schema, screening, service, titles
 from rolekeel.schema import WorkspaceError
 from rolekeel.workspace import Workspace
 
 NURSE = {"years_experience": 3, "skills": ["nursing"], "location": {"country": "GB"}, "work_authorisation": ["GB"]}
+
+
+WWR = b"""<rss><channel><item><title>Example Co: Bookkeeper</title><region>Anywhere in the World</region>
+<type>Contract</type><pubDate>Sat, 12 Dec 2026 10:00:00 +0000</pubDate><expires_at>Jan 11 2027</expires_at>
+<link>https://weworkremotely.com/remote-jobs/x</link><description>&lt;p&gt;Monthly accounts.&lt;/p&gt;</description>
+</item><item><title>no employer named</title><description>x</description></item></channel></rss>"""
 
 
 class RetiredNhsJobs(unittest.TestCase):
@@ -40,6 +46,21 @@ class RetiredNhsJobs(unittest.TestCase):
         self.assertNotIn("nhs-jobs", boards.KINDS)
         with self.assertRaisesRegex(WorkspaceError, "by hand"):
             forms.detect_source("https://www.jobs.nhs.uk/candidate/search/results?keyword=nurse")
+
+class NewSources(unittest.TestCase):
+    def test_we_work_remotely_names_the_employer_in_the_title(self):
+        (job,) = boards.fetch("weworkremotely", "all", get=lambda url, timeout=30: WWR)
+        self.assertEqual((job["company"], job["title"], job["remote_countries"], job["contract_type"]),
+                         ("Example Co", "Bookkeeper", ["worldwide"], "contractor"))
+        self.assertEqual(job["published"], "2026-12-12")
+
+    def test_a_two_word_title_can_be_searched_at_jobicy(self):
+        asked = []
+        boards.fetch("jobicy", "data analyst", get=lambda url, timeout=30: asked.append(url) or b'{"jobs": []}')
+        self.assertEqual(asked, ["https://jobicy.com/api/jobs?count=100&tag=data+analyst"])
+
+    def test_their_search_addresses_are_recognised(self):
+        self.assertEqual(forms.detect_source("https://weworkremotely.com/"), {"kind": "weworkremotely", "board": "all"})
 
     def test_an_advert_stored_in_part_is_still_never_eligible(self):
         job = {"title": "Staff Nurse", "company": "Example Trust", "country": "GB",
@@ -74,6 +95,22 @@ class Boards(unittest.TestCase):
         self.assertEqual(employers._careers(job, "Müller GmbH")["board"], "mueller")
 
 
+class OneClickAnswers(unittest.TestCase):
+    def test_an_answer_given_where_it_is_asked_is_written_into_the_profile(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ws = Workspace(folder)
+            Path(folder, "profile.toml").write_text('name = "A"\n[location]\ncountry = "GB"\n', encoding="utf-8")
+            for fact, value in (("work_authorisation", "United Kingdom, Ireland"), ("years_experience", "0"),
+                                ("background.student", "no"), ("background.licences", "none")):
+                service.answer_fact(ws, fact, value)
+            found = ws.profile()
+            self.assertEqual((found["work_authorisation"], found["years_experience"], found["name"]), (["GB", "IE"], 0, "A"))
+            self.assertEqual(found["background"], {"student": "no", "licences": []})
+            for fact, value in (("work_authorisation", "Atlantis"), ("skills", "python"), ("years_experience", "")):
+                with self.assertRaises(WorkspaceError):
+                    service.answer_fact(ws, fact, value)
+
+
 class Suggestions(unittest.TestCase):
     def suggest(self, title, country="United Kingdom"):
         with tempfile.TemporaryDirectory() as folder:
@@ -83,7 +120,15 @@ class Suggestions(unittest.TestCase):
 
     def test_remote_boards_are_not_suggested_for_work_on_the_spot(self):
         self.assertEqual(self.suggest("nurse"), [])
-        self.assertEqual(self.suggest("data analyst"), ["himalayas", "remotive", "remoteok"])
+        self.assertEqual(self.suggest("maths teacher"), ["teaching-vacancies"])
+        self.assertEqual(self.suggest("data analyst"),
+                         ["himalayas", "jobicy", "weworkremotely", "remotive", "remoteok"])
+
+    def test_where_you_live_is_enough_to_be_offered_its_sources(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "profile.toml").write_text('[location]\ncountry = "GB"\n', encoding="utf-8")
+            found = discovery.suggest_sources(Workspace(folder), titles_text="maths teacher")
+            self.assertEqual([(s["kind"], s["board"]) for s in found], [("teaching-vacancies", "england")])
 
     def test_students_are_also_offered_their_field(self):
         found = [s["title"] for s in titles.suggest({"skills": ["marketing"], "employment_types": ["internship"]})]

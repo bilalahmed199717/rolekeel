@@ -706,7 +706,7 @@ function stepsCard(overview) {
   ];
   const steps = [
     ["Set up your profile", "Your facts, which every vacancy is compared with."],
-    ["Add job sources", "Paste the address of an employer's careers page. You can also add single jobs by hand."],
+    ["Add job sources", "Guided setup lists public job sources that fit you. You can also paste an employer's careers page, or add single jobs by hand."],
     ["Find your first jobs", "Rolekeel reads your sources and builds a shortlist."],
     ["Add your documents", "Open a job and add your CV, or draft one from your recorded facts."],
     ["Review, approve, send", "Check the package, approve it, then send the application yourself and record it."],
@@ -1063,10 +1063,26 @@ const FACTS = { "background.student": "whether you are a student", "background.d
   search: "your search wishes", graduation: "your graduation date" };
 const factName = (key) => FACTS[key] || key.replace(/^background\./, "").replaceAll("_", " ");
 
+/* The facts a single box can settle. Everything else is on the Profile screen. */
+function factAnswer(key) {
+  const box = key === "background.student" ? select([["", "Choose"], ["no", "No, I am not a student"], ["yes", "Yes, I am a student"]], "")
+    : key === "background.degree_level" ? select(DEGREES, "")
+    : key === "background.licences" ? input({ type: "text", placeholder: "driving licence, or none" })
+    : key === "years_experience" ? input({ type: "number", min: "0", max: "99", step: "0.5" })
+    : key === "work_authorisation" ? input({ type: "text", placeholder: "countries you may work in" }) : null;
+  if (!box) return null;
+  box.setAttribute("aria-label", factName(key));
+  return el("span", { class: "row" }, box, actionButton("Save", async () => {
+    await api("/api/profile/fact", { fact: key, value: box.value });
+    await changed("Saved to your profile. The jobs that waited on it have been looked at again.");
+  }, null, "Saving"));
+}
+
 function waitingCard(waiting) {
   if (!waiting?.length) return null;
   return el("section", { class: "card hint" }, el("h2", { text: "Facts that would settle open questions" }),
-    list(waiting.slice(0, 5).map(([key, count]) => plural(count, "job waits", "jobs wait") + " on " + factName(key))),
+    list(waiting.slice(0, 5).map(([key, count]) => el("div", { class: "stack" },
+      plural(count, "job waits", "jobs wait") + " on " + factName(key), factAnswer(key)))),
     muted("Rolekeel never assumes what you have not said. Say \"none\" or 0 where that is the truth: it settles a question too."),
     el("p", null, el("a", { href: "#/profile", text: "Complete your profile" })));
 }
@@ -2559,11 +2575,30 @@ async function welcomeScreen({ onDirty }) {
     muted(arbeitnow.text), termsLinks(arbeitnow));
   const sourcesDirty = () => !!address.value.trim();
   const guideBox = el("div", { class: "stack" });
+  const offerBox = el("div", { class: "stack" });
+  let offers = []; // [{kind, board, box}]: public sources that fit these answers, added when you finish
+  const kindNames = new Map(sources.kinds.map((k) => [k.kind, k.label]));
+  const loadOffers = async () => {
+    const found = await api("/api/sources/suggested?titles=" + encodeURIComponent(titles.value));
+    offers = found.suggested.filter((s) => s.kind !== "arbeitnow") // that one has its own box, off until you tick it
+      .map((s) => {
+        const box = el("input", { type: "checkbox" });
+        box.checked = !sources.terms[s.kind] || offers.some((o) => o.kind === s.kind && o.box.checked); // terms: your tick
+        return { kind: s.kind, board: s.board, box, because: s.because };
+      });
+    offerBox.replaceChildren(...(offers.length ? [el("h3", { text: "Job sources that fit your answers" }),
+      muted("Each is a public list its provider publishes for other programs. The ticked ones are added and searched when you finish. Nothing about you is sent; a search sends only the job title."),
+      ...offers.map((o) => el("div", { class: "stack" },
+        el("label", { class: "check" }, o.box, " " + (kindNames.get(o.kind) || o.kind) + (o.board === "all" ? "" : ": " + o.board) + " (" + o.because + ")"),
+        sources.terms[o.kind] ? muted("Ticking it says you have read this. " + sources.terms[o.kind].text) : null,
+        sources.terms[o.kind] ? termsLinks(sources.terms[o.kind]) : null))] : []));
+  };
   let guideLoaded = false;
   const loadGuide = async () => { // your answers so far decide the country and the profession
     if (guideLoaded) return;
     guideLoaded = true;
     try {
+      await loadOffers();
       const found = await api("/api/sources/guide?titles=" + encodeURIComponent(titles.value));
       arbeitnowBox.hidden = !found.automatic.some((a) => a.kind === "arbeitnow");
       guideBox.replaceChildren(el("h3", { text: "Where to look by hand" }),
@@ -2587,6 +2622,7 @@ async function welcomeScreen({ onDirty }) {
     ["Where to find jobs", [
       el("div", { class: "fields" }, field("Job titles you want", titles, "One per line. These come first. Other titles that read as your field are taken too, and marked (Sources can limit this to your titles). Leave empty to take every title.", "full"),
         field("An employer's careers page", address, "Optional. Works for Greenhouse, Lever, Ashby, Personio, Recruitee, Workable, Teamtailor and RSS feeds.", "full")),
+      offerBox,
       arbeitnowBox,
       guideBox,
       muted(sources.sources.length ? "You already have " + plural(sources.sources.length, "source") + "; they stay." : "You can add and remove sources later. Check a site's terms before you add it.")]],
@@ -2616,6 +2652,9 @@ async function welcomeScreen({ onDirty }) {
       list_.push(found);
     }
     if (germany.checked && !list_.some((s) => s.kind === "arbeitnow" && s.board === "germany")) list_.push({ kind: "arbeitnow", board: "germany" });
+    for (const o of offers) {
+      if (o.box.checked && !list_.some((s) => s.kind === o.kind && s.board === o.board)) list_.push({ kind: o.kind, board: o.board });
+    }
     const lanes = sources.lanes.slice();
     const wanted = lines(titles.value);
     // without a source there can be no search direction: the titles are then the filter of what gets imported
@@ -2631,8 +2670,10 @@ async function welcomeScreen({ onDirty }) {
     } else if (lanes.length === 1 && lanes[0].name === "main" && !(lanes[0].exclude_titles || []).length) lanes.length = 0;
     const added = list_.some((s) => s.kind === "arbeitnow" && !sources.sources.some((x) => x.kind === "arbeitnow"));
     if (added && !germany.checked && !await confirmTerms(arbeitnow)) return; // pasted as an address
+    const agreed = [...new Set([...(added ? ["arbeitnow"] : []), // a ticked box beside its terms is your yes
+      ...offers.filter((o) => o.box.checked && sources.terms[o.kind]).map((o) => o.kind)])];
     if (write) await api("/api/sources/form", { sources: list_, lanes, ...(asFilter ? { target } : {}),
-      ...(added ? { accept_terms: ["arbeitnow"] } : {}) });
+      ...(agreed.length ? { accept_terms: agreed } : {}) });
     dirtyChecks = [];
     saved = JSON.stringify(guided.collect());
     state.flash = "Setup saved. You can change any of it under Profile and Sources.";
@@ -2922,7 +2963,7 @@ function guideCard(overview) {
 }
 
 /* An employer's own job list, looked for by name. Only when the button is pressed; nothing is added until you add it. */
-function finderCard(info, add, off) {
+function finderCard(info, add, off, seen) {
   const names = el("textarea", { rows: "4", "aria-label": "Employer names, one per line", spellcheck: "false", disabled: off });
   const output = el("div", { "aria-live": "polite" });
   const run = async () => {
@@ -2948,10 +2989,17 @@ function finderCard(info, add, off) {
       muted(result.requests + " request(s) made of " + result.budget + " allowed."),
       ...result.refused_text.map(muted), ...(result.stopped_text ? [muted(result.stopped_text)] : []));
   };
+  // the employers your own searches turned up: put in the box to read, change and send, never looked up unasked
+  let given = 0; // five at a time: about as many as one run's requests reach
+  const fill = seen?.length ? el("button", { type: "button", text: "Use employers from my results", disabled: off, onclick: () => {
+    if (given >= seen.length) given = 0;
+    names.value = seen.slice(given, given + 5).map((e) => e.company).join("\n");
+    given += 5;
+  } }) : null;
   return card("Find an employer's own job page",
     muted("Type the names of employers, one per line. Rolekeel looks for each one's public job list at Greenhouse, Lever, Ashby and Personio, and shows what it finds. Nothing is added until you press Add."),
     field("Employer names", names, "For example: Acme Robotics GmbH", "full"),
-    el("div", { class: "row" }, actionButton("Find", run, { class: "primary", disabled: off }, "Asking")),
+    el("div", { class: "row" }, actionButton("Find", run, { class: "primary", disabled: off }, "Asking"), fill),
     muted(info.asks), muted(info.notice), output);
 }
 
@@ -3218,7 +3266,7 @@ async function sourcesScreen(ctx) {
       muted("Check a site's terms before you add it."),
       ...(data.uk ? [muted("UK health service jobs are not read automatically. Search them on the NHS Jobs website and add the ones you want under Vacancies."),
         safeLink("https://www.jobs.nhs.uk", "Open the NHS Jobs website")] : [])),
-    finderCard(data.finder, addChecked, off),
+    finderCard(data.finder, addChecked, off, health?.employers),
     healthCard(health),
     activityCard(activity),
     guideCard(health),

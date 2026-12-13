@@ -4,7 +4,7 @@
 import unittest
 
 import helpers  # noqa: F401  (the sandbox)
-from rolekeel import relevance, shortlist
+from rolekeel import occupations, relevance, shortlist
 
 PROFILE = {"skills": ["Python", "SQL", "Excel", "Power BI", "reporting"], "years_experience": 1,
            "background": {"study_fields": ["data science"], "student": "yes"}}
@@ -29,6 +29,15 @@ class RankingNoise(unittest.TestCase):
 
     def test_a_role_that_only_mentions_your_field_is_worth_a_look_not_best(self):
         self.assertEqual(grade("Junior Demand Generation Specialist")[0], shortlist.WORTH)
+
+
+class DataAsASubject(unittest.TestCase):
+    def test_selling_or_editing_something_about_data_is_not_data_work(self):
+        for title in ("Account Executive, Data 360", "AI Drama Video Editor", "Data Annotator", "Data Center Technician",
+                      "Sales Manager Data Solutions"):
+            self.assertNotIn(occupations.DATA, occupations.families(title), title)
+        for title in ("Data Analyst", "Sales Data Analyst", "Master Data Specialist", "Account Manager Analytics"):
+            self.assertIn(occupations.DATA, occupations.families(title), title)
 
 
 if __name__ == "__main__":

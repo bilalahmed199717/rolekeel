@@ -70,6 +70,7 @@ GET = {
     "/api/sources/overview": lambda ws, q: service.source_overview(ws),
     "/api/sources/health": lambda ws, q: sourcehealth.report(ws),
     "/api/sources/guide": lambda ws, q: service.discovery_guide(ws, q.get("country", ""), q.get("profession", ""), q.get("titles", "")),
+    "/api/sources/suggested": lambda ws, q: {"suggested": discovery.suggest_sources(ws, titles_text=q.get("titles", ""))},
     "/api/discovery/left-out": lambda ws, q: {**discovery.left_out(ws), "suggested": discovery.suggest_titles(ws)},
 }
 
@@ -245,6 +246,7 @@ POST = {
     "/api/vacancy/document/remove": lambda ws, b: service.remove_document(ws, str(b.get("id", "")), b.get("name")),
     "/api/profile": lambda ws, b: service.save_profile_text(ws, b.get("text")),
     "/api/setup": service.save_setup,
+    "/api/profile/fact": lambda ws, b: service.answer_fact(ws, b.get("fact"), b.get("value")),
     "/api/sources": lambda ws, b: service.save_sources_text(ws, b.get("text"), b.get("accept_terms")),
     "/api/history/preview": lambda ws, b: service.import_history(ws, b.get("name"), b.get("content"), True),
     "/api/history/import": lambda ws, b: service.import_history(

@@ -281,7 +281,13 @@ def _families(text):
     for name, dropped in _OVERRIDES:
         if name in found:
             found.difference_update(dropped)
+    if DATA in found and _DATA_IS_THE_SUBJECT.search(text) and not re.search(r"analy", text, re.I):
+        found.discard(DATA)  # "Account Executive, Data Cloud" sells it; it is not data work
     return frozenset(found)
+
+
+_DATA_IS_THE_SUBJECT = re.compile(r"\baccount (?:executive|manager)\b|\bsales (?:executive|representative|manager|"
+                                  r"consultant)\b|\bvideo editor\b|\bannotator\b|\bdata (?:annotat|label|cent(?:er|re))", re.I)
 
 
 # words that go with any field and say nothing about which

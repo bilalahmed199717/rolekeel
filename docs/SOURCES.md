@@ -28,6 +28,7 @@ undocumented. C sources are read only when you add one; Rolekeel never offers th
 | Remotive | B | `remotive.com/api/remote-jobs` (no `search` parameter: its robots.txt disallows `/*search=`) | [API notice](https://github.com/remotive-com/remote-jobs-api), also sent in every answer: free, no key; link back to the listing and name Remotive; do not pass its jobs to other job sites; no sign-up harvesting; jobs are delayed 24 hours; "max 4 times a day", more than 2 requests a minute are blocked | one read per source per 6 hours; credit and link shown; filtered here by your titles |
 | Remote OK | B | `remoteok.com/api`, its robots.txt (allows `/`) | `legal` entry of the API answer: link back (follow) and name Remote OK as the source or API access may be suspended; no use of its logo. No rate figure stated | one read per source per hour (our caution); credit and link shown; the logo is not used |
 | NHS Jobs | retired | nothing | not clearly allowed | website link only |
+| We Work Remotely | B | `weworkremotely.com/remote-jobs.rss` | [RSS page](https://weworkremotely.com/remote-job-rss-feed) (read 2026-12-13): anyone may use the feed, with the links attributed; robots.txt allows | offered for remote work; newest 100, at most hourly; credit and link |
 
 `file` reads a list on your computer and requests nothing.
 
@@ -113,10 +114,17 @@ the readers expect; the 66 catalogue addresses. Tests use fictional data shaped 
 | JobTech | CC0 | CC0 | CC0 | no key | none required | not said | not said | none found on the data page |
 | Teaching Vacancies | OGL v3.0 | OGL; no fee to respondents | OGL | no key | OGL statement | not said | not said for reusers | none found |
 | NHS Jobs | not said for job seekers | employer terms mention platforms taking a feed (seen in a search summary only) | not said | feed and specifications published for employers and job boards; terms pages answered 403 and were not read | not said | not said | not said | feed "subject to change" |
+| We Work Remotely | yes | not said | not said | public feed | attribute the links | not said | not said | none found |
 
-**NHS Jobs stays a link.** NHSBSA's integration page describes the feed for employers showing their own listings, and
-integrations with job boards; nothing read explicitly permits a free application, distributed to job seekers, to read
-it. The terms pages refused the fetch (403) and the specification documents were not downloaded.
+**NHS Jobs stays a link.** Read on 2026-12-13: NHSBSA's [API specification V1.07](https://www.nhsbsa.nhs.uk/sites/default/files/2026-05/NHS%20Jobs%20Self-Serve%20Job%20Adverts%20API%20V1.07_0.docx)
+describes an XML search address that website developers may use, but it is written mainly for showing adverts on other
+websites, chiefly an employer's own, while the [candidate terms](https://www.jobs.nhs.uk/candidate/acceptable-use) allow
+personal, non-commercial use only and no other republishing. Nothing read says plainly that a program distributed to job
+seekers may use it, so Rolekeel does not until that is clear.
+
+**Reported by a search on 2026-12-13, not checked again, not added.** All-profession open data from the Czech Republic,
+Taiwan and Hong Kong (government posts); New York City and Edmonton city jobs; Lithuania, Latvia and France open data;
+ReliefWeb's RSS; INSPIRE-HEP. These are the places to look next.
 
 **What the code enforces:** credit lines and the provider's posting links; Arbeitnow off until you confirm its terms
 (a source you saved earlier keeps working and shows them); Jobicy at most hourly; closed or expired Himalayas jobs are no
@@ -149,6 +157,7 @@ little late.
 | Personio, Recruitee, RSS | 2 (robots.txt and the list) |
 | JobTech | up to 5 pages of 100 (the API's offset ends at 2000) |
 | Jobicy | up to 5 pages of 100, at most once an hour |
+| We Work Remotely | 1 (the newest 100), at most once an hour |
 | Himalayas | 1, or one per country when you search 2 or 3 countries (20 jobs each, first page only) |
 | Arbeitnow | up to 14 pages a search, newest first, 5 s apart (about 27 pages in all on 2026-12-10); 5 when Germany is not among the countries you search; a later search goes on |
 | Teaching Vacancies | up to the page budget (20; 57 pages on 2026-12-11); 5 when the United Kingdom is not among the countries you search; a later search goes on |
@@ -168,6 +177,9 @@ as well after a "not found"), Jobicy and JobTech; for the others the source's li
 Teaching Vacancies until the vacancy is found, at most 12 and 20 requests). Jobicy's status lookup is not held to once an hour here.
 
 ## Finding an employer's own job page by name (user-initiated)
+
+The window can fill the box with employers seen in your own search results, five at a time; nothing is asked until you
+press Find.
 
 `rolekeel find-boards NAME [NAME ...]` and the Sources screen's "Find an employer's own job page" look for the public
 job list of the employers whose names **you** type (or, with `--from-history`, the employers of your own applications
@@ -195,7 +207,8 @@ Ashby and Personio, the same request a source of that kind makes (`docs/SOURCES.
   or forbids other programs reading it (Lever notes that published postings are public). That is not permission. Rolekeel
   does this only when you press the button, makes as few requests as it can and offers no provider's list as a source.
 - **No list of boards is shipped or suggested.** Rolekeel does not carry a list of employers or board names, and no
-  name is ever tried that you did not type or that is not in your own application history.
+  name is ever tried that you did not send yourself (typed, or filled in from your own results) or that is not in your
+  own application history.
 
 ## Announced changes
 

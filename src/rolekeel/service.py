@@ -1219,6 +1219,44 @@ def save_setup(ws, values):
     return {}
 
 
+# the facts that can be answered where they are asked: one value each, written into the profile and nothing else
+ANSWERABLE = ("background.student", "background.degree_level", "background.licences", "years_experience",
+              "work_authorisation")
+
+
+def answer_fact(ws, fact, value):
+    """Record one fact you answered on the spot. "none" and 0 are answers too; an empty one changes nothing."""
+    if fact not in ANSWERABLE:
+        raise WorkspaceError("That is answered on the Profile screen.")
+    value = _text(value, "answer", 300).strip()
+    if not value:
+        raise WorkspaceError("Give an answer first.")
+    try:
+        profile = tomllib.loads(storage.read_user_text(ws.profile_path))
+    except (tomllib.TOMLDecodeError, OSError, ValueError):
+        raise WorkspaceError("profile.toml cannot be read; correct it in the text editor first.")
+    if fact == "work_authorisation":  # only ever added to what you wrote; never filled in from where you live
+        if profile.get("authorisation"):
+            raise WorkspaceError("You keep your permits country by country: add this one on the Profile screen.")
+        named = [x.strip() for x in value.split(",") if x.strip()]
+        for item in named:
+            if len(places.country_code(item)) != 2:
+                raise WorkspaceError(places.country_problem(item))
+        profile[fact] = list(dict.fromkeys([*profile.get(fact, []), *_country_list(named)]))
+    elif fact == "years_experience":
+        try:
+            profile[fact] = float(value.replace(",", "."))
+        except ValueError:
+            raise WorkspaceError("Years of experience must be a number.")
+    else:
+        key = fact.split(".", 1)[1]
+        if key == "licences":
+            value = [] if value.lower() == "none" else [x.strip() for x in value.split(",") if x.strip()]
+        profile.setdefault("background", {})[key] = value
+    save_profile_text(ws, _toml_document(profile))
+    return {}
+
+
 def sources_text(ws):
     path = ws.root / "sources.toml"
     state = discovery.load(ws)

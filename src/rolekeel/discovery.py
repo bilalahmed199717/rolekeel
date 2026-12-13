@@ -30,7 +30,7 @@ SHRUNK_DAYS = 3
 KEPT_LEFT_OUT = 100  # postings per source that can still be taken in after a filter left them out
 NEW_DAYS, RECENT_DAYS, OLD_AFTER_DAYS = 3, 14, 30
 WINDOWS = ("arbeitnow", "jobicy", "himalayas", "rss", "jobtech", "teaching-vacancies", "remotive", "remoteok",
-           "nhs-jobs")  # only the newest entries are listed
+           "nhs-jobs", "weworkremotely")  # only the newest entries are listed
 LANE_KEYS = ("name", "titles", "exclude_titles", "kind")
 LANE_KINDS = ("career", "income")  # "income": immediate-income work, kept apart from the occupation you are building
 SOURCE_KEYS = ("kind", "board", "match", "limit", "lane", "company", "anywhere")
@@ -562,6 +562,17 @@ def _wanted_countries(ws):
         return set()
 
 
+def _home_countries(ws):
+    """Where you live and may work: what to offer sources for when you named no search countries."""
+    try:
+        profile = ws.profile()
+    except (WorkspaceError, OSError):
+        return set()
+    found = {places.country_code(x) for x in [profile.get("location", {}).get("country"),
+                                              *profile.get("work_authorisation", [])] if x}
+    return {c for c in found if len(c) == 2}
+
+
 def _where(ws, source, target):
     """-> (the countries to keep, the preferred places) for one source; nothing for one marked anywhere."""
     if source.get("anywhere"):
@@ -589,6 +600,7 @@ _TOO_SOON = {
     "jobicy": "the source asks to be read at most once an hour",
     "remotive": "the source asks to be read at most every six hours",
     "remoteok": "the source asks to be read at most once an hour",
+    "weworkremotely": "it was read less than an hour ago",
     "arbeitnow": "Arbeitnow was asked less than 15 minutes ago, and asking for its whole list again that soon risks "
                  "being refused; nothing known about its jobs has changed, and changed settings apply at the next reading",
 }
@@ -1445,19 +1457,22 @@ _REMOTE_WORK = {occupations.SOFTWARE, occupations.DATA, occupations.IT_OPS, occu
                 occupations.FINANCE, occupations.HR, occupations.OFFICE, occupations.CULTURE}
 
 
-def suggest_sources(ws, limit=8):
+def suggest_sources(ws, limit=16, titles_text=""):
     """Public sources you have not added that cover your titles and countries. Nothing is requested or saved.
 
-    -> [{"kind", "board", "because"}]. Employer careers pages come from employers.suggest()."""
+    `titles_text` are titles being typed and not saved yet. -> [{"kind", "board", "because"}]. Employer careers pages
+    come from employers.suggest()."""
     try:
         sources, lanes = configuration(ws)
     except WorkspaceError:
         sources, lanes = [], []
     target = targeting(ws)
-    countries = set(target.get("countries", [])) or _wanted_countries(ws)
-    wanted = [t for t in dict.fromkeys(search_titles(ws, lanes=lanes)) if t.strip()]
+    countries = set(target.get("countries", [])) or _wanted_countries(ws) or _home_countries(ws)
+    typed = [t.strip() for t in re.split(r"[\n;]+", str(titles_text or "")) if t.strip()]
+    wanted = [t for t in dict.fromkeys(typed or search_titles(ws, lanes=lanes)) if t.strip()]
     if not wanted:
         wanted = [s["title"] for s in suggest_titles(ws, 3)]
+    families = {title: occupations.families(title) for title in wanted}
     found = []
     if "DE" in countries:
         found.append(("arbeitnow", "germany", "a job board for Germany. Off unless you add it and confirm its terms: "
@@ -1465,22 +1480,26 @@ def suggest_sources(ws, limit=8):
                                               "agreement"))
     if "SE" in countries:
         found += [("jobtech", t, f"the Swedish employment service, searched for {t}") for t in wanted[:3]]
-    if "GB" in countries and any(occupations.EDUCATION in occupations.families(t) for t in wanted):
-        found.append(("teaching-vacancies", "england", "school jobs in England"))
+    if "GB" in countries:
+        if any(occupations.EDUCATION in families[t] for t in wanted):
+            found.append(("teaching-vacancies", "england", "school jobs in England"))
     asked = target.get("arrangements")
     if "remote" in (asked or ["remote"]):
         # unasked, remote boards are offered only for work that is commonly done remotely, not for a ward or a workshop
-        found += [("himalayas", t, f"remote jobs, searched for {t}") for t in wanted
-                  if asked or occupations.families(t) & _REMOTE_WORK
-                  and not occupations.families(t) & _ON_THE_SPOT][:3]
-        if any(k == "himalayas" for k, _, _ in found):  # whole lists, filtered here by your titles
-            found += [("remotive", "all", "remote jobs, a small list read at most every 6 hours; it asks to be named "
+        remote = [t for t in wanted if asked or families[t] & _REMOTE_WORK and not families[t] & _ON_THE_SPOT][:3]
+        found += [("himalayas", t, f"remote jobs, searched for {t}") for t in remote]
+        found += [("jobicy", t, f"remote jobs, searched for {t}; read at most hourly") for t in remote]
+        if remote:  # whole lists, filtered here by your titles
+            found += [("weworkremotely", "all", "remote jobs in many professions, read at most hourly; it asks to be "
+                                                "named and linked, which Rolekeel does"),
+                      ("remotive", "all", "remote jobs, a small list read at most every 6 hours; it asks to be named "
                                           "and linked, which Rolekeel does"),
                       ("remoteok", "all", "remote jobs, read at most hourly; it asks to be named and linked, which "
                                           "Rolekeel does")]
     used = {(s["kind"], s["board"].casefold()) for s in sources}
     # these read one list whatever the board says
-    whole = {s["kind"] for s in sources if s["kind"] in ("arbeitnow", "teaching-vacancies", "remotive", "remoteok")}
+    whole = {s["kind"] for s in sources if s["kind"] in ("arbeitnow", "teaching-vacancies", "weworkremotely",
+                                                         "remotive", "remoteok")}
     return [{"kind": k, "board": b, "because": why} for k, b, why in found
             if (k, b.casefold()) not in used and k not in whole][:limit]
 

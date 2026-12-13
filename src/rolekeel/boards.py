@@ -5,8 +5,8 @@ when the user adds them: Rolekeel never offers them as a source.
 
 Employer boards (the whole list of openings, so absence means "no longer listed"): greenhouse, lever, lever-eu,
 ashby, personio. Partial listings (presence confirms, absence proves nothing): workable, recruitee (its own documents say
-that from 10 February 2027 it answers only with an employer's token, which Rolekeel does not use), nhs-jobs (the NHS
-Jobs search feed for the UK, meant for others to use; it gives only the opening lines of each advert), rss (any RSS or
+that from 10 February 2027 it answers only with an employer's token, which Rolekeel does not use), weworkremotely (remote work; its
+public RSS feed, with the links attributed), rss (any RSS or
 Atom feed you give, including Teamtailor career sites), arbeitnow (Germany-focused board, newest pages first; link
 back to it; commercial use of its API needs its agreement), jobicy (remote work; credit Jobicy and use its links) and himalayas (remote work; the same,
 see its API terms), jobtech (the Swedish Public Employment Service's own search API, CC0, no key), teaching-vacancies
@@ -365,6 +365,27 @@ def _teaching(board, data):
                "employment_type": _employment(*(item.get("employmentType") or []))}
 
 
+_WWR_TIME = {"full-time": "full-time", "part-time": "part-time"}
+
+
+def _weworkremotely(board, root):
+    for item in (e for e in root.iter() if _local(e) == "item"):
+        values = {_local(child): (child.text or "").strip() for child in item}
+        company, colon, title = values.get("title", "").partition(": ")
+        if not colon:
+            continue
+        region = values.get("region", "")
+        job = {"title": title, "company": company, "url": values.get("link"), "location": region or "Worldwide",
+               "description": plain_text(values.get("description")), "arrangement": "remote",
+               "requisition_id": values.get("guid") or values.get("link", ""), "published": _day(values.get("pubDate")),
+               "expires": _day(values.get("expires_at")), "links": _links(values.get("description")),
+               "employment_type": _WWR_TIME.get(values.get("type", "").lower(), ""),
+               "contract_type": "contractor" if values.get("type", "").lower() == "contract" else ""}
+        if "anywhere" in region.lower():
+            job["remote_countries"] = ["worldwide"]
+        yield job
+
+
 class Listing(list):
     """The usable vacancies, plus `ids`: every number the source listed, including entries too incomplete to import.
 
@@ -386,7 +407,8 @@ def parse(kind, board, payload, company=""):
     parsers = {"greenhouse": _greenhouse, "lever": _lever, "lever-eu": _lever, "ashby": _ashby,
                "personio": _personio, "jobicy": _jobicy, "recruitee": _recruitee, "workable": _workable,
                "arbeitnow": _arbeitnow, "himalayas": _himalayas,
-               "jobtech": _jobtech, "teaching-vacancies": _teaching, "remotive": _remotive, "remoteok": _remoteok}
+               "jobtech": _jobtech, "teaching-vacancies": _teaching, "remotive": _remotive, "remoteok": _remoteok,
+               "weworkremotely": _weworkremotely}
     try:
         jobs = list(_feed(board, payload, company) if kind == "rss" else parsers[kind](board, payload))
         found = Listing({k: v for k, v in job.items() if v not in ("", None)} for job in jobs
@@ -691,7 +713,8 @@ _URLS = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs?conte
          "jobtech": "https://jobsearch.api.jobtechdev.se/search?q={}&limit=100&sort=pubdate-desc",
          "teaching-vacancies": "https://teaching-vacancies.service.gov.uk/api/v1/jobs.json",
          "remotive": "https://remotive.com/api/remote-jobs",
-         "remoteok": "https://remoteok.com/api"}
+         "remoteok": "https://remoteok.com/api",
+         "weworkremotely": "https://weworkremotely.com/remote-jobs.rss"}
 _SINGLE = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs/{}",
            "lever": "https://api.lever.co/v0/postings/{}/{}",
            "lever-eu": "https://api.eu.lever.co/v0/postings/{}/{}"}
@@ -699,7 +722,7 @@ _SINGLE = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs/{}"
 COMPLETE = ("greenhouse", "lever", "lever-eu", "ashby", "personio")
 # recruitee and workable boards were read live, but nothing says their lists are whole, so absence there closes nothing
 LIVE = COMPLETE + ("rss", "jobicy", "arbeitnow", "himalayas", "recruitee", "workable", "jobtech",
-                   "teaching-vacancies", "remotive", "remoteok")  # presence confirms the vacancy is open
+                   "teaching-vacancies", "remotive", "remoteok", "weworkremotely")  # presence: it is open
 # Documented for the employer's own careers site, or not clearly for third-party programs (docs/SOURCES.md): read when
 # the user adds one, never offered as a source. "rss" stands for the Teamtailor feeds found in listings.
 UNCLEAR = ("greenhouse", "lever", "lever-eu", "ashby", "personio", "recruitee", "workable", "rss")
@@ -707,14 +730,16 @@ UNCLEAR = ("greenhouse", "lever", "lever-eu", "ashby", "personio", "recruitee", 
 # Arbeitnow names no figure we know of: its whole list is dozens of requests and it answers 429 when asked too much, so
 # the quarter of an hour is our own caution.
 # Remotive asks for no more than 4 reads a day (its API notice), RemoteOK names no figure: an hour is our caution.
-LEAST_SECONDS = {"jobicy": 3600, "arbeitnow": 900, "remotive": 21600, "remoteok": 3600}
+# We Work Remotely names no figure: an hour is our caution.
+LEAST_SECONDS = {"jobicy": 3600, "arbeitnow": 900, "remotive": 21600, "remoteok": 3600, "weworkremotely": 3600}
 # Sources that ask to be named and linked: shown next to their vacancies.
 CREDIT = {"arbeitnow": ("Arbeitnow", "https://www.arbeitnow.com"), "jobicy": ("Jobicy", "https://jobicy.com"),
           "himalayas": ("Himalayas", "https://himalayas.app"), "remotive": ("Remotive", "https://remotive.com"),
           "remoteok": ("Remote OK", "https://remoteok.com"),
           "teaching-vacancies": ("Teaching Vacancies. Contains public sector information licensed under the "
                                  "Open Government Licence v3.0", "https://teaching-vacancies.service.gov.uk"),
-          "nhs-jobs": ("NHS Jobs", "https://www.jobs.nhs.uk")}
+          "nhs-jobs": ("NHS Jobs", "https://www.jobs.nhs.uk"),
+          "weworkremotely": ("We Work Remotely", "https://weworkremotely.com")}
 # The most pages one search reads of a paged list, newest first, whatever budget you set: Arbeitnow sends 50 to 300
 # entries a page and has refused a long reading; Teaching Vacancies and Jobicy send 100, as does one JobTech request.
 PAGES = {"arbeitnow": 14, "teaching-vacancies": 60}
@@ -836,10 +861,12 @@ def fetch(kind, board, timeout=30, company="", get=None, countries=(), pages=Non
         return _pages(kind, board, _URLS[kind], timeout, get, most, resume=resume, deadline=deadline)
     if kind == "himalayas":
         return _search(board, timeout, company, get, countries)
+    if kind == "weworkremotely":
+        return parse(kind, board, _xml(get(_URLS[kind], timeout)), company)
     if kind == "jobtech":
         return _jobtech_search(_words(board, kind), timeout, company, get, most, resume, deadline)
     if kind == "jobicy":
-        return _jobicy_feed(_check_name(board), board, timeout, company, get, most, resume, deadline)
+        return _jobicy_feed(urllib.parse.quote_plus(_words(board, kind)), board, timeout, company, get, most, resume, deadline)
     url = _URLS[kind].format(_check_name(board))
     try:
         if kind in ("personio", "recruitee"):  # each employer has its own host
