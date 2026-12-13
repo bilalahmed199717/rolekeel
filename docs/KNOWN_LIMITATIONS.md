@@ -1,11 +1,12 @@
 # Known limitations
 
-These apply to release candidate 0.2.0rc1 (Windows 10 and 11, 64-bit) unless a line says v0.1.0. The v0.1.0 limitations are in the [README](../README.md).
+These apply to release candidate 0.2.0rc1 (Windows 10 and 11, 64-bit) unless a line says v0.1.0. v0.1.0 is described in its own [README](https://github.com/bilalahmed199717/rolekeel/blob/v0.1.0/README.md).
 
 - **Unsigned installer.** Windows may warn about an unknown publisher, and Smart App Control or a managed PC may refuse to run it. Do not switch off a Windows protection to install Rolekeel; if it is blocked, do not use the installer. Antivirus programs sometimes flag programs built this way: compare the SHA-256 first.
 - **Not legal advice.** Rolekeel knows no country's immigration, tax or employment law. `ELIGIBLE` means that nothing in your settings and the posting's wording stops the vacancy; it is not a statement that you may work there. Questions about your right to work, sponsorship or visa are yours to answer.
 - **Results are indicative.** Reading rules are fixed patterns, not understanding. They can miss or misread a line. Read the posting.
-- **Seven reading languages.** Requirements are read in seven languages; postings in other languages get manual review.
+- **Nine reading languages.** English and German rules, and rule packs for French, Spanish, Portuguese, Italian, Dutch,
+  Polish and Swedish. Postings in other languages are left for you to read.
 - **No permitted automated source for many regulated professions** (for example nursing, teaching and the trades in most countries). For those, the program offers public pages to open yourself, import and paste.
 - **Reading a very large data set takes a while.** With about 1,000 stored postings the first screen appeared after a few seconds and filled in while the postings were read; reading all of them took about half a minute once, and later starts were faster. Unread postings are shown as not yet read and never count as suitable. Small test, indicative.
 - **Going back loses later changes.** A rollback restores the copy taken before the upgrade. Changes made afterwards stay in a safety backup, not in the restored folder, and the old version cannot read profile keys that only the new version saves.
@@ -21,3 +22,5 @@ These apply to release candidate 0.2.0rc1 (Windows 10 and 11, 64-bit) unless a l
 - **"Best matches" is deliberately short.** It needs a title you look for, or for a beginner a posting worded for their stage. A
   job that merely touches your field is under "worth a look", so check that list too.
 - **Job titles decide the immediate-income lane.** A student-job posting that does not say so in its title stays on the career track.
+- **Import by address.** It reads a page where `robots.txt` allows, without checking the list of sites that forbid
+  automated reading (that list protects pasted lists of addresses). Paste the text for LinkedIn, Indeed and similar sites.

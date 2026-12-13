@@ -114,6 +114,7 @@ class Paths(Expected):
             desktop.log("not written")
         self.assertEqual(list(self.outside.iterdir()), [])
 
+    @unittest.skipUnless(os.name == "nt", "automatic registration exists on Windows only")
     def test_the_real_task_scheduler_is_left_alone(self):
         self.assertRaisesRegex(WorkspaceError, "sandbox", schedule.remove, self.ws)
 

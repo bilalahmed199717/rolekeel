@@ -16,14 +16,25 @@ the workflow file it runs under, so a green result means "the checks the pull re
 that you read every diff (especially `.github/`, which `CODEOWNERS` marks). `cla-statement` checks out the base branch
 so the pull request cannot weaken that one check.
 
-The existing `ci.yml` (manual only, with the installer and scheduler tests) is untouched.
+[`ci.yml`](../.github/workflows/ci.yml) runs the tests on Windows, Linux and macOS for every push to `main`, and by hand
+on any branch.
+
+## Working on the next version
+
+1. Branch from `main` into a short-lived branch (`work/...` or `docs/...`). Releases are tags; `main` moves only forward.
+2. Run the tests locally, push the branch and run **Tests** on it from the Actions tab.
+3. Fast-forward `main` to the branch once every job is green, then delete the branch.
+4. A release is a new tag and GitHub release; an existing tag or release asset is never moved or replaced.
+
+`dev/v0.2.0` is the old development branch. It stays where it is as history and is not used for new work.
 
 ## Settings only you can switch on (GitHub, repository Settings)
 
 Names of options change; verify in the interface. None costs money for a public repository (as GitHub's plans stood when
 this was written; check).
 
-**Branches, rulesets** (for `main` and `dev/**`):
+**Branches, rulesets.** Set on `main` today: force pushes and deletions are blocked, also for administrators. The stricter
+settings below are for when outside contributions open:
 - Require a pull request before merging, with **1 approval**, **require review from Code Owners**, dismiss stale approvals.
 - Require status checks: `Tests (Python 3.11, ubuntu-latest)`, `Tests (Python 3.14, ubuntu-latest)`,
   `Tests (Python 3.11, windows-latest)`, `Tests (Python 3.14, windows-latest)`, `Privacy scan`,

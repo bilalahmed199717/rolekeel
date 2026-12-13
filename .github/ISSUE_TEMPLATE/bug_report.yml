@@ -24,13 +24,13 @@ body:
     id: version
     attributes:
       label: Rolekeel version
-      description: "Output of `rolekeel --version` (v0.1.0 or a commit)."
+      description: "Shown under About in the app, or by `rolekeel --version` (for example 0.2.0rc1)."
     validations:
       required: true
   - type: input
     id: environment
     attributes:
-      label: Operating system and Python version
+      label: Operating system (and Python version, for the command line)
     validations:
       required: true
   - type: textarea

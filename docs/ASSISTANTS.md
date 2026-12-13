@@ -12,9 +12,9 @@ AI is optional. Screening, duplicate detection, checks, approval and tracking wo
 | Hosted API | no | no | yes | yes | provider's price |
 | Coding agent | yes | no | per that tool | per that tool | that tool's price |
 
-No mode needs browser automation, and Rolekeel never uses your e-mail or job-site accounts.
+No mode needs browser automation. Rolekeel never uses job-site accounts, and reads e-mail only if you set that up, read-only.
 
-Support levels are defined in the [README](../README.md#compatibility).
+Support levels are defined in the [command-line document](COMMAND_LINE.md#what-has-been-run).
 
 ## ChatGPT, Claude, Gemini or any chat assistant
 

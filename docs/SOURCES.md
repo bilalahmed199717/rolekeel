@@ -213,7 +213,8 @@ Ashby and Personio, the same request a source of that kind makes (`docs/SOURCES.
   or were not found; no clause on outside programs reading job lists was found. That is not the same as permission.
 - Ashby's API host answers 401 for robots.txt, which counts as no robots file (RFC 9309).
 - Careers pages found inside listings are shown as links to open yourself.
-- Other network use, only when you set it up: reading your own mailbox over IMAP, and the AI endpoint you choose. Place
+- Other network use, only when you ask: finding an employer's job page or board, reading a posting address you give,
+  reading your own mailbox over IMAP, and the AI endpoint you choose. Place
   data is a file shipped with Rolekeel (GeoNames, CC BY 4.0); nothing is looked up online.
 
 ## Lanes: career and immediate income

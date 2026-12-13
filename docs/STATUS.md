@@ -20,8 +20,9 @@ counts only for exactly the package you reviewed.
 **Supported platform:** Windows 10 and 11, 64-bit. Linux and macOS: the command-line version only, tested by continuous
 integration but not used interactively.
 
-**Where to get it:** the installer and its SHA-256 checksum are attached to the release page once the licence decision
-below is made. Until then the v0.2.0 source is not published; v0.1.0 stays available and stays MIT.
+**Where to get it:** the [v0.2.0-rc1 release](https://github.com/bilalahmed199717/rolekeel/releases/tag/v0.2.0-rc1) has the
+Windows installer and its SHA-256 checksum, and its source is in this repository at the tag `v0.2.0-rc1`. v0.1.0 stays
+available and stays MIT.
 
 The screenshots in [docs/screenshots](screenshots/README.md) show the release candidate on fictional data.
 

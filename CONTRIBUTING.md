@@ -4,13 +4,13 @@
 ([CLA.md](CLA.md)) is a draft, not reviewed by a lawyer and not in use, and until it is resolved the project stays closed
 to outside contributions. A pull request from an outside contributor will be closed politely, without a review of its
 merits; that is no judgement of your work. Forking and publishing your own clearly marked unofficial version is allowed
-under the proposed licence ([LICENSING.md](LICENSING.md)). Nothing is merged automatically and there is no promise about
+under the current licence ([LICENSING.md](LICENSING.md)). Nothing is merged automatically and there is no promise about
 speed ([docs/MAINTAINING.md](docs/MAINTAINING.md)).
 
 ## How to take part
 
 - **Issues are welcome:** bug reports, feature requests, job-source reports and licence questions, using the templates.
-  This is the only feedback channel; GitHub Discussions are off.
+- **Questions, installation help and ideas:** [GitHub Discussions](https://github.com/bilalahmed199717/rolekeel/discussions).
 - **Security problems and leaked personal data:** never a public issue. Use the private route in [SECURITY.md](SECURITY.md).
 - **Licence questions, a suspected licence violation, a request for permission (organisations) or a commercial-licence
   enquiry:** the "Licence" issue template, or the private route for violations in
@@ -71,7 +71,8 @@ contains no copied third-party text (CLA.md section 8). A large pull request you
 The rest of this file describes how the owner's own changes are made and how outside contributions could work once the agreement is resolved. Do not send one yet.
 
 
-Branch from the branch named in the issue (usually the development branch, not `main`). Complete the template, including the
+Branch from `main` into a short-lived branch and open the pull request against `main` (see
+[docs/MAINTAINING.md](docs/MAINTAINING.md)). Complete the template, including the
 contributor statement lines (the check `Contributor statement present` fails without them). Tests, privacy scan, dependency
 and file gate and secret scan should pass; a red check without an explanation is not reviewed. Expect questions: the owner may
 ask for changes, rewrite part of it or decline it (fit with the project's aims, a licence problem, a rule above, limited time).
@@ -80,8 +81,7 @@ Only the owner merges, and merging promises nothing.
 ## Adding a language, a rule or a source
 
 - **Your own market, no code:** `[regions]` and `[[rules]]` in `profile.toml` ([docs/CONFIGURATION.md](docs/CONFIGURATION.md)).
-- **A language:** a module in `src/rolekeel/rules/` with `LANGUAGE`, `STOPWORDS` and `reasons(text, level)`, registered in
-  `rules/__init__.py`, with a corpus of rewritten requirement wordings (no employer text) like
+- **A language:** a rule pack as described in [docs/ADDING_A_LANGUAGE.md](docs/ADDING_A_LANGUAGE.md), with a corpus of rewritten requirement wordings (no employer text) like
   `tests/fixtures/german_requirements.json`. Unclear wording gives `review`, never `block`.
 - **A job source:** a function returning vacancy dicts, registered in `boards.KINDS`, with the evidence from rule 6.
 

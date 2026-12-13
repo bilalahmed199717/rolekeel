@@ -1,6 +1,6 @@
 # Feedback
 
-Use GitHub issues on this repository. Pull requests are not being accepted for now; see [CONTRIBUTING.md](../CONTRIBUTING.md).
+Ask questions and share ideas in [Discussions](https://github.com/bilalahmed199717/rolekeel/discussions); report bugs, feature requests, source problems and licence questions as [issues](https://github.com/bilalahmed199717/rolekeel/issues/new/choose). Pull requests are not being accepted for now; see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Never paste personal data
 
@@ -11,12 +11,12 @@ Do not put your CV, e-mail address, phone number, home address, API keys, passwo
 Include:
 
 - [ ] what you did, what you expected, what happened;
-- [ ] the version (v0.1.0 or a commit) and how you installed it;
-- [ ] your operating system and, for v0.1.0, your Python version;
+- [ ] the version (shown under About, for example 0.2.0rc1) and how you installed it;
+- [ ] your operating system and, for the command line, your Python version;
 - [ ] a fictional example that shows the problem (a made-up vacancy text is enough);
 - [ ] the exact error message, with names, paths and addresses removed.
 
-Logs: v0.1.0 prints errors in the terminal. The upcoming Windows app keeps a log at `%LOCALAPPDATA%\Rolekeel\rolekeel.log`. It may name files on your computer, so read it and remove personal names and paths before you share any part of it.
+Logs: the command line prints errors in the terminal. The Windows app keeps a log at `%LOCALAPPDATA%\Rolekeel\rolekeel.log`. It may name files on your computer, so read it and remove personal names and paths before you share any part of it.
 
 ## Requesting a feature
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## Repository update after 0.2.0rc1 (no new release)
+
+Documentation, pictures, tests and continuous integration only. The released installer, its checksum, the tag
+`v0.2.0-rc1` and the program in `src/` are unchanged.
+
+- README rewritten around the desktop app; command-line material moved to [docs/COMMAND_LINE.md](docs/COMMAND_LINE.md).
+- Corrected: the licence header, release availability, network and privacy statements, reading and document languages.
+  Where an older entry below says "German or English", later entries supersede it.
+- New screenshots of the published build; obsolete draft pages removed (they remain in the history).
+- Tests: the sandbox guard judges folder-relative deletions correctly on Linux and macOS; a test folder name that could
+  collide on Windows is now unique. Tests run for every push to `main`.
+
 ## 0.2.0rc1 (release candidate)
 
 Published on 2026-12-13: source and Windows installer under the Rolekeel Community Licence 0.4 (provisional, not reviewed by a lawyer); earlier versions stay MIT. The installer is not code signed.

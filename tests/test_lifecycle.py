@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import threading
+import tempfile
 import time
 import unittest
 from pathlib import Path
@@ -286,7 +287,7 @@ class TestModeFailsClosed(unittest.TestCase):
     """A fictional home stands in for the real one; nothing real is named or opened."""
 
     def setUp(self):
-        self.base = Path(os.path.realpath(ROOT)) / f"fail-closed-{os.getpid()}-{time.monotonic_ns()}"
+        self.base = Path(tempfile.mkdtemp(prefix="fail-closed-", dir=os.path.realpath(ROOT)))  # unique on any clock
         self.home = self.base / "fakehome"
         (self.home / ".rolekeel").mkdir(parents=True)
         self.box = self.base / "sandbox"

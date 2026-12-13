@@ -43,6 +43,17 @@ def strays(path, writing):
     return writing and not harmless
 
 
+def _folder_of(handle):
+    """The path of an open folder -> str, or None where it cannot be told (then the operation is refused)."""
+    try:
+        if sys.platform == "darwin":
+            import fcntl
+            return os.fsdecode(fcntl.fcntl(handle, fcntl.F_GETPATH, bytes(1024)).split(b"\0", 1)[0])
+        return os.readlink(f"/proc/self/fd/{handle}")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 def _watch(event, args):
     if event == "open":
         path, mode, flags = args
@@ -50,9 +61,13 @@ def _watch(event, args):
     elif event in _CHANGES or event in _LOOKS:
         path, writing = args[0], event in _CHANGES
         at = _DIR_FD.get(event)
-        if (at is not None and len(args) > at and isinstance(args[at], int) and args[at] >= 0
-                and isinstance(path, (str, bytes)) and not os.path.isabs(path)):
-            return  # a name inside an open folder (how shutil.rmtree works on Linux and macOS); that folder was checked
+        if at is not None and len(args) > at and isinstance(args[at], int) and args[at] >= 0:
+            # A name inside an open folder (how shutil.rmtree works on Linux and macOS): judge the full path.
+            folder = _folder_of(args[at])
+            if folder is None:
+                strayed.append(f"{event}: a folder handle that cannot be resolved")
+                raise PermissionError(f"a test tried to leave its sandbox ({event})")
+            path = os.path.join(folder, os.fsdecode(path))
     else:
         return
     if isinstance(path, (str, bytes, os.PathLike)) and strays(path, writing):

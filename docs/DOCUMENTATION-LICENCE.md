@@ -7,7 +7,7 @@ This covers only these files:
 - docs/STATUS.md, docs/ROADMAP.md, docs/KNOWN_LIMITATIONS.md, docs/FEEDBACK.md and this file;
 - the images in docs/screenshots/ and docs/screenshots/README.md.
 
-It grants no rights in the software. The software and every other file that was already in this repository stay under the MIT Licence, unchanged, together with any third-party licences they carry. The screenshots show an unreleased build; a screenshot of the program does not licence the program.
+It grants no rights in the software. The licence of the software and of the other files is set out in [../LICENSING.md](../LICENSING.md): MIT up to commit `8e7b8e3` and v0.1.0, the Rolekeel Community Licence 0.4 (provisional) for later work, together with any third-party licences. A screenshot of the program does not licence the program. Earlier versions of the listed images keep the grant under which they were published.
 
 Third-party material is not licensed by this file. The screenshots render the Windows system font Segoe UI (Microsoft permits screenshots of it, see https://learn.microsoft.com/en-us/typography/fonts/font-faq) and show the names of some public job websites as link text; those names and marks belong to their owners.
 

@@ -24,7 +24,7 @@ branch for 0.2.0. Status: **resolved**, **partly**, **open**.
 - No installer for macOS or Linux.
 - Distance filtering uses an offline town list; an unknown place never excludes a job.
 - Notifications are sent only by the installed Windows app, after the daily run.
-- CV and cover letter drafts use English or German framing; your own facts are not translated. Record the other
+- CV and cover letter drafts use English, German, French, Spanish, Portuguese, Italian or Dutch framing; your own facts are not translated. Record the other
   wording (`name_de`, `details_de`, ...) or fill the marked places.
 - The cover letter is assembled from fixed sentence frames and your lines. It reads plainly, does not argue why you
   suit the job, and German lines that are not full sentences appear as a short list. Edit it before you send it.
@@ -234,7 +234,7 @@ requirements are now a checklist and change no decision.
 | Degrees not read | common degree names and abbreviations | partly | a missing PhD plainly required blocks; others review | `test_v02.StatedRequirements` | the subject is compared only with `[background]`, by a coarse list of related fields |
 | Permit limits always `REVIEW` | `[authorisation_hours]` answers it when weekly hours are stated | partly | within the limit gives a note | `test_v02.Policies` | day-count limits; hours stated in other ways |
 | Wording rules are pattern matching | optional model checklist with verified quotes | open | a quote not in the posting is rejected; no decision changes | `test_v02.QuotedRequirements` | see the measurement above |
-| English and German rules only | unchanged | open | | `test_review_wording`, `test_international` | other languages give `REVIEW` |
+| English and German rules only | rule packs for French, Spanish, Portuguese, Italian, Dutch, Polish and Swedish added in 0.2.0 | partly | | `test_review_wording`, `test_international` | other languages give `REVIEW` |
 | Country codes not checked | unchanged | open | | | |
 | `REVIEW` does not stop approval | each open question needs a written answer; answers are part of the digest | resolved | no approval without answers; a new question voids the approval | `test_v02.OpenQuestions`, `test_international` | the program cannot judge whether an answer is true |
 | Doubtful duplicates do not stop approval | same mechanism | resolved | as above | as above | |

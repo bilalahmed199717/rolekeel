@@ -2,7 +2,9 @@ IMPORTANT: THE MIT LICENCE BELOW DOES NOT COVER ALL OF THIS REPOSITORY
 
 It covers Rolekeel up to and including commit 8e7b8e3 and the release v0.1.0.
 Those permissions stand. Work added after that commit is not offered under the
-MIT Licence and no licence is granted for it yet: see LICENSING.md.
+MIT Licence. It is under the Rolekeel Community Licence 0.4 (provisional, not
+legally reviewed): src/rolekeel/legal/COMMUNITY-LICENCE-0.4.txt. See
+LICENSING.md.
 
 --------------------------------------------------------------------------------
 

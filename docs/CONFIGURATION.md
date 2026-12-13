@@ -166,7 +166,7 @@ Any `block` reason gives `BLOCKED`, otherwise any `review` reason gives `REVIEW`
 
 "Remote" is not "remote worldwide". Where the job is, from where it may be done (worldwide, named countries or a
 region such as the EU, EEA or EMEA, or not stated), where applicants must live and whose right to work is asked are read
-separately, in English and German (`rules/geography.py`). Only plain wording blocks; a wish restricts nobody; what a
+separately, in seven languages (`rules/geography.py`). Only plain wording blocks; a wish restricts nobody; what a
 posting does not state stays a question.
 
 Your search is a separate matter from eligibility. When you name `[search]` (or `[target]`) countries, a posting from a
@@ -262,7 +262,8 @@ Salaries are compared only in the same currency and period. There is no currency
 
 | Language of the requirement | What the rules do |
 | --- | --- |
-| German and English | dedicated wording rules (`src/rolekeel/rules/`); clear requirements can block |
+| German and English | built-in wording rules (`src/rolekeel/rules/`); clear requirements can block |
+| French, Spanish, Portuguese, Italian, Dutch, Polish, Swedish | rule packs ([ADDING_A_LANGUAGE](ADDING_A_LANGUAGE.md)); clear requirements can block |
 | Other languages named in English wording ("fluent French required") | `REVIEW` |
 | `required_languages` in the vacancy file, any language | compared with your levels |
 | A posting written in another language or script | `REVIEW`: its requirements were not checked. This applies even if you speak it |
@@ -477,14 +478,14 @@ which gets a marked place instead.
 ### Filling in facts from a CV you have
 
 `rolekeel facts --import my-cv.docx` (or "Fill in from a CV you already have" under CV in the window) reads a Word,
-PDF or text CV in English or German and proposes facts, each with the lines it was read from. Reading stores nothing.
+PDF or text CV in English, German, French, Spanish, Portuguese, Italian or Dutch and proposes facts, each with the lines it was read from. Reading stores nothing.
 You confirm one fact at a time; it is added as `confirmed`, never `verified`. Contact details are not taken over, and
 lines that cannot be placed are listed. PDF needs the optional reader. Check every proposal: unusual layouts (columns,
 text boxes) can be read in the wrong order or not at all.
 
 ### The cover letter
 
-`rolekeel cv <id> --letter` writes a German or English letter from your facts: subject, salutation without a gender
+`rolekeel cv <id> --letter` writes a letter from your facts in English, German, French, Spanish, Portuguese, Italian or Dutch: subject, salutation without a gender
 ("Guten Tag," / "Dear Hiring Team,"), the lines of up to three jobs or projects that match the posting, your latest
 education, qualifications and languages. A skill is named only when a quoted line shows it. An English line that starts
 with a past tense gets "I" in front; nothing else is reworded. Why you want this job is a highlighted place for your own

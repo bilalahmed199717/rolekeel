@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Installation help, questions and ideas
+    url: https://github.com/bilalahmed199717/rolekeel/discussions
+    about: Ask here if you cannot install or set up Rolekeel, or want to suggest something informally.
   - name: Security problem or leaked personal data (private)
     url: https://github.com/bilalahmed199717/rolekeel/security/advisories/new
     about: Do not open a public issue. Use private vulnerability reporting. See SECURITY.md.

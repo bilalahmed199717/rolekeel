@@ -15,7 +15,7 @@ ASSETS = ROOT / "assets"
 NAVY, PANEL, LINE = (13, 21, 38), (22, 33, 56), (45, 61, 92)
 WHITE, GREY, TEAL = (241, 245, 249), (148, 163, 184), (45, 212, 191)
 GREEN, AMBER, RED = (74, 222, 128), (251, 191, 36), (248, 113, 113)
-NAME, TAGLINE = "Rolekeel", "Your AI. Your Career. Your Control."
+NAME, TAGLINE = "Rolekeel", "Your Career. Your Control."
 
 
 def font(names, size):
@@ -75,9 +75,9 @@ def hero(width, height, name, extra=None):
     draw.text((left + size + int(30 * unit), top - int(6 * unit)), NAME, font=bold(int(92 * unit)), fill=WHITE)
     draw.text((left, top + size + int(42 * unit)), TAGLINE, font=bold(int(44 * unit)), fill=TEAL)
     draw.text((left, top + size + int(112 * unit)),
-              "A configurable, privacy-first employment toolkit. AI advice is optional.",
+              "A desktop app for your own job search. Works without AI or an account.",
               font=regular(int(29 * unit)), fill=GREY)
-    chips(draw, left, top + size + int(180 * unit), ["Fixed screening rules", "Local data", "You approve and submit"],
+    chips(draw, left, top + size + int(180 * unit), ["Your data stays with you", "Fixed screening rules", "You approve and submit"],
           int(24 * unit))
     if extra:
         draw.text((left, height - int(60 * unit)), extra, font=regular(int(24 * unit)), fill=GREY)
@@ -120,26 +120,25 @@ def architecture():
     image = Image.new("RGB", (1400, 860), NAVY)
     draw = ImageDraw.Draw(image)
     draw.text((50, 30), "Architecture", font=bold(40), fill=WHITE)
-    box(draw, 50, 110, 400, 150, "You", ["Approve, submit, record outcomes", "Own the data and the decisions"], TEAL)
-    box(draw, 500, 110, 400, 150, "Coding agent (experimental)", ["Claude Code, Codex, Gemini CLI", "Follows AGENTS.md"])
-    box(draw, 950, 110, 400, 150, "Model (optional)", ["Chat assistant by copy and paste,", "local model or compatible API"])
-    box(draw, 50, 330, 850, 70, "rolekeel command line", [])
+    box(draw, 50, 110, 400, 150, "You", ["Approve, send, record outcomes", "Own the data and the decisions"], TEAL)
+    box(draw, 500, 110, 400, 150, "Windows desktop app", ["Window and installer;", "server on 127.0.0.1 only"], TEAL)
+    box(draw, 950, 110, 400, 150, "Command line (also)", ["The same core; Linux and macOS", "from source"])
+    box(draw, 50, 330, 850, 70, "Application layer", [])
     arrow(draw, (250, 260), (250, 328))
     arrow(draw, (700, 260), (700, 328))
-    box(draw, 950, 330, 400, 130, "ai/ (advice only)", ["Strict JSON in, no authority", "No name or contact in prompts"])
-    arrow(draw, (1150, 260), (1150, 328))
-    arrow(draw, (900, 365), (948, 365))
-    cards = [("screening", ["BLOCKED / REVIEW", "/ ELIGIBLE"]), ("duplicates", ["URL, ID, employer,", "title, place"]),
-             ("documents", ["contact data,", "placeholders, claims"]), ("approvals", ["digest-bound,", "one use"]),
-             ("tracker", ["locked, atomic", "JSON writes"])]
+    arrow(draw, (1150, 260), (902, 345))
+    box(draw, 950, 330, 400, 140, "AI advice (optional)", ["Command line only, off unless", "you ask; decides nothing"])
+    cards = [("screening", ["BLOCKED / REVIEW", "/ ELIGIBLE"]), ("shortlist", ["relevance and", "career stage"]),
+             ("documents", ["CV drafts from", "recorded facts"]), ("approvals", ["digest-bound,", "one use"]),
+             ("tracker", ["applications and", "outcomes"])]
     for i, (title, lines) in enumerate(cards):
         box(draw, 50 + i * 262, 500, 248, 140, title, lines)
-    draw.text((50, 462), "Deterministic core: no model, no network", font=bold(23), fill=TEAL)
+    draw.text((50, 462), "Fixed rules: no model decides anything", font=bold(23), fill=TEAL)
     arrow(draw, (475, 400), (475, 460))
-    box(draw, 50, 700, 850, 120, "Your workspace, outside the repository",
-        ["profile.toml · vacancies/ · documents/ · tracker.json · approvals.jsonl"], TEAL)
+    box(draw, 50, 700, 850, 120, "Your data folder, on your computer",
+        ["profile, vacancies, documents, tracker, approvals, backups"], TEAL)
     arrow(draw, (475, 642), (475, 698))
-    box(draw, 950, 700, 400, 120, "Public job boards", ["Greenhouse, Lever (read-only)"])
+    box(draw, 950, 700, 400, 120, "Job sources you add", ["Public pages and feeds, read-only"])
     arrow(draw, (948, 760), (902, 760))
     save(image, "architecture.png")
 
@@ -210,8 +209,7 @@ def main():
     ASSETS.mkdir(exist_ok=True)
     wordmark()
     hero(1280, 400, "banner.png")
-    hero(1280, 640, "social-preview.png", "Free for your own career · Python · no runtime dependencies")
-    hero(1200, 627, "linkedin-launch.png", "Free for your own career · try it with fictional data: rolekeel demo")
+    hero(1280, 640, "social-preview.png", "Free for your own career · Windows desktop release candidate")
     architecture()
     lines = demo_output()
     screenshots(lines)

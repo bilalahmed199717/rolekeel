@@ -3,16 +3,20 @@
 ## Where your data is
 
 By default everything about you is stored in one local workspace folder outside the repository (`~/.rolekeel`).
-Selected information leaves your computer only when you use a remote model, as described below. Rolekeel
-refuses to create a personal workspace inside its own source tree. It stores no passwords and no API keys.
+Selected information leaves your computer when you ask Rolekeel to use the network, as listed below. Rolekeel
+refuses to create a personal workspace inside its own source tree. It stores no passwords and no API keys. The app's settings are in
+`%APPDATA%\Rolekeel`, and its log and window profile in `%LOCALAPPDATA%\Rolekeel`. There is no telemetry and no update
+check. The window is Microsoft Edge WebView2, whose own behaviour is Microsoft's and is not covered here.
 
 ## What leaves your computer
 
-| Command | Network | What is sent |
+| Command (and the same action in the window) | Network | What is sent |
 |---|---|---|
 | everything except those below | none | nothing |
 | `mail --imap` | the mail server you name, over TLS | your sign-in; the inbox is opened read-only |
-| `fetch`, `verify`, `daily` | the public sources you typed or listed (a `file` source uses no network) | the board name, search tag or feed address, and a vacancy's public number |
+| `fetch`, `verify`, `daily` | the public sources you typed or listed (a `file` source uses no network) | the board name, search words or feed address, a vacancy's public number, for Himalayas your search countries; some hosts are also asked for `robots.txt` |
+| `find-boards`, `add-boards` | Greenhouse, Lever, Ashby, Personio | variants of the employer names you typed or took from your history |
+| finding a careers page, `posting --url` (import by address) | the site you name | a request for `robots.txt` and, if it allows, the page |
 | `ask` | your model server (local by default) | experience, skills, qualifications, languages, work authorisation, sponsorship needs, job and search preferences, your country of residence, your regions, and the vacancy |
 
 A non-local model address is refused without `--allow-remote`. Redirects from a model server are not followed.
