@@ -38,7 +38,11 @@ GERMAN_REQUIRED = re.compile(
     r"\b(a1|a2|b1|b2|c1|c2)\b[^.;]{0,25}\bin\s+(both\s+)?(english\s+and\s+german|german(\s+and\s+english)?)\b|"
     r"\bgerman[- ]speaker\b|\(german[- ]speaking\)|"
     # "Deutsch auf C1-Niveau", "C1 Deutsch"
-    r"\bdeutsch\w*\s+(?:auf\s+)?(?:mindestens\s+)?(?:dem\s+)?(?:niveau\s+)?\(?[bc][12]\b|\b[bc][12][- ]?(?:niveau\s+)?(?:deutsch|german)|"
+    r"\bdeutsch\w*\s*:?\s*(?:auf\s+)?(?:mindestens\s+)?(?:dem\s+)?(?:niveau\s+)?\(?[bc][12]\b|\b[bc][12][- ]?(?:(?:niveau|level)[- ]?(?:of\s+)?)?(?:deutsch|german)|"
+    # "business fluency in written and spoken German", "communication skills in English and German"
+    r"(?:fluency|fluent|proficiency|proficient)\s+(?:in\s+)?(?:both\s+)?(?:written\s+(?:and|&)\s+spoken|spoken\s+(?:and|&)\s+written)\s+(?:english\s+(?:and|&)\s+)?german\b|"
+    r"(?:excellent|very good|good|strong)\s+(?:\w+\s+)?(?:communication|language)\s+skills\s+in\s+(?:both\s+)?(?:english\s+(?:and|&)\s+german|german)\b|"
+    r"\bdeutsch\w*\s+auf\s+top[- ]?niveau|\bkommunikationsstark\s+(?:auf|in)\s+deutsch|"
     # "gute Deutsch- und Englischkenntnisse", "sichere Kenntnisse in Deutsch"
     r"(?:fließend\w*|verhandlungssicher\w*|sicher\w*|gute\w*|exzellent\w*|ausgezeichnet\w*|hervorragend\w*)\s+(?:\w+\s+)?"
     r"(?:(?:sprach)?kenntnisse\s+(?:der|in)\s+(?:der\s+)?)?(?:englisch\w*-?\s*(?:und|&|sowie|\+|/)\s*)?deutsch|"
@@ -106,7 +110,8 @@ _COUNTRY_ADJECTIVE = re.compile(
 
 # "a German work permit" is never about the language, whatever else the sentence says.
 _NEVER_LANGUAGE = re.compile(r"\bgerman\s+(?-i:[A-Z])\w+\s+(?:center|centre|institute|agency|association)\b|\bgerman[- ]based\b|\bgerman\s+(?:public holidays|healthcare system|driving licen[cs]e|driver'?s licen[cs]e|work permit|residence permit|"
-                             r"labou?r law|employment law|tax law|passport|citizenship)\b", re.I)
+                             r"labou?r law|employment law|tax law|passport|citizenship|engineering|health and safety|universit\w*|"
+                             r"(?:legal )?entity|data protection)\b", re.I)
 # Wording that turns a demand round or offers a choice: a person has to read it.
 _DOUBTFUL = re.compile(r"n't\b|\bnot\b(?!\s+(?:only|just|optional))|\bnor\b|\bkein muss\b", re.I)
 _OTHER = rf"(?:{'|'.join(n for n in NAMES if n not in ('german', 'english'))})"
@@ -125,7 +130,22 @@ def _optional_elsewhere(sentence):
     return not any(GERMAN_MENTION.search(part) and PREFERRED.search(part) for part in _SEGMENT.split(sentence))
 
 
-_HELPS = re.compile(r"\b(?:german|deutsch\w*)\b[^.;,]{0,20}\b(?:helps|(?:is|would be) helpful)\b", re.I)
+_HELPS = re.compile(r"\b(?:german|deutsch\w*)\b[^.;,]{0,20}\b(?:helps|(?:is|would be) helpful)\b|"
+                    r"\b(?:german|deutsch\w*)\b[^.;,]{0,25}\ban?\s+(?:\w+\s+)?\+(?!\w)", re.I)
+_PARTS = re.compile(r"([,;]|\b(?:und|and|sowie|but|while)\b)", re.I)
+
+
+def _without_english_wishes(sentence):
+    """"... fluent German and ideally good English": the wish is about English, so it does not soften German. A wish
+    that follows a pair ("German and English skills are a plus") covers both and is kept."""
+    parts, kept = _PARTS.split(sentence), []
+    for index, part in enumerate(parts):
+        english, wish = re.search(r"english|englisch", part, re.I), PREFERRED.search(part)
+        apart = index and parts[index - 1] in (",", ";")
+        if english and wish and not re.search(r"german|deutsch", part, re.I) and (apart or wish.start() < english.start()):
+            continue
+        kept.append(part)
+    return "".join(kept)
 
 
 @functools.lru_cache(maxsize=4000)
@@ -144,7 +164,8 @@ def classify_german(text):
             found["not_required"].append(s)
             continue
         required = bool(GERMAN_REQUIRED.search(s))
-        preferred, negated = bool(PREFERRED.search(s) or _HELPS.search(s)), bool(NEGATED.search(s))
+        preferred = bool(PREFERRED.search(_without_english_wishes(s)) or _HELPS.search(s))
+        negated = bool(NEGATED.search(s))
         not_needed = bool(GERMAN_NOT_NEEDED.search(s))
         if GERMAN_LACK_REJECTS.search(s):
             found["mandatory"].append(s)

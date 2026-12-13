@@ -11,6 +11,11 @@
   the settings folder).
 - Addresses written so that they could be read two ways (percent signs, backslashes, look-alike letters or dots) are
   judged by the host they really reach; short forms of local addresses such as `127.1` are refused.
+- German requirements written with the level attached ("C1-level German", "Deutsch: C2") or next to a wish about English
+  are now recognised as requirements instead of "unclear"; "German engineering", "a German university" and the like are
+  no longer read as a language requirement.
+- Open applications and talent pools are set aside, and a role that only mentions your field in its text is no longer
+  listed among the best matches.
 
 ## Repository update after 0.2.0rc1 (no new release)
 

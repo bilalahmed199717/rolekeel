@@ -179,6 +179,8 @@ def reach(result, profile, questions):
     km = km_away(questions)
     if km and km >= NEAR_ENOUGH_KM and str(profile.get("location", {}).get("relocate", "")) == "no":
         weigh.append((2 if km >= BEYOND_COMMUTE_KM else 1, f"about {km:g} km from you, and you will not move"))
+    if fit.get("open_application"):
+        weigh.append((4, "an open application, not a particular job"))
     total = points + sum(p for p, _ in weigh)
     grade = ASIDE if level == relevance.UNRELATED else BEST if total == 0 else WORTH if total == 1 else STRETCH if total <= 3 else ASIDE
     # "best" has to say something. Someone starting out: the title is one they look for, or the posting is worded for their
@@ -186,7 +188,8 @@ def reach(result, profile, questions):
     # their fields. A job that merely touches the field, with nothing against it, is "worth a look".
     if grade == BEST:
         strong = fit.get("title_match") or (fit.get("entry") == "entry" if fit.get("early") else fit.get("share", 0) >= BEST_SHARE)
-        if not strong:
+        # a title that names no field ("Product Manager") whose text mentions yours touches it: not a best match
+        if not strong or (fit.get("from_text") and not fit.get("title_match")):
             grade = WORTH
     good = []
     if fit.get("title_match"):

@@ -264,6 +264,13 @@ def role_gap(title, profile, titles=()):
     return ""
 
 
+# Not a particular job: an invitation to send an application, or a list to be kept on.
+_OPEN_APPLICATION = re.compile(r"\b(?:unsolicited|speculative|spontaneous|open|general)\s+(?:job\s+)?applications?\b|"
+                               r"initiativbewerbung|candidature\s+spontan|spontaan\s+solliciteren|open\s+sollicitatie|"
+                               r"candidatura\s+(?:espont|spontan)|autocandidatura|spontanans\u00f6kan|\btalent\s+(?:pool|community)\b|"
+                               r"\bexpression\s+of\s+interest\b", re.I)
+
+
 def relevance(vacancy, profile, titles=()):
     """-> {"level": on|adjacent|unrelated|unknown, "score": 0-100, "reasons": [short strings],
     "seniority": entry|mid|senior|executive, "seniority_gap": years, "fields": [the posting's families], "share": 0-1,
@@ -335,6 +342,9 @@ def relevance(vacancy, profile, titles=()):
     if mentioned:
         reasons.append("mentions " + ", ".join(mentioned[:5]))
 
+    open_application = bool(_OPEN_APPLICATION.search(title))
+    if open_application:
+        reasons.insert(0, "an open application, not a particular job")
     score = {ON: 70, ADJACENT: 50, UNKNOWN: 40, UNRELATED: 10}[level] + min(len(specific), 5) * 5 + (5 if wanted else 0)
     gap = occupations.seniority_gap(title, occupations.years_for_seniority(profile))
     rank = occupations.seniority(title)
@@ -342,7 +352,9 @@ def relevance(vacancy, profile, titles=()):
         reasons.append(f"{rank} title")
     if other_kind:
         reasons.append(other_kind)
-    return {"level": level, "score": max(0, min(100, score)), "reasons": reasons, "seniority": rank,
+    return {"open_application": open_application,  # and whether the field rests on the posting's text alone
+            "from_text": source == "posting" and level == ON and not wanted and not stemmed,
+            "level": level, "score": max(0, min(100, score)), "reasons": reasons, "seniority": rank,
             "seniority_gap": gap, "fields": sorted(theirs), "share": field_share(text, mine), "other_kind": other_kind,
             "role": role_of(title), "role_gap": role_gap(title, profile, titles), "title_match": bool(wanted or stemmed),
             # what the starting-out reading found; left out when there is none, so that other people's answers are unchanged

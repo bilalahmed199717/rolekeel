@@ -222,7 +222,8 @@ class WindowStart(unittest.TestCase):
 
 class ClosingItself(Served):
     def test_the_server_stops_once_the_window_is_gone_but_not_while_it_calls(self):
-        watcher = server.stop_when_unused(self.app, minutes=0.01, pause=0.05)
+        # a tick of 0.3 s: a sleep over three ticks counts as "the computer slept", which a busy runner reached at 0.05
+        watcher = server.stop_when_unused(self.app, minutes=0.01, pause=0.3)
         for _ in range(6):
             time.sleep(0.2)
             self.assertEqual(self.request("GET", "/api/ping")[0], 200)
