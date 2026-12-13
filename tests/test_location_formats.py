@@ -16,6 +16,8 @@ class CountryLists(unittest.TestCase):
         self.assertEqual(places.named("Canada,  France,  UK,  USA"), {"CA", "FR", "GB", "US"})
         long = "Antigua and Barbuda, Argentina, Australia, Austria, Bahrain, Belgium, Brazil, Canada, Denmark, India"
         self.assertIn("IN", places.named(long))
+        for line in ("Canada, France, UK, USA, Worldwide", "Canada, France, UK, USA, anywhere"):
+            self.assertEqual(places.named(line), set(), line)
         mixed = "APAC, LATAM, Canada, China, USA"
         self.assertEqual(places.named(mixed), set())
         self.assertIn("IN", places.restriction(mixed))

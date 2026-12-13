@@ -203,6 +203,8 @@ def _country_list(text):
     A list is three countries or more with hardly anything else in it; "town, state, country" is not one. A line that
     also names a region is not answered here: "APAC, Canada, USA" allows more than its countries."""
     items = [item.strip() for item in re.split(r"[,;|/•]", _clean(str(text or ""))) if item.strip()]
+    if any(_OPEN_ENDED.search(item) for item in items):
+        return set()  # "..., Worldwide" or "... and more" allows more than the countries named
     found = set()
     for item in items:
         known = countries.lookup(item)

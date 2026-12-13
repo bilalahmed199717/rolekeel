@@ -13,7 +13,7 @@ LATER = (date.today() + timedelta(days=90)).strftime("%d-%b-%Y")
 RECORD = {"caseNumber": "H-400-00000-000001", "tempneedJobtitle": "LANDSCAPE LABORER", "empBusinessName": "Example Lawns",
           "jobCity": "SPRINGFIELD", "jobState": "NY", "tempneedStart": LATER, "tempneedEnd": LATER, "wageFrom": "20.00",
           "wagePer": "Hour", "jobHoursTotal": "40", "jobMinexpmonths": "3", "jobMinspecialreq": "None",
-          "jobDuties": "Mow and trim. Questions to pat@example.com or (212) 555-0100.",
+          "jobDuties": "Mow and trim. Questions to pat@example.com or (212) 555-0100 or 2125550199.",
           "emppocEmail": "contact@example.com", "emppocPhone": "2125550111", "empFein": "00-0000000",
           "dateAcceptanceLtrIssued": "2026-12-01T00:00:00.000Z"}
 
