@@ -25,6 +25,7 @@ src/rolekeel/
   letters.py      cover letter from recorded facts
   cvimport.py     facts proposed from a CV you already have
   postings.py     a posting from pasted text, a saved page or an address
+  access.py       which addresses may be requested, redirects included
   manualimport.py pasted lists from sites that forbid automated reading
   boardfinder.py  an employer's public job list, when you ask
   skills.py       skill gaps across your postings

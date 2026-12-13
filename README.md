@@ -88,8 +88,9 @@ model, your own provider or a chat assistant is available from the [command line
 - The network is used for what you ask: reading your job sources (your search words go to them), finding an employer's job
   page, reading a posting address you give, reading your mailbox if you set that up, and your AI endpoint if you use one.
   A scheduled daily run exists only if you switch it on.
-- Sites known to forbid automated reading (LinkedIn, Indeed, StepStone and others) are never requested, whether the
-  address is pasted in a list, imported by address or reached through a redirect. Paste their postings' text instead.
+- From the next release candidate, sites known to forbid automated reading (LinkedIn, Indeed, StepStone and others) are
+  never requested, whether the address is pasted in a list, imported by address or reached through a redirect. (In 0.2.0rc1
+  **import by address** still requests such a page where its `robots.txt` allows, so do not use it for those sites.) Paste their postings' text instead.
   Every other page you name is read only where its site's `robots.txt` allows.
 - Rolekeel has no code that sends an application or a message.
 

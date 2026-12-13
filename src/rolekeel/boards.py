@@ -549,6 +549,7 @@ def _answer_of(url, timeout):
         if error.code in _REDIRECTS and getattr(_reading, "named", False):
             target = error.headers.get("Location") if error.headers else None
             if target:
+                error.close()
                 raise Moved(urllib.parse.urljoin(url, target))
         wait = error.headers.get("Retry-After") if error.headers else None
         kind = "gone" if error.code in (404, 410) else "refused" if error.code in (401, 403, 429) else "unreachable"
@@ -782,6 +783,8 @@ def fetch(kind, board, timeout=30, company="", get=None, countries=(), pages=Non
         try:
             data = read_named(board, timeout, get, "The site's robots.txt does not allow reading this feed.")
         except SourceError as error:
+            if error.kind == "restricted":  # a source saved before the site was refused
+                raise Restricted(f"{error} Remove this source.")
             if error.kind == "gone":
                 raise SourceError("There is no feed at that address (404). Check it for a typing mistake.", "gone")
             raise

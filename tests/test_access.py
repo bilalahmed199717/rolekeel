@@ -2,16 +2,19 @@
 # SPDX-License-Identifier: LicenseRef-Rolekeel-Community-0.4
 """One rule for every request: what may be asked, redirects included, and one paced request at a time per site."""
 import email.message
+import io
 import threading
 import time
 import types
 import unittest
 import urllib.error
 import urllib.request
+import urllib.response
+from datetime import date
 from unittest import mock
 
 import helpers  # noqa: F401  (the sandbox)
-from rolekeel import access, boards, employers, forms, postings
+from rolekeel import access, boards, discovery, employers, forms, postings
 from rolekeel.schema import WorkspaceError
 
 RESTRICTED = ("https://www.linkedin.com/jobs/view/1", "https://de.indeed.com/viewjob?jk=1", "https://lnkd.in/abc",
@@ -117,6 +120,63 @@ class Redirects(unittest.TestCase):
                              "https://api.eu.lever.co/v0/postings/x")
             with mock.patch.object(boards._reading, "named", True, create=True):
                 self.assertIsNone(hop("https://api.eu.lever.co/v0/postings/x"))
+
+
+class ThroughUrllib(unittest.TestCase):
+    """Python's own redirect handling with our handler in it; only the connection itself is replaced."""
+
+    START = "https://jobs.example.com/a"
+
+    def open_with(self, answers):
+        asked = []
+
+        class Fake(urllib.request.HTTPSHandler):
+            def https_open(self, request):
+                url = request.full_url
+                asked.append(url)
+                code, headers, body = answers[url]
+                message = email.message.Message()
+                for key, value in headers.items():
+                    message[key] = value
+                response = urllib.response.addinfourl(io.BytesIO(body), message, url, code)
+                response.msg = "OK" if code == 200 else "Found"
+                return response
+
+        opener = urllib.request.build_opener(Fake(), boards._CheckedRedirects())
+        patches = (mock.patch("urllib.request.urlopen", opener.open),
+                   mock.patch.object(boards, "_wait_turn", lambda url: None))
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        return asked
+
+    def test_a_source_follows_a_permitted_redirect_and_not_a_refused_one(self):
+        other = "https://jobs.example.org/b"
+        asked = self.open_with({self.START: (302, {"Location": other}, b""), other: (200, {}, b"list")})
+        self.assertEqual(boards.download(self.START), b"list")
+        self.assertEqual(asked, [self.START, other])
+        asked = self.open_with({self.START: (301, {"Location": RESTRICTED[0]}, b"")})
+        with self.assertRaises(boards.Restricted):
+            boards.download(self.START)
+        self.assertEqual(asked, [self.START])
+
+    def test_a_named_address_is_judged_again_before_the_next_one_is_asked(self):
+        robots = "https://jobs.example.com/robots.txt"
+        other, closed = "https://careers.example.org/b", "https://careers.example.org/robots.txt"
+        asked = self.open_with({robots: (200, {}, b""), self.START: (302, {"Location": other}, b""),
+                                closed: (200, {}, b"User-agent: *\nDisallow: /\n")})
+        with self.assertRaisesRegex(WorkspaceError, "robots.txt"):
+            postings.fetch_page(self.START)
+        self.assertEqual(asked, [robots, self.START, closed])
+
+
+class SavedSource(helpers.WorkspaceCase):
+    def test_a_saved_feed_on_a_refused_site_says_to_remove_it_and_asks_nothing(self):
+        source = {"kind": "rss", "board": "https://www.indeed.com/rss"}
+        with mock.patch("urllib.request.urlopen") as opened:
+            summaries = discovery.run(self.ws, [source], [], today=date.today())
+        opened.assert_not_called()
+        self.assertIn("Remove this source", summaries[0]["error"])
 
 
 class OneAtATime(unittest.TestCase):
