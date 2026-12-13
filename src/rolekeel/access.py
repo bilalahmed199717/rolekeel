@@ -4,6 +4,7 @@
 
 No imports of the rest of the program, so that everything that requests or names an address can use it."""
 import ipaddress
+import re
 import urllib.parse
 
 # Sites that do not allow automated reading (login walls, bot checks, terms). Their addresses are never requested.
@@ -13,8 +14,30 @@ RESTRICTED_SITES = (("linkedin", "LinkedIn"), ("indeed", "Indeed"), ("stepstone"
                     ("naukri", "Naukri"), ("bayt", "Bayt"), ("jobstreet", "JobStreet"), ("seek", "Seek"),
                     ("reed", "Reed"), ("totaljobs", "Totaljobs"), ("computrabajo", "Computrabajo"),
                     ("rozee", "Rozee"), ("kununu", "kununu"), ("arbeitsagentur", "Bundesagentur fuer Arbeit"),
-                    ("smartrecruiters", "SmartRecruiters"), ("lnkd", "LinkedIn"))
+                    ("smartrecruiters", "SmartRecruiters"), ("lnkd", "LinkedIn"), ("indeedjobs", "Indeed"))
 _SECOND_LEVEL = {"co", "com", "org", "net", "ac", "gov", "edu"}
+_HOST = re.compile(r"[a-z0-9_-]+(?:\.[a-z0-9_-]+)*")
+_NUMBER = re.compile(r"\d+|0x[0-9a-f]*")
+
+
+def host_of(url):
+    """-> the host a request would really go to, in one spelling, or "" when the address is written so that two readers
+    of it could disagree (percent signs, backslashes, a user name, spaces). Full-width letters and other dot characters
+    are folded the way the network code folds them."""
+    try:
+        parts = urllib.parse.urlsplit(str(url or "").strip())
+        netloc = parts.netloc
+        if any(c in "@\\%" or c.isspace() or ord(c) < 32 for c in netloc):
+            return ""
+        host = parts.hostname or ""
+        parts.port  # noqa: B018  (raises for a port that is not a number)
+        if ":" in host:
+            ipaddress.ip_address(host)
+            return host.lower()
+        host = host.encode("idna").decode("ascii").lower().rstrip(".")
+    except (ValueError, UnicodeError):
+        return ""
+    return host if _HOST.fullmatch(host) else ""
 
 
 def _brand(host):
@@ -26,10 +49,7 @@ def _brand(host):
 
 def source_of(url):
     """-> {"name", "restricted"} for an address. A restricted site is one Rolekeel never requests."""
-    try:
-        host = (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
-    except ValueError:
-        host = ""
+    host = host_of(url)
     if not host:
         return {"name": "", "restricted": False}
     brand = _brand(host)
@@ -44,16 +64,20 @@ def refusal(url):
     Nothing is looked up or requested."""
     try:
         parts = urllib.parse.urlsplit(str(url or "").strip())
-        host = (parts.hostname or "").lower().rstrip(".")
     except ValueError:
-        parts, host = None, ""
-    if parts is None or parts.scheme != "https" or not host or "." not in host and ":" not in host:
+        parts = None
+    if parts is None or parts.scheme != "https" or not parts.netloc:
         return "Give the page's https address, or paste its text instead."
+    host = host_of(url)
+    if not host:
+        return "That address is written in a way Rolekeel does not request. Open it yourself and paste the text."
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
         address = None
-    if address is not None and not address.is_global or host.endswith((".local", ".localhost", ".internal")):
+    short_number = address is None and _NUMBER.fullmatch(host.rsplit(".", 1)[-1])  # 127.1 and the like
+    if address is not None and not address.is_global or short_number or host.endswith(
+            (".local", ".localhost", ".internal")) or address is None and "." not in host:
         return "That address is on your own network. Paste the posting's text instead."
     found = source_of(f"https://{host}/")
     if found["restricted"]:

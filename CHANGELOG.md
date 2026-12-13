@@ -7,6 +7,10 @@
 - An address you name that redirects is judged again (permitted, public, `robots.txt`) before the new one is asked.
 - One request at a time to a site, and the pause is measured from when the last request really went, so a busy computer
   can no longer send two close together.
+- The window and a scheduled search now share that pause and never ask one site at the same time (small lock files in
+  the settings folder).
+- Addresses written so that they could be read two ways (percent signs, backslashes, look-alike letters or dots) are
+  judged by the host they really reach; short forms of local addresses such as `127.1` are refused.
 
 ## Repository update after 0.2.0rc1 (no new release)
 

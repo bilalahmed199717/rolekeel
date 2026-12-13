@@ -29,7 +29,7 @@ import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import access, storage, wording
+from . import access, settings, storage, wording
 from .rules.stated import COUNTRIES
 from .schema import WorkspaceError
 
@@ -46,6 +46,7 @@ SLOWER = {"www.arbeitnow.com": 5.0}
 _asked, _turn = {}, threading.Lock()
 _one_at_a_time = {}  # host -> the lock a request to it holds from before the pause until its answer is read
 MOST_REDIRECTS = 5
+BUSY_WAIT = 120.0  # the longest to wait for another program's request to the same host
 _REDIRECTS = (301, 302, 303, 307, 308)
 
 
@@ -406,7 +407,7 @@ def _check_name(board):
 def _wait_turn(url):
     """Leave SECONDS_BETWEEN between two requests to one host, within this program. The pause is measured from when
     the last one really went, not from when it was planned to: a thread that wakes late does not shorten the next one."""
-    host = urllib.parse.urlsplit(url).netloc.lower()
+    host = _site(url)
     while True:
         with _turn:
             now = time.monotonic()
@@ -420,9 +421,44 @@ def _wait_turn(url):
 
 def _host_lock(url):
     """-> the lock of this address's host, so that a second request to it starts only when the first has been read."""
-    host = urllib.parse.urlsplit(url).netloc.lower()
+    host = _site(url)
     with _turn:
         return _one_at_a_time.setdefault(host, threading.RLock())
+
+
+def _site(url):
+    """One name for one host, however the address spells it."""
+    return access.host_of(url) or urllib.parse.urlsplit(url).netloc.lower()
+
+
+@contextlib.contextmanager
+def _across_programs(url):
+    """The same two rules between programs of one person (the window and a scheduled search): one request at a time to
+    a host, and the pause after the other program's last one. A small lock file per host in the settings folder; the
+    system frees the lock when a program dies."""
+    host = _site(url)
+    path = settings.folder() / "pace" / hashlib.sha256(host.encode("utf-8")).hexdigest()[:16]
+    try:
+        held = storage.locked(path, timeout=BUSY_WAIT)
+        held.__enter__()
+    except PermissionError:
+        raise SourceError(f"Another Rolekeel search is still reading {host}. Try again when it has finished.")
+    except (OSError, WorkspaceError):
+        raise SourceError("The settings folder cannot be written, so requests cannot be paced; nothing was requested.")
+    try:
+        gap = SLOWER.get(host, SECONDS_BETWEEN)
+        try:
+            last = float(path.read_text(encoding="ascii"))
+        except (OSError, ValueError):
+            last = 0.0
+        wait = min(gap, last + gap - time.time())  # a clock that was set back never makes the pause longer
+        if wait > 0:
+            time.sleep(wait)
+        with contextlib.suppress(OSError):
+            path.write_text(repr(time.time()), encoding="ascii")
+        yield
+    finally:
+        held.__exit__(None, None, None)
 
 
 class Restricted(SourceError):
@@ -450,7 +486,11 @@ class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
         reason = access.refusal(newurl)
         if reason:
             raise Restricted("The source redirected to an address that is not requested. " + reason)
-        _wait_turn(newurl)
+        if _site(newurl) == _site(request.full_url):
+            _wait_turn(newurl)
+        else:  # the lock of the first host is held already; take the new one only for its pause
+            with _across_programs(newurl):
+                _wait_turn(newurl)
         return super().redirect_request(request, fp, code, message, headers, newurl)
 
 
@@ -521,7 +561,7 @@ def download(url, timeout=30):
     reason = access.refusal(url)
     if reason:
         raise Restricted(reason)
-    with _host_lock(url):
+    with _host_lock(url), _across_programs(url):
         _wait_turn(url)
         return _answer_of(url, timeout)
 

@@ -3,6 +3,8 @@
 """One rule for every request: what may be asked, redirects included, and one paced request at a time per site."""
 import email.message
 import io
+import subprocess
+import sys
 import threading
 import time
 import types
@@ -59,6 +61,33 @@ class RestrictedSites(unittest.TestCase):
     def test_the_sources_rolekeel_reads_are_not_on_the_list(self):
         for address in boards._URLS.values():
             self.assertEqual(access.refusal(address.format("acme")), "", address)
+
+
+DISGUISED = ("https://link%65din.com/x", "https://www.%69ndeed.com/x", "https://\uff4cinkedin.com/x",
+             "https://www.linkedin\u3002com/x", "https://linkedin.com\\@example.org/x", "https://:@linkedin.com/x",
+             "https://linkedin.com:443/x", "https://indeed.com%2e/x", "https://acme.indeedjobs.com/x")
+NEAR_HOME = ("https://127.1/x", "https://0x7f.0.0.1/x", "https://017700000001/x", "https://2130706433/x",
+             "https://192.168.1.1/x", "https://[::1]/x", "https://localhost./x", "https://printer\u3002local/x",
+             "https://127\uff0e0\uff0e0\uff0e1/x", "https://127.0.0.1%2e/x")
+
+
+class Disguises(unittest.TestCase):
+    def test_no_spelling_of_a_refused_or_local_address_gets_through(self):
+        net = Net({})
+        for url in DISGUISED + NEAR_HOME:
+            self.assertTrue(access.refusal(url), ascii(url))
+            with self.assertRaises(WorkspaceError):
+                postings.fetch_page(url, net)
+            with mock.patch("urllib.request.urlopen") as opened:
+                with self.assertRaises(WorkspaceError):
+                    boards.download(url) if url in DISGUISED else postings.fetch_page(url)
+            opened.assert_not_called()
+        self.assertEqual(net.asked, [])
+
+    def test_ordinary_addresses_with_other_letters_still_work(self):
+        for url in ("https://jobs.m\u00fcnchen.example/x", "https://xn--mnchen-3ya.example/x",
+                    "https://Jobs.Example.COM./x", "https://93.184.215.14/x"):
+            self.assertEqual(access.refusal(url), "", ascii(url))
 
 
 class Redirects(unittest.TestCase):
@@ -177,6 +206,39 @@ class SavedSource(helpers.WorkspaceCase):
             summaries = discovery.run(self.ws, [source], [], today=date.today())
         opened.assert_not_called()
         self.assertIn("Remove this source", summaries[0]["error"])
+
+
+ASK = """
+import sys, time
+sys.path.insert(0, sys.argv[1])
+from rolekeel import boards
+boards.SECONDS_BETWEEN = 0.5
+def answer(url, timeout):
+    start = time.time()
+    time.sleep(0.4)
+    print(start, time.time(), flush=True)
+    return b""
+boards._answer_of = answer
+for _ in range(2):
+    boards.download("https://jobs.example.com/x")
+"""
+
+
+class TwoPrograms(helpers.WorkspaceCase):
+    def test_the_window_and_a_scheduled_search_share_one_pace_per_site(self):
+        source = str(helpers.REPO / "src")
+        programs = [helpers.spawn(self, [sys.executable, "-c", ASK, source], stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True) for _ in range(2)]
+        spans = []
+        for program in programs:
+            out, err = program.communicate(timeout=90)
+            self.assertEqual(program.returncode, 0, err[-500:])
+            spans += [tuple(map(float, line.split())) for line in out.splitlines()]
+        spans.sort()
+        self.assertEqual(len(spans), 4)
+        for (first, ended), (second, _) in zip(spans, spans[1:]):
+            self.assertGreaterEqual(second, ended - 0.02, spans)  # never two at once
+            self.assertGreaterEqual(second - first, 0.45, spans)  # and the pause between them
 
 
 class OneAtATime(unittest.TestCase):

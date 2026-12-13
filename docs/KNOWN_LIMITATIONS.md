@@ -25,5 +25,6 @@ These apply to release candidate 0.2.0rc1 (Windows 10 and 11, 64-bit) unless a l
 - **Sites that are never requested** (from the next release candidate; 0.2.0rc1 checks this list for pasted lists only) are a fixed list matched on the site's name (for example `reed`, `seek` or
   `monster`), so an unrelated site with such a name is refused too: paste its text. Other sites are judged by
   `robots.txt`, which does not say what their terms allow.
-- **The pause between requests** holds within one running program. The window and a scheduled run started at the same
-  time do not share it.
+- **The pause between requests** is shared by the window and a scheduled search of the same user (from the next release
+  candidate). It does not cover other programs, other users of the computer or another computer, and a "too many
+  requests" answer is remembered only by the search that received it.
