@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (for the next release candidate; not in any download)
+## 0.2.0rc2 (release candidate)
 
 - Sites that forbid automated reading are refused on every way of asking for a page, not only for pasted lists: import by
   address, the careers-page lookup, feeds and redirects. Refused addresses are not contacted at all, `robots.txt` included.
@@ -16,6 +16,8 @@
   no longer read as a language requirement.
 - Open applications and talent pools are set aside, and a role that only mentions your field in its text is no longer
   listed among the best matches.
+- German that you will be taught (offered courses, "willing to learn German") or that would merely be nice no longer
+  blocks a job.
 
 ## Repository update after 0.2.0rc1 (no new release)
 

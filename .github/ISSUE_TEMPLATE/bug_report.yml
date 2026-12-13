@@ -24,7 +24,7 @@ body:
     id: version
     attributes:
       label: Rolekeel version
-      description: "Shown under About in the app, or by `rolekeel --version` (for example 0.2.0rc1)."
+      description: "Shown under About in the app, or by `rolekeel --version` (for example 0.2.0rc2)."
     validations:
       required: true
   - type: input

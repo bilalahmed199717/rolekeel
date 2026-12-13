@@ -28,7 +28,23 @@ NOT_A_LANGUAGE = ("We combine German engineering heritage with iconic design",
                   "Enrolled at a German university for two more semesters")
 
 
+TAUGHT = ("Willingness to learn German to B1 level", "We support you in learning German up to B2",
+          "German courses up to C1 are offered", "Wir bieten Deutschkurse bis C1", "Du möchtest Deutsch lernen?",
+          "Would be great if you also spoke fluent German")
+STILL_REQUIRED = ("Fluent German is required and we offer English classes",
+                  "Very good German skills; we support you in learning Dutch",
+                  "You will teach German courses, native German required")
+
+
 class GermanWording(unittest.TestCase):
+    def test_german_you_will_be_taught_or_merely_hoped_for_excludes_nobody(self):
+        for sentence in TAUGHT:
+            self.assertNotEqual(classify_german(sentence)[0], "mandatory", sentence)
+
+    def test_offering_courses_elsewhere_does_not_lift_a_requirement(self):
+        for sentence in STILL_REQUIRED:
+            self.assertEqual(classify_german(sentence)[0], "mandatory", sentence)
+
     def test_plain_requirements(self):
         for sentence in REQUIRED:
             self.assertEqual(classify_german(sentence)[0], "mandatory", sentence)

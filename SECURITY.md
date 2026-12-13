@@ -4,7 +4,7 @@
 
 By default everything about you is stored in one local workspace folder outside the repository (`~/.rolekeel`).
 Selected information leaves your computer when you ask Rolekeel to use the network, as listed below. Rolekeel
-refuses to create a personal workspace inside its own source tree. It stores no passwords and no API keys. The app's settings (and, from the next release candidate, small request-timing files) are in
+refuses to create a personal workspace inside its own source tree. It stores no passwords and no API keys. The app's settings (and small request-timing files) are in
 `%APPDATA%\Rolekeel`, and its log and window profile in `%LOCALAPPDATA%\Rolekeel`. There is no telemetry and no update
 check. The window is Microsoft Edge WebView2, whose own behaviour is Microsoft's and is not covered here.
 

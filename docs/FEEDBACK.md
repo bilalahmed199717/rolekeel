@@ -11,7 +11,7 @@ Do not put your CV, e-mail address, phone number, home address, API keys, passwo
 Include:
 
 - [ ] what you did, what you expected, what happened;
-- [ ] the version (shown under About, for example 0.2.0rc1) and how you installed it;
+- [ ] the version (shown under About, for example 0.2.0rc2) and how you installed it;
 - [ ] your operating system and, for the command line, your Python version;
 - [ ] a fictional example that shows the problem (a made-up vacancy text is enough);
 - [ ] the exact error message, with names, paths and addresses removed.

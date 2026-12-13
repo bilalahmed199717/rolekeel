@@ -14,4 +14,4 @@ Done in release candidate 0.2.0rc1: a checked copy before any upgrade, a rollbac
 
 Outside code contributions stay closed until the contributor agreement is settled. See [STATUS.md](STATUS.md).
 
-Anything not needed to fix a blocking defect in 0.2.0rc1 is planned for 0.2.1 or later.
+Anything not needed to fix a blocking defect in the release candidate is planned for 0.2.1 or later.

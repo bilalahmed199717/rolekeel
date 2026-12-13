@@ -8,7 +8,7 @@ needs Python 3.11 or newer and nothing else. It is not published on PyPI: instal
 The current release candidate, at its release tag:
 
 ```bash
-git clone --branch v0.2.0-rc1 https://github.com/bilalahmed199717/rolekeel
+git clone --branch v0.2.0-rc2 https://github.com/bilalahmed199717/rolekeel
 cd rolekeel
 python -m pip install .
 rolekeel demo

@@ -131,7 +131,15 @@ def _optional_elsewhere(sentence):
 
 
 _HELPS = re.compile(r"\b(?:german|deutsch\w*)\b[^.;,]{0,20}\b(?:helps|(?:is|would be) helpful)\b|"
-                    r"\b(?:german|deutsch\w*)\b[^.;,]{0,25}\ban?\s+(?:\w+\s+)?\+(?!\w)", re.I)
+                    r"\b(?:german|deutsch\w*)\b[^.;,]{0,25}\ban?\s+(?:\w+\s+)?\+(?!\w)|"
+                    r"\bwould be (?:great|nice|good|amazing|helpful)\b[^.;]{0,60}\bgerman\b", re.I)
+# German you will be taught, not German you must bring: learning it, or courses the employer offers.
+_LEARNING = re.compile(r"\blearn(?:ing)?\s+(?:the\s+)?german(?:\s+language)?\b(?:\s+(?:up\s+)?to\s+[abc][12](?:\s+level)?)?|"
+                       r"\bdeutsch\s+(?:zu\s+)?lernen\b", re.I)
+_COURSES = re.compile(r"\bgerman\s+(?:language\s+)?(?:courses?|classes|lessons)\b(?:\s+(?:up\s+)?(?:to|until)\s+[abc][12])?|"
+                      r"\bdeutsch(?:sprach)?(?:kurs\w*|unterricht)\b(?:\s+bis\s+[abc][12])?", re.I)
+_OFFERED = re.compile(r"\boffer|\bprovid|\bfree\b|\bsupport|\bpa(?:y|id)\b|\bbenefit|\bbieten|angebot|kostenlos|zuschuss", re.I)
+_TEACHING = re.compile(r"\bteach|\bunterrichte", re.I)
 _PARTS = re.compile(r"([,;]|\b(?:und|and|sowie|but|while)\b)", re.I)
 
 
@@ -156,7 +164,9 @@ def classify_german(text):
         low = original.lower()
         if "german" not in low and "deutsch" not in low:  # every pattern below needs one of the two
             continue
-        original = _NEVER_LANGUAGE.sub(" ", original)
+        original = _LEARNING.sub(" ", _NEVER_LANGUAGE.sub(" ", original))
+        if _OFFERED.search(original) and not _TEACHING.search(original):
+            original = _COURSES.sub(" ", original)
         s = original if LANGUAGE_CUE.search(original) else _COUNTRY_ADJECTIVE.sub(" ", original)
         if not GERMAN_MENTION.search(s) and not GERMAN_REQUIRED.search(s):
             continue

@@ -7,7 +7,7 @@ for you.
 
 It is free for your own career, anywhere in the world. It is **source-available, not open source** ([licence](#licence)).
 
-### [Download Rolekeel 0.2.0 RC1 for Windows](https://github.com/bilalahmed199717/rolekeel/releases/tag/v0.2.0-rc1)
+### [Download Rolekeel 0.2.0 RC2 for Windows](https://github.com/bilalahmed199717/rolekeel/releases/tag/v0.2.0-rc2)
 
 This is a **release candidate**, and the installer is **not code signed**. Read [Install](#install) before you run it.
 
@@ -19,11 +19,11 @@ This is a **release candidate**, and the installer is **not code signed**. Read 
 
 Windows 10 or 11, 64-bit. Python is included and no administrator rights are needed.
 
-1. Download [`Rolekeel-Setup-0.2.0rc1.exe`](https://github.com/bilalahmed199717/rolekeel/releases/download/v0.2.0-rc1/Rolekeel-Setup-0.2.0rc1.exe)
-   and its [`.sha256` file](https://github.com/bilalahmed199717/rolekeel/releases/download/v0.2.0-rc1/Rolekeel-Setup-0.2.0rc1.exe.sha256).
+1. Download [`Rolekeel-Setup-0.2.0rc2.exe`](https://github.com/bilalahmed199717/rolekeel/releases/download/v0.2.0-rc2/Rolekeel-Setup-0.2.0rc2.exe)
+   and its [`.sha256` file](https://github.com/bilalahmed199717/rolekeel/releases/download/v0.2.0-rc2/Rolekeel-Setup-0.2.0rc2.exe.sha256).
 2. Check the download in PowerShell and compare the result with the `.sha256` file:
    ```powershell
-   Get-FileHash .\Rolekeel-Setup-0.2.0rc1.exe -Algorithm SHA256
+   Get-FileHash .\Rolekeel-Setup-0.2.0rc2.exe -Algorithm SHA256
    ```
 3. Run the installer. Because it is unsigned, Windows may warn about an unknown publisher, and Smart App Control or a work
    or school computer may refuse to run it. Rolekeel does not ask you to switch off any protection: **if Windows or your
@@ -88,9 +88,8 @@ model, your own provider or a chat assistant is available from the [command line
 - The network is used for what you ask: reading your job sources (your search words go to them), finding an employer's job
   page, reading a posting address you give, reading your mailbox if you set that up, and your AI endpoint if you use one.
   A scheduled daily run exists only if you switch it on.
-- From the next release candidate, sites known to forbid automated reading (LinkedIn, Indeed, StepStone and others) are
-  never requested, whether the address is pasted in a list, imported by address or reached through a redirect. (In 0.2.0rc1
-  **import by address** still requests such a page where its `robots.txt` allows, so do not use it for those sites.) Paste their postings' text instead.
+- Sites known to forbid automated reading (LinkedIn, Indeed, StepStone and others) are never requested, whether the
+  address is pasted in a list, imported by address or reached through a redirect. Paste their postings' text instead.
   Every other page you name is read only where its site's `robots.txt` allows.
 - Rolekeel has no code that sends an application or a message.
 
