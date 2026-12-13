@@ -1,5 +1,8 @@
 # What a lawyer must decide before anything new is published
 
+> **Status note, 2026-12-13:** this is the record as written before adoption. The owner has since adopted the Community
+> Licence 0.4 as provisional (still not legally reviewed). What applies today is in [LICENSING](../../LICENSING.md).
+
 **DRAFT - NOT LEGALLY REVIEWED.** Sources were read on 2026-12-11 through a page reader that summarises; check wording
 against the official text. "Not read" means the point rests on general knowledge only.
 

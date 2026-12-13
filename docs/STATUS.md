@@ -6,7 +6,7 @@ Rolekeel v0.1.0 and the public branch dev/v0.2.0 up to commit 8e7b8e3 are publis
 
 ## What v0.1.0 is
 
-The first public version: a command-line script package (Python 3.11 or newer) released under the MIT Licence. It screens vacancies against facts you have verified, detects duplicates, checks text documents, records a human approval bound to the exact package, and keeps a local tracker. It never submits an application or sends a message. See the [README](../README.md) and [CHANGELOG](../CHANGELOG.md).
+The first public version: a command-line script package (Python 3.11 or newer) released under the MIT Licence. It screens vacancies against facts you have verified, detects duplicates, checks text documents, records a human approval bound to the exact package, and keeps a local tracker. It never submits an application or sends a message. See the [README of v0.1.0](https://github.com/bilalahmed199717/rolekeel/blob/v0.1.0/README.md) and the [CHANGELOG](../CHANGELOG.md).
 
 ## What v0.2.0rc1 is
 
@@ -21,9 +21,10 @@ counts only for exactly the package you reviewed.
 integration but not used interactively.
 
 **Continuous integration** ([runs](https://github.com/bilalahmed199717/rolekeel/actions/workflows/ci.yml)): the test suite passes on Windows, Linux and macOS with Python 3.11 and 3.14.
-At the release tag `v0.2.0-rc1` itself it passed only on Windows with Python 3.14: the other five jobs failed because of
-faults in the tests (a safety guard that misread Linux and macOS file deletions, a folder name that could collide, and
-timing assumptions). The tests were fixed afterwards; the program code is the same as in the release.
+At the release tag `v0.2.0-rc1` itself it passed only on Windows with Python 3.14: the other five jobs failed. The causes
+addressed were in the tests (a safety guard that misread Linux and macOS file deletions, a folder name that could
+collide, a stand-in process never collected, timing assumptions). The program code is the same as in the release. On
+hosted macOS the app starts slowly (the test now allows 90 seconds); why has not been measured.
 
 **Where to get it:** the [v0.2.0-rc1 release](https://github.com/bilalahmed199717/rolekeel/releases/tag/v0.2.0-rc1) has the
 Windows installer and its SHA-256 checksum, and its source is in this repository at the tag `v0.2.0-rc1`. v0.1.0 stays

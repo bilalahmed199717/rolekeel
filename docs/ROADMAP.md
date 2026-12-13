@@ -9,7 +9,7 @@ Done in release candidate 0.2.0rc1: a checked copy before any upgrade, a rollbac
 3. **Worldwide discovery and recommendation quality.** Better shortlists for people outside software and data work, and more honest reasons when little is known.
 4. **Fewer steps in daily use** (a first round is done). Fewer buttons for the same action, clearer wording, less typing for people who come back every day.
 5. **A signed installer.** This costs money and has not been done. Until then Windows will warn.
-6. **More reading languages.** Requirement wording is read for a small set of languages today; other languages go to manual review.
+6. **More reading languages.** Requirement wording is read in nine languages today; other languages go to manual review.
 7. **More verified sources.** Only sources whose terms allow reading them, each with its terms shown.
 
 Outside code contributions stay closed until the contributor agreement is settled. See [STATUS.md](STATUS.md).

@@ -1,7 +1,7 @@
 # Limitations: what changed, how it is tested, what remains
 
-The starting point is the "Known limitations" list of version 0.1.0. This page tracks each one on the development
-branch for 0.2.0. Status: **resolved**, **partly**, **open**.
+The starting point is the "Known limitations" list of version 0.1.0. This page tracks each one for
+0.2.0. Status: **resolved**, **partly**, **open**.
 
 ## The Windows app
 

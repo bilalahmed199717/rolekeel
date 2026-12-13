@@ -1,5 +1,8 @@
 # Licence evaluation for work after the MIT boundary
 
+> **Status note, 2026-12-13:** this is the record as written before adoption. The owner has since adopted the Community
+> Licence 0.4 as provisional (still not legally reviewed). What applies today is in [LICENSING](../../LICENSING.md).
+
 **DRAFT - NOT LEGALLY REVIEWED. Not legal advice.** Prepared 2026-12-11, revised 2026-12-12 for the Rolekeel Community
 Licence 0.4-draft. Nothing here is in force.
 

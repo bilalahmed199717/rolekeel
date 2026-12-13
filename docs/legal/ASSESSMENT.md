@@ -1,5 +1,8 @@
 # Legal assessment for Rolekeel's public, source-available direction
 
+> **Status note, 2026-12-13:** this is the record as written before adoption. The owner has since adopted the Community
+> Licence 0.4 as provisional (still not legally reviewed). What applies today is in [LICENSING](../../LICENSING.md).
+
 **Prepared 2026-12-11. Not legal advice. Not reviewed by a lawyer.** It is a research record for the owner, who decides
 what to do with it. Sources are the primary texts, fetched on the date above; where a text could not be read in full that
 is said. Law and terms change: nothing here is a guarantee, and **nothing here says a future sale, commercial licence or
