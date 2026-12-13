@@ -1,10 +1,10 @@
-Line diff: the unmodified standard text -> the Rolekeel Community Licence 0.4-draft (licence text only)
-DRAFT, NOT LEGALLY REVIEWED, NOT IN FORCE. Made by scripts/make_licence_diff.py; do not edit by hand.
+Line diff: the unmodified standard text -> the Rolekeel Community Licence 0.4 (licence text only)
+PROVISIONAL, NOT LEGALLY REVIEWED. Made by scripts/make_licence_diff.py; do not edit by hand.
 
 from: docs/legal/reference/POLYFORM-NONCOMMERCIAL-1.0.0.md (unmodified, as published, version 1.0.0)
       sha256 c0ea4a896d2c8c394b29f9427589996db826cd501c512279ff0ed3ef48fabbe5
-to:   the part of src/rolekeel/legal/COMMUNITY-LICENCE-0.4-DRAFT.txt between its two LICENCE TEXT marker lines
-      sha256 of that part 9edde23d8826b2e704e867c596f09b49f5b0b68fdb2bb29af575aa2725da9569
+to:   the part of src/rolekeel/legal/COMMUNITY-LICENCE-0.4.txt between its two LICENCE TEXT marker lines
+      sha256 of that part f71ff8f12bdb211f8aea5133b22ccde359270aa96262db9318cc0e9c030b8c43
 
 Modifications listed in the table of the licence file: 22 (15 ADDED, 6 CHANGED, 1 DELETED)
 Unmarked differences: 0 (must be 0)
@@ -16,7 +16,7 @@ and a mark [CHANGED Mn], [ADDED Mn] or [DELETED Mn: ...] are the modifications; 
 +++ rolekeel-licence-text
 @@ -1,4 +1,4 @@
 -# PolyForm Noncommercial License 1.0.0
-+# Rolekeel Community Licence 0.4-draft [CHANGED M1: title]
++# Rolekeel Community Licence 0.4 (provisional) [CHANGED M1: title]
  
 -<https://polyformproject.org/licenses/noncommercial/1.0.0>
 +<https://github.com/bilalahmed199717/rolekeel> [CHANGED M1: address]

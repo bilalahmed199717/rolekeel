@@ -5,7 +5,7 @@ choose, compares each one with facts you have confirmed about yourself, shows wh
 your CV and tracks every application. It works fully without AI and without an account. It never applies for you: you read,
 approve and send every application yourself.
 
-> **Release candidate 0.2.0rc1.** This page describes the Windows app. Rolekeel can be set up for people in any country, but
+> **Release candidate 0.2.0rc1, available now on the [Releases](https://github.com/bilalahmed199717/rolekeel/releases) page.** This page describes the Windows app. Rolekeel can be set up for people in any country, but
 > it does **not** cover every country's job boards and it does **not** decide whether you are legally allowed to work
 > anywhere. The command-line version 0.1.0 is still available below.
 
@@ -17,8 +17,10 @@ approve and send every application yourself.
    and its `.sha256` file.
 2. Check the download: in PowerShell run `Get-FileHash .\Rolekeel-Setup-0.2.0rc1.exe -Algorithm SHA256` and compare the result
    with the `.sha256` file.
-3. Run the installer. **It is not code signed**, so Windows SmartScreen will warn ("More info", then "Run anyway"). You choose
-   two folders: one for the program and a separate one for your data. No administrator rights are needed and Python is included.
+3. Run the installer. **It is not code signed**, so Windows may show an "unknown publisher" warning, and on some computers
+   (Smart App Control switched on, or a work or school PC) Windows may refuse to run it. Rolekeel does not ask you to switch off
+   any Windows protection: if Windows or your antivirus blocks the installer, do not use it. You choose two folders: one for
+   the program and a separate one for your data. No administrator rights are needed and Python is included.
 4. Updating or removing the program never touches your data folder. Inside the app, **Your data** backs up, moves and restores it.
 
 The window uses Microsoft Edge WebView2, which Windows 11 includes. Without it Rolekeel opens in your browser instead.
@@ -250,16 +252,16 @@ repository is a generalised, fictional-data extraction of that private system.
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSING.md](LICENSING.md).
 
 - **Up to commit `8e7b8e3` and release `v0.1.0`:** published under the [MIT Licence](LICENSE). That stands.
-- **Everything added later:** **not MIT**, and no licence is in force yet. The proposed licence is the
-  [Rolekeel Community Licence 0.4-draft](src/rolekeel/legal/COMMUNITY-LICENCE-0.4-DRAFT.txt), one text, a **draft, not
-  legally reviewed, not approved**. The aim: free worldwide for an individual's own job search and career (earning a
-  salary from the job you find is fine) and for unpaid help to other individuals; free to study, change and share
-  non-commercially, with changed versions marked as unofficial; **organisations need written permission, also for
+- **Everything added later (from `v0.2.0-rc1`):** **not MIT.** It is under the
+  [Rolekeel Community Licence 0.4 (provisional)](src/rolekeel/legal/COMMUNITY-LICENCE-0.4.txt), one text. **A lawyer has not
+  reviewed it and how far it can be enforced is uncertain.** In short: free worldwide for an individual's own job search and
+  career (earning a salary from the job you find is fine) and for unpaid help to other individuals; free to study, change and
+  share non-commercially, with changed versions marked as unofficial; **organisations need written permission, also for
   internal use** (an employee or student searching for their own next job on their own device and account is an
   individual and is fine; a careers office running Rolekeel for its students is not, without permission); recruitment,
-  placement and career services, resale, paid hosting and other commercial exploitation need written permission;
-  commercial licensing reserved. It is source-available, not open source. Where the text comes from and what was
-  changed: [LICENSING](LICENSING.md) and [LICENCE-EVALUATION](docs/legal/LICENCE-EVALUATION.md).
+  placement and career services, resale, paid hosting and other commercial exploitation need written permission. It is
+  source-available, not open source. The text decides, not this summary. Where it comes from and what was changed:
+  [LICENSING](LICENSING.md) and [LICENCE-EVALUATION](docs/legal/LICENCE-EVALUATION.md).
 - **Contributions:** Rolekeel does **not accept outside code, documentation or data contributions yet**. Issues (bug
   reports, feature requests, source reports, licence questions) are welcome; pull requests from outside contributors
   will be closed politely. The contributor agreement ([CLA.md](CLA.md)) is a draft and not in use.

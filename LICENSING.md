@@ -1,4 +1,4 @@
-# Licensing status (DRAFT, not legally reviewed, not in force)
+# Licensing status (provisional, not legally reviewed)
 
 Rolekeel stays public and source-available. It is free for individual job seekers worldwide; organisations need the owner's written permission, and the owner reserves commercial rights.
 This is **source-available, not open source**: the post-boundary terms limit who may use it and for what.
@@ -8,10 +8,10 @@ This is **source-available, not open source**: the post-boundary terms limit who
 | Part | Licence |
 |---|---|
 | Everything up to and including commit `8e7b8e3` and release `v0.1.0` | **MIT** (`LICENSE`, `src/rolekeel/legal/MIT-earlier-versions.txt`). Those permissions stand and are not withdrawn. |
-| Work added after `8e7b8e3` | **Proposed, not yet in force:** the **Rolekeel Community Licence 0.4-draft**, one text (`src/rolekeel/legal/COMMUNITY-LICENCE-0.4-DRAFT.txt`). It is **not MIT**. Until the owner approves a final version, no permission is granted for this work beyond what GitHub's terms give to viewers and forkers of a public repository and what the law gives you anyway. |
+| Work added after `8e7b8e3` (from release candidate `v0.2.0-rc1`) | The **Rolekeel Community Licence 0.4 (provisional)**, one text (`src/rolekeel/legal/COMMUNITY-LICENCE-0.4.txt`, also shown on the installer's licence page). It is **not MIT**. The owner adopted it on 2026-12-13. **A lawyer has not reviewed it and how far it can be enforced is uncertain.** |
 | Third-party components and data | Their own licences (`src/rolekeel/legal/THIRD_PARTY_NOTICES.txt`). |
 
-## The proposed licence in short
+## The licence in short
 
 - Free, worldwide, for an individual's own job search and career (a salary from the job you find is fine), and for unpaid help to other individuals (friends, relatives and others) outside any organisation.
 - **Organisations need written permission, also for their own internal use**: a company, agency, school, university, public body, charity or any other institution. The boundary, in plain words: an employee or student who searches for their own next job at home, on their own device and account, outside any task for the organisation, is an individual using Rolekeel personally and is free; a careers office or employer that runs Rolekeel for its students or staff is not, without permission.
@@ -20,9 +20,9 @@ This is **source-available, not open source**: the post-boundary terms limit who
 - Commercial licences stay possible as a separate agreement. No account, key, activation, DRM or telemetry.
 - Outside code, documentation and data contributions are **not accepted yet** (see CONTRIBUTING.md). Issues are welcome.
 
-## Until a licence is in force (owner's statement of intent, for lawyer review)
+## What "provisional" means
 
-The draft is not in force, so it grants nothing by itself. The owner's statement of intent: until a licence is in force, he permits his own personal use, and the use described in the draft (individual personal use, own job search and career, unpaid help to other individuals, non-commercial study and sharing of unofficial changed versions) by individuals who obtained the installer from him. This statement does not claim legal effect and is marked for a lawyer's review (`docs/legal/QUESTIONS_FOR_A_LAWYER.md`). It does not extend to organisations or to commercial use, which need written permission.
+The owner has adopted the text for this release candidate and for the work that follows it, and accepts that it has not been professionally reviewed and that its enforceability is uncertain (open questions: `docs/legal/QUESTIONS_FOR_A_LAWYER.md`). A later version may come with other terms; the terms of a version you have already received stay as they are. Anything beyond the licence, for example use by an organisation, is a separate written agreement. The statement of intent about personal use that stood here before the licence was adopted is replaced by the licence itself.
 
 ## Where the text comes from
 
@@ -42,10 +42,10 @@ Nothing in the product checks, activates or reports any licence: no key, account
 Old files are not edited to add headers. A file **added after `8e7b8e3`** starts with these two lines (comment syntax of the language):
 
 ```
-Rolekeel - Copyright (c) 2026 Bilal Ahmed Khanzada. Licence: DRAFT, not legally reviewed and not in force (Rolekeel Community Licence 0.4-draft), not MIT. See LICENSING.md.
-SPDX-License-Identifier: LicenseRef-Rolekeel-Community-0.4-draft
+Rolekeel - Copyright (c) 2026 Bilal Ahmed Khanzada. Licence: Rolekeel Community Licence 0.4 (provisional, not legally reviewed), not MIT. See LICENSING.md.
+SPDX-License-Identifier: LicenseRef-Rolekeel-Community-0.4
 ```
 
-When the owner approves a final licence, the identifier and the text change in one step. Third-party files keep their own header.
+If the owner adopts a different licence later, the identifier and the text change in one step. Third-party files keep their own header.
 
 Copyright (c) 2026 Bilal Ahmed Khanzada, for the parts of the work in which copyright exists and is held by him.

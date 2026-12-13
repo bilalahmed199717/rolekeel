@@ -2,7 +2,7 @@
 
 ## Licence status
 
-Rolekeel v0.1.0 and the public branch dev/v0.2.0 up to commit 8e7b8e3 are published under the MIT Licence and stay so. Later work on v0.2.0 is not published; when it is, it is intended to be source-available for free personal use with commercial and organisational use needing permission; no licence for that later work has been granted yet and the terms are still being settled.
+Rolekeel v0.1.0 and the public branch dev/v0.2.0 up to commit 8e7b8e3 are published under the MIT Licence and stay so. From release candidate v0.2.0-rc1 on, the source and the Windows installer are public under the Rolekeel Community Licence 0.4 (provisional): free worldwide for individuals, organisations and commercial use need written permission. A lawyer has not reviewed the licence and its enforceability is uncertain; see [LICENSING](../LICENSING.md).
 
 ## What v0.1.0 is
 

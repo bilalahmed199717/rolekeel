@@ -76,8 +76,8 @@ def licences(folder):
     from importlib.metadata import distribution
     folder.mkdir(parents=True, exist_ok=True)
     legal = REPO / "src" / "rolekeel" / "legal"
-    # the installer's licence page: the one DRAFT licence text, marked not legally reviewed and not in force
-    shutil.copy(legal / "COMMUNITY-LICENCE-0.4-DRAFT.txt", folder / "Rolekeel.txt")
+    # the installer's licence page: the one Community Licence text, marked provisional and not legally reviewed
+    shutil.copy(legal / "COMMUNITY-LICENCE-0.4.txt", folder / "Rolekeel.txt")
     shutil.copy(legal / "MIT-earlier-versions.txt", folder / "Rolekeel-earlier-versions-MIT.txt")
     shutil.copy(Path(sys.base_prefix) / "LICENSE.txt", folder / "Python.txt")
     for name in ("pywebview", "pythonnet", "clr-loader", "bottle", "proxy-tools", "typing-extensions", "cffi",

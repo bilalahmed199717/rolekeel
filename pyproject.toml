@@ -8,9 +8,9 @@ dynamic = ["version"]
 description = "Configurable, privacy-first, provider-independent employment toolkit with human approval built in."
 readme = "README.md"
 requires-python = ">=3.11"
-# DRAFT, not legally reviewed, not in force: work after commit 8e7b8e3 is NOT MIT; the proposed terms are the Rolekeel
-# Community Licence 0.4-draft (src/rolekeel/legal/). Earlier code is MIT. See LICENSING.md.
-license = "LicenseRef-Rolekeel-Community-0.4-draft AND MIT"
+# Provisional, not legally reviewed: work after commit 8e7b8e3 is NOT MIT; its terms are the Rolekeel
+# Community Licence 0.4 (src/rolekeel/legal/). Earlier code is MIT. See LICENSING.md.
+license = "LicenseRef-Rolekeel-Community-0.4 AND MIT"
 license-files = ["LICENSE", "LICENSING.md", "src/rolekeel/legal/*.txt"]
 authors = [{ name = "Bilal Ahmed Khanzada" }]
 keywords = ["job-search", "applications", "privacy", "human-in-the-loop", "ai-agents"]

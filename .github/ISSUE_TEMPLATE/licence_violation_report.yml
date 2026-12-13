@@ -12,7 +12,7 @@ body:
         **Commercial licence or written permission** (for example recruitment, placement or career services for an
         organisation, resale, paid hosting): say who you are as an organisation and what you want to do. Do not put
         confidential terms, prices or personal data in this public issue. The maintainer will answer here and say how to
-        continue. Nothing is promised: the licence is still a draft, not legally reviewed and not in force, and a licence beyond it would be a separate written agreement.
+        continue. Nothing is promised: the licence is provisional and has not been reviewed by a lawyer, and a licence beyond it would be a separate written agreement.
   - type: dropdown
     id: kind
     attributes:

@@ -2,6 +2,8 @@
 
 ## 0.2.0rc1 (release candidate)
 
+Published on 2026-12-13: source and Windows installer under the Rolekeel Community Licence 0.4 (provisional, not reviewed by a lawyer); earlier versions stay MIT. The installer is not code signed.
+
 First release candidate of the standalone Windows app. Feature scope is frozen: from here only blocking defects are fixed. The
 list below is everything added since 0.1.0.
 

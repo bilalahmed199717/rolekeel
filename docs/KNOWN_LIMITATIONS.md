@@ -2,7 +2,7 @@
 
 These apply to release candidate 0.2.0rc1 (Windows 10 and 11, 64-bit) unless a line says v0.1.0. The v0.1.0 limitations are in the [README](../README.md).
 
-- **Unsigned installer.** Windows SmartScreen is expected to warn when you run it.
+- **Unsigned installer.** Windows may warn about an unknown publisher, and Smart App Control or a managed PC may refuse to run it. Do not switch off a Windows protection to install Rolekeel; if it is blocked, do not use the installer. Antivirus programs sometimes flag programs built this way: compare the SHA-256 first.
 - **Not legal advice.** Rolekeel knows no country's immigration, tax or employment law. `ELIGIBLE` means that nothing in your settings and the posting's wording stops the vacancy; it is not a statement that you may work there. Questions about your right to work, sponsorship or visa are yours to answer.
 - **Results are indicative.** Reading rules are fixed patterns, not understanding. They can miss or misread a line. Read the posting.
 - **Seven reading languages.** Requirements are read in seven languages; postings in other languages get manual review.

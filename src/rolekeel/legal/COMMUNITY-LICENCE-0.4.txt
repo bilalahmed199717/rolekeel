@@ -1,10 +1,11 @@
 ROLEKEEL COMMUNITY LICENCE
-Version 0.4-draft
+Version 0.4 (provisional)
 
-*** DRAFT - NOT LEGALLY REVIEWED - NOT IN FORCE ***
+*** PROVISIONAL - NOT LEGALLY REVIEWED ***
 
-This text is a proposal for review by a lawyer and for approval by the owner. Until the owner approves a final version it is
-not an offer and gives nobody any permission for the work it is meant to cover. Nothing in it withdraws or narrows the MIT
+The owner adopted these terms on 13 December 2026 for Rolekeel 0.2.0rc1 and the work that follows it. A lawyer has not reviewed
+them and how far they can be enforced is uncertain. A later version of Rolekeel may come with other terms; for a version you have
+already received these terms stay as they are (see "This Version, Law and Contact"). Nothing in them withdraws or narrows the MIT
 Licence for Rolekeel up to commit 8e7b8e3 and release v0.1.0 (see "Boundary and earlier versions" in the licence text).
 Rolekeel after that boundary is NOT licensed under MIT. It is source-available, not open source.
 
@@ -25,14 +26,14 @@ IN SHORT (the licence text below decides, not this summary)
   - No account, no licence key, no activation, no tracking.
   - Third-party components keep their own licences. MIT rights already granted are never withdrawn.
 
-HOW THIS TEXT WAS MADE (drafting notes, not part of the licence; deleted when a final version is adopted)
+HOW THIS TEXT WAS MADE (notes, not part of the licence)
 The licence text is a published standard noncommercial licence text with the modifications listed below. The standard text
 carries a condition that a changed version must not use its name or address, so this file does not use them. Where the
 standard text comes from, its unmodified copy and a machine-made line diff are kept outside this licence, in the folder
 docs/legal/ of the repository (see LICENCE-EVALUATION.md there, section 2).
 Every changed, deleted or added passage of the licence text is marked inline with [CHANGED Mn], [ADDED Mn] or
-[DELETED Mn: reason]; every passage without a mark is word for word the standard text. The marks and this note are removed
-from the final text.
+[DELETED Mn: reason]; every passage without a mark is word for word the standard text. The marks and this note stay in the text so that every
+difference from the standard text remains visible.
 
 MODIFICATIONS TO THE STANDARD BASE TEXT
   No   Kind     Where                            What and why
@@ -60,7 +61,7 @@ MODIFICATIONS TO THE STANDARD BASE TEXT
   M22  ADDED    Definitions                      The licensor named; "individual", "organization" and "permitted purpose" (a closed list) defined.
 
 === LICENCE TEXT BEGINS ===
-# Rolekeel Community Licence 0.4-draft [CHANGED M1: title]
+# Rolekeel Community Licence 0.4 (provisional) [CHANGED M1: title]
 
 <https://github.com/bilalahmed199717/rolekeel> [CHANGED M1: address]
 

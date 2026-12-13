@@ -12,6 +12,6 @@ Done in release candidate 0.2.0rc1: a checked copy before any upgrade, a rollbac
 6. **More reading languages.** Requirement wording is read for a small set of languages today; other languages go to manual review.
 7. **More verified sources.** Only sources whose terms allow reading them, each with its terms shown.
 
-Open decisions about licensing and outside contributions affect what can be published and when. See [STATUS.md](STATUS.md).
+Outside code contributions stay closed until the contributor agreement is settled. See [STATUS.md](STATUS.md).
 
 Anything not needed to fix a blocking defect in 0.2.0rc1 is planned for 0.2.1 or later.

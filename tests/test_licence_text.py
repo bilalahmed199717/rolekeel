@@ -1,4 +1,4 @@
-"""The one draft licence: it carries no name or address of the standard text it was derived from (that text's own
+"""The one licence text: it carries no name or address of the standard text it was derived from (that text's own
 condition for a changed version), every modification is marked and listed, and the generated diff is current."""
 import importlib.util
 import re
@@ -8,7 +8,7 @@ from pathlib import Path
 import helpers  # noqa: F401  (puts src on the path)
 
 REPO = Path(__file__).resolve().parents[1]
-LICENCE = REPO / "src" / "rolekeel" / "legal" / "COMMUNITY-LICENCE-0.4-DRAFT.txt"
+LICENCE = REPO / "src" / "rolekeel" / "legal" / "COMMUNITY-LICENCE-0.4.txt"
 
 
 def load_script():
@@ -44,14 +44,14 @@ class LicenceText(unittest.TestCase):
 
     def test_organisations_need_permission_and_the_individual_boundary_is_stated(self):
         text = " ".join(LICENCE.read_text(encoding="utf-8").split())
-        for needle in ("Version 0.4-draft", "Organisational use", "own device and account", "outside any task for the organization",
+        for needle in ("Version 0.4 (provisional)", "Organisational use", "own device and account", "outside any task for the organization",
                        "does not accept outside code", "not in organisational use", "unofficial, changed version"):
             self.assertIn(needle, text)
         self.assertNotIn("An organization named", text)
 
-    def test_the_draft_stays_marked_and_keeps_the_boundary_and_the_policy(self):
+    def test_the_provisional_status_stays_marked_and_keeps_the_boundary_and_the_policy(self):
         text = " ".join(LICENCE.read_text(encoding="utf-8").split())
-        for needle in ("DRAFT - NOT LEGALLY REVIEWED - NOT IN FORCE", "is NOT licensed under MIT", "8e7b8e3", "v0.1.0",
+        for needle in ("PROVISIONAL - NOT LEGALLY REVIEWED", "is NOT licensed under MIT", "8e7b8e3", "v0.1.0",
                        "Microsoft Distributable Code", "CLA.md", "friend or relative", "written permission", "Excluded Use",
                        "source-available, not open source"):
             self.assertIn(needle, text)
