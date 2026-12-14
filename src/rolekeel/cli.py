@@ -544,7 +544,7 @@ def command_rollback(args):
     out("")
     out("Done. The current version is still installed and your current data was not changed.")
     out(f"- A fresh checked copy of your current data: {done['safety']}")
-    out(f"- Your data as it was before the upgrade, in a new folder: {done['data']}")
+    out(f"- Your data for the previous version, in a new folder: {done['data']}")
     out(f"- The previous program, in a new folder: {done['program']}")
     if done["launcher"]:
         out(f"- Start it with: {done['launcher']}")

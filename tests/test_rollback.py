@@ -319,6 +319,17 @@ class GoingBack(Old):
         self.assertTrue(result["ok"])
         self.assertIn("not changed by an upgrade", " ".join(result["lines"]))
 
+    def test_data_that_no_upgrade_changed_is_copied_as_it_is_and_the_program_unpacked(self):
+        fresh = Workspace.create(self.tmp / "fresh")
+        before = all_files(fresh.root)
+        done = rollback.apply(fresh.root, self.install, rollback.CONFIRM)
+        self.assertEqual(all_files(fresh.root), before)  # the current data is only read
+        copy = Path(done["data"])
+        self.assertIn("-for-previous-version-", copy.name)
+        self.assertEqual(everything(copy), everything(fresh.root))
+        self.assertTrue(Path(done["program"], "setup_rolekeel.py").is_file())
+        self.assertIn("No upgrade had changed your data", Path(done["readme"]).read_text(encoding="utf-8-sig"))
+
     # ---------------------------------------------------------------- the command line and the window
     def test_the_command_line_check_and_apply(self):
         code, out, _ = run_cli("--workspace", str(self.root), "rollback", "--check", "--install-dir", str(self.install))

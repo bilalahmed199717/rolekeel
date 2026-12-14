@@ -3354,13 +3354,13 @@ async function dataScreen() {
     el("p", { role: "status" }, el("strong", { text: r.answer })),
     ...r.lines.map((line) => el("p", { class: "wrap", text: line })),
     ...r.reasons.map((line) => el("p", { class: "wrap", text: "Why not: " + line })),
-    r.ok ? el("p", { class: "muted", text: "Going back keeps this version installed and your current data as it is. It makes two new folders: your data as it was before the upgrade, and the previous program. Nothing is deleted or overwritten." }) : null,
+    r.ok ? el("p", { class: "muted", text: "Going back keeps this version installed and your current data as it is. It makes two new folders: your data for the previous version, and the previous program. Nothing is deleted or overwritten." }) : null,
     r.ok ? el("div", { class: "row" }, actionButton("Go back to the previous version", async () => {
       const done = await askServer("/api/rollback/go-back");
       backBox.replaceChildren(
         el("p", { role: "status" }, el("strong", { text: "Done. This version is still installed and your data is unchanged." })),
         el("p", { class: "wrap", text: "Previous program: " + done.program }),
-        el("p", { class: "wrap", text: "Your data as it was before the upgrade: " + done.data }),
+        el("p", { class: "wrap", text: "Your data for the previous version: " + done.data }),
         el("p", { class: "wrap", text: "A fresh checked copy of your current data: " + done.safety }),
         el("p", { class: "wrap", text: "What was done and how to undo it: " + done.readme }));
     }, null, "Going back")) : null);

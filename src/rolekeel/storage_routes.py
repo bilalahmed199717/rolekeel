@@ -211,7 +211,7 @@ def rollback_apply(server, body):
         raise WorkspaceError("Going back is not possible, and nothing was changed: " + " ".join(result["reasons"]))
     _confirm(server, "Go back to the previous version of Rolekeel?\n\n" + "\n".join(result["lines"])
              + "\n\nRolekeel first saves a fresh checked copy of your current data, then makes two NEW folders: your data as it "
-               "was before the upgrade, and the previous program. This version stays installed and nothing is changed or deleted.")
+               "was before the upgrade (or as it is now, if no upgrade changed it), and the previous program. This version stays installed and nothing is changed or deleted.")
     with server.writing:
         _idle(server)
         done = rollback.apply(server.workspace.root, None, rollback.CONFIRM)

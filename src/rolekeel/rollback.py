@@ -340,7 +340,7 @@ def report(result):
     out += [f"- Why not: {reason}" for reason in result["reasons"]]
     if result["ok"]:
         out.append("Going back keeps this version installed and working, changes nothing in your current data, and makes "
-                   "a new folder for the previous program and a new folder for your data as it was before the upgrade.")
+                   "a new folder for the previous program and a new folder with your data for it.")
     return out
 
 
@@ -388,8 +388,9 @@ def _explain(done):
         f"Made on {done['at']}.\n\n"
         "What I did\n"
         f"- Saved a fresh, checked copy of your CURRENT data: {done['safety']}\n"
-        f"  (everything you made after the upgrade is in it and in your current data folder).\n"
-        f"- Unpacked your data as it was BEFORE the upgrade into a NEW folder: {done['data']}\n"
+        f"  (everything you have now is in it and in your current data folder).\n"
+        + (f"- Unpacked your data as it was BEFORE the upgrade into a NEW folder: {done['data']}\n" if done["as_before"]
+           else f"- No upgrade had changed your data, so I put a copy of it as it is now into a NEW folder: {done['data']}\n") +
         f"  (every file compared with its checksum; the folder was not opened or changed).\n"
         f"- Unpacked the previous program into a NEW folder: {done['program']}\n"
         f"  Start it with: {done['launcher'] or '(its own start file)'}\n"
@@ -400,13 +401,16 @@ def _explain(done):
         f"- Your current data folder ({done['current']}) was not opened for writing, changed or moved. Nothing was deleted.\n\n"
         "Use the previous version\n"
         "- Close Rolekeel first (the two versions cannot run together), then start the previous version with the start file above.\n"
-        "- Records you made after the upgrade are not in the restored folder; they are in your current folder.\n\n"
+        + ("- Records you made after the upgrade are not in the restored folder; they are in your current folder.\n\n"
+           if done["as_before"] else
+           "- What you record in the previous version stays in the new folder; your current folder does not get it.\n\n") +
         "How to undo this\n"
         "- Nothing has to be undone for the current version; it was never changed.\n"
         f"- To remove what I made, delete these two folders yourself, when you no longer need them: {done['program']} and {done['data']}.\n"
         "  Check first that the restored folder holds nothing you want to keep. Your safety copies stay where they are.\n"
         "- To go forward again with the restored data: start the current Rolekeel, open Your data and choose that folder\n"
-        f"  (or run: rolekeel-cli data --use \"{done['data']}\"); Rolekeel then asks before it saves a checked copy and upgrades it.\n"
+        f"  (or run: rolekeel-cli data --use \"{done['data']}\")"
+        + ("; Rolekeel then asks before it saves a checked copy and upgrades it.\n" if done["as_before"] else ".\n") +
         "- To use your current data again, just start the current Rolekeel as usual.\n")
 
 
@@ -431,7 +435,11 @@ def apply(root, install_dir=None, confirm="", shortcut=False, now=None):
         safety = upgrade.make_copy(root, files, folders, size, label="before-rollback")
         upgrade._note({**entry, "state": "safety-copy", "safety_backup": str(safety)})
         upgrade._checkpoint("rollback-after-backup")
-        target = _unique(root.parent / f"{root.name}-before-upgrade-{stamp}")
+        if not data["needed"]:  # no upgrade changed the data: the previous program gets a copy of it as it is now
+            data = {"path": safety, "hashes": files, "folders": folders}
+        as_before = data["path"] != safety
+        kind = "before-upgrade" if as_before else "for-previous-version"
+        target = _unique(root.parent / f"{root.name}-{kind}-{stamp}")
         partial = _unique(root.parent / (target.name + ".partial"))
         datafolder.unpack(data["path"], partial)
         made.append(partial)
@@ -444,7 +452,8 @@ def apply(root, install_dir=None, confirm="", shortcut=False, now=None):
         program = unpack_program(install_dir, now)
         launcher = _launcher(program, target)
         done = {"at": (now or datetime.now()).strftime("%Y-%m-%d %H:%M"), "safety": str(safety), "data": str(target),
-                "program": str(program), "launcher": str(launcher or ""), "install": str(install_dir), "current": str(root)}
+                "program": str(program), "launcher": str(launcher or ""), "install": str(install_dir), "current": str(root),
+                "as_before": as_before}
         if shortcut:
             if launcher is None:
                 raise Refused("The previous program has no known way to start, so no Start menu entry was made.")

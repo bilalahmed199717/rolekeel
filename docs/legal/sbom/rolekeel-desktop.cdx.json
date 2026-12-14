@@ -2,18 +2,18 @@
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
  "version": 1,
- "serialNumber": "urn:uuid:9ce32f1e-7f4e-546a-b996-d4e34201fcfb",
+ "serialNumber": "urn:uuid:e3db02d7-69c8-508e-ada8-1dfcf482c5c3",
  "metadata": {
-  "timestamp": "2026-12-13T18:50:20Z",
+  "timestamp": "2026-12-14T13:13:09Z",
   "component": {
    "type": "application",
    "name": "Rolekeel",
-   "version": "0.2.0rc2"
+   "version": "0.2.0"
   },
   "properties": [
    {
     "name": "rolekeel:build.stamp",
-    "value": "bea81e7afcdb0242d4cd95f5b0877310e8366e78b568921bf292d93a89bd3a28"
+    "value": "722b25e37e576a1f8cc002833aef815cc0b8f9b7e67b29d4ae96f26c135f7265"
    }
   ]
  },
@@ -339,7 +339,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "27b41fc7250ff2567faa4cd87d05cd12ae89c98c94f34bf3ce1c6b05cb751ea2"
+       "content": "6d4ec2ce74445084772fc28deed7de84fd0652e0f6c701efaf2a6fdda22bd0c3"
       }
      ],
      "properties": [
@@ -868,7 +868,7 @@
    "type": "library",
    "bom-ref": "rolekeel",
    "name": "rolekeel",
-   "version": "0.2.0rc2",
+   "version": "0.2.0",
    "licenses": [
     {
      "expression": "LicenseRef-Rolekeel-Community-0.4 AND MIT"
@@ -1169,7 +1169,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "697fe40516332628c959db12c0879cacf2c553ecb140fcaadf95484cba2f8664"
+       "content": "2546cb825c769674f6e8d8b79f822a0b7bb9637e4e0eab11c75cebfa59fe11b3"
       }
      ],
      "properties": [
@@ -1201,7 +1201,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "12293ccd9e451b1155b49a401d31559b86c8911dab5868e33654059926c8fb7a"
+       "content": "b0d607a9f2827066d20102daab71ed0126054cf7fa6ae71705f8bfc580abe7d0"
       }
      ],
      "properties": [
@@ -1617,7 +1617,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "e6c04a82aa111abbfda74bf0a50f4300b00248cb5b12a26b32afb7ca00b802f0"
+       "content": "a8679a8eee4546bc8f16d123fe7d96e5336f880a062b5dce8842a01278797763"
       }
      ],
      "properties": [
@@ -1633,7 +1633,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "6d8ed25793fce80b06f8747feb3d64cb914600e6c42be5ddbcc368e542bdf26c"
+       "content": "9663f4063d23a4b073b0d8a4f78b7250fe12d0eaac5b63eb1738aa32c8f75940"
       }
      ],
      "properties": [

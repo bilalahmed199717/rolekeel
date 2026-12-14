@@ -1,6 +1,6 @@
 # SBOM of the Windows desktop package
 
-Made by `scripts/make_sbom.py` from the built files (build stamp `bea81e7afcdb0242`). Licence identifiers
+Made by `scripts/make_sbom.py` from the built files (build stamp `722b25e37e576a1f`). Licence identifiers
 are our reading of the shipped texts, not legal advice. `unknown`: the file states no version.
 
 | Component | Version | Licence | Files | Copied from |
@@ -25,7 +25,7 @@ are our reading of the shipped texts, not legal advice. `unknown`: the file stat
 | pypdf | 7.3.1 | BSD-3-Clause | 0 | inside another file |
 | pythonnet | 3.2.1 | MIT | 3 | build environment package |
 | pywebview | 6.2.1 | BSD-3-Clause | 9 | build environment package |
-| rolekeel | 0.2.0rc2 | LicenseRef-Rolekeel-Community-0.4 AND MIT | 50 | added after collection, made by the build, repository source |
+| rolekeel | 0.2.0 | LicenseRef-Rolekeel-Community-0.4 AND MIT | 50 | added after collection, made by the build, repository source |
 | typing-extensions | 4.16.0 | PSF-2.0 | 0 | inside another file |
 | unicode-cldr | country names, see scripts/build_countries.py | Unicode-3.0 | 1 | repository source |
 | webview2-sdk | 1.0.3856.49 | BSD-3-Clause | 5 | build environment package |

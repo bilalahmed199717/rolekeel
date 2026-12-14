@@ -36,3 +36,7 @@ nothing is overwritten or deleted; a run that is killed leaves no half-made fold
 together). To go forward again, choose the restored folder under Your data (or `rolekeel-cli data --use <folder>`); Rolekeel asks and saves a checked copy first.
 Without a program copy, or with a damaged copy, going back refuses with a plain message. A backup can also be restored by hand: `rolekeel-cli data --restore <copy.zip>
 --to <new empty folder>`; the copy is an ordinary zip file.
+
+**From a 0.2.0 release candidate.** Run the new installer over it. Your data is in the same format and is not converted; a
+checked copy of the candidate program is kept. Going back then makes a copy of your data as it is now
+(`<data folder>-for-previous-version-<date>`) beside the unpacked candidate. You can also just run the candidate's installer again.
