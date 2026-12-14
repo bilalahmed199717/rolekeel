@@ -1,6 +1,6 @@
 # SBOM of the Windows desktop package
 
-Made by `scripts/make_sbom.py` from the built files (build stamp `722b25e37e576a1f`). Licence identifiers
+Made by `scripts/make_sbom.py` from the built files (build stamp `0f31ee07090e54af`). Licence identifiers
 are our reading of the shipped texts, not legal advice. `unknown`: the file states no version.
 
 | Component | Version | Licence | Files | Copied from |
