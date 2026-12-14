@@ -19,10 +19,10 @@ so the pull request cannot weaken that one check.
 [`ci.yml`](../.github/workflows/ci.yml) runs the tests on Windows, Linux and macOS for every push to `main`, and by hand
 on any branch.
 
-## Maintenance only (from 0.2.0)
+## Maintenance mode (from 0.2.0)
 
-No new development unless the owner asks for it, and then mainly for serious security problems, risks of losing data and
-essential compatibility. No scheduled feature work.
+No scheduled feature work. Development happens only when the owner starts it, from problems met in real use, mainly serious
+security problems, risks of losing data and essential compatibility. Improvements may be published occasionally when useful.
 
 ## Making a fix release
 

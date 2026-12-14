@@ -1,5 +1,12 @@
 # Changelog
 
+## Documentation after 0.2.0 (the app and installer are unchanged)
+
+- README rewritten for the desktop app, with technical highlights, testing and the author's role.
+- Screenshots retaken from 0.2.0 on fictional data; social preview image no longer says release candidate.
+- Status is now described as maintenance mode: no scheduled feature releases, occasional improvements when useful.
+- Upgrade and limitation notes describe going back when no data was converted. Package classifier set to stable.
+
 ## 0.2.0
 
 The stable release, and the final planned one: from here Rolekeel is maintenance only. Changes since 0.2.0rc2:

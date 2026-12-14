@@ -1,12 +1,16 @@
 # Screenshots
 
-These are screenshots of the published release candidate 0.2.0rc1 for Windows. v0.1.0 has no window.
+These show the stable release **0.2.0** for Windows. They were made on a throw-away copy of the built-in demo workspace, with
+a few more invented postings added. **All people, employers, places, e-mail addresses and phone numbers shown are
+fictional** (the demo candidate "Mira Solberg", example.com addresses, a 000000 phone number). Nothing was edited apart from
+trimming the window border of image 01.
 
-How they were made: the installed release was started on a throw-away copy of the built-in demo workspace. Image 01 is the whole window as Windows draws it; images 02 to 08 are the page inside the window, captured by the browser engine. Nothing was edited. **All people, employers, places, e-mail addresses and phone numbers shown are fictional** (the demo candidate "Mira Solberg", example.com addresses, a 000000 phone number).
+Image 01 is the desktop window as Windows draws it. Images 02 to 08 are the app's own pages, served by the 0.2.0 build and
+captured in a headless Chromium browser at 1280 x 800, the same page engine family as the window (Microsoft Edge WebView2).
 
 | File | What it shows |
 |---|---|
-| 01-today-shortlist.png | Today: a shortlisted vacancy with reasons for it, things to weigh, what is confirmed, what only you can settle, and a next step |
+| 01-today-shortlist.png | The desktop window on Today: shortlisted vacancies with reasons for it, things to weigh, what is confirmed, what only you can settle, and a next step |
 | 02-vacancy-requirements.png | A vacancy page: the requirements read from the posting beside whether your own facts cover them |
 | 03-setup-country.png | Guided setup, step 2: name, contact details used only to check your documents, and the country you live in |
 | 04-sources-terms.png | Sources: adding a source by its address or type, and finding an employer's own job page by name |

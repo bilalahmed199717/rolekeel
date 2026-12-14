@@ -1,8 +1,8 @@
 # Roadmap
 
-There is no roadmap of new features. Rolekeel 0.2.0 is the final planned release and the project is **maintenance only**.
+There is no roadmap of new features. Rolekeel is in **maintenance mode**: no feature releases are scheduled.
 
-When the maintainer chooses to work on it again, it is mainly for:
+Improvements may be published occasionally when they are useful, mainly for:
 
 1. serious security problems,
 2. risks of losing data,

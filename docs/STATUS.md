@@ -10,15 +10,15 @@ The first public version: a command-line script package (Python 3.11 or newer) r
 
 ## What v0.2.0 is
 
-0.2.0 is the stable release of the standalone Windows desktop app and the final planned release: from here the project is
-**maintenance only**. It has a window and an installer (Python is included), a choice of where your data lives with backup
+0.2.0 is the stable release of the standalone Windows desktop app; the project is now in **maintenance mode**. It has a window and an installer (Python is included), a choice of where your data lives with backup
 and restore, a checked upgrade from earlier versions with a way back, a setup for any country and profession, job sources
 shown with their terms, a shortlist with reasons, CV and cover-letter drafting from your recorded facts, a record of
 applications and outcomes, and optional AI advice that is off by default. It sends nothing and an approval counts only for
 exactly the package you reviewed. Changes since the second release candidate are in the [CHANGELOG](../CHANGELOG.md).
 
-**Maintenance only** means: no features are planned. Fixes, when the maintainer makes them, are mainly for serious security
-problems, risks of losing data and essential compatibility. Nobody is obliged to act on a suggestion.
+**Maintenance mode** means: no feature releases are scheduled. Improvements may be published occasionally when they are
+useful, mainly for serious security problems, risks of losing data and essential compatibility. There is no promise of
+continued development, and nobody is obliged to act on a suggestion.
 
 **Supported platform:** Windows 10 and 11, 64-bit. Linux and macOS: the command-line version only, tested by continuous
 integration but not used interactively.
@@ -30,12 +30,11 @@ Python 3.11 and 3.14. On hosted macOS the app starts slowly; why has not been me
 its source is in this repository at the tag `v0.2.0`. The release candidates and v0.1.0 stay available unchanged; v0.1.0
 stays MIT.
 
-The screenshots in [docs/screenshots](screenshots/README.md) show release candidate 0.2.0rc1 on fictional data. 0.2.0 keeps
-those screens and adds job-source offers to the guided setup and in-place answers to some questions.
+The screenshots in [docs/screenshots](screenshots/README.md) show 0.2.0 on fictional data.
 
 ## How it has been tested
 
-Tested by the author, with fictional data, in sandboxed folders on Windows 11: the automated test suite, installing over a v0.1 data folder and upgrading in place, the packaged app's demo workflow, several display scalings, keyboard-only use, starting offline, damaged backups, rolling back to the previous version, leaving the app open for a while, forced low-memory runs (the data files stayed byte for byte unchanged), and checking that closing or killing the app leaves no background process behind. All of this was done on fictional replicas, never on anyone's real data. Test counts are not quoted here because they change with every commit.
+Tested by the author, with fictional data, in sandboxed folders on Windows 11: the automated test suite, installing over a v0.1 data folder and upgrading in place, the packaged app's demo workflow, several display scalings, keyboard-only use, starting offline, damaged backups, rolling back to the previous version, leaving the app open for a while, forced low-memory runs (the data files stayed byte for byte unchanged), and checking that closing or killing the app leaves no background process behind. All of this was done on fictional replicas, never on anyone's real data. At the tag `v0.2.0` the suite has 1,269 tests, and all six CI jobs passed.
 
 ## What has not been tested
 

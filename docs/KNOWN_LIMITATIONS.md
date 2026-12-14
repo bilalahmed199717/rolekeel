@@ -2,7 +2,7 @@
 
 These apply to 0.2.0 (Windows 10 and 11, 64-bit) unless a line says v0.1.0. v0.1.0 is described in its own [README](https://github.com/bilalahmed199717/rolekeel/blob/v0.1.0/README.md).
 
-- **Maintenance only.** No features are planned, and limitations listed here may stay.
+- **Maintenance mode.** No feature releases are scheduled, and limitations listed here may stay.
 - **Job coverage is uneven.** For many countries, professions and junior roles the permitted sources hold few relevant jobs
   or none. UK nursing and health posts have no automatic source. Employer career pages have to be added by you.
 - **US seasonal jobs** cover temporary non-farm work only. They are recorded by their weekly hours (for example full-time);
@@ -14,7 +14,10 @@ These apply to 0.2.0 (Windows 10 and 11, 64-bit) unless a line says v0.1.0. v0.1
   Polish and Swedish. Postings in other languages are left for you to read.
 - **No permitted automated source for many regulated professions** (for example nursing, teaching and the trades in most countries). For those, the program offers public pages to open yourself, import and paste.
 - **Reading a very large data set takes a while.** With about 1,000 stored postings the first screen appeared after a few seconds and filled in while the postings were read; reading all of them took about half a minute once, and later starts were faster. Unread postings are shown as not yet read and never count as suitable. Small test, indicative.
-- **Going back loses later changes.** A rollback restores the copy taken before the upgrade. Changes made afterwards stay in a safety backup, not in the restored folder, and the old version cannot read profile keys that only the new version saves.
+- **Going back can leave later changes behind.** If an upgrade converted your data (from 0.1.0), going back restores the copy
+  taken before that; what you recorded since stays in your current data and a safety backup, not in the restored folder, and
+  the old version cannot read profile keys that only the new version saves. If nothing was converted, it gets a copy of your
+  data as it is now.
 - **Small tests of usefulness.** In a small test with four fresh users, one still received few useful postings out of ten. There is no evidence yet that it improves anyone's interview rate.
 - **Cover letters.** The "why this position" text must be written or confirmed by you. Salutations for some languages are customary, not sourced.
 - **Rough edges.** Some wording is still technical, a few requirement types need a manual answer, and some everyday tasks take more clicks than they should. Open an issue if one costs you time.

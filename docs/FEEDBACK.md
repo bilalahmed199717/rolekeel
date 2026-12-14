@@ -20,7 +20,7 @@ Logs: the command line prints errors in the terminal. The Windows app keeps a lo
 
 ## Requesting a feature
 
-Rolekeel is maintenance only: a request may well not be implemented.
+Rolekeel is in maintenance mode: a request may well not be implemented.
 
 Say what you are trying to do, what you do today, and in which country and profession. Say what you would not want the program to do on its own.
 

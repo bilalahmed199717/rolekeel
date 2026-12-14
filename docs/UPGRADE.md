@@ -28,9 +28,11 @@ continues and reuses the earlier copy if it still matches the data exactly.
 
 **Going back to the previous version (program and data).** Read only first: `rolekeel-cli rollback --check` (or Your data, Go back to the previous version) checks
 that the data copy from before the upgrade and the kept program copy are present and match their hashes, lists in plain words what you made since (it stays in your
-current data) and answers YES or NO. Then `rolekeel-cli rollback --apply --confirm "ROLL BACK"` (the window asks once instead) saves a fresh checked copy of the
-CURRENT data, unpacks the data as it was before the upgrade into a NEW folder next to the current one (`<data folder>-before-upgrade-<date>`), unpacks the previous
-program into a NEW folder next to the installation (`Rolekeel previous version`, with a start file that points it at the restored data), and writes `WHAT I DID AND
+current data) and answers YES or NO. If no upgrade converted your data, there is no earlier copy to restore; going back then
+uses a copy of your data as it is now. Then `rolekeel-cli rollback --apply --confirm "ROLL BACK"` (the window asks once instead) saves a fresh checked copy of the
+CURRENT data, unpacks the data as it was before the upgrade into a NEW folder next to the current one (`<data folder>-before-upgrade-<date>`; without a
+conversion, `<data folder>-for-previous-version-<date>`), unpacks the previous
+program into a NEW folder next to the installation (`Rolekeel previous version`, with a start file that points it at that data folder), and writes `WHAT I DID AND
 HOW TO UNDO IT.txt` there. Add `--start-menu-entry` for a Start menu entry (made only on request). The current version, its data and its settings are not changed;
 nothing is overwritten or deleted; a run that is killed leaves no half-made folder in place. Close Rolekeel before starting the previous version (they cannot run
 together). To go forward again, choose the restored folder under Your data (or `rolekeel-cli data --use <folder>`); Rolekeel asks and saves a checked copy first.

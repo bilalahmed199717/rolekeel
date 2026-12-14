@@ -209,7 +209,7 @@ def main():
     ASSETS.mkdir(exist_ok=True)
     wordmark()
     hero(1280, 400, "banner.png")
-    hero(1280, 640, "social-preview.png", "Free for your own career · Windows desktop release candidate")
+    hero(1280, 640, "social-preview.png", "Free for your own career · Windows desktop app")
     architecture()
     lines = demo_output()
     screenshots(lines)
