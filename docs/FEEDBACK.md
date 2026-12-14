@@ -11,7 +11,7 @@ Do not put your CV, e-mail address, phone number, home address, API keys, passwo
 Include:
 
 - [ ] what you did, what you expected, what happened;
-- [ ] the version (shown under About, for example 0.2.0rc2) and how you installed it;
+- [ ] the version (shown under About, for example 0.2.0) and how you installed it;
 - [ ] your operating system and, for the command line, your Python version;
 - [ ] a fictional example that shows the problem (a made-up vacancy text is enough);
 - [ ] the exact error message, with names, paths and addresses removed.
@@ -19,6 +19,8 @@ Include:
 Logs: the command line prints errors in the terminal. The Windows app keeps a log at `%LOCALAPPDATA%\Rolekeel\rolekeel.log`. It may name files on your computer, so read it and remove personal names and paths before you share any part of it.
 
 ## Requesting a feature
+
+Rolekeel is maintenance only: a request may well not be implemented.
 
 Say what you are trying to do, what you do today, and in which country and profession. Say what you would not want the program to do on its own.
 

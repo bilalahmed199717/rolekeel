@@ -19,7 +19,12 @@ so the pull request cannot weaken that one check.
 [`ci.yml`](../.github/workflows/ci.yml) runs the tests on Windows, Linux and macOS for every push to `main`, and by hand
 on any branch.
 
-## Working on the next version
+## Maintenance only (from 0.2.0)
+
+No new development unless the owner asks for it, and then mainly for serious security problems, risks of losing data and
+essential compatibility. No scheduled feature work.
+
+## Making a fix release
 
 1. Branch from `main` into a short-lived branch (`work/...` or `docs/...`). Releases are tags; `main` moves only forward.
 2. Run the tests locally, push the branch and run **Tests** on it from the Actions tab.

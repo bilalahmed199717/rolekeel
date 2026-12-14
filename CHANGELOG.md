@@ -1,17 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+The stable release, and the final planned one: from here Rolekeel is maintenance only. Changes since 0.2.0rc2:
 
 - The "facts that would settle open questions" card answers student status, degree, licences and years of experience
   in place.
-
 - Two more job sources: We Work Remotely (remote work in many professions) and the US Department of Labor's
   seasonal jobs (temporary non-farm work in the United States).
 - Guided setup now lists the public job sources that fit your countries and titles and adds the ticked ones when you
   finish. Before, a new user ended setup with no source unless they pasted an employer's address.
 - Jobicy is offered for remote work, and two-word titles such as "data analyst" can now be searched there.
 - "Find an employer's own job page" can fill in the employers your searches turned up, five at a time.
-
 - More job-board location formats are understood: a country code in front ("IN-Bengaluru"), the country first
   ("India, Hyderabad"), office words ("Mannheim Büro") and street addresses with a postcode. A remote job open to a
   list of countries is read to the end of the list.

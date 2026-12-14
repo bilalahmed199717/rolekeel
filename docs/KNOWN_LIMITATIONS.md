@@ -1,7 +1,12 @@
 # Known limitations
 
-These apply to release candidate 0.2.0rc2 (Windows 10 and 11, 64-bit) unless a line says v0.1.0. v0.1.0 is described in its own [README](https://github.com/bilalahmed199717/rolekeel/blob/v0.1.0/README.md).
+These apply to 0.2.0 (Windows 10 and 11, 64-bit) unless a line says v0.1.0. v0.1.0 is described in its own [README](https://github.com/bilalahmed199717/rolekeel/blob/v0.1.0/README.md).
 
+- **Maintenance only.** No features are planned, and limitations listed here may stay.
+- **Job coverage is uneven.** For many countries, professions and junior roles the permitted sources hold few relevant jobs
+  or none. UK nursing and health posts have no automatic source. Employer career pages have to be added by you.
+- **US seasonal jobs** cover temporary non-farm work only. They are recorded by their weekly hours (for example full-time);
+  that the work is seasonal, and its dates, are in the text.
 - **Unsigned installer.** Windows may warn about an unknown publisher, and Smart App Control or a managed PC may refuse to run it. Do not switch off a Windows protection to install Rolekeel; if it is blocked, do not use the installer. Antivirus programs sometimes flag programs built this way: compare the SHA-256 first.
 - **Not legal advice.** Rolekeel knows no country's immigration, tax or employment law. `ELIGIBLE` means that nothing in your settings and the posting's wording stops the vacancy; it is not a statement that you may work there. Questions about your right to work, sponsorship or visa are yours to answer.
 - **Results are indicative.** Reading rules are fixed patterns, not understanding. They can miss or misread a line. Read the posting.

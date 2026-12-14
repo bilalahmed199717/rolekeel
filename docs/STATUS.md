@@ -8,28 +8,30 @@ Rolekeel v0.1.0 and the public branch dev/v0.2.0 up to commit 8e7b8e3 are publis
 
 The first public version: a command-line script package (Python 3.11 or newer) released under the MIT Licence. It screens vacancies against facts you have verified, detects duplicates, checks text documents, records a human approval bound to the exact package, and keeps a local tracker. It never submits an application or sends a message. See the [README of v0.1.0](https://github.com/bilalahmed199717/rolekeel/blob/v0.1.0/README.md) and the [CHANGELOG](../CHANGELOG.md).
 
-## What v0.2.0rc2 is
+## What v0.2.0 is
 
-Release candidate 0.2.0rc2 is the standalone Windows desktop app, with its feature scope frozen: from here only blocking
-defects are fixed, and everything else waits for 0.2.1 or later. RC2
-fixes defects found in RC1 (see the [CHANGELOG](../CHANGELOG.md)) and adds no features. It has a window and an installer (Python is included), a
-choice of where your data lives with backup and restore, a checked upgrade from v0.1 with a way back, a setup for any country
-and profession, job sources shown with their terms, a shortlist with reasons, CV and cover-letter drafting from your recorded
-facts, a record of applications and outcomes, and optional AI advice that is off by default. It sends nothing and an approval
-counts only for exactly the package you reviewed.
+0.2.0 is the stable release of the standalone Windows desktop app and the final planned release: from here the project is
+**maintenance only**. It has a window and an installer (Python is included), a choice of where your data lives with backup
+and restore, a checked upgrade from earlier versions with a way back, a setup for any country and profession, job sources
+shown with their terms, a shortlist with reasons, CV and cover-letter drafting from your recorded facts, a record of
+applications and outcomes, and optional AI advice that is off by default. It sends nothing and an approval counts only for
+exactly the package you reviewed. Changes since the second release candidate are in the [CHANGELOG](../CHANGELOG.md).
+
+**Maintenance only** means: no features are planned. Fixes, when the maintainer makes them, are mainly for serious security
+problems, risks of losing data and essential compatibility. Nobody is obliged to act on a suggestion.
 
 **Supported platform:** Windows 10 and 11, 64-bit. Linux and macOS: the command-line version only, tested by continuous
 integration but not used interactively.
 
-**Continuous integration** ([runs](https://github.com/bilalahmed199717/rolekeel/actions/workflows/ci.yml)): the test suite
-passes on Windows, Linux and macOS with Python 3.11 and 3.14 for RC2's fixes. At the older tag `v0.2.0-rc1` it passed only
-on Windows with Python 3.14, for reasons in the tests. On hosted macOS the app starts slowly; why has not been measured.
+**Continuous integration** ([runs](https://github.com/bilalahmed199717/rolekeel/actions/workflows/ci.yml)): the test suite runs on Windows, Linux and macOS with
+Python 3.11 and 3.14. On hosted macOS the app starts slowly; why has not been measured.
 
-**Where to get it:** the [v0.2.0-rc2 release](https://github.com/bilalahmed199717/rolekeel/releases/tag/v0.2.0-rc2) has the
-Windows installer and its SHA-256 checksum, and its source is in this repository at the tag `v0.2.0-rc2`. RC1 stays
-available unchanged; v0.1.0 stays available and stays MIT.
+**Where to get it:** the [v0.2.0 release](https://github.com/bilalahmed199717/rolekeel/releases/tag/v0.2.0) has the Windows installer and its SHA-256 checksum, and
+its source is in this repository at the tag `v0.2.0`. The release candidates and v0.1.0 stay available unchanged; v0.1.0
+stays MIT.
 
-The screenshots in [docs/screenshots](screenshots/README.md) show release candidate 0.2.0rc1, whose screens RC2 keeps, on fictional data.
+The screenshots in [docs/screenshots](screenshots/README.md) show release candidate 0.2.0rc1 on fictional data. 0.2.0 keeps
+those screens and adds job-source offers to the guided setup and in-place answers to some questions.
 
 ## How it has been tested
 

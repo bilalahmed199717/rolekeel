@@ -1,17 +1,14 @@
 # Roadmap
 
-Rough order of priority. No dates are promised, and nothing here is a commitment to publish anything.
+There is no roadmap of new features. Rolekeel 0.2.0 is the final planned release and the project is **maintenance only**.
 
-Done in release candidate 0.2.0rc1: a checked copy before any upgrade, a rollback to the previous version, no leftover background processes, clear messages when memory is short, and faster first screens with large data sets.
+When the maintainer chooses to work on it again, it is mainly for:
 
-1. **Tests on other machines.** A clean Windows 10 machine, a machine without WebView2, real SmartScreen and Defender behaviour, slow disks.
-2. **Accessibility.** A pass with a screen reader, and visible focus on every control.
-3. **Worldwide discovery and recommendation quality.** Better shortlists for people outside software and data work, and more honest reasons when little is known.
-4. **Fewer steps in daily use** (a first round is done). Fewer buttons for the same action, clearer wording, less typing for people who come back every day.
-5. **A signed installer.** This costs money and has not been done. Until then Windows will warn.
-6. **More reading languages.** Requirement wording is read in nine languages today; other languages go to manual review.
-7. **More verified sources.** Only sources whose terms allow reading them, each with its terms shown.
+1. serious security problems,
+2. risks of losing data,
+3. essential compatibility fixes (a Windows or WebView2 change that stops it working, a job source that must be removed or
+   changed because its terms or address changed).
 
-Outside code contributions stay closed until the contributor agreement is settled. See [STATUS.md](STATUS.md).
-
-Anything not needed to fix a blocking defect in the release candidate is planned for 0.2.1 or later.
+Nothing here is a commitment, and suggestions need not be implemented. What is missing is listed in
+[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md). Outside code contributions stay closed until the contributor agreement is
+settled; you may change and share your own unofficial version under the [licence](../LICENSING.md). See [STATUS.md](STATUS.md).

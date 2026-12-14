@@ -7,9 +7,11 @@ for you.
 
 It is free for your own career, anywhere in the world. It is **source-available, not open source** ([licence](#licence)).
 
-### [Download Rolekeel 0.2.0 RC2 for Windows](https://github.com/bilalahmed199717/rolekeel/releases/tag/v0.2.0-rc2)
+### [Download Rolekeel 0.2.0 for Windows](https://github.com/bilalahmed199717/rolekeel/releases/tag/v0.2.0)
 
-This is a **release candidate**, and the installer is **not code signed**. Read [Install](#install) before you run it.
+The installer is **not code signed**. Read [Install](#install) before you run it.
+
+**Maintenance only:** 0.2.0 is the final planned release. No further features are planned; see [Project status](#project-status).
 
 <p align="center"><img src="docs/screenshots/01-today-shortlist.png" alt="The Rolekeel desktop window showing the Today screen with one shortlisted vacancy, on fictional data" width="860"></p>
 
@@ -19,11 +21,11 @@ This is a **release candidate**, and the installer is **not code signed**. Read 
 
 Windows 10 or 11, 64-bit. Python is included and no administrator rights are needed.
 
-1. Download [`Rolekeel-Setup-0.2.0rc2.exe`](https://github.com/bilalahmed199717/rolekeel/releases/download/v0.2.0-rc2/Rolekeel-Setup-0.2.0rc2.exe)
-   and its [`.sha256` file](https://github.com/bilalahmed199717/rolekeel/releases/download/v0.2.0-rc2/Rolekeel-Setup-0.2.0rc2.exe.sha256).
+1. Download [`Rolekeel-Setup-0.2.0.exe`](https://github.com/bilalahmed199717/rolekeel/releases/download/v0.2.0/Rolekeel-Setup-0.2.0.exe)
+   and its [`.sha256` file](https://github.com/bilalahmed199717/rolekeel/releases/download/v0.2.0/Rolekeel-Setup-0.2.0.exe.sha256).
 2. Check the download in PowerShell and compare the result with the `.sha256` file:
    ```powershell
-   Get-FileHash .\Rolekeel-Setup-0.2.0rc2.exe -Algorithm SHA256
+   Get-FileHash .\Rolekeel-Setup-0.2.0.exe -Algorithm SHA256
    ```
 3. Run the installer. Because it is unsigned, Windows may warn about an unknown publisher, and Smart App Control or a work
    or school computer may refuse to run it. Rolekeel does not ask you to switch off any protection: **if Windows or your
@@ -101,14 +103,20 @@ files. Details: [SECURITY.md](SECURITY.md).
 - **Read every posting.** Screening misses requirements. On 58 real English and German postings kept unread while the rules
   were written, 44 should have been excluded for the fictional person concerned: 17 were, 26 went to review and 1 showed as
   eligible ([method](docs/LIMITATIONS.md)). The other language packs have not been measured this way.
-- A release candidate with an unsigned installer. A clean Windows 10 machine, real SmartScreen behaviour, file dialogs at
+- The installer is unsigned. A clean Windows 10 machine, real SmartScreen behaviour, file dialogs at
   150% scaling and slow disks have not been tested.
 - No form filling or submitting. One person, one computer.
 - Sources change their addresses and terms. Recruitee's documents require the employer's token from 10 February 2027.
 - There is no evidence yet that Rolekeel improves anyone's interview rate.
 
-All of it: [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md). State and plans: [docs/STATUS.md](docs/STATUS.md),
-[docs/ROADMAP.md](docs/ROADMAP.md).
+All of it: [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
+
+## Project status
+
+Rolekeel is **maintenance only** from 0.2.0. The maintainer works on it when they choose to, mainly for serious security
+problems, risks of losing data and essential compatibility fixes. Reports and suggestions are welcome, but there is no
+promise that any of them will be implemented or answered by a certain time. You may study, change and share your own
+unofficial version under the [licence](#licence). Details: [docs/STATUS.md](docs/STATUS.md), [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Help, feedback and contributing
 
