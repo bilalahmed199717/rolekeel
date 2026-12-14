@@ -4,6 +4,7 @@
 
 The stable release, and the final planned one: from here Rolekeel is maintenance only. Changes since 0.2.0rc2:
 
+- Guided setup states what a search sends (Himalayas is also sent the countries you search).
 - The "facts that would settle open questions" card answers student status, degree, licences and years of experience
   in place.
 - Two more job sources: We Work Remotely (remote work in many professions) and the US Department of Labor's

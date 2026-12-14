@@ -14,7 +14,7 @@ check. The window is Microsoft Edge WebView2, whose own behaviour is Microsoft's
 |---|---|---|
 | everything except those below | none | nothing |
 | `mail --imap` | the mail server you name, over TLS | your sign-in; the inbox is opened read-only |
-| `fetch`, `verify`, `daily` | the public sources you typed or listed (a `file` source uses no network) | the board name, search words or feed address, a vacancy's public number, for Himalayas your search countries; some hosts are also asked for `robots.txt` |
+| `fetch`, `verify`, `daily` | the public sources you typed or listed (a `file` source uses no network) | the board name, search words or feed address, a vacancy's public number, for Himalayas your search countries, including where you live and may work; some hosts are also asked for `robots.txt` |
 | `find-boards`, `add-boards` | Greenhouse, Lever, Ashby, Personio | variants of the employer names you typed or took from your history |
 | finding a careers page, `posting --url` (import by address) | the site you name | a request for `robots.txt` and, if it allows, the page; the same again for each address it redirects to |
 | `ask` | your model server (local by default) | experience, skills, qualifications, languages, work authorisation, sponsorship needs, job and search preferences, your country of residence, your regions, and the vacancy |

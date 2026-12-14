@@ -36,6 +36,8 @@ def elsewhere(vacancy, profile):
     remote = str(vacancy.get("arrangement") or "").lower() == "remote"
     if vacancy.get("remote_countries") or vacancy.get("country") and not remote:
         return []  # recorded facts are judged by screening
+    if places.partly_read(vacancy.get("location")):
+        return []
     named = places.named(vacancy.get("location"))
     if vacancy.get("country"):
         named.add(code(vacancy["country"]))

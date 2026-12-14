@@ -617,6 +617,8 @@ def elsewhere(vacancy, wanted):
         if kind == "right" and where and plain and not where & wanted:
             return f'Asks the right to work in {_list(where)}: "{sentence[:150]}"'
     line = str(vacancy.get("location") or "")
+    if places.partly_read(line):
+        return ""
     named = places.named(line) or places.restriction(line)  # a line of regions only ("LATAM, Canada, USA")
     if is_country_code(vacancy.get("country")):
         named.add(code(vacancy["country"]))

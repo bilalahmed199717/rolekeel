@@ -5,6 +5,7 @@ import unittest
 
 import helpers  # noqa: F401  (the sandbox)
 from rolekeel import places
+from rolekeel.rules import geography
 
 
 def read(line):
@@ -24,6 +25,18 @@ class CountryLists(unittest.TestCase):
         for line in ("Atlanta, Georgia, US", "Dover, DE", "Berlin, Germany", "Austin, TX, USA"):
             self.assertNotEqual(places.named(line), {"GE", "US"}, line)
             self.assertFalse(places._country_list(line), line)
+
+
+class PartlyReadLists(unittest.TestCase):
+    def test_a_list_with_an_unread_item_never_excludes(self):
+        for line in ("Dublin, United States, Canada, United Kingdom, Germany",
+                     "USA, Canada, United Kingdom, Australia, Germany, Republic of Ireland",
+                     "LATAM, USA, Canada, UK, Australia, Germany, Republic of Ireland"):
+            self.assertEqual(places.restriction(line), set(), line)
+            job = {"location": line, "arrangement": "remote", "title": "Analyst", "description": "Analysis."}
+            self.assertFalse(places.outside(job, {"IE"}), line)
+            self.assertEqual(geography.elsewhere(job, {"IE"}), "", line)
+        self.assertFalse(places.partly_read("Canada, France, United Kingdom"))
 
 
 class BoardFormats(unittest.TestCase):

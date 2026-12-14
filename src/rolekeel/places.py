@@ -198,7 +198,12 @@ def assess(line, recorded="", profile=None):
     return None
 
 
-def _country_list(text):
+def partly_read(text):
+    """A list of countries with an item not understood: it may be your own place, so it never excludes a job."""
+    return bool(_country_list(text)) and not _country_list(text, whole=True)
+
+
+def _country_list(text, whole=False):
     """-> the countries of a line that lists them ("Canada, France, UK, USA", or a hundred of them), else an empty set.
     A list is three countries or more with hardly anything else in it; "town, state, country" is not one. A line that
     also names a region is not answered here: "APAC, Canada, USA" allows more than its countries."""
@@ -210,7 +215,7 @@ def _country_list(text):
         known = countries.lookup(item)
         if len(known) == 1 and (len(item) > 3 or item.upper() in ("UK", "US", "USA", "UAE")):
             found |= known
-        elif _REGION.fullmatch(item):
+        elif whole or _REGION.fullmatch(item):
             return set()
     return found if len(found) >= 3 and len(found) >= 0.8 * len(items) else set()
 
@@ -251,7 +256,7 @@ def restriction(text):
         return set()
     found = set().union(*(_REGIONS[r] for r in regions)) if regions else set()
     if _FILLER.sub("", rest):
-        others = named(rest)
+        others = set() if partly_read(rest) else named(rest)
         if not others:
             return set()
         found |= others
@@ -296,7 +301,7 @@ def searched(profile):
 
 def outside(job, wanted):
     """Is this posting clearly located outside the countries you search? False whenever there is doubt."""
-    if not wanted:
+    if not wanted or partly_read(job.get("location")):
         return False
     found = named(job.get("location"))
     # a remote posting's country field is often the employer's seat, not where you must be

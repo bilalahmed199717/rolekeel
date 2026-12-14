@@ -2587,7 +2587,7 @@ async function welcomeScreen({ onDirty }) {
         return { kind: s.kind, board: s.board, box, because: s.because };
       });
     offerBox.replaceChildren(...(offers.length ? [el("h3", { text: "Job sources that fit your answers" }),
-      muted("Each is a public list its provider publishes for other programs. The ticked ones are added and searched when you finish. Nothing about you is sent; a search sends only the job title."),
+      muted("Each is a public list its provider publishes for other programs. The ticked ones are added and searched when you finish. A search sends the job title; Himalayas is also sent the countries you search, including where you live and may work."),
       ...offers.map((o) => el("div", { class: "stack" },
         el("label", { class: "check" }, o.box, " " + (kindNames.get(o.kind) || o.kind) + (o.board === "all" ? "" : ": " + o.board) + " (" + o.because + ")"),
         sources.terms[o.kind] ? muted("Ticking it says you have read this. " + sources.terms[o.kind].text) : null,
