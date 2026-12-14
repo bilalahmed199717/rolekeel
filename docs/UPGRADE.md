@@ -38,5 +38,7 @@ Without a program copy, or with a damaged copy, going back refuses with a plain 
 --to <new empty folder>`; the copy is an ordinary zip file.
 
 **From a 0.2.0 release candidate.** Run the new installer over it. Your data is in the same format and is not converted; a
-checked copy of the candidate program is kept. Going back then makes a copy of your data as it is now
-(`<data folder>-for-previous-version-<date>`) beside the unpacked candidate. You can also just run the candidate's installer again.
+checked copy of the candidate program is kept. To return to the candidate and keep working with your current records, run the
+candidate's installer again. "Go back" instead unpacks the candidate with a separate folder of data: a copy of your data as it
+is now (`<data folder>-for-previous-version-<date>`), or, if a candidate had converted 0.1.0 data, the data from before that
+conversion (`<data folder>-before-upgrade-<date>`); the check lists what you made since.
